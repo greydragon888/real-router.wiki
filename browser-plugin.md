@@ -1,4 +1,4 @@
-# Browser Plugin
+# @real-router/browser-plugin
 
 ## 1. Overview
 
@@ -116,7 +116,9 @@ The plugin implements the following hooks:
 - Restores original `router.start`
 - Removes added methods and properties from router
 
-## 5. Router Interface Extension
+## 5. Router Interaction
+
+### Router Interface Extension
 
 The plugin adds the following methods and properties via module augmentation:
 
@@ -173,11 +175,11 @@ The plugin is SSR-safe:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                                  | Interaction                             |
-| --------------------------------------- | --------------------------------------- |
+| Plugin                              | Interaction                             |
+| ----------------------------------- | --------------------------------------- |
 | `@real-router/logger-plugin`            | Works correctly, logs transitions       |
 | `@real-router/persistent-params-plugin` | Preserves persistent params in URL      |
-| Custom plugins                          | All hooks execute in registration order |
+| Custom plugins                      | All hooks execute in registration order |
 
 ### Execution Order
 
@@ -314,15 +316,26 @@ router.navigate("users.view", { id: "123" });
 
 ## 11. Migration from router5
 
+> Comparison of plugin versions (master → current).
+
 ### Version Comparison
 
-|                       | router5-plugin-browser              | @real-router/browser-plugin              |
-| --------------------- | ----------------------------------- | ---------------------------------------- |
-| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?, browser?)` |
+|                       | Master                                  | Current                                      |
+| --------------------- | --------------------------------------- | -------------------------------------------- |
+| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?, browser?)`      |
 | **Options type**      | `BrowserPluginOptions` (flat interface) | `BrowserPluginOptions` (discriminated union) |
-| **Export**            | `export default`                    | `export { browserPluginFactory }`        |
+| **Export**            | `export default`                        | `export { browserPluginFactory }`            |
 
-### Breaking Changes
+### 1. Breaking Changes
+
+#### Severity Levels:
+
+- CRITICAL — Plugin will definitely break
+- HIGH — Plugin will likely break
+- MEDIUM — Plugin may break in some cases
+- LOW — Backward compatible, but needs attention
+
+#### Changes Table
 
 | Severity | What Changed        | Was                                   | Now                               | Impact                             |
 | -------- | ------------------- | ------------------------------------- | --------------------------------- | ---------------------------------- |
@@ -330,44 +343,118 @@ router.navigate("users.view", { id: "123" });
 | MEDIUM   | `base` type         | `string \| null`                      | `string`                          | `base: null` will cause type error |
 | MEDIUM   | Options types       | Flat interface                        | Discriminated union               | Conflicting options now type error |
 | LOW      | `matchUrl` return   | `State \| null`                       | `State \| undefined`              | `=== null` checks won't work       |
+| LOW      | `transitionToState` | Used                                  | Replaced with `navigateToState`   | Internal router API change         |
 
-### Migration Examples
+#### Options Changes
+
+| Option         | Change                                         | Migration                    |
+| -------------- | ---------------------------------------------- | ---------------------------- |
+| `base`         | Type changed from `string \| null` to `string` | Replace `null` with `""`     |
+| `preserveHash` | Disallowed in hash mode (type error)           | Remove when `useHash: true`  |
+| `hashPrefix`   | Disallowed in history mode (type error)        | Remove when `useHash: false` |
+
+#### Examples
 
 ```typescript
-// ❌ Old (router5)
-import browserPluginFactory from "router5-plugin-browser";
+// ❌ Code that will break (import)
+import browserPluginFactory from "@real-router/browser-plugin";
 
-// ✅ New (Real Router)
+// ✅ Code after migration
 import { browserPluginFactory } from "@real-router/browser-plugin";
 ```
 
 ```typescript
-// ❌ Old (base: null)
+// ❌ Code that will break (base: null)
 browserPluginFactory({ base: null });
 
-// ✅ New
+// ✅ Code after migration
 browserPluginFactory({ base: "" });
+// or simply omit the option (default is "")
 ```
 
 ```typescript
-// ❌ Old (conflicting options)
+// ❌ Code that will cause type error
 browserPluginFactory({ useHash: true, preserveHash: true });
 
-// ✅ New (type error, options are mutually exclusive)
+// ✅ Code after migration (preserveHash unavailable in hash mode)
 browserPluginFactory({ useHash: true });
 ```
 
 ```typescript
-// ❌ Old (null check)
+// ❌ Code that may not work
 const state = router.matchUrl(url);
-if (state === null) { /* handle */ }
+if (state === null) {
+  /* handle */
+}
 
-// ✅ New
+// ✅ Code after migration
 const state = router.matchUrl(url);
-if (!state) { /* handle */ }
+if (!state) {
+  /* handle */
+}
 ```
 
-### Migration Checklist
+### 2. Implementation Changes
+
+#### New Options
+
+- None
+
+#### Removed Options
+
+- None
+
+#### Type Changes
+
+- **BrowserPluginOptions**: Converted to discriminated union (`HashModeOptions | HistoryModeOptions`) for type safety
+- **Browser.getState()**: Returns `HistoryState | undefined` instead of `HistoryState`
+- **HistoryState**: Changed from `interface extends State` to `type = State & Record<string, unknown>`
+
+#### Lifecycle Hook Changes
+
+| Hook                  | Change                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `onStart`             | Removed auto-detection of base for hash mode (`options.base = browser.getBase()`)      |
+| `onStop`              | Now sets `removePopStateListener = undefined` after call                               |
+| `onTransitionSuccess` | `preserveHash` logic changed: now also checks `fromState.path === toState.path`        |
+| `onPopState`          | Completely rewritten: added race condition protection, deferred events, error recovery |
+| `teardown`            | Now also removes `lastKnownState` from router                                          |
+
+#### New Features
+
+- **Race condition protection**: Popstate events are deferred during active transitions
+- **Deferred events**: Only last popstate event is processed (intermediate ones skipped)
+- **Error recovery**: On critical errors browser state is synchronized with router
+- **Options validation**: Runtime type validation with warnings
+- **Base path normalization**: Auto-adding `/` at start and removing `/` at end
+- **URL protocol validation**: Blocking `javascript:`, `data:`, `vbscript:` and other unsafe protocols
+- **Immutable lastKnownState**: Returns frozen object (Object.freeze)
+- **SSR fallback browser**: Improved SSR support with fallback implementation and warnings
+
+#### Fixed Bugs
+
+- **Browser history desync**: Fixed desynchronization on rapid back/forward clicking
+- **URL parsing**: Replaced regex parsing with URL API for correct handling of IPv6, Unicode and edge cases
+- **Memory leaks**: Correct listener removal on repeated start/stop
+- **Concurrent transitions**: Protection from simultaneous transitions
+
+#### Performance Improvements
+
+- **RegExp caching**: Caching RegExp for hashPrefix and base
+- **Escaped string caching**: Caching escapeRegExp results
+- **lastKnownState caching**: Caching frozen state (not created on every get)
+
+### 3. Dependency Changes
+
+| Dependency    | Was             | Now                        |
+| ------------- | --------------- | -------------------------- |
+| `@real-router/core`     | peer dependency | `workspace:^`              |
+| `type-guards` | absent          | `workspace:*` (new)        |
+| `logger`      | absent          | Used via import (internal) |
+
+### 4. Migration Guide
+
+#### Checklist
 
 - [ ] Update import: `import { browserPluginFactory } from "@real-router/browser-plugin"`
 - [ ] Replace `base: null` with `base: ""`
@@ -375,3 +462,66 @@ if (!state) { /* handle */ }
 - [ ] Replace `=== null` checks with `!state` for `matchUrl`
 - [ ] Check compatibility with other plugins
 - [ ] Check SSR code for new warnings
+
+#### Step-by-Step Migration
+
+1. **Update import**
+
+   ```typescript
+   // Was
+   import browserPluginFactory from "@real-router/browser-plugin";
+
+   // Now
+   import { browserPluginFactory } from "@real-router/browser-plugin";
+   ```
+
+2. **Fix options**
+
+   ```typescript
+   // Was
+   browserPluginFactory({
+     base: null,
+     useHash: true,
+     preserveHash: true, // Conflict!
+   });
+
+   // Now
+   browserPluginFactory({
+     base: "",
+     useHash: true,
+     // preserveHash removed - unavailable in hash mode
+   });
+   ```
+
+3. **Update matchUrl checks**
+
+   ```typescript
+   // Was
+   const state = router.matchUrl(url);
+   if (state === null) { ... }
+
+   // Now
+   const state = router.matchUrl(url);
+   if (state === undefined) { ... }
+   // or better
+   if (!state) { ... }
+   ```
+
+4. **Check SSR code**
+   - New fallback browser outputs warnings to console
+   - This is expected behavior, but may require log suppression
+
+### 5. Summary
+
+| Category         | Status                     |
+| ---------------- | -------------------------- |
+| Breaking Changes | CRITICAL (import)          |
+| New options      | ➖ None                    |
+| Removed options  | ➖ None                    |
+| Hook changes     | ✅ Significant             |
+| Optimizations    | ✅ RegExp/state caching    |
+| Security         | ✅ URL protocol validation |
+| SSR              | ✅ Improved fallback       |
+| Type safety      | ✅ Discriminated union     |
+
+> **Maximum severity**: CRITICAL — Import change required

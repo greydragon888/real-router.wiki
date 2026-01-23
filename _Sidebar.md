@@ -136,15 +136,15 @@
 
 ### Browser Plugin
 
-- [@real-router/browser-plugin](./real-router-browser-plugin)
+- [@real-router/browser-plugin](./browser-plugin)
 
 ### Logger Plugin
 
-- [@real-router/logger-plugin](./real-router-logger-plugin)
+- [@real-router/logger-plugin](./logger-plugin)
 
 ### Persistent Params
 
-- [@real-router/persistent-params-plugin](./real-router-persistent-params-plugin)
+- [@real-router/persistent-params-plugin](./persistent-params-plugin)
 
 ---
 

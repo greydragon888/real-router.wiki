@@ -1,4 +1,4 @@
-# Persistent Params Plugin
+# @real-router/persistent-params-plugin
 
 ## 1. Overview
 
@@ -101,6 +101,13 @@ On successful navigation:
 4. Creates new frozen object only when changes exist
 5. In development mode outputs warning on frequent changes (< 1 sec)
 
+```typescript
+onTransitionSuccess(toState) {
+  // Updates persistentParams based on toState.params
+  // Uses Object.freeze for immutability
+}
+```
+
 #### teardown
 
 On plugin detachment:
@@ -151,10 +158,10 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                          | Interaction                                              |
-| ------------------------------- | -------------------------------------------------------- |
-| `@real-router/browser-plugin`   | Compatible — parameters automatically appear in URL      |
-| `@real-router/logger-plugin`    | Compatible — logs transitions with persistent parameters |
+| Plugin                        | Interaction                                              |
+| ----------------------------- | -------------------------------------------------------- |
+| `@real-router/browser-plugin` | Compatible — parameters automatically appear in URL      |
+| `@real-router/logger-plugin`  | Compatible — logs transitions with persistent parameters |
 
 **Important**: Plugin must be connected before `@real-router/browser-plugin` for parameters to correctly appear in initial URL.
 
@@ -289,59 +296,148 @@ router.usePlugin(persistentParamsPluginFactory(["b"])); // OK
 
 ## 11. Migration from router5
 
+> Comparison with master version.
+
 ### Version Comparison
 
-|                       | router5-plugin-persistent-params         | @real-router/persistent-params-plugin                        |
-| --------------------- | ---------------------------------------- | ------------------------------------------------------------ |
+|                       | Master                                       | Current                                                              |
+| --------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
 | **Factory signature** | `persistentParamsPluginFactory(params = {})` | `persistentParamsPluginFactory(params: PersistentParamsConfig = {})` |
-| **Export**            | `export default`                         | `export { persistentParamsPluginFactory }`                   |
-| **Structure**         | Single file `index.ts` (~55 lines)       | Modular: plugin.ts, types.ts, utils.ts, constants.ts         |
+| **Export**            | `export default`                             | `export { persistentParamsPluginFactory }`                           |
+| **Structure**         | Single file `index.ts` (~55 lines)           | Modular: plugin.ts, types.ts, utils.ts, constants.ts (~650 lines)    |
 
-### Breaking Changes
+### 1. Breaking Changes
+
+#### Changes Table
 
 | Severity | What Changed          | Was                    | Now                    | Impact                                 |
 | -------- | --------------------- | ---------------------- | ---------------------- | -------------------------------------- |
 | CRITICAL | Export                | `export default`       | Named export           | All imports will break                 |
 | HIGH     | Parameter validation  | No validation          | Strict validation      | Invalid configs will throw `TypeError` |
+| HIGH     | rootNode access       | `router.rootNode.path` | `router.getRootPath()` | Requires compatible router             |
 | MEDIUM   | Double initialization | Allowed (bug)          | Forbidden (Error)      | Code with repeated init will break     |
 | MEDIUM   | null values           | Silently ignored       | TypeError              | Code with null parameters will break   |
 | LOW      | navigate override     | Not overridden         | Overridden             | Compatible, but changes behavior       |
 
-### Migration Examples
+#### Export Changes
+
+| Was                                            | Now                                        | Migration     |
+| ---------------------------------------------- | ------------------------------------------ | ------------- |
+| `export default persistentParamsPluginFactory` | `export { persistentParamsPluginFactory }` | Change import |
+
+#### Examples
 
 ```typescript
-// ❌ Old (router5)
-import persistentParamsPluginFactory from "router5-plugin-persistent-params";
+// ❌ Code that will break
+import persistentParamsPluginFactory from "@real-router/persistent-params-plugin";
 
-// ✅ New (Real Router)
+// ✅ Code after migration
 import { persistentParamsPluginFactory } from "@real-router/persistent-params-plugin";
 ```
 
 ```typescript
-// ❌ Old (invalid parameters)
+// ❌ Code that will break (invalid parameters)
 router.usePlugin(persistentParamsPluginFactory(null));
 router.usePlugin(persistentParamsPluginFactory({ key: null }));
+router.usePlugin(persistentParamsPluginFactory({ key: { nested: true } }));
 
-// ✅ New
-router.usePlugin(persistentParamsPluginFactory({}));
-router.usePlugin(persistentParamsPluginFactory({ key: "value" }));
+// ✅ Code after migration
+router.usePlugin(persistentParamsPluginFactory({})); // empty object instead of null
+router.usePlugin(persistentParamsPluginFactory({ key: "value" })); // primitives
 ```
 
 ```typescript
-// ❌ Old (double initialization)
+// ❌ Code that will break (double initialization)
 router.usePlugin(persistentParamsPluginFactory(["a"]));
-router.usePlugin(persistentParamsPluginFactory(["b"])); // Was allowed
+router.usePlugin(persistentParamsPluginFactory(["b"])); // Error!
 
-// ✅ New
+// ✅ Code after migration
 const unsub = router.usePlugin(persistentParamsPluginFactory(["a"]));
-unsub(); // Must unsubscribe first
+unsub(); // unsubscribe first
 router.usePlugin(persistentParamsPluginFactory(["b"]));
 ```
 
-### Migration Checklist
+### 2. Implementation Changes
+
+#### New Features
+
+- **Typing**: Full TypeScript typing with `PersistentParamsConfig`
+- **Validation**: Strict parameter and value type checking
+- **Immutability**: Internal state protected via `Object.freeze()`
+- **teardown**: Full restoration of original router methods
+- **navigate override**: `navigate` override with all overloads
+- **Double initialization protection**: Symbol marker `PLUGIN_MARKER`
+- **Prototype pollution protection**: `Object.hasOwn` and `extractOwnParams`
+- **Development warnings**: Warnings about frequent parameter changes
+
+#### Lifecycle Hook Changes
+
+- **onTransitionSuccess**:
+  - Master: Mutated `persistentParams` directly
+  - Current: Creates new frozen object on changes
+  - Master: Didn't handle parameter removal
+  - Current: Removes parameters on `undefined`
+
+- **teardown**:
+  - Master: Absent
+  - Current: Full restoration of `buildPath`, `buildState`, `navigate`, `rootPath`
+
+#### Fixed Issues
+
+- **State mutability**: Internal `persistentParams` object was mutable, could lead to unpredictable behavior
+- **Missing teardown**: Couldn't correctly unsubscribe from plugin
+- **Double initialization**: Could connect plugin multiple times without error
+- **Missing validation**: Any values were accepted without checking
+- **navigate not overridden**: Parameters were added only in buildPath/buildState, not in navigate
+
+#### Performance Improvements
+
+- **Batch updates**: `persistentParams` updates happen in single operation
+- **Conditional freeze**: New object created only when changes exist
+
+### 3. Dependency Changes
+
+| Dependency    | Was                    | Now           |
+| ------------- | ---------------------- | ------------- |
+| `@real-router/core`     | `PluginFactory` import | `workspace:^` |
+| `type-guards` | Not used               | `workspace:*` |
+
+### 4. Migration Guide
+
+#### Checklist
 
 - [ ] Change import from default to named export
 - [ ] Check configuration for validity (only primitives)
 - [ ] Ensure plugin isn't initialized twice
 - [ ] Replace null values with undefined or primitives
 - [ ] Check that code doesn't depend on persistentParams mutability
+
+#### Step-by-Step Migration
+
+1. **Update import**:
+
+   ```typescript
+   // Before
+   import persistentParamsPluginFactory from "@real-router/persistent-params-plugin";
+
+   // After
+   import { persistentParamsPluginFactory } from "@real-router/persistent-params-plugin";
+   ```
+
+2. **Check configuration**: Ensure all values are primitives (string, number, boolean)
+
+3. **Handle double initialization**: If code repeatedly calls `usePlugin`, save unsubscribe function and call before reinitialization
+
+4. **Testing**: Check operation with new version, especially edge cases with parameter removal
+
+### 5. Summary
+
+| Category         | Status                                          |
+| ---------------- | ----------------------------------------------- |
+| Breaking Changes | CRITICAL (export changed)                       |
+| New features     | ✅ teardown, navigate override, validation      |
+| Removed features | ➖ (none)                                       |
+| Hook changes     | ✅ onTransitionSuccess improved, teardown added |
+| Optimizations    | ✅ immutability, batch updates                  |
+
+> **Maximum severity**: CRITICAL — Export method changed, all imports will break
