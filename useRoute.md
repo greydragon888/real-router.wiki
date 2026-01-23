@@ -1,0 +1,314 @@
+# useRoute
+
+## 1. Overview
+
+- **Name**: `useRoute`
+- **Purpose**: Get current router state (route, previousRoute) and router instance
+- **When to use**: When a component needs access to current route, parameters, or navigation
+
+## 2. Signature
+
+```typescript
+function useRoute(): RouteContext;
+```
+
+### Basic Example
+
+```tsx
+function MyComponent() {
+  const { route, previousRoute, router } = useRoute();
+
+  return <div>Current route: {route?.name}</div>;
+}
+```
+
+## 3. Parameters
+
+Hook accepts no parameters.
+
+## 4. Return Value
+
+- **Type**: `RouteContext`
+- **Description**: Object with current router state and router instance
+
+### Return Value Structure
+
+| Field           | Type                 | Description                                         |
+| --------------- | -------------------- | --------------------------------------------------- |
+| `router`        | `Router`             | Router instance for navigation and other operations |
+| `route`         | `State \| undefined` | Current route state (name, params, path, meta)      |
+| `previousRoute` | `State \| undefined` | Previous route state                                |
+
+### `route` Structure
+
+```typescript
+interface State {
+  name: string; // Route name (e.g.: "users.profile")
+  params: Params; // Route parameters
+  path: string; // URL path
+  meta?: StateMeta; // Navigation metadata
+}
+```
+
+## 5. Dependencies and Context
+
+### Required Providers
+
+| Provider         | Required | Description                            |
+| ---------------- | -------- | -------------------------------------- |
+| `RouterProvider` | Yes      | Must wrap the component using the hook |
+
+### Used Hooks
+
+- `useContext(RouteContext)` — getting context from provider
+
+## 6. Re-render Behavior
+
+- **Reference stability**: `router` — stable reference. `route` and `previousRoute` — new objects on each navigation
+- **Update triggers**: Component re-renders on every successful router navigation
+- **Memoization**: Use `useMemo` for computations based on `route`
+
+```tsx
+const userName = useMemo(() => route?.params?.name, [route?.params?.name]);
+```
+
+## 7. Possible Errors
+
+| Condition                            | Error                                            | How to Avoid                       |
+| ------------------------------------ | ------------------------------------------------ | ---------------------------------- |
+| Hook called outside `RouterProvider` | `"useRoute must be used within a RouteProvider"` | Wrap component in `RouterProvider` |
+
+## 8. Behavior
+
+### Main Scenarios
+
+- Returns router instance via `result.current.router`
+- Returns current route via `result.current.route`
+- Automatically updates on navigation (`router.navigate()`)
+
+### Edge Cases
+
+- If router not started, `route` may be `undefined`
+- On first navigation `previousRoute` will be `undefined`
+
+### Guarantees
+
+- Hook throws error if no provider (fail-fast)
+- State synchronized with router via `useSyncExternalStore`
+
+## 9. Related Hooks
+
+| Hook               | When to Use Instead                                     |
+| ------------------ | ------------------------------------------------------- |
+| `useRouter`        | When you only need router instance without subscription |
+| `useRouteNode`     | When you need subscription only to specific route node  |
+| `useIsActiveRoute` | When you only need to check route activity              |
+
+## 10. Usage Examples
+
+### Basic Example
+
+```tsx
+import { useRoute } from "@real-router/react";
+
+function CurrentPage() {
+  const { route } = useRoute();
+
+  if (!route) {
+    return <div>Loading...</div>;
+  }
+
+  return (
+    <div>
+      <h1>Page: {route.name}</h1>
+      <p>Path: {route.path}</p>
+    </div>
+  );
+}
+```
+
+### Navigation from Component
+
+```tsx
+function Navigation() {
+  const { router, route } = useRoute();
+
+  const goToProfile = () => {
+    router.navigate("users.profile", { id: "123" });
+  };
+
+  return (
+    <nav>
+      <span>Current: {route?.name}</span>
+      <button onClick={goToProfile}>Go to Profile</button>
+    </nav>
+  );
+}
+```
+
+### Conditional Rendering by Route
+
+```tsx
+function ConditionalContent() {
+  const { route } = useRoute();
+
+  if (route?.name === "admin") {
+    return <AdminPanel />;
+  }
+
+  return <UserDashboard />;
+}
+```
+
+### Anti-patterns
+
+```tsx
+// Don't create subscription manually
+function Bad() {
+  const { router } = useRoute();
+  useEffect(() => {
+    router.subscribe(() => {
+      /* ... */
+    }); // Duplication!
+  }, []);
+}
+
+// Use values from hook directly
+function Good() {
+  const { route } = useRoute(); // Already subscribed via RouterProvider
+  return <div>{route?.name}</div>;
+}
+```
+
+```tsx
+// Don't extract router to pass to deep components
+function Bad() {
+  const { router } = useRoute();
+  return <DeepChild router={router} />; // Props drilling
+}
+
+// Use useRoute/useRouter in child component
+function Good() {
+  return <DeepChild />; // Child will call useRoute() itself
+}
+```
+
+---
+
+## 11. Migration from router5
+
+> Comparison of `@real-router/react/useRoute` with `react-router5/useRoute` from router5.
+
+### Version Comparison
+
+|                                 | router5 (react-router5)              | Real Router (@real-router/react) |
+| ------------------------------- | ------------------------------------ | -------------------------------- |
+| **Export**                      | `export default function useRoute()` | `export const useRoute`          |
+| **Signature**                   | `useRoute(): RouteContext`           | `useRoute(): RouteContext`       |
+| **Return type `route`**         | `State`                              | `State \| undefined`             |
+| **Return type `previousRoute`** | `State \| null`                      | `State \| undefined`             |
+
+### 1. Breaking Changes
+
+| Severity | What Changed         | Was                                | Now                    | Impact                                         |
+| -------- | -------------------- | ---------------------------------- | ---------------------- | ---------------------------------------------- |
+| CRITICAL | Export type          | `export default`                   | `export const` (named) | All imports will break                         |
+| HIGH     | Context validation   | Returns `undefined` if no provider | Throws `Error`         | Code without provider will crash               |
+| MEDIUM   | `route` type         | `State` (always defined)           | `State \| undefined`   | TypeScript will require `undefined` checks     |
+| MEDIUM   | `previousRoute` type | `State \| null`                    | `State \| undefined`   | Need to replace `null` checks with `undefined` |
+
+#### Parameter Changes
+
+Hook accepts no parameters — no changes.
+
+#### Return Value Changes
+
+| Field           | Change                                      | Migration                                                       |
+| --------------- | ------------------------------------------- | --------------------------------------------------------------- |
+| `route`         | Type `State` → `State \| undefined`         | Add `if (route)` check or use optional chaining                 |
+| `previousRoute` | Type `State \| null` → `State \| undefined` | Replace `!== null` with `!== undefined` or use truthiness check |
+
+#### Examples
+
+```tsx
+// Code that will break (import)
+import useRoute from "react-router5";
+
+// Code after migration
+import { useRoute } from "@real-router/react";
+```
+
+```tsx
+// Code that will break (types)
+const { route } = useRoute();
+console.log(route.name); // TS error: route may be undefined
+
+// Code after migration
+const { route } = useRoute();
+console.log(route?.name); // Optional chaining
+// or
+if (route) {
+  console.log(route.name);
+}
+```
+
+```tsx
+// Code that will break (previousRoute)
+if (previousRoute !== null) {
+  /* ... */
+}
+
+// Code after migration
+if (previousRoute !== undefined) {
+  /* ... */
+}
+// or simply
+if (previousRoute) {
+  /* ... */
+}
+```
+
+### 2. Implementation Changes
+
+#### New Behavior
+
+- **Fail-fast validation**: Hook now throws clear error `"useRoute must be used within a RouteProvider"` if called outside provider. Previously returned `undefined`, causing implicit errors later.
+
+#### Type Changes
+
+- **Nullable → Optional**: Transition from `null` to `undefined` for missing values follows idiomatic TypeScript
+
+### 3. Dependency Changes
+
+| Dependency     | Was             | Now                  |
+| -------------- | --------------- | -------------------- |
+| Router package | `router5`       | `@real-router/core`  |
+| React bindings | `react-router5` | `@real-router/react` |
+
+### 4. Migration Guide
+
+#### Checklist
+
+- [ ] Replace `import useRoute from 'react-router5'` with `import { useRoute } from '@real-router/react'`
+- [ ] Add `undefined` checks for `route` (or use `?.`)
+- [ ] Replace `!== null` checks with `!== undefined` for `previousRoute`
+- [ ] Ensure component is wrapped in `RouterProvider` (otherwise will error)
+
+#### Step-by-Step Migration
+
+1. **Update imports**: Replace default import with named import
+2. **Update types**: Add `undefined` handling for `route`
+3. **Update null checks**: Replace with `undefined` or truthiness checks
+4. **Check providers**: Ensure all components with `useRoute` are inside `RouterProvider`
+
+### 5. Summary
+
+| Category           | Status                  |
+| ------------------ | ----------------------- |
+| Breaking Changes   | CRITICAL (export)       |
+| New parameters     | None                    |
+| Removed parameters | None                    |
+| Behavior changes   | Fail-fast validation    |
+| Optimizations      | None                    |
+
+> **Maximum severity**: CRITICAL — all import changes required

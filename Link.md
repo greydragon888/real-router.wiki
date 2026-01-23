@@ -1,0 +1,466 @@
+# Link
+
+## 1. Overview
+
+- **Name**: `Link`
+- **Purpose**: High-level navigation link component that automatically gets router from context
+- **When to use**: For creating navigation links in components inside `RouterProvider`
+
+## 2. Import and Basic Usage
+
+```tsx
+import { Link } from "@real-router/react";
+
+function Navigation() {
+  return (
+    <nav>
+      <Link routeName="home">Home</Link>
+      <Link routeName="users">Users</Link>
+      <Link routeName="users.profile" routeParams={{ id: "123" }}>
+        Profile
+      </Link>
+    </nav>
+  );
+}
+```
+
+## 3. Props
+
+| Prop                | Type                | Required | Default    | Description                       |
+| ------------------- | ------------------- | -------- | ---------- | --------------------------------- |
+| `routeName`         | `string`            | Yes      | —          | Target route name                 |
+| `routeParams`       | `Params`            | No       | `{}`       | Route parameters                  |
+| `className`         | `string`            | No       | —          | CSS class                         |
+| `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state        |
+| `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check             |
+| `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params               |
+| `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler              |
+| `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                |
+| `successCallback`   | `(state?) => void`  | No       | —          | Callback on successful navigation |
+| `errorCallback`     | `(err?) => void`    | No       | —          | Callback on error                 |
+| `target`            | `string`            | No       | —          | HTML target attribute             |
+| `children`          | `ReactNode`         | No       | —          | Link content                      |
+
+> **Note**: `Link` accepts all props from `BaseLink`, except `router` — it's automatically obtained from context.
+
+### Difference from BaseLink
+
+| Aspect         | Link                       | BaseLink                            |
+| -------------- | -------------------------- | ----------------------------------- |
+| `router` prop  | Automatically from context | Required explicitly                 |
+| `routeOptions` | Not supported              | Supported                           |
+| Usage          | In application components  | For creating custom Link components |
+
+## 4. Children
+
+- **Type**: `ReactNode`
+- **Description**: Link content — text, icons, components
+
+```tsx
+<Link routeName="dashboard">
+  <DashboardIcon />
+  <span>Dashboard</span>
+</Link>
+```
+
+## 5. Rendering
+
+### What It Renders
+
+- **HTML element**: `<a>` (via `BaseLink`)
+- **Attributes**: `href`, `className`, `onClick`, `data-route`, `data-active`
+
+```html
+<a
+  href="/users/123"
+  class="nav-link active"
+  data-route="users.profile"
+  data-active="true"
+>
+  User Profile
+</a>
+```
+
+## 6. Styling
+
+### CSS Classes
+
+| Class             | Condition       | Description           |
+| ----------------- | --------------- | --------------------- |
+| `className`       | Always          | Base CSS class        |
+| `activeClassName` | Route is active | Default is `"active"` |
+
+### Examples
+
+```tsx
+<Link routeName="home" className="nav-link" activeClassName="nav-link--current">
+  Home
+</Link>
+```
+
+```css
+.nav-link {
+  color: #666;
+  text-decoration: none;
+}
+
+.nav-link--current {
+  color: #000;
+  font-weight: bold;
+}
+```
+
+## 7. Accessibility
+
+- **Semantics**: Native `<a>` element with correct `href`
+- **Keyboard**: Tab for focus, Enter for navigation
+- **Screen readers**: Read as standard link
+
+## 8. Dependencies and Context
+
+### Required Providers
+
+| Provider         | Required | Description                        |
+| ---------------- | -------- | ---------------------------------- |
+| `RouterProvider` | Yes      | For getting router via `useRouter` |
+
+### Used Hooks
+
+- `useRouter` — getting router instance from context
+
+### Internal Components
+
+- `BaseLink` — used for rendering
+
+## 9. Events
+
+| Event             | Signature                              | Description           |
+| ----------------- | -------------------------------------- | --------------------- |
+| `onClick`         | `MouseEventHandler<HTMLAnchorElement>` | Link click            |
+| `onMouseOver`     | `MouseEventHandler<HTMLAnchorElement>` | Mouse hover           |
+| `successCallback` | `(state?: State) => void`              | Successful navigation |
+| `errorCallback`   | `(error?: RouterError) => void`        | Navigation error      |
+
+## 10. Behavior
+
+### Main Scenarios
+
+- Renders `<a>` element with correct `href`
+- Does not have `active` class if route is inactive
+- Adds `active` class if route is active
+- Works with router's default route
+
+### Edge Cases
+
+- Works correctly when router not started (href is generated)
+- Works with `defaultRoute` router option
+
+### Guarantees
+
+- Automatic router retrieval from context
+- Inherits all optimizations from `BaseLink`
+
+## 11. Related Components
+
+| Component/Hook   | Relationship                          |
+| ---------------- | ------------------------------------- |
+| `BaseLink`       | Internal component used for rendering |
+| `useRouter`      | Used for getting router               |
+| `RouterProvider` | Required provider                     |
+
+## 12. Usage Examples
+
+### Basic Example
+
+```tsx
+import { Link } from "@real-router/react";
+
+function Navigation() {
+  return (
+    <nav>
+      <Link routeName="home">Home</Link>
+      <Link routeName="about">About</Link>
+      <Link routeName="contact">Contact</Link>
+    </nav>
+  );
+}
+```
+
+### With Route Parameters
+
+```tsx
+function UsersList({ users }) {
+  return (
+    <ul>
+      {users.map((user) => (
+        <li key={user.id}>
+          <Link routeName="users.profile" routeParams={{ id: user.id }}>
+            {user.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+### Custom Active State Styling
+
+```tsx
+function MainNav() {
+  return (
+    <nav className="main-nav">
+      <Link
+        routeName="dashboard"
+        className="main-nav__link"
+        activeClassName="main-nav__link--active"
+      >
+        Dashboard
+      </Link>
+      <Link
+        routeName="settings"
+        className="main-nav__link"
+        activeClassName="main-nav__link--active"
+      >
+        Settings
+      </Link>
+    </nav>
+  );
+}
+```
+
+### Strict Activity Check
+
+```tsx
+function SectionNav() {
+  return (
+    <nav>
+      {/* Active for /users, /users/list, /users/123 */}
+      <Link routeName="users" activeStrict={false}>
+        All Users
+      </Link>
+
+      {/* Active ONLY for /users */}
+      <Link routeName="users" activeStrict={true}>
+        Users Index
+      </Link>
+    </nav>
+  );
+}
+```
+
+### With Event Handling
+
+```tsx
+function TrackedLink({ routeName, children }) {
+  return (
+    <Link
+      routeName={routeName}
+      onClick={() => {
+        analytics.track("link_clicked", { route: routeName });
+      }}
+      successCallback={(state) => {
+        analytics.track("navigation_success", { route: state?.name });
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
+```
+
+### Anti-patterns
+
+```tsx
+// Don't use Link outside RouterProvider
+function Bad() {
+  return <Link routeName="home">Home</Link>; // Error!
+}
+
+// Wrap in RouterProvider
+function Good() {
+  return (
+    <RouterProvider router={router}>
+      <Link routeName="home">Home</Link>
+    </RouterProvider>
+  );
+}
+```
+
+```tsx
+// Don't use for external URLs
+function Bad() {
+  return <Link routeName="https://google.com">Google</Link>;
+}
+
+// Use regular <a> for external links
+function Good() {
+  return (
+    <a href="https://google.com" target="_blank" rel="noopener">
+      Google
+    </a>
+  );
+}
+```
+
+```tsx
+// Don't pass router — it's ignored
+function Bad() {
+  const myRouter = useRouter();
+  return (
+    <Link router={myRouter} routeName="home">
+      Home
+    </Link>
+  );
+}
+
+// Link gets router automatically
+function Good() {
+  return <Link routeName="home">Home</Link>;
+}
+```
+
+```tsx
+// routeOptions not supported in Link
+function Bad() {
+  return (
+    <Link routeName="checkout" routeOptions={{ replace: true }}>
+      Checkout
+    </Link>
+  );
+}
+
+// Use BaseLink if you need routeOptions
+function Good() {
+  const router = useRouter();
+  return (
+    <BaseLink
+      router={router}
+      routeName="checkout"
+      routeOptions={{ replace: true }}
+    >
+      Checkout
+    </BaseLink>
+  );
+}
+```
+
+---
+
+## 13. Migration from router5
+
+> Comparison of `@real-router/react/Link` with `react-router5/Link` from router5.
+
+### Version Comparison
+
+|                      | router5 (react-router5)                | Real Router (@real-router/react)      |
+| -------------------- | -------------------------------------- | ------------------------------------- |
+| **Implementation**   | `withRouter(BaseLink)` (HOC)           | Function Component with `useRouter()` |
+| **Export**           | Named                                  | Named                                 |
+| **BaseLink**         | Class Component                        | Function Component with `memo`        |
+| **Router retrieval** | `routerContext.Consumer` (render prop) | `useRouter()` hook                    |
+
+### 1. Breaking Changes
+
+| Severity | What Changed            | Was                        | Now                   | Impact          |
+| -------- | ----------------------- | -------------------------- | --------------------- | --------------- |
+| LOW      | Internal implementation | HOC `withRouter(BaseLink)` | FC with `useRouter()` | No API impact   |
+| LOW      | BaseLink type           | Class Component            | Function Component    | No usage impact |
+
+#### Props Changes
+
+Props remain compatible:
+
+| Prop                | Was | Now           | Change                |
+| ------------------- | --- | ------------- | --------------------- |
+| `routeName`         | Yes | Yes           | No change             |
+| `routeParams`       | Yes | Yes           | No change             |
+| `routeOptions`      | Yes | No (filtered) | **Removed** from Link |
+| `className`         | Yes | Yes           | No change             |
+| `activeClassName`   | Yes | Yes           | No change             |
+| `activeStrict`      | Yes | Yes           | No change             |
+| `ignoreQueryParams` | Yes | Yes           | No change             |
+| `onClick`           | Yes | Yes           | No change             |
+| `successCallback`   | Yes | Yes           | No change             |
+| `errorCallback`     | Yes | Yes           | No change             |
+
+#### Examples
+
+```tsx
+// Code that will change (routeOptions)
+// In router5 routeOptions was passed to BaseLink
+<Link routeName="checkout" routeOptions={{ replace: true }}>
+  Checkout
+</Link>;
+
+// In Real Router routeOptions is filtered — use BaseLink
+import { BaseLink, useRouter } from "@real-router/react";
+
+function CheckoutLink() {
+  const router = useRouter();
+  return (
+    <BaseLink
+      router={router}
+      routeName="checkout"
+      routeOptions={{ replace: true }}
+    >
+      Checkout
+    </BaseLink>
+  );
+}
+```
+
+### 2. Implementation Changes
+
+#### Architecture
+
+- **Was**: HOC pattern — `withRouter(BaseLink)` creates component that gets `router` via `routerContext.Consumer`
+- **Now**: Hook pattern — `Link` uses `useRouter()` and passes to `BaseLink`
+
+#### Advantages of New Approach
+
+- **Simpler code**: No intermediate HOC layer
+- **Better typing**: TypeScript works better with hooks than HOC
+- **Fewer nesting levels**: Simpler structure in DevTools
+- **Modern React**: Uses hooks instead of render props/HOC
+
+#### Removed Components
+
+- **`withRouter` HOC**: No longer needed — use `useRouter()` hook directly
+- **`ConnectedLink`**: Was `withRoute(BaseLink)` — used route from context
+
+### 3. Dependency Changes
+
+| Dependency     | Was                | Now                  |
+| -------------- | ------------------ | -------------------- |
+| Router package | `router5`          | `@real-router/core`  |
+| React bindings | `react-router5`    | `@real-router/react` |
+| Pattern        | HOC (`withRouter`) | Hook (`useRouter`)   |
+
+### 4. Migration Guide
+
+#### Checklist
+
+- [ ] Update package import from `react-router5` to `@real-router/react`
+- [ ] If `routeOptions` was used in `Link` — switch to `BaseLink`
+- [ ] If `withRouter` HOC was used — replace with `useRouter()` hook
+- [ ] If `ConnectedLink` was used — replace with `Link` or custom component
+
+#### Step-by-Step Migration
+
+1. **Update imports**: Replace `react-router5` with `@real-router/react`
+2. **Check routeOptions**: If used — switch to `BaseLink`
+3. **Replace HOC**: `withRouter` → `useRouter()` hook
+4. **Remove ConnectedLink**: Use `Link` or create custom component with `useRoute()`
+
+### 5. Summary
+
+| Category         | Status                     |
+| ---------------- | -------------------------- |
+| Breaking Changes | LOW (routeOptions)         |
+| New props        | None                       |
+| Removed props    | `routeOptions` filtered    |
+| Behavior changes | None                       |
+| Optimizations    | Hooks instead of HOC       |
+
+> **Maximum severity**: LOW — API almost fully compatible, only `routeOptions` needs attention

@@ -1,0 +1,483 @@
+# router.buildPath
+
+## 1. Overview
+
+- **What it does**: Builds URL path for a route by name and parameters. Applies encoders, substitutes defaultParams, performs URL encoding.
+- **When to use**:
+  - For programmatic URL building
+  - In links `<a href={router.buildPath("route", params)}>`
+  - For navigation with `window.location.href`
+  - For generating redirect URLs
+
+## 2. Signature
+
+```typescript
+router.buildPath(route: string, params?: Params): string
+```
+
+### Usage Examples
+
+```typescript
+// Simple route
+router.buildPath("home"); // "/home"
+
+// With path parameters
+router.buildPath("user", { id: "42" }); // "/user/42"
+
+// With query parameters
+router.buildPath("search", { q: "hello", page: "1" }); // "/search?q=hello&page=1"
+
+// With rootPath
+router.setRootPath("/base");
+router.buildPath("home"); // "/base/home"
+
+// For UNKNOWN_ROUTE
+router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-found"
+```
+
+## 3. Parameters
+
+### `route` (required)
+
+- **Type**: `string`
+- **Purpose**: Route name (dot-notation for nested: `"users.profile"`)
+- **Allowed values**: Non-empty string that exists in the route tree
+- **On error**:
+  - `TypeError` — empty string or not a string
+  - `Error` — route not found
+
+### `params` (optional)
+
+- **Type**: `Params` (Record<string, unknown>)
+- **Purpose**: Parameters to substitute in path and query
+- **Allowed values**: Plain object or `Object.create(null)`
+- **Default**: `{}`
+
+### Type Coercion for Parameters
+
+| Value Type   | Result               | Example                                                   |
+| ------------ | -------------------- | --------------------------------------------------------- |
+| `string`     | As is                | `"42"` → `"42"`                                           |
+| `number`     | `String()`           | `42` → `"42"`, `NaN` → `"NaN"`, `Infinity` → `"Infinity"` |
+| `boolean`    | `"true"` / `"false"` | `true` → `"true"`                                         |
+| `array`      | `String()`           | `["a","b"]` → `"a,b"` (requires constraint `<.*>`)        |
+| `""` (empty) | Error                | Does not match default pattern                            |
+| Symbol keys  | Ignored              | Only string keys are used                                 |
+
+## 4. Return Value
+
+- **Type**: `string`
+- **Format**: URL path with query string (if there are query params)
+- **URL encoding**: Automatic for special characters, Unicode, spaces
+
+### Return Value Examples
+
+```typescript
+"/home"; // Simple path
+"/user/42"; // Path with parameter
+"/search?q=hello"; // Path with query
+"/search?q=hello%20world"; // URL-encoded space
+"/search?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82"; // URL-encoded Cyrillic
+"/base/home"; // With rootPath
+```
+
+## 5. Side Effects
+
+Method has no side effects — it's a pure function.
+
+**Note**: Params are passed to encoder as frozen copy — mutation attempt will throw `TypeError`.
+
+## 6. Possible Errors
+
+| Condition                      | Error Type  | Message                                                   |
+| ------------------------------ | ----------- | --------------------------------------------------------- |
+| `route` not a string           | `TypeError` | `buildPath: route must be a non-empty string, got {type}` |
+| `route` empty string           | `TypeError` | `buildPath: route must be a non-empty string, got ""`     |
+| Route not found                | `Error`     | `{route} is not defined`                                  |
+| Missing required param         | `Error`     | `missing parameters: {params}`                            |
+| Param doesn't match constraint | `Error`     | `invalid format for {param}`                              |
+| Encoder threw error            | Propagated  | Custom error                                              |
+| Encoder mutates params         | `TypeError` | Cannot assign to read only property                       |
+
+### Error Examples
+
+```typescript
+// TypeError: not a string
+router.buildPath(123); // "route must be a non-empty string, got number"
+router.buildPath(""); // "route must be a non-empty string, got \"\""
+
+// Error: route not found
+router.buildPath("nonexistent"); // "nonexistent is not defined"
+
+// Error: missing params
+router.buildPath("user", {}); // "missing parameters: id"
+
+// Error: constraint violation
+// For route /user/:id<\d+>
+router.buildPath("user", { id: "abc" }); // "invalid format for id"
+```
+
+## 7. Related Methods
+
+| Method          | When to use                            |
+| --------------- | -------------------------------------- |
+| `matchPath()`   | Reverse operation — URL → state        |
+| `navigate()`    | Navigation (uses buildPath internally) |
+| `setRootPath()` | Set base path                          |
+| `getRootPath()` | Get current base path                  |
+
+## 8. Behavior
+
+### Main Scenarios
+
+```typescript
+// Simple path
+router.buildPath("home"); // "/home"
+
+// Path with parameters
+router.addRoute({ name: "user", path: "/user/:id" });
+router.buildPath("user", { id: "42" }); // "/user/42"
+
+// Query parameters
+router.addRoute({ name: "search", path: "/search?q" });
+router.buildPath("search", { q: "test" }); // "/search?q=test"
+
+// Multiple query params
+router.addRoute({ name: "search", path: "/search?q&page" });
+router.buildPath("search", { q: "test", page: "1" }); // "/search?q=test&page=1"
+```
+
+### UNKNOWN_ROUTE
+
+```typescript
+// Returns path from params
+router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-found"
+
+// Empty string if path is not string
+router.buildPath("@@router/UNKNOWN_ROUTE", { path: 404 }); // ""
+```
+
+### setRootPath / getRootPath
+
+```typescript
+expect(router.getRootPath()).toBe("");
+
+router.setRootPath("/base");
+expect(router.getRootPath()).toBe("/base");
+expect(router.buildPath("home")).toBe("/base/home");
+```
+
+### Encoders (Freeze Protection)
+
+```typescript
+// Encoder is applied to params
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  encodeParams: (params) => ({
+    ...params,
+    id: `encoded-${params.id}`,
+  }),
+});
+router.buildPath("user", { id: "42" }); // "/user/encoded-42"
+
+// Params are passed frozen
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  encodeParams: (params) => {
+    // params frozen — Object.isFrozen(params) === true
+    return { ...params }; // Need to create new object
+  },
+});
+
+// Mutation throws TypeError
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  encodeParams: (params) => {
+    params.id = "mutated"; // TypeError!
+    return params;
+  },
+});
+
+// Original params are not modified
+const originalParams = { id: "42" };
+router.buildPath("user", originalParams);
+expect(originalParams.id).toBe("42"); // Not changed
+```
+
+### Caching (Lifecycle-based)
+
+```typescript
+// Works before router.start() (cold call)
+const coldRouter = createTestRouter();
+coldRouter.buildPath("home"); // "/home" — fallback without cache
+
+// After start() uses cache
+router.start();
+router.buildPath("home"); // Uses cached buildOptions
+
+// stop/start — cache is rebuilt
+router.stop();
+router.setOption("trailingSlash", "always");
+router.start();
+router.buildPath("home"); // "/home/" — new options
+```
+
+### Numeric Values
+
+```typescript
+router.addRoute({ name: "user", path: "/user/:id" });
+
+router.buildPath("user", { id: 0 }); // "/user/0"
+router.buildPath("user", { id: -1 }); // "/user/-1"
+router.buildPath("user", { id: NaN }); // "/user/NaN"
+router.buildPath("user", { id: Infinity }); // "/user/Infinity"
+router.buildPath("user", { id: -Infinity }); // "/user/-Infinity"
+router.buildPath("user", { id: -0 }); // "/user/0" (JS behavior)
+```
+
+### Boolean Values
+
+```typescript
+router.addRoute({ name: "filter", path: "/filter/:active" });
+
+router.buildPath("filter", { active: true }); // "/filter/true"
+router.buildPath("filter", { active: false }); // "/filter/false"
+```
+
+### Arrays
+
+```typescript
+// By default — error (comma not in pattern)
+router.addRoute({ name: "user", path: "/user/:ids" });
+router.buildPath("user", { ids: ["1", "2", "3"] }); // Error: invalid format
+
+// With custom constraint
+router.addRoute({ name: "user", path: "/user/:ids<.*>" });
+router.buildPath("user", { ids: ["1", "2", "3"] }); // "/user/1,2,3"
+
+// Empty array — error (empty string)
+router.buildPath("user", { id: [] }); // Error: invalid format
+```
+
+### URL Encoding
+
+```typescript
+// Query params
+router.addRoute({ name: "search", path: "/search?q" });
+
+router.buildPath("search", { q: "hello world" }); // "/search?q=hello%20world"
+router.buildPath("search", { q: "a&b=c" }); // "/search?q=a%26b%3Dc"
+router.buildPath("search", { q: "привет" }); // URL-encoded Cyrillic
+router.buildPath("search", { q: "🎉" }); // URL-encoded emoji
+
+// Path params
+router.addRoute({ name: "user", path: "/user/:name<.*>" });
+
+router.buildPath("user", { name: "John Doe" }); // "/user/John%20Doe"
+router.buildPath("user", { name: "Иван" }); // URL-encoded Cyrillic
+```
+
+### defaultParams + Encoder
+
+```typescript
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  defaultParams: { id: "0" },
+  encodeParams: (params) => ({
+    ...params,
+    id: `encoded-${params.id}`,
+  }),
+});
+
+// Without params: defaultParams → encoder
+router.buildPath("user"); // "/user/encoded-0"
+
+// With params: override defaultParams → encoder
+router.buildPath("user", { id: "42" }); // "/user/encoded-42"
+```
+
+### Deeply Nested Routes
+
+```typescript
+// 10-level deep
+const deepName = "level10.level9.level8...leaf";
+router.buildPath(deepName); // "/l10/l9/l8.../leaf"
+
+// 50-level deep (stress test)
+// Works correctly
+```
+
+### Prototype Pollution Protection
+
+```typescript
+// Object.create(null) params work
+const nullProtoParams = Object.create(null);
+nullProtoParams.id = "42";
+router.buildPath("user", nullProtoParams); // "/user/42"
+
+// Symbol keys are ignored
+const params = { [Symbol("id")]: "ignored", id: "123" };
+router.buildPath("user", params); // "/user/123"
+
+// Inherited properties are ignored
+const proto = { inheritedId: "inherited" };
+const params = Object.create(proto);
+params.id = "42";
+router.buildPath("user", params); // "/user/42" (not "inherited")
+```
+
+### Edge Cases
+
+- **Empty string param**: Error (doesn't match default pattern)
+- **Whitespace-only**: URL-encoded (`"   "` → `"%20%20%20"`)
+- **Extra params**: Added as query params
+- **Route name validation**: Only ASCII, underscores, hyphens, dots
+
+### Guarantees
+
+- Pure function without side effects
+- Params frozen before passing to encoder
+- Original params are not mutated
+- URL encoding for special characters and Unicode
+- defaultParams merged with params
+- Encoder applied after merge with defaultParams
+- Constraint checked after encoder
+- Caching of buildOptions after start()
+- Works before start() with fallback
+- Support for Object.create(null) params
+- Symbol keys are ignored
+
+---
+
+## Migration from router5
+
+### Version Comparison
+
+|                         | router5                              | Real Router                                   |
+| ----------------------- | ------------------------------------ | --------------------------------------------- |
+| **Signature**           | `(route, params) => string`          | `(route: string, params?: Params) => string`  |
+| **Route validation**    | No                                   | TypeError for non-strings and empty string    |
+| **Freeze params**       | No                                   | Frozen copy in encoder                        |
+| **Options caching**     | No (getOptions() call every time)    | Cache created at start()                      |
+| **UNKNOWN_ROUTE**       | `params.path` directly               | Check `isString(params?.path)`                |
+| **defaultParams merge** | Always spread                        | Optimization: Object.hasOwn check             |
+| **TypeScript**          | JavaScript                           | Full typing                                   |
+
+### Breaking Changes
+
+| Severity  | What Changed     | Was                               | Now                                | Impact                        |
+| --------- | ---------------- | --------------------------------- | ---------------------------------- | ----------------------------- |
+| MEDIUM    | Route validation | Crashed with unclear error        | TypeError with clear message       | Improvement (used to crash)   |
+| MEDIUM    | Encoder mutation | Params were mutated               | TypeError on mutation attempt      | Breaks encoders with mutation |
+| LOW       | UNKNOWN_ROUTE    | Returns `params.path` of any type | Returns `""` if path is not string | Safer                         |
+| LOW       | Options schema   | `trailingSlashMode`               | `trailingSlash`                    | Option renamed                |
+
+### Examples
+
+```typescript
+// Code that will break (encoder with mutation)
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  encodeParams: (params) => {
+    params.id = `encoded-${params.id}`; // Worked in master
+    return params; // Current: TypeError
+  },
+});
+
+// Code after migration
+router.addRoute({
+  name: "user",
+  path: "/user/:id",
+  encodeParams: (params) => ({
+    ...params,
+    id: `encoded-${params.id}`,
+  }),
+});
+
+// Code that may change behavior (UNKNOWN_ROUTE with non-string path)
+router.buildPath("@@router/UNKNOWN_ROUTE", { path: 404 });
+// router5: "404" (converted to string)
+// Real Router: "" (protection from invalid data)
+
+// Code after migration
+router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/404" });
+```
+
+### Implementation Changes
+
+#### Improvements
+
+| Aspect                   | Description                                                   |
+| ------------------------ | ------------------------------------------------------------- |
+| **Route validation**     | TypeError with clear message for non-strings and empty string |
+| **Freeze protection**    | Encoder receives frozen copy, original not mutated            |
+| **Caching**              | buildOptions created at start(), not on every call            |
+| **Optimization**         | Object.hasOwn check instead of always-spread                  |
+| **UNKNOWN_ROUTE typing** | Check `isString(params?.path)`                                |
+| **TypeScript**           | Full typing of parameters and return value                    |
+
+### Options Schema Changes
+
+| router5             | Real Router         | Description |
+| ------------------- | ------------------- | ----------- |
+| `trailingSlashMode` | `trailingSlash`     | Renamed     |
+| `queryParamsMode`   | `queryParamsMode`   | No change   |
+| `queryParams`       | `queryParams`       | No change   |
+| `urlParamsEncoding` | `urlParamsEncoding` | No change   |
+
+### Migration Guide
+
+#### Checklist
+
+- [ ] Rewrite encoders without params mutation (use spread or Object.assign)
+- [ ] Update usage of `trailingSlashMode` → `trailingSlash`
+- [ ] Check UNKNOWN_ROUTE with non-string path — now returns `""`
+- [ ] Update error handling (new TypeErrors with clear messages)
+
+#### Migration Examples
+
+```typescript
+// Was (encoder with mutation)
+encodeParams: (params) => {
+  params.id = String(params.id);
+  return params;
+};
+
+// Now (return new object)
+encodeParams: (params) => ({
+  ...params,
+  id: String(params.id),
+});
+
+// Was (trailingSlashMode)
+createRouter(routes, { trailingSlashMode: "always" });
+
+// Now (trailingSlash)
+createRouter(routes, { trailingSlash: "always" });
+```
+
+### Summary
+
+| Category         | Status                                       |
+| ---------------- | -------------------------------------------- |
+| Breaking Changes | MEDIUM (encoder mutation, options schema)    |
+| New validation   | TypeError for route                          |
+| Optimizations    | Caching, freeze protection                   |
+| Security         | Frozen params in encoder                     |
+| TypeScript       | Full typing                                  |
+
+> **Maximum severity**: MEDIUM
+>
+> **Main changes**:
+>
+> 1. **Encoder mutation forbidden** — params are now frozen, need to return new object
+> 2. **Options schema changed** — `trailingSlashMode` → `trailingSlash`
+> 3. **Route validation** — TypeError with clear message
+> 4. **Optimizations** — caching of buildOptions, conditional spread for defaultParams
+>
+> **Migration**: medium complexity for encoders with mutation, simple for other code.

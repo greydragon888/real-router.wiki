@@ -1,0 +1,458 @@
+# RouterProvider
+
+## 1. Overview
+
+- **Name**: `RouterProvider`
+- **Purpose**: Root provider that integrates Real Router with React applications and provides context for all router hooks
+- **When to use**: Required — wraps the application root or part of the tree that uses routing
+
+## 2. Import and Basic Usage
+
+```tsx
+import { RouterProvider } from "@real-router/react";
+import { createRouter } from "@real-router/core";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "users", path: "/users" },
+]);
+
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <MyApp />
+    </RouterProvider>
+  );
+}
+```
+
+## 3. Props
+
+| Prop       | Type        | Required | Default | Description                            |
+| ---------- | ----------- | -------- | ------- | -------------------------------------- |
+| `router`   | `Router`    | Yes      | —       | Router instance from `@real-router/core` |
+| `children` | `ReactNode` | Yes      | —       | Application child components           |
+
+### Props Details
+
+#### router
+
+`Router` instance from the `@real-router/core` package. Must be created before rendering the provider.
+
+```tsx
+import { createRouter } from "@real-router/core";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "users", path: "/users" },
+  { name: "users.profile", path: "/:id" },
+]);
+
+// Optional: start the router
+router.start();
+
+<RouterProvider router={router}>{/* ... */}</RouterProvider>;
+```
+
+#### children
+
+Entire component tree that will have access to router context.
+
+```tsx
+<RouterProvider router={router}>
+  <Header />
+  <main>
+    <Routes />
+  </main>
+  <Footer />
+</RouterProvider>
+```
+
+## 4. Children
+
+- **Type**: `ReactNode`
+- **Description**: Any React elements. All child components get access to `RouterContext` and `RouteContext`
+
+```tsx
+<RouterProvider router={router}>
+  <Navigation />
+  <PageContent />
+</RouterProvider>
+```
+
+## 5. Rendering
+
+### What It Renders
+
+- **HTML element**: Does not render its own DOM element
+- **Structure**: Two nested Context.Providers
+
+```tsx
+// Internal structure (simplified)
+<RouterContext.Provider value={router}>
+  <RouteContext.Provider value={{ router, route, previousRoute }}>
+    {children}
+  </RouteContext.Provider>
+</RouterContext.Provider>
+```
+
+### Provided Contexts
+
+| Context         | Value                              | Used in                    |
+| --------------- | ---------------------------------- | -------------------------- |
+| `RouterContext` | `Router`                           | `useRouter`                |
+| `RouteContext`  | `{ router, route, previousRoute }` | `useRoute`, `useRouteNode` |
+
+## 6. Styling
+
+Component does not render DOM elements and does not support styling.
+
+## 7. Accessibility
+
+Component does not directly affect accessibility — it's a context provider.
+
+## 8. Dependencies and Context
+
+### Required Providers
+
+Does not require other providers. Is itself the root provider for all router hooks.
+
+### Used Hooks
+
+- `useMemo` — store memoization for subscription
+- `useSyncExternalStore` — router state synchronization with React
+
+### Provides Context For
+
+| Hook/Component     | Description                             |
+| ------------------ | --------------------------------------- |
+| `useRouter`        | Getting router instance                 |
+| `useRoute`         | Getting current route with subscription |
+| `useRouteNode`     | Subscribing to specific route node      |
+| `useIsActiveRoute` | Checking route activity                 |
+| `Link`             | Navigation link component               |
+
+## 9. Events
+
+Component does not generate its own events. All routing events are handled via `router.subscribe()`.
+
+## 10. Behavior
+
+### Main Scenarios
+
+- Provides router instance via `RouterContext`
+- Provides initial route state via `RouteContext`
+- Renders child components
+- Updates context on router navigation
+- Correctly unsubscribes on unmount
+
+### Edge Cases
+
+- Does not re-subscribe on re-render with same router
+- Correctly handles `previousRoute` during navigation
+
+### Guarantees
+
+- Single subscription to router on mount
+- Automatic unsubscription on unmount
+- Synchronous context update on navigation
+
+## 11. Related Components
+
+| Component/Hook | Relationship                |
+| -------------- | --------------------------- |
+| `useRouter`    | Consumer of `RouterContext` |
+| `useRoute`     | Consumer of `RouteContext`  |
+| `useRouteNode` | Consumer of contexts        |
+| `Link`         | Consumer of contexts        |
+| `RouteView`    | Consumer of contexts        |
+
+## 12. Usage Examples
+
+### Basic Example
+
+```tsx
+import { createRouter } from "@real-router/core";
+import { RouterProvider } from "@real-router/react";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "about", path: "/about" },
+]);
+
+router.start();
+
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <MainContent />
+    </RouterProvider>
+  );
+}
+```
+
+### With Plugins
+
+```tsx
+import { createRouter } from "@real-router/core";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { RouterProvider } from "@real-router/react";
+
+const router = createRouter(routes);
+
+router.usePlugin(browserPluginFactory());
+
+router.start();
+
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <MainContent />
+    </RouterProvider>
+  );
+}
+```
+
+### Creating Router Inside Component (with useMemo)
+
+```tsx
+import { useMemo, useEffect } from "react";
+import { createRouter } from "@real-router/core";
+import { RouterProvider } from "@real-router/react";
+
+function App() {
+  const router = useMemo(() => createRouter(routes), []);
+
+  useEffect(() => {
+    router.start();
+    return () => router.stop();
+  }, [real-router]);
+
+  return (
+    <RouterProvider router={router}>
+      <MainContent />
+    </RouterProvider>
+  );
+}
+```
+
+### Multiple Routers (Isolated)
+
+```tsx
+function App() {
+  return (
+    <div>
+      {/* Main router */}
+      <RouterProvider router={mainRouter}>
+        <MainApp />
+      </RouterProvider>
+
+      {/* Isolated router for modal */}
+      <RouterProvider router={modalRouter}>
+        <ModalNavigation />
+      </RouterProvider>
+    </div>
+  );
+}
+```
+
+### Anti-patterns
+
+```tsx
+// Don't create router inside render without memoization
+function Bad() {
+  const router = createRouter(routes); // Created on every render!
+  return <RouterProvider router={router}>...</RouterProvider>;
+}
+
+// Use useMemo or create outside component
+const router = createRouter(routes);
+function Good() {
+  return <RouterProvider router={router}>...</RouterProvider>;
+}
+```
+
+```tsx
+// Don't nest RouterProvider unnecessarily
+function Bad() {
+  return (
+    <RouterProvider router={router}>
+      <RouterProvider router={router}>
+        {" "}
+        {/* Duplication! */}
+        <Content />
+      </RouterProvider>
+    </RouterProvider>
+  );
+}
+
+// One provider per component tree
+function Good() {
+  return (
+    <RouterProvider router={router}>
+      <Content />
+    </RouterProvider>
+  );
+}
+```
+
+```tsx
+// Don't forget to start the router
+function Bad() {
+  const router = createRouter(routes);
+  // router.start() not called!
+  return <RouterProvider router={router}>...</RouterProvider>;
+}
+
+// Start router before or after mounting
+function Good() {
+  const router = useMemo(() => createRouter(routes), []);
+
+  useEffect(() => {
+    router.start();
+    return () => router.stop();
+  }, [real-router]);
+
+  return <RouterProvider router={router}>...</RouterProvider>;
+}
+```
+
+```tsx
+// Don't use hooks outside RouterProvider
+function Bad() {
+  const { route } = useRoute(); // Error: must be used within RouterProvider
+  return <div>{route?.name}</div>;
+}
+
+// Use hooks inside provider tree
+function Good() {
+  return (
+    <RouterProvider router={router}>
+      <Content /> {/* Can use useRoute here */}
+    </RouterProvider>
+  );
+}
+```
+
+---
+
+## 13. Migration from router5
+
+> Comparison of `@real-router/react/RouterProvider` with `react-router5/RouterProvider` from router5.
+
+### Version Comparison
+
+|                          | router5 (react-router5)                 | Real Router (@real-router/react)  |
+| ------------------------ | --------------------------------------- | --------------------------------- |
+| **Export**               | `export default class RouterProvider`   | `export const RouterProvider: FC` |
+| **Component type**       | Class Component (`React.PureComponent`) | Function Component                |
+| **Subscription**         | `forceUpdate()` in constructor          | `useSyncExternalStore`            |
+| **SSR**                  | Check `typeof window !== 'undefined'`   | Works universally                 |
+| **`previousRoute` type** | `State \| null`                         | `State \| undefined`              |
+
+### 1. Breaking Changes
+
+| Severity | What Changed         | Was              | Now                    | Impact                      |
+| -------- | -------------------- | ---------------- | ---------------------- | --------------------------- |
+| CRITICAL | Export type          | `export default` | `export const` (named) | All imports will break      |
+| MEDIUM   | `previousRoute` type | `State \| null`  | `State \| undefined`   | Need to replace null checks |
+| LOW      | Component type       | Class            | Function               | No impact on usage          |
+
+#### Props Changes
+
+Props unchanged:
+
+| Prop       | Was         | Now         |
+| ---------- | ----------- | ----------- |
+| `router`   | `Router`    | `Router`    |
+| `children` | `ReactNode` | `ReactNode` |
+
+#### Examples
+
+```tsx
+// Code that will break (import)
+import RouterProvider from "react-router5";
+
+// Code after migration
+import { RouterProvider } from "@real-router/react";
+```
+
+```tsx
+// Code that will break (previousRoute)
+const { previousRoute } = useRoute();
+if (previousRoute !== null) {
+  /* ... */
+}
+
+// Code after migration
+if (previousRoute) {
+  /* ... */
+}
+```
+
+### 2. Implementation Changes
+
+#### Component Type
+
+- **Was**: `React.PureComponent` (class component)
+- **Now**: Functional Component with `FC<RouteProviderProps>`
+
+#### Subscription Mechanism
+
+- **Was**: Subscription in constructor + `this.forceUpdate()` for updates
+- **Now**: `useSyncExternalStore` — modern React API
+
+#### SSR Compatibility
+
+- **Was**: Subscription only on client (`typeof window !== 'undefined'`)
+- **Now**: Universal operation via `useSyncExternalStore` (React handles SSR)
+
+#### Advantages of New Approach
+
+- **Concurrent Mode compatibility**: `useSyncExternalStore` works correctly with concurrent rendering
+- **No tearing**: Guarantees UI consistency
+- **Simpler code**: No manual `mounted` flag management
+- **Automatic unsubscription**: No need for explicit `componentWillUnmount`
+- **Better SSR**: No need for `typeof window` check
+
+#### Removed Logic
+
+- **`mounted` flag**: No longer needed — `useSyncExternalStore` manages lifecycle
+- **`forceUpdate()`**: Replaced with native React subscription
+- **`typeof window` check**: Removed — `useSyncExternalStore` works universally
+
+### 3. Dependency Changes
+
+| Dependency     | Was                            | Now                               |
+| -------------- | ------------------------------ | --------------------------------- |
+| Router package | `router5`                      | `@real-router/core`               |
+| React bindings | `react-router5`                | `@real-router/react`              |
+| React API      | `PureComponent`, `forceUpdate` | `useMemo`, `useSyncExternalStore` |
+
+### 4. Migration Guide
+
+#### Checklist
+
+- [ ] Replace `import RouterProvider from 'react-router5'` with `import { RouterProvider } from '@real-router/react'`
+- [ ] Replace `previousRoute !== null` checks with truthiness check
+- [ ] Update router type from `router5.Router` to `@real-router/core` Router
+- [ ] Remove SSR-specific workarounds (if any)
+
+#### Step-by-Step Migration
+
+1. **Update imports**: Replace default import with named import
+2. **Update router type**: Use `@real-router/core` instead of `router5`
+3. **Update null checks**: Replace with truthiness check for `previousRoute`
+4. **Test SSR**: Ensure SSR works without additional configuration
+
+### 5. Summary
+
+| Category         | Status                                         |
+| ---------------- | ---------------------------------------------- |
+| Breaking Changes | CRITICAL (export)                              |
+| New props        | None                                           |
+| Removed props    | None                                           |
+| Behavior changes | useSyncExternalStore instead of forceUpdate    |
+| Optimizations    | Concurrent Mode, better SSR                    |
+
+> **Maximum severity**: CRITICAL — import changes required

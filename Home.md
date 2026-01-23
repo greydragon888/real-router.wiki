@@ -2,7 +2,27 @@
 
 > A simple, powerful, view-agnostic, modular and extensible router for JavaScript applications.
 
-Real Router is a complete rewrite and evolution of [Router6](https://github.com/greydragon888/router6).
+## About
+
+Real Router is an independent project inspired by the ideas of [router5](https://router5.js.org/), but **not a fork**. 
+It is a ground-up rewrite with a different architecture and ambitious goals for the future.
+
+### Vision
+
+The ultimate goal of Real Router is to build a **simple and performant ecosystem of routing tools** that work seamlessly in any environment:
+
+- **Browser** — SPA routing with History API or hash-based navigation
+- **Server** — SSR and API routing
+- **Mobile** — React Native and other mobile frameworks
+- **Desktop** — Electron and similar platforms
+
+### Philosophy
+
+- **View-agnostic** — works with React, Vue, Svelte, vanilla JS, or any framework
+- **Modular** — use only what you need via plugins
+- **Type-safe** — full TypeScript support with generics
+- **Testable** — designed for easy unit and integration testing
+- **Performant** — optimized for minimal overhead
 
 ## Quick Start
 
@@ -23,7 +43,7 @@ npm install @real-router/browser-plugin
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { browserPlugin } from "@real-router/browser-plugin";
+import { browserPluginFactory } from "@real-router/browser-plugin";
 
 // Define routes
 const routes = [
@@ -40,7 +60,7 @@ const router = createRouter(routes, {
 });
 
 // Add browser plugin for URL synchronization
-router.usePlugin(browserPlugin());
+router.usePlugin(browserPluginFactory());
 
 // Start the router
 router.start((err, state) => {
@@ -230,9 +250,9 @@ function Content() {
 
 ## Migration from router5
 
-Router6 is a major evolution with significant improvements but also breaking changes. Key differences:
+Real Router offers significant improvements over router5, with some API differences:
 
-| Aspect          | router5                                     | router6                                   |
+| Aspect          | router5                                     | Real Router                               |
 | --------------- | ------------------------------------------- | ----------------------------------------- |
 | TypeScript      | Basic                                       | Full generics support                     |
 | Named exports   | Default exports                             | Named exports (`import { createRouter }`) |

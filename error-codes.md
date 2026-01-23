@@ -1,0 +1,358 @@
+# Error Codes
+
+## Overview
+
+Real Router uses specific error codes to identify different types of navigation and lifecycle errors. All error codes are available via the `errorCodes` export from the `@real-router/core` package.
+
+## Importing Error Codes
+
+```typescript
+import { errorCodes, RouterError } from "@real-router/core";
+
+// Use error codes
+if (error.code === errorCodes.ROUTE_NOT_FOUND) {
+  // Handle not found
+}
+```
+
+## Error Codes Reference
+
+### ROUTER_NOT_STARTED
+
+| Key                  | Value           |
+| -------------------- | --------------- |
+| `ROUTER_NOT_STARTED` | `"NOT_STARTED"` |
+
+**Description**: Router hasn't been started yet.
+
+**When thrown**: When `navigate()` or other navigation methods are called before `router.start()`.
+
+**How to fix**: Call `router.start()` before attempting navigation.
+
+```typescript
+const router = createRouter(routes);
+
+// ❌ This will throw NOT_STARTED
+router.navigate("home");
+
+// ✅ Start router first
+router.start();
+router.navigate("home");
+```
+
+---
+
+### ROUTER_ALREADY_STARTED
+
+| Key                      | Value               |
+| ------------------------ | ------------------- |
+| `ROUTER_ALREADY_STARTED` | `"ALREADY_STARTED"` |
+
+**Description**: Router has already been started.
+
+**When thrown**: When `router.start()` is called on an already running router.
+
+**How to fix**: Check `router.isStarted()` before calling start, or call `router.stop()` first.
+
+```typescript
+// ❌ This will throw ALREADY_STARTED
+router.start();
+router.start();
+
+// ✅ Check first or stop
+if (!router.isStarted()) {
+  router.start();
+}
+```
+
+---
+
+### NO_START_PATH_OR_STATE
+
+| Key                      | Value                      |
+| ------------------------ | -------------------------- |
+| `NO_START_PATH_OR_STATE` | `"NO_START_PATH_OR_STATE"` |
+
+**Description**: No initial route or path provided to start the router.
+
+**When thrown**: When `router.start()` is called without a path argument and no `defaultRoute` is configured.
+
+**How to fix**: Either provide a path to `start()` or configure `defaultRoute` option.
+
+```typescript
+// ❌ This will throw NO_START_PATH_OR_STATE
+const router = createRouter(routes);
+router.start();
+
+// ✅ Option 1: Provide path
+router.start("/home");
+
+// ✅ Option 2: Configure defaultRoute
+const router = createRouter(routes, {
+  defaultRoute: "home",
+});
+router.start();
+```
+
+---
+
+### ROUTE_NOT_FOUND
+
+| Key               | Value               |
+| ----------------- | ------------------- |
+| `ROUTE_NOT_FOUND` | `"ROUTE_NOT_FOUND"` |
+
+**Description**: The requested route doesn't exist.
+
+**When thrown**:
+
+- When navigating to a non-existent route name
+- When matching a path that doesn't correspond to any route
+- When a route is removed during an async navigation
+
+**How to fix**: Ensure route exists or enable `allowNotFound` option.
+
+```typescript
+// ❌ This will throw ROUTE_NOT_FOUND
+router.navigate("nonexistent-route");
+
+// ✅ Option 1: Use existing route
+router.navigate("home");
+
+// ✅ Option 2: Enable allowNotFound
+const router = createRouter(routes, {
+  allowNotFound: true,
+});
+// Now creates @@router/UNKNOWN_ROUTE state instead of throwing
+```
+
+---
+
+### SAME_STATES
+
+| Key           | Value           |
+| ------------- | --------------- |
+| `SAME_STATES` | `"SAME_STATES"` |
+
+**Description**: Attempting to navigate to the current route without reload option.
+
+**When thrown**: When navigating to the exact same route and parameters that are currently active.
+
+**How to fix**: Use `reload: true` or `force: true` option if intentional.
+
+```typescript
+// At route "users" with params { id: "123" }
+
+// ❌ This will throw SAME_STATES
+router.navigate("users", { id: "123" });
+
+// ✅ Use reload option
+router.navigate("users", { id: "123" }, { reload: true });
+
+// ✅ Or use force option
+router.navigate("users", { id: "123" }, { force: true });
+```
+
+---
+
+### CANNOT_DEACTIVATE
+
+| Key                 | Value                 |
+| ------------------- | --------------------- |
+| `CANNOT_DEACTIVATE` | `"CANNOT_DEACTIVATE"` |
+
+**Description**: A `canDeactivate` guard blocked the navigation.
+
+**When thrown**: When a route's deactivation guard rejects the navigation (e.g., unsaved form changes).
+
+**How to fix**: Satisfy guard conditions or use `forceDeactivate: true` option.
+
+```typescript
+// Guard prevents leaving with unsaved changes
+// ❌ Navigation blocked by canDeactivate
+router.navigate("home");
+
+// ✅ Save changes first
+await saveChanges();
+router.navigate("home");
+
+// ✅ Or force deactivation (data loss risk!)
+router.navigate("home", {}, { forceDeactivate: true });
+```
+
+---
+
+### CANNOT_ACTIVATE
+
+| Key               | Value               |
+| ----------------- | ------------------- |
+| `CANNOT_ACTIVATE` | `"CANNOT_ACTIVATE"` |
+
+**Description**: A `canActivate` guard blocked the navigation.
+
+**When thrown**: When a route's activation guard rejects the navigation (e.g., unauthorized access).
+
+**How to fix**: Satisfy guard conditions (e.g., authenticate user).
+
+```typescript
+// Guard requires authentication
+// ❌ Navigation blocked by canActivate
+router.navigate("dashboard");
+
+// ✅ Authenticate first
+await login(credentials);
+router.navigate("dashboard");
+
+// Handle with redirect
+router.navigate("dashboard").catch((error) => {
+  if (error.code === "CANNOT_ACTIVATE" && error.redirect) {
+    router.navigate(error.redirect.name, error.redirect.params);
+  }
+});
+```
+
+---
+
+### TRANSITION_ERR
+
+| Key              | Value              |
+| ---------------- | ------------------ |
+| `TRANSITION_ERR` | `"TRANSITION_ERR"` |
+
+**Description**: Generic transition or navigation failure.
+
+**When thrown**:
+
+- Middleware threw an error
+- Promise rejection in lifecycle hooks
+- Invalid return type from guards
+- Unexpected errors during transition
+
+**How to fix**: Check error details and fix the underlying issue.
+
+```typescript
+router.navigate("users").catch((error) => {
+  if (error.code === "TRANSITION_ERR") {
+    console.error("Transition failed:", error.message);
+    // Check for original error
+    const originalError = error.getField("originalError");
+    if (originalError) {
+      console.error("Caused by:", originalError);
+    }
+  }
+});
+```
+
+---
+
+### TRANSITION_CANCELLED
+
+| Key                    | Value         |
+| ---------------------- | ------------- |
+| `TRANSITION_CANCELLED` | `"CANCELLED"` |
+
+**Description**: Navigation was cancelled.
+
+**When thrown**:
+
+- User initiated new navigation before current one completed
+- Navigation explicitly cancelled via cancel function
+- Route was removed during navigation
+
+**How to fix**: This is often intentional; handle gracefully.
+
+```typescript
+router.navigate("slow-route").catch((error) => {
+  if (error.code === "CANCELLED") {
+    // Navigation was superseded by another navigation
+    console.log("Navigation cancelled");
+  }
+});
+
+// Common pattern: ignore cancellation errors
+router.navigate("route").catch((error) => {
+  if (error.code !== "CANCELLED") {
+    handleError(error);
+  }
+});
+```
+
+---
+
+## Special Constants
+
+### UNKNOWN_ROUTE
+
+| Constant                  | Value                      |
+| ------------------------- | -------------------------- |
+| `constants.UNKNOWN_ROUTE` | `"@@router/UNKNOWN_ROUTE"` |
+
+**Description**: Special route name used for 404/not found states when `allowNotFound: true`.
+
+```typescript
+import { constants } from "@real-router/core";
+
+// Check if current route is unknown
+if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
+  // Show 404 page
+}
+```
+
+---
+
+## Error Handling Patterns
+
+### Global Error Handler
+
+```typescript
+router.addEventListener("TRANSITION_ERROR", ({ error, toState, fromState }) => {
+  switch (error.code) {
+    case "CANNOT_ACTIVATE":
+      if (error.redirect) {
+        router.navigate(error.redirect.name, error.redirect.params);
+      }
+      break;
+    case "ROUTE_NOT_FOUND":
+      router.navigate("not-found");
+      break;
+    case "CANCELLED":
+      // Ignore - user initiated new navigation
+      break;
+    default:
+      console.error("Navigation error:", error);
+  }
+});
+```
+
+### Try-Catch Pattern
+
+```typescript
+try {
+  await router.navigate("protected-route");
+} catch (error) {
+  if (error instanceof RouterError) {
+    handleRouterError(error);
+  } else {
+    throw error;
+  }
+}
+```
+
+### Callback Pattern
+
+```typescript
+router.navigate(
+  "users",
+  { id: "123" },
+  {},
+  (state) => console.log("Success:", state.name),
+  (error) => console.error("Error:", error.code),
+);
+```
+
+## Related
+
+- [RouterError](RouterError) - Error class documentation
+- [`navigate()`](navigate) - Navigation method
+- [`canActivate()`](canActivate) - Activation guards
+- [`canDeactivate()`](canDeactivate) - Deactivation guards

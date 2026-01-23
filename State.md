@@ -1,0 +1,166 @@
+# State
+
+## Overview
+
+The `State` interface represents the current navigation state of the router. It contains information about the active route, its parameters, the computed URL path, and optional metadata about the navigation.
+
+## Type Definition
+
+```typescript
+interface State<P extends Params = Params, MP extends Params = Params> {
+  name: string;
+  params: P;
+  path: string;
+  meta?: StateMeta<MP> | undefined;
+}
+```
+
+## Properties
+
+| Property | Type               | Required | Description                                                           |
+| -------- | ------------------ | -------- | --------------------------------------------------------------------- |
+| `name`   | `string`           | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
+| `params` | `P extends Params` | Yes      | Route parameters extracted from URL and query string                  |
+| `path`   | `string`           | Yes      | Computed URL path for this state                                      |
+| `meta`   | `StateMeta<MP>`    | No       | Optional metadata about the navigation                                |
+
+## Related Types
+
+### Params
+
+The base type for route parameters:
+
+```typescript
+interface Params {
+  [key: string]:
+    | string
+    | string[]
+    | number
+    | number[]
+    | boolean
+    | boolean[]
+    | Params
+    | Params[]
+    | Record<string, string | number | boolean>
+    | null
+    | undefined;
+}
+```
+
+### StateMeta
+
+Metadata about the navigation state:
+
+```typescript
+interface StateMeta<P extends Params = Params> {
+  id: number; // Auto-generated unique ID
+  params: P; // Meta parameters
+  options: NavigationOptions; // Navigation options used
+  redirected: boolean; // Whether this is from a redirect
+  source?: string | undefined; // Source identifier
+}
+```
+
+### SimpleState
+
+A simplified state without path/meta, used for creating states:
+
+```typescript
+interface SimpleState<P extends Params = Params> {
+  name: string;
+  params: P;
+}
+```
+
+## Usage Examples
+
+### Accessing Current State
+
+```typescript
+import { createRouter } from "@real-router/core";
+
+const router = createRouter(routes);
+router.start("/users/123");
+
+const state = router.getState();
+console.log(state.name); // "users.profile"
+console.log(state.params); // { id: "123" }
+console.log(state.path); // "/users/123"
+```
+
+### With React
+
+```typescript
+import { useRoute } from "@real-router/react";
+
+function CurrentPage() {
+  const { route } = useRoute();
+
+  if (!route) {
+    return <div>Loading...</div>;
+  }
+
+  return (
+    <div>
+      <h1>Current Route: {route.name}</h1>
+      <p>Path: {route.path}</p>
+      <pre>{JSON.stringify(route.params, null, 2)}</pre>
+    </div>
+  );
+}
+```
+
+### Type-Safe Parameters
+
+```typescript
+interface UserParams {
+  id: string;
+  tab?: string;
+}
+
+const state: State<UserParams> = {
+  name: "users.profile",
+  params: { id: "123", tab: "settings" },
+  path: "/users/123?tab=settings",
+};
+```
+
+### Checking State Metadata
+
+```typescript
+const state = router.getState();
+
+if (state?.meta) {
+  console.log("Navigation ID:", state.meta.id);
+  console.log("Was redirected:", state.meta.redirected);
+  console.log("Navigation options:", state.meta.options);
+}
+```
+
+## State Lifecycle
+
+1. **Creation**: States are created via `makeState()` or `buildState()`
+2. **Validation**: Route existence is verified
+3. **Path Building**: URL path is computed from route pattern and params
+4. **Metadata**: Meta object is added with unique ID and navigation info
+5. **Freezing**: State object is frozen for immutability
+6. **Storage**: State becomes the router's current state after successful navigation
+
+## Important Notes
+
+- State objects are **immutable** (frozen via `Object.freeze`)
+- The `name` property uses dot notation for nested routes
+- The `path` property is the computed URL, not the route pattern
+- `meta.id` is auto-incremented for each navigation
+- `meta.redirected` is `true` when navigation resulted from a redirect
+
+## Related Methods
+
+| Method                                   | Description                              |
+| ---------------------------------------- | ---------------------------------------- |
+| [`getState()`](getState)                 | Get current router state                 |
+| [`getPreviousState()`](getPreviousState) | Get previous router state                |
+| [`setState()`](setState)                 | Set router state directly                |
+| [`makeState()`](makeState)               | Create state object from name and params |
+| [`buildState()`](buildState)             | Build partial state for navigation       |
+| [`areStatesEqual()`](areStatesEqual)     | Compare two states for equality          |
