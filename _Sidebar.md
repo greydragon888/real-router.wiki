@@ -22,26 +22,18 @@
 
 - [start](./start)
 - [stop](./stop)
-- [isStarted](./isStarted)
 - [isActive](./isActive)
 
 ### Navigation
 
 - [navigate](./navigate)
 - [navigateToDefault](./navigateToDefault)
-- [isNavigating](./isNavigating)
 
 ### State Management
 
 - [getState](./getState)
 - [getPreviousState](./getPreviousState)
-- [setState](./setState)
-- [makeState](./makeState)
-- [makeNotFoundState](./makeNotFoundState)
-- [buildState](./buildState)
-- [forwardState](./forwardState)
 - [areStatesEqual](./areStatesEqual)
-- [areStatesDescendants](./areStatesDescendants)
 
 ### Routes
 
@@ -51,18 +43,11 @@
 - [getRoute](./getRoute)
 - [hasRoute](./hasRoute)
 - [updateRoute](./updateRoute)
-- [forward](./forward)
 - [clone](./clone)
-
-### Root Path
-
-- [setRootPath](./setRootPath)
-- [getRootPath](./getRootPath)
 
 ### URL Utilities
 
 - [buildPath](./buildPath)
-- [matchPath](./matchPath)
 - [isActiveRoute](./isActiveRoute)
 - [shouldUpdateNode](./shouldUpdateNode)
 
@@ -70,10 +55,6 @@
 
 - [canActivate](./canActivate)
 - [canDeactivate](./canDeactivate)
-- [clearCanActivate](./clearCanActivate)
-- [clearCanDeactivate](./clearCanDeactivate)
-- [getLifecycleFactories](./getLifecycleFactories)
-- [getLifecycleFunctions](./getLifecycleFunctions)
 
 ### Options
 
@@ -94,21 +75,28 @@
 
 - [useMiddleware](./useMiddleware)
 - [clearMiddleware](./clearMiddleware)
-- [getMiddlewareFactories](./getMiddlewareFactories)
-- [getMiddlewareFunctions](./getMiddlewareFunctions)
 
 ### Plugins
 
 - [usePlugin](./usePlugin)
-- [getPlugins](./getPlugins)
 
 ### Events & Observable
 
 - [subscribe](./subscribe)
 - [addEventListener](./addEventListener)
-- [removeEventListener](./removeEventListener)
-- [invokeEventListeners](./invokeEventListeners)
 - [Symbol.observable](./observable)
+
+### Plugin Development API
+
+> Methods for plugin authors, not for general use.
+
+- [makeState](./makeState)
+- [buildState](./buildState)
+- [forwardState](./forwardState)
+- [matchPath](./matchPath)
+- [setRootPath](./setRootPath)
+- [getRootPath](./getRootPath)
+- [navigateToState](./navigateToState)
 
 ---
 

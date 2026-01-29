@@ -159,11 +159,10 @@ Factory function must:
 
 ## 7. Related Methods
 
-| Method         | When to use                     |
-| -------------- | ------------------------------- |
-| `getPlugins()` | Get list of factories           |
-| `start()`      | Start router (triggers onStart) |
-| `stop()`       | Stop router (triggers onStop)   |
+| Method    | When to use                     |
+| --------- | ------------------------------- |
+| `start()` | Start router (triggers onStart) |
+| `stop()`  | Stop router (triggers onStop)   |
 
 ## 8. Behavior
 
@@ -224,8 +223,7 @@ expect(() => {
   router.usePlugin(validPlugin1, failingPlugin, validPlugin2);
 }).toThrowError("Init failed");
 
-// No plugin registered
-expect(router.getPlugins()).toHaveLength(0);
+// No plugin registered — atomic rollback occurred
 
 // Teardown called for already initialized plugins during rollback
 const teardown1 = vi.fn();
@@ -238,8 +236,7 @@ expect(() => {
   router.usePlugin(plugin1, plugin2);
 }).toThrowError("Plugin2 fails");
 
-expect(teardown1).toHaveBeenCalled();
-expect(router.getPlugins()).toHaveLength(0);
+expect(teardown1).toHaveBeenCalled(); // Cleanup was performed
 ```
 
 ### Duplicate Protection
@@ -254,8 +251,7 @@ expect(() => {
   router.usePlugin(factory);
 }).toThrowError("Plugin factory already registered");
 
-// Original plugin remains
-expect(router.getPlugins()).toHaveLength(1);
+// Original plugin remains registered
 
 // Different factory references are allowed
 const factory1 = () => ({ onStart: vi.fn() });
@@ -268,30 +264,36 @@ const factory = () => ({ onStart: vi.fn() });
 const unsub = router.usePlugin(factory, factory);
 
 // Warning: "Duplicate factory in batch, will be registered once"
-expect(router.getPlugins()).toHaveLength(1);
+// Factory is registered only once
 ```
 
 ### Unsubscribe Isolation
 
 ```typescript
 // Each unsubscribe removes only its plugins
-const f1 = () => ({ onStart: vi.fn() });
-const f2 = () => ({ onStart: vi.fn() });
-const f3 = () => ({ onStart: vi.fn() });
+const onStart1 = vi.fn();
+const onStart2 = vi.fn();
+const onStart3 = vi.fn();
+
+const f1 = () => ({ onStart: onStart1 });
+const f2 = () => ({ onStart: onStart2 });
+const f3 = () => ({ onStart: onStart3 });
 
 const unsub1 = router.usePlugin(f1);
 const unsub2 = router.usePlugin(f2, f3);
 
-expect(router.getPlugins()).toHaveLength(3);
+// All plugins registered
+router.start("/home");
+expect(onStart1).toHaveBeenCalled();
+expect(onStart2).toHaveBeenCalled();
+expect(onStart3).toHaveBeenCalled();
 
-unsub1();
-expect(router.getPlugins()).toHaveLength(2);
-expect(router.getPlugins()).not.toContain(f1);
-expect(router.getPlugins()).toContain(f2);
-expect(router.getPlugins()).toContain(f3);
+router.stop();
+unsub1(); // Remove f1
 
-unsub2();
-expect(router.getPlugins()).toHaveLength(0);
+router.start("/home");
+expect(onStart1).toHaveBeenCalledTimes(1); // Not called again
+expect(onStart2).toHaveBeenCalledTimes(2); // Still active
 ```
 
 ### Idempotent Unsubscribe
@@ -319,7 +321,7 @@ expect(teardown).toHaveBeenCalledTimes(1); // Still 1 time
 const factories = Array.from({ length: 50 }, () => () => ({}));
 factories.forEach((f) => router.usePlugin(f));
 
-expect(router.getPlugins()).toHaveLength(50);
+// 50 plugins registered
 
 // 51st plugin — error
 expect(() => {
@@ -412,7 +414,6 @@ expect(teardown2).toHaveBeenCalled();
 expect(teardown3).toHaveBeenCalled();
 
 // All plugins removed
-expect(router.getPlugins()).toHaveLength(0);
 ```
 
 ### Edge Cases

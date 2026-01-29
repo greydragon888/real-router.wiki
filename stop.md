@@ -22,7 +22,7 @@ router.stop(): Router
 router.stop();
 
 // With state check
-if (router.isStarted()) {
+if (router.isActive()) {
   router.stop();
 }
 
@@ -60,7 +60,6 @@ The method takes no parameters.
 ## 5. Side Effects
 
 - **State changes**:
-  - `isStarted()` becomes `false`
   - `isActive()` becomes `false`
   - `getState()` returns `undefined`
 - **Event triggers**:
@@ -74,19 +73,18 @@ The method does not throw exceptions and does not return errors. It is always sa
 
 ## 7. Related Methods
 
-| Method        | When to use                                        |
-| ------------- | -------------------------------------------------- |
-| `start()`     | To start the router after stopping                 |
-| `isStarted()` | To check if router is started                      |
-| `isActive()`  | To check if router is active (started or starting) |
-| `getState()`  | Returns `undefined` after stopping                 |
-| `navigate()`  | Returns `ROUTER_NOT_STARTED` after stopping        |
+| Method       | When to use                                        |
+| ------------ | -------------------------------------------------- |
+| `start()`    | To start the router after stopping                 |
+| `isActive()` | To check if router is active (started or starting) |
+| `getState()` | Returns `undefined` after stopping                 |
+| `navigate()` | Returns `ROUTER_NOT_STARTED` after stopping        |
 
 ## 8. Behavior
 
 ### Main Scenarios
 
-- **Stopping a started router**: `isStarted()` becomes `false`, state is cleared
+- **Stopping a started router**: `isActive()` becomes `false`, state is cleared
 - **Calling on non-started router**: Safe, nothing happens
 - **Multiple calls**: `ROUTER_STOP` event is emitted only once per start/stop cycle
 - **Method chaining**: Returns router instance for call chaining
@@ -94,9 +92,8 @@ The method does not throw exceptions and does not return errors. It is always sa
 ### Event Order
 
 1. `isActive()` is set to `false` (cancels in-flight transitions)
-2. `isStarted()` is set to `false`
-3. State is cleared (`setState(undefined)`)
-4. `ROUTER_STOP` event is emitted
+2. State is cleared
+3. `ROUTER_STOP` event is emitted
 
 ### Configuration Preservation
 
@@ -138,20 +135,18 @@ After `stop()` all navigation methods return `ROUTER_NOT_STARTED` error:
 ### Lifecycle
 
 ```
-router.isStarted() === true
+router.isActive() === true
 router.getState() === { name: 'home', ... }
        ↓
    stop() called
        ↓
    isActive() = false (cancels in-flight transitions)
        ↓
-   isStarted() = false
-       ↓
-   setState(undefined)
+   state cleared
        ↓
    ROUTER_STOP event
        ↓
-router.isStarted() === false
+router.isActive() === false
 router.getState() === undefined
 ```
 

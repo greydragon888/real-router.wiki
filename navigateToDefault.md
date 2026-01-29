@@ -130,8 +130,7 @@ setTimeout(() => cancel(), 100);
 | `setOption('defaultRoute', routeName)`  | To set default route                                                 |
 | `setOption('defaultParams', params)`    | To set default route parameters                                      |
 | `getOptions()`                          | To get current settings including `defaultRoute` and `defaultParams` |
-| `isStarted()`                           | To check if router is started                                        |
-| `isNavigating()`                        | To check if transition is in progress                                |
+| `isActive()`                            | To check if router is active                                         |
 
 ## 8. Behavior
 

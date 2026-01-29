@@ -52,7 +52,7 @@ router.navigate("home");
 
 **When thrown**: When `router.start()` is called on an already running router.
 
-**How to fix**: Check `router.isStarted()` before calling start, or call `router.stop()` first.
+**How to fix**: Check `router.isActive()` before calling start, or call `router.stop()` first.
 
 ```typescript
 // ❌ This will throw ALREADY_STARTED
@@ -60,7 +60,7 @@ router.start();
 router.start();
 
 // ✅ Check first or stop
-if (!router.isStarted()) {
+if (!router.isActive()) {
   router.start();
 }
 ```

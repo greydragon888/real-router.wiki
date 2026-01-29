@@ -120,14 +120,12 @@ The method does not throw errors.
 
 ## 7. Related Methods
 
-| Method               | When to use                     |
-| -------------------- | ------------------------------- |
-| `setState()`         | Setting state (internal method) |
-| `getPreviousState()` | Getting previous state          |
-| `makeState()`        | Creating state object           |
-| `isStarted()`        | Checking if router is started   |
-| `start()`            | Starting the router             |
-| `stop()`             | Stopping the router             |
+| Method               | When to use            |
+| -------------------- | ---------------------- |
+| `getPreviousState()` | Getting previous state |
+| `isActive()`         | Checking router state  |
+| `start()`            | Starting the router    |
+| `stop()`             | Stopping the router    |
 
 ## 8. Behavior
 

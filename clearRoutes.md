@@ -193,35 +193,38 @@ router.addRoute({
   path: "/protected",
   canActivate: () => () => true,
 });
-const [, canActivateBefore] = router.getLifecycleFactories();
-expect(canActivateBefore.protected).toBeDefined();
+
+// Guard exists before clearRoutes
 
 router.clearRoutes();
 
-const [, canActivateAfter] = router.getLifecycleFactories();
-expect(canActivateAfter.protected).toBeUndefined();
+// Guard is cleared — route no longer exists
 
 // All handlers for all routes are cleared
-router.clearRoutes();
-const [canDeactivate, canActivate] = router.getLifecycleFactories();
-expect(Object.keys(canActivate)).toHaveLength(0);
-expect(Object.keys(canDeactivate)).toHaveLength(0);
 ```
 
 ### Preserves Non-Route State
 
 ```typescript
 // Plugins are preserved
-const plugin = () => ({ onTransitionStart: () => {} });
+const onStart = vi.fn();
+const plugin = () => ({ onStart });
 router.usePlugin(plugin);
 router.clearRoutes();
-expect(router.getPlugins()).toContain(plugin);
+
+router.addRoute({ name: "home", path: "/home" });
+router.start("/home");
+expect(onStart).toHaveBeenCalled(); // Plugin still active
 
 // Middleware are preserved
-const middleware = () => (_, __, done) => done();
+const middlewareSpy = vi.fn();
+const middleware = () => (_, __, done) => { middlewareSpy(); done(); };
 router.useMiddleware(middleware);
 router.clearRoutes();
-expect(router.getMiddlewareFactories()).toContain(middleware);
+
+router.addRoute({ name: "home", path: "/home" });
+router.start("/home");
+expect(middlewareSpy).toHaveBeenCalled(); // Middleware still active
 
 // Dependencies are preserved
 router.setDependency("api", { fetch: () => {} });

@@ -106,7 +106,7 @@ Method does not throw errors.
 | ---------------- | -------------------------------- |
 | `setOption()`    | Change specific option           |
 | `createRouter()` | Set options when creating router |
-| `isStarted()`    | Check router state               |
+| `isActive()`     | Check router state               |
 
 ## 8. Behavior
 

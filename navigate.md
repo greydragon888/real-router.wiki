@@ -124,13 +124,12 @@ cancel(); // Will cancel if transition not yet completed
   3. `TRANSITION_ERROR` — on error (guard block, route not found, etc.)
   4. `TRANSITION_CANCEL` — on transition cancellation
 - **Browser impact**: When using browser plugin — URL and history changes
-- **`isNavigating()` flag state**: `true` between `TRANSITION_START` and completion
 
 ## 6. Possible Errors
 
 | Condition                              | Error Code             | Behavior                                      | How to Handle                       |
 | -------------------------------------- | ---------------------- | --------------------------------------------- | ----------------------------------- |
-| Router not started                     | `ROUTER_NOT_STARTED`   | Callback with error, noop function, no events | Check `router.isStarted()`          |
+| Router not started                     | `ROUTER_NOT_STARTED`   | Callback with error, noop function, no events | Check `router.isActive()`           |
 | Route not found                        | `ROUTE_NOT_FOUND`      | Callback + `TRANSITION_ERROR` event           | Check route name                    |
 | Current and target states equal        | `SAME_STATES`          | Callback + `TRANSITION_ERROR` event           | Use `reload: true` or `force: true` |
 | Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Callback + `TRANSITION_ERROR` event           | Check guard logic                   |
@@ -142,15 +141,12 @@ cancel(); // Will cancel if transition not yet completed
 
 ## 7. Related Methods
 
-| Method              | When to use                                        |
-| ------------------- | -------------------------------------------------- |
-| `navigateToDefault` | Navigate to default route (from router settings)   |
-| `buildState`        | Build state object without navigation (validation) |
-| `matchPath`         | Determine route by URL path                        |
-| `isNavigating`      | Check if transition is in progress                 |
-| `canActivate`       | Register guard for route entry                     |
-| `canDeactivate`     | Register guard for route exit                      |
-| `useMiddleware`     | Add middleware for transition handling             |
+| Method              | When to use                                      |
+| ------------------- | ------------------------------------------------ |
+| `navigateToDefault` | Navigate to default route (from router settings) |
+| `canActivate`       | Register guard for route entry                   |
+| `canDeactivate`     | Register guard for route exit                    |
+| `useMiddleware`     | Add middleware for transition handling           |
 
 ## 8. Behavior
 
@@ -177,7 +173,6 @@ cancel(); // Will cancel if transition not yet completed
 - Callback is called exactly once (either with error or state)
 - `TRANSITION_START` always precedes other transition events
 - After `TRANSITION_SUCCESS` — `router.getState()` contains new state
-- `isNavigating()` returns `true` during `TRANSITION_START` handlers
 - With `skipTransition: true` — router state is NOT changed, callback receives preview-state
 - Guards are replaced, not accumulated when re-registering on same route
 - State objects are frozen (immutable)
@@ -205,7 +200,7 @@ cancel(); // Will cancel if transition not yet completed
 | **MEDIUM**   | Options validation         | No validation — any values accepted                               | Strict field type validation              | Invalid options will throw TypeError                 |
 | **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError      | Code with NaN in params will break                   |
 | **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined throw TypeError            | Early error detection                                |
-| **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel(), with navigating flag set | isNavigating() = true in START handlers              |
+| **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel()                           | Event order changed                                  |
 | **LOW**      | meta.redirected            | Always false                                                      | Reflects opts.redirected                  | More accurate redirect information                   |
 | **LOW**      | Return from navigate       | void or CancelFn (inconsistent)                                   | Always CancelFn (noop if no transition)   | Consistent API                                       |
 

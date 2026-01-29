@@ -134,26 +134,18 @@ function Content() {
 
 - [start](./start) - Starting the router
 - [stop](./stop) - Stopping the router
-- [isStarted](./isStarted) - Check if router is started
-- [isActive](./isActive) - Check if router is active (starting or started)
+- [isActive](./isActive) - Check if router is active
 
 #### Navigation
 
 - [navigate](./navigate) - Programmatic navigation
 - [navigateToDefault](./navigateToDefault) - Navigate to default route
-- [isNavigating](./isNavigating) - Check if navigation is in progress
 
 #### State Management
 
 - [getState](./getState) - Get current state
 - [getPreviousState](./getPreviousState) - Get previous state
-- [setState](./setState) - Set current state
-- [makeState](./makeState) - Create state object
-- [makeNotFoundState](./makeNotFoundState) - Create not-found state
-- [buildState](./buildState) - Build state from route name and params
-- [forwardState](./forwardState) - Resolve forwardTo redirects
 - [areStatesEqual](./areStatesEqual) - Compare two states
-- [areStatesDescendants](./areStatesDescendants) - Check state hierarchy
 
 #### Routes
 
@@ -163,18 +155,11 @@ function Content() {
 - [getRoute](./getRoute) - Get route definition
 - [hasRoute](./hasRoute) - Check if route exists
 - [updateRoute](./updateRoute) - Update route configuration
-- [forward](./forward) - Set up route forwarding
 - [clone](./clone) - Clone router with routes
-
-#### Root Path
-
-- [setRootPath](./setRootPath) - Set base path for all routes
-- [getRootPath](./getRootPath) - Get current root path
 
 #### URL Utilities
 
 - [buildPath](./buildPath) - Build URL path from route name
-- [matchPath](./matchPath) - Match URL path to route
 - [isActiveRoute](./isActiveRoute) - Check if route is active
 - [shouldUpdateNode](./shouldUpdateNode) - Check if route node needs update
 
@@ -182,10 +167,6 @@ function Content() {
 
 - [canActivate](./canActivate) - Register activation guard
 - [canDeactivate](./canDeactivate) - Register deactivation guard
-- [clearCanActivate](./clearCanActivate) - Clear activation guards
-- [clearCanDeactivate](./clearCanDeactivate) - Clear deactivation guards
-- [getLifecycleFactories](./getLifecycleFactories) - Get guard factories
-- [getLifecycleFunctions](./getLifecycleFunctions) - Get guard functions
 
 #### Options
 
@@ -206,21 +187,28 @@ function Content() {
 
 - [useMiddleware](./useMiddleware) - Add middleware
 - [clearMiddleware](./clearMiddleware) - Clear all middleware
-- [getMiddlewareFactories](./getMiddlewareFactories) - Get middleware factories
-- [getMiddlewareFunctions](./getMiddlewareFunctions) - Get middleware functions
 
 #### Plugins
 
 - [usePlugin](./usePlugin) - Add plugin
-- [getPlugins](./getPlugins) - Get registered plugins
 
 #### Events & Observable
 
 - [subscribe](./subscribe) - Subscribe to state changes
 - [addEventListener](./addEventListener) - Add event listener
-- [removeEventListener](./removeEventListener) - Remove event listener
-- [invokeEventListeners](./invokeEventListeners) - Trigger event
 - [Symbol.observable](./observable) - RxJS/Observable integration
+
+#### Plugin Development API
+
+> Methods for plugin authors, not for general use.
+
+- [makeState](./makeState) - Create state object
+- [buildState](./buildState) - Build state from route name and params
+- [forwardState](./forwardState) - Resolve forwardTo redirects
+- [matchPath](./matchPath) - Match URL path to route
+- [setRootPath](./setRootPath) - Set base path for all routes
+- [getRootPath](./getRootPath) - Get current root path
+- [navigateToState](./navigateToState) - Internal navigation method
 
 ---
 
@@ -250,18 +238,7 @@ function Content() {
 
 ## Migration from router5
 
-Real Router offers significant improvements over router5, with some API differences:
-
-| Aspect          | router5                                     | Real Router                               |
-| --------------- | ------------------------------------------- | ----------------------------------------- |
-| TypeScript      | Basic                                       | Full generics support                     |
-| Named exports   | Default exports                             | Named exports (`import { createRouter }`) |
-| Options format  | `strictTrailingSlash` + `trailingSlashMode` | Unified `trailingSlash`                   |
-| Guards redirect | Supported in guards                         | Moved to middleware                       |
-| Router cancel   | `router.cancel()`                           | Use returned `CancelFn`                   |
-| Route addition  | `router.add()`                              | `router.addRoute()`                       |
-
-See the migration sections in individual API documentation for detailed guidance.
+See the [Migration Guide](migration-guide) for detailed guidance on migrating from router5, including breaking changes, renamed methods, and new features.
 
 ## License
 

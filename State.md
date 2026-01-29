@@ -160,7 +160,6 @@ if (state?.meta) {
 | ---------------------------------------- | ---------------------------------------- |
 | [`getState()`](getState)                 | Get current router state                 |
 | [`getPreviousState()`](getPreviousState) | Get previous router state                |
-| [`setState()`](setState)                 | Set router state directly                |
 | [`makeState()`](makeState)               | Create state object from name and params |
 | [`buildState()`](buildState)             | Build partial state for navigation       |
 | [`areStatesEqual()`](areStatesEqual)     | Compare two states for equality          |

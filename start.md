@@ -136,7 +136,6 @@ interface State {
 | Method                             | When to use                               |
 | ---------------------------------- | ----------------------------------------- |
 | `stop()`                           | To stop the router                        |
-| `isStarted()`                      | To check if router is started             |
 | `isActive()`                       | To check if starting or router is started |
 | `navigate()`                       | For navigation after start                |
 | `getState()`                       | To get current state                      |

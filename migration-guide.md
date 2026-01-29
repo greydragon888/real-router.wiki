@@ -49,6 +49,230 @@ if (previousRoute) { ... }
 if (state) { ... }
 ```
 
+---
+
+## Removed Methods
+
+The following methods have been removed from the public API:
+
+### isStarted() → isActive()
+
+```typescript
+// ❌ Old
+if (router.isStarted()) { ... }
+
+// ✅ New
+if (router.isActive()) { ... }
+```
+
+### isNavigating() — Removed
+
+No direct replacement. Use middleware or events to track navigation state:
+
+```typescript
+// ✅ Alternative: track via middleware
+let isNavigating = false;
+router.useMiddleware(() => (toState, fromState, done) => {
+  isNavigating = true;
+  done();
+});
+router.addEventListener("TRANSITION_SUCCESS", () => { isNavigating = false; });
+router.addEventListener("TRANSITION_ERROR", () => { isNavigating = false; });
+```
+
+### removeEventListener() — Removed
+
+Use the unsubscribe function returned by `addEventListener`:
+
+```typescript
+// ❌ Old
+router.addEventListener("TRANSITION_SUCCESS", handler);
+router.removeEventListener("TRANSITION_SUCCESS", handler);
+
+// ✅ New
+const unsubscribe = router.addEventListener("TRANSITION_SUCCESS", handler);
+unsubscribe(); // To remove
+```
+
+### forward() → forwardTo option
+
+```typescript
+// ❌ Old
+router.forward("old-route", "new-route");
+
+// ✅ New — use forwardTo in route config
+router.addRoute({ name: "old-route", path: "/old", forwardTo: "new-route" });
+// Or update existing route
+router.updateRoute("old-route", { forwardTo: "new-route" });
+```
+
+### clearCanActivate / clearCanDeactivate — Removed
+
+Use `removeRoute()` to remove a route with its guards, or override with new handler:
+
+```typescript
+// ❌ Old
+router.clearCanActivate("route");
+
+// ✅ New — override with permissive handler
+router.canActivate("route", true);
+
+// Or remove and re-add route without guard
+router.removeRoute("route");
+router.addRoute({ name: "route", path: "/route" });
+```
+
+### makeNotFoundState — Removed
+
+Use `navigateToDefault()` or handle unknown routes via middleware:
+
+```typescript
+// ✅ New — use default route
+router.navigateToDefault({ replace: true });
+
+// Or handle in middleware
+router.useMiddleware(() => (toState, fromState, done) => {
+  if (!router.hasRoute(toState.name)) {
+    done(undefined, router.makeState("not-found", { path: toState.path }));
+  } else {
+    done();
+  }
+});
+```
+
+### areStatesDescendants — Removed
+
+Use route name comparison:
+
+```typescript
+// ❌ Old
+router.areStatesDescendants(state1, state2);
+
+// ✅ New — check names
+const isDescendant = state2.name.startsWith(state1.name + ".");
+```
+
+### getPlugins() — Removed
+
+Plugin list is no longer exposed. Track plugins in your application code if needed.
+
+### Internal Methods Removed from Public API
+
+The following methods were internal and are no longer available:
+
+- `invokeEventListeners` — use `addEventListener` to listen to events
+- `setState` — use `navigate()` or `navigateToState()`
+- `hasListeners` — not needed for application code
+- `getLifecycleFactories` / `getLifecycleFunctions` — internal
+- `getMiddlewareFactories` / `getMiddlewareFunctions` — internal
+
+---
+
+## New Methods
+
+Real Router adds several new methods not available in router5:
+
+### removeRoute()
+
+Dynamically remove routes at runtime:
+
+```typescript
+// Remove a route and all its children
+router.removeRoute("admin");
+router.removeRoute("users.profile");
+```
+
+See [removeRoute documentation](removeRoute).
+
+### clearRoutes()
+
+Remove all routes (useful for hot reload):
+
+```typescript
+router.clearRoutes();
+router.addRoute(newRoutes);
+```
+
+See [clearRoutes documentation](clearRoutes).
+
+### updateRoute()
+
+Update route configuration without remove/add:
+
+```typescript
+router.updateRoute("admin", {
+  forwardTo: "dashboard",
+  defaultParams: { tab: "overview" },
+});
+```
+
+See [updateRoute documentation](updateRoute).
+
+### clone()
+
+Create a copy of router for SSR:
+
+```typescript
+const serverRouter = router.clone();
+```
+
+See [clone documentation](clone).
+
+---
+
+## Plugin Development API
+
+For **plugin authors**, Real Router provides dedicated methods. These are stable but designed for plugin development, not application code.
+
+### Methods for Plugin Authors
+
+| Method | Purpose |
+| --- | --- |
+| [matchPath](matchPath) | Match URL path to route (for popstate handling) |
+| [makeState](makeState) | Create State with custom `meta.id` (for history restoration) |
+| [buildState](buildState) | Validate route and get segment metadata |
+| [forwardState](forwardState) | Intercept parameter normalization |
+| [navigateToState](navigateToState) | Navigate with pre-built State object |
+| [setRootPath](setRootPath) | Dynamically modify router base path |
+| [getRootPath](getRootPath) | Read current base path |
+
+### Example: Using Plugin Development API
+
+```typescript
+// Plugin that handles external navigation events
+export function myPlugin(router: Router): Plugin {
+  function handleExternalUrl(url: string) {
+    // Match URL to route
+    const state = router.matchPath(url, "external");
+
+    if (!state) {
+      router.navigateToDefault({ replace: true });
+      return;
+    }
+
+    // Navigate with pre-built state
+    router.navigateToState(
+      state,
+      router.getState(),
+      { replace: true },
+      (err) => { if (err) console.error(err); },
+      true
+    );
+  }
+
+  return {
+    onStart() {
+      window.addEventListener("custom-nav", handleExternalUrl);
+    },
+    teardown() {
+      window.removeEventListener("custom-nav", handleExternalUrl);
+    },
+  };
+}
+```
+
+---
+
 ## Package-by-Package Migration
 
 ### Core Router (@real-router/core)
@@ -65,26 +289,23 @@ import { createRouter } from "@real-router/core";
 
 #### API Changes
 
-| Method               | Change                       | Migration                 |
-| -------------------- | ---------------------------- | ------------------------- |
-| `getState()`         | Returns `State \| undefined` | Add undefined checks      |
-| `getPreviousState()` | Returns `State \| undefined` | Replace null checks       |
-| `subscribe()`        | Only function callbacks      | Remove object observers   |
-| `addRoute()`         | Returns `void`               | Remove return value usage |
+| Method | Change | Migration |
+| --- | --- | --- |
+| `getState()` | Returns `State \| undefined` | Add undefined checks |
+| `getPreviousState()` | Returns `State \| undefined` | Replace null checks |
+| `subscribe()` | Only function callbacks | Remove object observers |
+| `addRoute()` | Method renamed from `add()` | Rename calls |
+| `isStarted()` | Renamed to `isActive()` | Rename calls |
 
 #### New Feature: Logger Configuration
 
-Real Router includes centralized logging that can be configured:
-
 ```typescript
-// ✅ New feature - configure logging
 const router = createRouter(routes, {
   logger: {
     level: "error-only", // 'all' | 'warn-error' | 'error-only' | 'none'
     callback: (level, context, message) => {
       if (level === "error") Sentry.captureMessage(message);
     },
-    callbackIgnoresLevel: true,
   },
 });
 ```
@@ -133,11 +354,11 @@ import {
 
 #### Hook Changes
 
-| Hook           | Change                               | Migration                      |
-| -------------- | ------------------------------------ | ------------------------------ |
-| `useRoute`     | `route` is `State \| undefined`      | Add optional chaining          |
+| Hook | Change | Migration |
+| --- | --- | --- |
+| `useRoute` | `route` is `State \| undefined` | Add optional chaining |
 | `useRouteNode` | `route` is `undefined` when inactive | Use `route` for activity check |
-| All hooks      | Throw if no provider                 | Ensure RouterProvider wraps    |
+| All hooks | Throw if no provider | Ensure RouterProvider wraps |
 
 ```typescript
 // ❌ Old
@@ -165,18 +386,6 @@ const isActive = !!route; // Much simpler!
 if (route) {
   // Node is active, render content
 }
-```
-
-#### RouterProvider Changes
-
-```typescript
-// ❌ Old - previousRoute was null
-const { previousRoute } = useRoute();
-if (previousRoute !== null) { ... }
-
-// ✅ New - previousRoute is undefined
-const { previousRoute } = useRoute();
-if (previousRoute) { ... }
 ```
 
 #### Link Components
@@ -226,18 +435,6 @@ browserPluginFactory({ useHash: true, preserveHash: true });
 browserPluginFactory({ useHash: true }); // preserveHash not available
 ```
 
-#### matchUrl Return Type
-
-```typescript
-// ❌ Old
-const state = router.matchUrl(url);
-if (state === null) { ... }
-
-// ✅ New
-const state = router.matchUrl(url);
-if (!state) { ... }
-```
-
 ---
 
 ### Logger Plugin (@real-router/logger-plugin)
@@ -248,40 +445,20 @@ if (!state) { ... }
 // ❌ Old
 import loggerPlugin from "router5-plugin-logger";
 
-// ✅ New - Option 1: Named import
-import { loggerPlugin } from "@real-router/logger-plugin";
-
-// ✅ New - Option 2: Factory (recommended)
+// ✅ New
 import { loggerPluginFactory } from "@real-router/logger-plugin";
 router.usePlugin(loggerPluginFactory());
 ```
 
 #### New Features
 
-The logger plugin now includes performance tracking:
-
 ```typescript
-// ✅ New - with configuration
 router.usePlugin(loggerPluginFactory({
   showTiming: true,           // Show transition duration
-  usePerformanceMarks: true,  // Create Performance API marks/measures
+  usePerformanceMarks: true,  // Create Performance API marks
   showParamsDiff: true,       // Show parameter changes
   level: "all",               // 'all' | 'transitions' | 'errors' | 'none'
-  context: "my-router",       // Custom context prefix
 }));
-```
-
-#### Log Format Changes
-
-```
-// Old
-Router started
-Transition started from state
-
-// New (with context and timing)
-[logger-plugin] Router started
-[logger-plugin] Transition: home → users
-[logger-plugin] Transition success (0.15ms)
 ```
 
 ---
@@ -303,11 +480,9 @@ import { persistentParamsPluginFactory } from "@real-router/persistent-params-pl
 ```typescript
 // ❌ Old - silently ignored
 persistentParamsPluginFactory(null);
-persistentParamsPluginFactory({ key: null });
 
 // ✅ New - throws TypeError
-persistentParamsPluginFactory({}); // Use empty object
-persistentParamsPluginFactory({ key: "value" }); // Only primitives
+persistentParamsPluginFactory({}); // Use empty object for no params
 ```
 
 #### Double Initialization
@@ -336,19 +511,34 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Update `router5-plugin-persistent-params` → `@real-router/persistent-params-plugin`
 - [ ] Change all default imports to named imports
 
+### Renamed Methods
+
+- [ ] `router.add()` → `router.addRoute()`
+- [ ] `router.isStarted()` → `router.isActive()`
+- [ ] `router.forward()` → use `forwardTo` in route config
+
+### Removed Methods
+
+- [ ] `removeEventListener()` → use unsubscribe function from `addEventListener()`
+- [ ] `isNavigating()` → track via middleware/events
+- [ ] `clearCanActivate()` / `clearCanDeactivate()` → override with new handler
+- [ ] `makeNotFoundState()` → use `navigateToDefault()` or middleware
+- [ ] `areStatesDescendants()` → use name comparison
+- [ ] `getPlugins()` → track in application code
+- [ ] (Plugin authors) Internal access `rootNode.path` → `getRootPath()`
+
 ### Type Changes
 
 - [ ] Replace `null` checks with `undefined` checks
 - [ ] Add optional chaining for `route?.name`, `state?.params`, etc.
 - [ ] Update `previousRoute !== null` to `previousRoute !== undefined`
-- [ ] Update `matchUrl` null checks
+- [ ] Update `matchUrl` / `matchPath` null checks
 
 ### API Changes
 
 - [ ] Remove object observers from `subscribe()` (use function callbacks)
 - [ ] Remove `routeOptions` prop from `Link`/`ConnectedLink` (use `BaseLink`)
 - [ ] Update `useRouteNode` activity checks (use `!!route` instead of checking name)
-- [ ] Remove `addRoute()` return value usage (now returns void)
 
 ### Plugin Options
 
@@ -359,8 +549,10 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 ### New Features (Optional)
 
 - [ ] Configure logger in `createRouter()` options
-- [ ] Enable performance tracking in logger plugin
-- [ ] Use new timing and params diff features
+- [ ] Use `removeRoute()` for dynamic route removal
+- [ ] Use `clearRoutes()` for hot reload
+- [ ] Use `updateRoute()` for runtime configuration
+- [ ] Use `clone()` for SSR
 
 ### Testing
 
@@ -371,9 +563,12 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Verify guards work
 - [ ] Verify browser history works
 
+---
+
 ## Need Help?
 
 - See [Breaking Changes](breaking-changes) for complete list of breaking changes
 - See [Error Codes](error-codes) for error handling
+- See [Plugin Development API](#plugin-development-api) for plugin development
 - Check individual API documentation for detailed migration notes
 - Report issues at [GitHub Issues](https://github.com/greydragon888/real-router/issues)

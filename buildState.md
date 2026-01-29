@@ -1,12 +1,59 @@
 # router.buildState
 
-## 1. Overview
+> Method for plugin authors
 
-- **What it does**: Creates a route state from name and parameters with full segment metadata. Resolves forwarding, applies `defaultParams`, and returns state with information about parameter types (URL vs query).
-- **When to use**:
-  - For programmatic building of complete route state with metadata
-  - Before navigation to check route existence
-  - To get information about parameter types for each segment
+## 1. Plugin Use Case
+
+**Primary scenario**: Validating route existence and obtaining segment metadata before creating a full State.
+
+### Why This Method Exists for Plugins
+
+When a plugin needs to create a State for a route, it needs to:
+
+1. Verify the route exists
+2. Get segment metadata (which parameters come from URL vs query string)
+3. Create a State with proper metadata
+
+**Why `makeState()` alone doesn't work**: It doesn't validate route existence — it creates a State regardless. Using `buildState` first ensures the route is valid before creating the final State.
+
+### Real Usage: browser-plugin
+
+```typescript
+// packages/browser-plugin/src/plugin.ts:253-276
+router.replaceHistoryState = (name, params = {}) => {
+  // Step 1: Validate route exists and get segment metadata
+  const state = router.buildState(name, params);
+
+  if (!state) {
+    throw new Error(`Route "${name}" is not found`);
+  }
+
+  // Step 2: Create full State with segment metadata
+  const builtState = router.makeState(
+    state.name,        // Possibly forwarded name
+    state.params,      // Merged with defaultParams
+    router.buildPath(state.name, state.params),
+    {
+      params: state.meta,  // <-- Segment metadata from buildState
+      options: {},
+      redirected: false,
+    },
+    1,
+  );
+
+  updateBrowserState(builtState, url, true, browser, options);
+};
+```
+
+### When to Use
+
+| Scenario | Use buildState? |
+| --- | --- |
+| Validating route before State creation | Yes |
+| Getting segment parameter metadata | Yes |
+| Checking if navigation target exists | Yes |
+| Creating State from history.state | No — use `makeState()` |
+| Matching URL to route | No — use `matchPath()` |
 
 ## 2. Signature
 
@@ -17,268 +64,176 @@ router.buildState<P extends Params = Params>(
 ): RouteTreeState<P> | undefined
 ```
 
-### Types
+### Parameters
+
+| Parameter | Type | Purpose |
+| --- | --- | --- |
+| `routeName` | `string` | Route name (forwarding is resolved) |
+| `routeParams` | `P` | Route parameters |
+
+### Return Value
+
+**Route exists**: `RouteTreeState<P>`
 
 ```typescript
-type Params = Record<string, unknown>;
-
-interface RouteTreeState<P extends Params = Params> {
-  name: string;
-  params: P;
-  meta: RouteTreeStateMeta;
+{
+  name: string;         // Final route name (after forwarding)
+  params: P;            // Merged parameters (defaultParams + routeParams)
+  meta: RouteTreeStateMeta;  // Segment parameter metadata
 }
-
-// Segment metadata: which parameters from URL, which from query
-type RouteTreeStateMeta = Record<string, ParamTypeMap>;
-type ParamTypeMap = Record<string, "url" | "query">;
 ```
 
-### Usage Examples
+**Route doesn't exist**: `undefined`
+
+### Segment Metadata Structure
 
 ```typescript
-// Building state for existing route
-const state = router.buildState("users.view", { id: "123" });
-if (state) {
-  console.log(state.name); // "users.view"
-  console.log(state.params); // { id: "123" }
-  console.log(state.meta); // { "users": {}, "users.view": { id: "url" } }
-}
-
-// Checking route existence
-const state = router.buildState("unknown.route", {});
-if (!state) {
-  console.log("Route does not exist");
-}
-
-// With forwarding — get resolved route
-router.forward("old-users", "users");
-const state = router.buildState("old-users", { id: "1" });
-// state.name === "users" (resolved via forward)
-
-// Metadata shows parameter source
-// Config: { name: "items", path: "/items/:id?page" }
-const state = router.buildState("items", { id: "5", page: "2" });
-// state.meta = { "items": { id: "url", page: "query" } }
-```
-
-## 3. Parameters
-
-### `routeName` (required)
-
-- **Type**: `string`
-- **Purpose**: Route name (may contain forwarding)
-- **Allowed values**: Any string (existence check returns `undefined`)
-- **On error**: `TypeError` — `[router.buildState] Invalid routeName: {type}. Expected string.`
-
-### `routeParams` (required)
-
-- **Type**: `P extends Params`
-- **Purpose**: Route parameters
-- **Allowed values**: Plain object (`Record<string, unknown>`)
-- **On error**: `TypeError` — `[router.buildState] Invalid routeParams: {type}. Expected plain object.`
-
-### Generic Types
-
-| Parameter | Default  | Description                                                    |
-| --------- | -------- | -------------------------------------------------------------- |
-| `P`       | `Params` | Parameters type. **Must include fields from `defaultParams`!** |
-
-## 4. Return Value
-
-- **Type**: `RouteTreeState<P> | undefined`
-- **Successful result** (`RouteTreeState<P>`):
-  - `name`: Final route name after forwarding resolution
-  - `params`: Merged parameters (defaultParams + routeParams)
-  - `meta`: Segment metadata with parameter type information
-- **Unsuccessful result** (`undefined`):
-  - Route not found in route tree
-
-### Meta Structure
-
-```typescript
-// Example for route "users.profile" with path "/users/:userId/profile?tab"
+// For route "users.profile" with path "/users/:userId/profile?tab"
 meta = {
-  users: {
-    userId: "url", // Parameter from URL path
+  "users": {
+    userId: "url",      // Parameter from URL path segment
   },
   "users.profile": {
-    tab: "query", // Parameter from query string
-  },
-};
+    tab: "query",       // Parameter from query string
+  }
+}
 ```
 
-## 5. Side Effects
+This metadata tells plugins which parameters are URL-based vs query-based for each route segment.
 
-The method has no side effects — it's a pure function.
+## 3. Key Behaviors
 
-## 6. Possible Errors
+### Forwarding Resolution
 
-| Condition                      | Error Type  | Message                                                                   |
-| ------------------------------ | ----------- | ------------------------------------------------------------------------- |
-| `routeName` not string         | `TypeError` | `[router.buildState] Invalid routeName: {type}. Expected string.`         |
-| `routeParams` not plain object | `TypeError` | `[router.buildState] Invalid routeParams: {type}. Expected plain object.` |
-
-### Error Examples
+If route has `forwardTo`, returns the target route:
 
 ```typescript
-// Invalid routeName
-router.buildState(123, {});
-// TypeError: [router.buildState] Invalid routeName: number (123). Expected string.
-
-router.buildState(null, {});
-// TypeError: [router.buildState] Invalid routeName: null. Expected string.
-
-// Invalid routeParams
-router.buildState("home", "invalid");
-// TypeError: [router.buildState] Invalid routeParams: string ("invalid"). Expected plain object.
-
-router.buildState("home", () => {});
-// TypeError: [router.buildState] Invalid routeParams: function. Expected plain object.
+router.updateRoute("old-users", { forwardTo: "users" });
+const state = router.buildState("old-users", { id: "1" });
+// state.name === "users" (forwarded)
 ```
 
-## 7. Related Methods
+### Parameter Merging
 
-| Method           | When to use                                                       |
-| ---------------- | ----------------------------------------------------------------- |
-| `forwardState()` | Only forwarding resolution and defaultParams (no existence check) |
-| `makeState()`    | Creating state without forwarding resolution and without meta     |
-| `matchPath()`    | Getting state from URL path                                       |
-| `navigate()`     | Navigation (uses buildState internally)                           |
-
-### State Building Methods Comparison
-
-| Method           | Forwarding | defaultParams | Existence Check | Meta |
-| ---------------- | ---------- | ------------- | --------------- | ---- |
-| `makeState()`    | No         | Yes           | No              | No   |
-| `forwardState()` | Yes        | Yes           | No              | No   |
-| `buildState()`   | Yes        | Yes           | Yes             | Yes  |
-
-## 8. Behavior
-
-### Main Scenarios
-
-- **Existing route**: Returns state with name, params and meta
-- **Non-existent route**: Returns `undefined`
-
-### Test Examples
+Parameters are merged with both source and target route's `defaultParams`:
 
 ```typescript
-// Returns state for existing route
-const state = router.buildState("home", {});
-expect(state?.name).toBe("home");
-expect(state?.params).toStrictEqual({});
+// defaultParams: { "old-users": { legacy: true }, "users": { page: 1 } }
+const state = router.buildState("old-users", { filter: "active" });
+// state.params = { legacy: true, page: 1, filter: "active" }
+```
 
-// Returns undefined for non-existent route
+### Non-Existent Route
+
+Returns `undefined` instead of throwing:
+
+```typescript
 const state = router.buildState("unknown.route", {});
-expect(state).toBe(undefined);
+// state === undefined
 ```
 
-### Argument Validation
+## 4. Plugin Implementation Example
 
 ```typescript
-// TypeError for invalid routeName
-expect(() => router.buildState(123 as unknown as string, {})).toThrowError(
-  TypeError,
-);
-expect(() => router.buildState(null as unknown as string, {})).toThrowError(
-  /Invalid routeName/,
-);
+// Plugin that pre-validates navigation targets
+export function navigationValidatorPlugin(router: Router): Plugin {
+  // Override navigate to validate before transition
+  const originalNavigate = router.navigate.bind(router);
 
-// TypeError for invalid routeParams
-expect(() => router.buildState("home", "invalid" as never)).toThrowError(
-  TypeError,
-);
-expect(() => router.buildState("home", (() => {}) as never)).toThrowError(
-  /Invalid routeParams/,
-);
+  router.navigate = (name, params = {}, opts = {}, done) => {
+    // Pre-validate route exists
+    const state = router.buildState(name, params);
+
+    if (!state) {
+      console.error(`Navigation to "${name}" failed: route not found`);
+
+      if (done) {
+        done({ code: "ROUTE_NOT_FOUND", segment: name } as RouterError);
+      }
+
+      return router;
+    }
+
+    // Log segment metadata for debugging
+    console.debug("Navigation metadata:", state.meta);
+
+    return originalNavigate(state.name, state.params, opts, done);
+  };
+
+  return {
+    teardown() {
+      router.navigate = originalNavigate;
+    },
+  };
+}
 ```
 
-### Edge Cases
+## 5. Validation and Errors
 
-- **Non-existent route**: Returns `undefined` (doesn't throw error)
-- **Forwarding**: Fully resolved, final route is returned
-- **Empty routeParams `{}`**: Only defaultParams in result
-- **Meta for each segment**: Contains parameter type information
+| Condition | Error |
+| --- | --- |
+| `routeName` not string | `TypeError: [router.buildState] Invalid routeName: {type}. Expected string.` |
+| `routeParams` not plain object | `TypeError: [router.buildState] Invalid routeParams: {type}. Expected plain object.` |
+| Route doesn't exist | Returns `undefined` (no error) |
 
-### Guarantees
+## 6. Related Methods
 
-- Pure function without side effects
-- Forwarding is fully resolved
-- defaultParams merged with routeParams
-- Meta contains parameter type info for each segment
-- Argument validation before execution
-- `undefined` for non-existent routes (without error)
+| Method | When to Use |
+| --- | --- |
+| `navigate()` | Full navigation (uses buildState internally) |
+| `hasRoute()` | Simple existence check (no state building) |
+| `buildPath()` | Build URL path from route name |
+
+## 7. Comparison: State Building Methods
+
+| Aspect | `buildState` | `makeState` | `forwardState` |
+| --- | --- | --- | --- |
+| Route existence check | Yes | No | No |
+| Forwarding resolution | Yes | No | Yes |
+| Segment metadata | Yes | No | No |
+| Custom meta.id | No | Yes (`forceId`) | No |
+| Returns | `RouteTreeState \| undefined` | `State` | `SimpleState` |
+
+**Typical plugin workflow:**
+
+```typescript
+// 1. Validate and get metadata
+const treeState = router.buildState(name, params);
+if (!treeState) throw new Error("Route not found");
+
+// 2. Create full State with custom meta
+const state = router.makeState(
+  treeState.name,
+  treeState.params,
+  router.buildPath(treeState.name, treeState.params),
+  {
+    params: treeState.meta, // Segment metadata
+    options: {},
+    redirected: false,
+  },
+  forceId,
+);
+```
 
 ---
 
 ## Migration from router5
 
-### Version Comparison
-
-|                           | router5 (master)                            | Real Router (current)                                                      |
-| ------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| **Signature**             | `(routeName, routeParams) => State \| null` | `<P>(routeName: string, routeParams: P) => RouteTreeState<P> \| undefined` |
-| **Typing**                | JavaScript (no types)                       | TypeScript with generics                                                   |
-| **Validation**            | No                                          | `isString()`, `isParams()`                                                 |
-| **Return when not found** | `null`                                      | `undefined`                                                                |
-| **Return type**           | `State` (via rootNode.buildState)           | `RouteTreeState` (via createRouteState)                                    |
-
 ### Breaking Changes
 
-| Severity | What Changed          | Was                      | Now                          | Impact                            |
-| -------- | --------------------- | ------------------------ | ---------------------------- | --------------------------------- |
-| MEDIUM   | Return when not found | `null`                   | `undefined`                  | Code `if (state === null)` breaks |
-| LOW      | Return type           | `State`                  | `RouteTreeState`             | Different meta structure          |
-| LOW      | Argument validation   | Fails with unclear error | TypeError with clear message | Improvement                       |
-
-### Examples
-
-```typescript
-// Code that may break
-const state = router.buildState("users", {});
-if (state === null) {
-  // Now undefined!
-  console.log("Not found");
-}
-
-// Code after migration
-const state = router.buildState("users", {});
-if (!state) {
-  // Works with both null AND undefined
-  console.log("Not found");
-}
-
-// Or explicit check
-if (state === undefined) {
-  console.log("Not found");
-}
-```
-
-### Migration Checklist
-
-- [ ] Replace checks `=== null` with `=== undefined` or `!state`
-- [ ] Update return types from `State | null` to `RouteTreeState<P> | undefined`
-- [ ] Check usage of `state.meta` — structure changed
+| Change | Was | Now |
+| --- | --- | --- |
+| Return on not found | `null` | `undefined` |
+| Return type | `State` | `RouteTreeState` |
 
 ### Migration Example
 
 ```typescript
-// Was
-function checkRoute(name: string): State | null {
-  return router.buildState(name, {});
-}
+// Before
+const state = router.buildState("route", {});
+if (state === null) handleNotFound();
 
-if (checkRoute("users") === null) {
-  console.log("Not found");
-}
-
-// Now
-function checkRoute(name: string): RouteTreeState | undefined {
-  return router.buildState(name, {});
-}
-
-if (!checkRoute("users")) {
-  // Or === undefined
-  console.log("Not found");
-}
+// After
+const state = router.buildState("route", {});
+if (!state) handleNotFound();
 ```

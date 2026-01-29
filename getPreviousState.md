@@ -94,11 +94,10 @@ The method does not throw errors.
 
 ## 7. Related Methods
 
-| Method       | When to use                            |
-| ------------ | -------------------------------------- |
-| `getState()` | Getting current state                  |
-| `setState()` | Setting state (saves previous)         |
-| `navigate()` | Navigation (calls setState internally) |
+| Method       | When to use                                         |
+| ------------ | --------------------------------------------------- |
+| `getState()` | Getting current state                               |
+| `navigate()` | Navigation (updates state and saves previous state) |
 
 ## 8. Behavior
 
@@ -151,13 +150,13 @@ expect(Object.isFrozen(previousState)).toBe(true);
 ### Edge Cases
 
 - **Before first navigation**: `undefined`
-- **After `stop()` and re-`start()`**: Previous state is preserved until next `setState()`
+- **After `stop()` and re-`start()`**: Previous state is preserved until next navigation
 - **With generic types**: Returns typed state
 
 ### Guarantees
 
 - Returned state is immutable (deeply frozen)
-- State corresponds to what was before last `setState()`
+- State corresponds to what was before the last navigation
 - `undefined` when navigation history is empty
 - Typing through generics `P` and `MP`
 - Has no side effects
@@ -172,12 +171,12 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 ### Version Comparison
 
-|                             | router5 (master) | Real Router (current)     |
-| --------------------------- | ---------------- | ------------------------- |
-| **Availability**            | Not available    | Implemented               |
-| **Tracking previous state** | No               | Automatic on `setState()` |
-| **Immutability**            | N/A              | Deeply frozen             |
-| **TypeScript generics**     | N/A              | `<P, MP>`                 |
+|                             | router5 (master) | Real Router (current)      |
+| --------------------------- | ---------------- | -------------------------- |
+| **Availability**            | Not available    | Implemented                |
+| **Tracking previous state** | No               | Automatic on navigation    |
+| **Immutability**            | N/A              | Deeply frozen              |
+| **TypeScript generics**     | N/A              | `<P, MP>`                  |
 
 ### Reasons for Addition
 
@@ -188,9 +187,8 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 ### Integration with Existing Methods
 
-- **`setState()`**: Automatically saves current state to `previousState`
 - **`getState()`**: Works in parallel — returns current, while `getPreviousState()` returns previous
-- **`navigate()`**: Indirectly affects through `setState()` call
+- **`navigate()`**: Updates state and automatically saves previous state
 
 ### Usage Example
 

@@ -200,11 +200,11 @@ const router = createRouter(routes, {
 - **Type**: `Router<Dependencies>`
 - **Description**: Fully configured router instance
 - **Router methods**:
-  - Lifecycle: `start()`, `stop()`, `isStarted()`, `isActive()`
-  - Navigation: `navigate()`, `navigateToDefault()`, `cancel()`
-  - State: `getState()`, `setState()`, `makeState()`
+  - Lifecycle: `start()`, `stop()`, `isActive()`
+  - Navigation: `navigate()`, `navigateToDefault()`
+  - State: `getState()`, `makeState()`
   - Routes: `addRoute()`, `buildPath()`, `matchPath()`, `isActiveRoute()`
-  - Events: `addEventListener()`, `removeEventListener()`, `subscribe()`
+  - Events: `addEventListener()`, `subscribe()`
   - Plugins: `usePlugin()`, `useMiddleware()`
   - Config: `getOptions()`, `setOption()`, `getDependencies()`, `setDependency()`
 

@@ -129,13 +129,10 @@ router
 
 ## 7. Related Methods
 
-| Method                    | When to use                    |
-| ------------------------- | ------------------------------ |
-| `canDeactivate()`         | Protection when leaving route  |
-| `clearCanActivate()`      | Remove guard                   |
-| `getLifecycleFactories()` | Get registered factories       |
-| `getLifecycleFunctions()` | Get compiled functions         |
-| `navigate()`              | Calls guards during navigation |
+| Method            | When to use                    |
+| ----------------- | ------------------------------ |
+| `canDeactivate()` | Protection when leaving route  |
+| `navigate()`      | Calls guards during navigation |
 
 ## 8. Behavior
 
@@ -214,15 +211,21 @@ const factoryThatThrows = () => {
 
 expect(() => router.canActivate("route", factoryThatThrows)).toThrowError();
 
-// Factory is NOT registered
-const [, factories] = router.getLifecycleFactories();
-expect(factories.route).toBe(undefined);
+// Factory is NOT registered - navigation will proceed without blocking
+router.start("/home", () => {
+  router.navigate("route", {}, {}, (err) => {
+    // No CANNOT_ACTIVATE error - guard wasn't registered
+    expect(err?.code).not.toBe("CANNOT_ACTIVATE");
+  });
+});
 
 // Protection from self-modification
-router.canActivate("route", (r) => {
-  r.canActivate("route", true); // Error: Cannot modify during registration
-  return () => true;
-});
+expect(() => {
+  router.canActivate("route", (r) => {
+    r.canActivate("route", true); // Error: Cannot modify during registration
+    return () => true;
+  });
+}).toThrowError();
 
 // But OTHER routes can be registered
 router.canActivate("parent", (r) => {

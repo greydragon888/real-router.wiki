@@ -1,12 +1,69 @@
 # router.forwardState
 
-## 1. Overview
+> Method for plugin authors
 
-- **What it does**: Resolves route forwarding and merges `defaultParams`. If a route has `forwardTo`, returns the target route with merged parameters from both routes.
-- **When to use**:
-  - Internally by navigation system to resolve forwarding
-  - When programmatically building states with forwarding consideration
-  - To get the final route name after the forwardTo chain
+## 1. Plugin Use Case
+
+**Primary scenario**: Intercepting parameter normalization to inject or transform parameters before state creation.
+
+### Why This Method Exists for Plugins
+
+`forwardState` is the central point where route parameters are normalized:
+
+1. Forwarding chain is resolved (`old-route` → `new-route`)
+2. `defaultParams` from both routes are merged
+3. Final `{ name, params }` is returned
+
+**Plugin opportunity**: By overriding `forwardState`, a plugin can inject parameters into every navigation without modifying `navigate()` itself.
+
+### Real Usage: persistent-params-plugin
+
+```typescript
+// packages/persistent-params-plugin/src/plugin.ts:128, 207-217
+return (router): Plugin => {
+  // Store original method
+  const originalForwardState = router.forwardState.bind(router);
+
+  // Override to inject persistent params
+  router.forwardState = <P extends Params = Params>(
+    routeName: string,
+    routeParams: P,
+  ) => {
+    const result = originalForwardState(routeName, routeParams);
+
+    return {
+      ...result,
+      params: withPersistentParams(result.params) as P,
+    };
+  };
+
+  return {
+    teardown() {
+      // Restore original on cleanup
+      router.forwardState = originalForwardState;
+    },
+  };
+};
+```
+
+### Why This Works
+
+`forwardState` is called by:
+
+- `buildState()` — before creating `RouteTreeState`
+- `navigate()` — before building target state
+- `buildPath()` — doesn't call forwardState (uses params directly)
+
+By intercepting `forwardState`, the plugin affects all state building and navigation.
+
+### When to Use
+
+| Scenario | Override forwardState? |
+| --- | --- |
+| Injecting global parameters | Yes |
+| Transforming parameters | Yes |
+| Validation before navigation | Maybe — consider middleware |
+| Just resolving forwarding | No — call the method |
 
 ## 2. Signature
 
@@ -17,287 +74,174 @@ router.forwardState<P extends Params = Params>(
 ): SimpleState<P>
 ```
 
-### Types
+### Parameters
+
+| Parameter | Type | Purpose |
+| --- | --- | --- |
+| `routeName` | `string` | Source route name |
+| `routeParams` | `P` | Route parameters |
+
+### Return Value
 
 ```typescript
-type Params = Record<string, unknown>;
-
 interface SimpleState<P extends Params = Params> {
-  name: string;
-  params: P;
+  name: string;   // Final route name (after forwarding chain)
+  params: P;      // Merged parameters
 }
 ```
 
-### Usage Examples
+## 3. Key Behaviors
+
+### Forwarding Resolution
+
+Resolves the entire `forwardTo` chain:
 
 ```typescript
-// Without forwarding — returns the same route
-const state = router.forwardState("home", { id: 1 });
-// { name: "home", params: { id: 1 } }
+// old → intermediate → final
+router.updateRoute("old", { forwardTo: "intermediate" });
+router.updateRoute("intermediate", { forwardTo: "final" });
 
-// With forwarding and defaultParams
-// Configuration:
-// { name: "old-users", forwardTo: "users" }
-// defaultParams: { "old-users": { legacy: true }, "users": { page: 1 } }
-
-router.forward("old-users", "users");
-const state = router.forwardState("old-users", { filter: "active" });
-// {
-//   name: "users",
-//   params: { legacy: true, page: 1, filter: "active" }
-// }
-// Merge: defaultParams["old-users"] + defaultParams["users"] + routeParams
-
-// Forwarding chain
-// old-route → intermediate → final
-router.forward("old-route", "intermediate");
-router.forward("intermediate", "final");
-const state = router.forwardState("old-route", {});
-// { name: "final", params: { ... } }
+router.forwardState("old", { id: 1 });
+// { name: "final", params: { id: 1, ... } }
 ```
-
-## 3. Parameters
-
-### `routeName` (required)
-
-- **Type**: `string`
-- **Purpose**: Source route name (may have `forwardTo`)
-- **Allowed values**: Any string
-- **On error**: `TypeError` — `[router.forwardState] Invalid routeName: {type}. Expected string.`
-
-### `routeParams` (required)
-
-- **Type**: `P extends Params`
-- **Purpose**: Route parameters
-- **Allowed values**: Plain object (`Record<string, unknown>`)
-- **On error**: `TypeError` — `[router.forwardState] Invalid routeParams: {type}. Expected plain object.`
-
-### Generic Types
-
-| Parameter | Default  | Description                                                                   |
-| --------- | -------- | ----------------------------------------------------------------------------- |
-| `P`       | `Params` | Parameters type. **Must include fields from `defaultParams` of both routes!** |
-
-## 4. Return Value
-
-- **Type**: `SimpleState<P>`
-- **Structure**:
-  - `name`: Final route name after resolving the entire `forwardTo` chain
-  - `params`: Merged parameters in priority order:
-    1. `defaultParams[routeName]` (source route)
-    2. `defaultParams[resolvedName]` (target route)
-    3. `routeParams` (passed parameters) — **highest priority**
 
 ### Parameter Merge Order
 
 ```typescript
 params = {
-  ...defaultParams[routeName], // 1. defaultParams of source route
-  ...defaultParams[resolvedName], // 2. defaultParams of target route
-  ...routeParams, // 3. Passed parameters (priority)
+  ...defaultParams[routeName],       // 1. Source route defaults
+  ...defaultParams[resolvedName],    // 2. Target route defaults
+  ...routeParams,                    // 3. Passed params (highest priority)
 };
 ```
 
-## 5. Side Effects
+### Non-Existent Route
 
-The method has no side effects — it's a pure function.
-
-## 6. Possible Errors
-
-| Condition                      | Error Type  | Message                                                                     |
-| ------------------------------ | ----------- | --------------------------------------------------------------------------- |
-| `routeName` not string         | `TypeError` | `[router.forwardState] Invalid routeName: {type}. Expected string.`         |
-| `routeParams` not plain object | `TypeError` | `[router.forwardState] Invalid routeParams: {type}. Expected plain object.` |
-
-### Error Examples
+Returns as-is without error:
 
 ```typescript
-// Invalid routeName
-router.forwardState(123, {});
-// TypeError: [router.forwardState] Invalid routeName: number (123). Expected string.
-
-router.forwardState(null, {});
-// TypeError: [router.forwardState] Invalid routeName: null. Expected string.
-
-// Invalid routeParams
-router.forwardState("home", "invalid");
-// TypeError: [router.forwardState] Invalid routeParams: string ("invalid"). Expected plain object.
-
-router.forwardState("home", () => {});
-// TypeError: [router.forwardState] Invalid routeParams: function. Expected plain object.
+router.forwardState("nonexistent", { id: 1 });
+// { name: "nonexistent", params: { id: 1 } }
 ```
+
+## 4. Plugin Implementation Example
+
+```typescript
+// Plugin that adds tracking parameters to all navigations
+export function trackingParamsPlugin(router: Router): Plugin {
+  const originalForwardState = router.forwardState.bind(router);
+
+  router.forwardState = <P extends Params>(routeName: string, routeParams: P) => {
+    const result = originalForwardState(routeName, routeParams);
+
+    // Inject tracking params
+    return {
+      ...result,
+      params: {
+        ...result.params,
+        _ref: getTrackingRef(),
+        _ts: Date.now(),
+      } as P,
+    };
+  };
+
+  return {
+    teardown() {
+      router.forwardState = originalForwardState;
+    },
+  };
+}
+```
+
+```typescript
+// Plugin that transforms parameter values
+export function paramTransformPlugin(router: Router): Plugin {
+  const originalForwardState = router.forwardState.bind(router);
+
+  router.forwardState = <P extends Params>(routeName: string, routeParams: P) => {
+    const result = originalForwardState(routeName, routeParams);
+
+    // Transform specific params
+    if (result.params.id && typeof result.params.id === "string") {
+      result.params.id = result.params.id.toLowerCase();
+    }
+
+    return result;
+  };
+
+  return {
+    teardown() {
+      router.forwardState = originalForwardState;
+    },
+  };
+}
+```
+
+## 5. Important: Plugin Override Pattern
+
+When overriding `forwardState`:
+
+1. **Bind the original**: `router.forwardState.bind(router)`
+2. **Call original first**: Get the resolved name and merged params
+3. **Transform result**: Modify params as needed
+4. **Restore on teardown**: Essential for clean plugin removal
+
+```typescript
+// WRONG - don't skip calling original
+router.forwardState = (name, params) => {
+  return { name, params: { ...params, injected: true } };
+  // Missing: forwarding resolution, defaultParams merge
+};
+
+// CORRECT - chain with original
+router.forwardState = (name, params) => {
+  const result = originalForwardState(name, params);
+  return { ...result, params: { ...result.params, injected: true } };
+};
+```
+
+## 6. Validation and Errors
+
+| Condition | Error |
+| --- | --- |
+| `routeName` not string | `TypeError: [router.forwardState] Invalid routeName: {type}. Expected string.` |
+| `routeParams` not plain object | `TypeError: [router.forwardState] Invalid routeParams: {type}. Expected plain object.` |
 
 ## 7. Related Methods
 
-| Method         | When to use                                   |
-| -------------- | --------------------------------------------- |
-| `forward()`    | Setting up forwarding between routes          |
-| `buildState()` | Creating complete state with segment metadata |
-| `makeState()`  | Creating state without forwarding resolution  |
-| `navigate()`   | Navigation (uses forwardState internally)     |
+| Method | When to Use |
+| --- | --- |
+| `navigate()` | Full navigation (calls forwardState internally) |
+| `buildPath()` | Build URL (doesn't call forwardState) |
+| `updateRoute()` | Configure forwarding via `forwardTo` option |
 
-## 8. Behavior
+## 8. Comparison with Other Methods
 
-### Main Scenarios
-
-- **Without forwarding**: Returns the source route with the same parameters
-- **With forwarding**: Returns the target route with merged defaultParams
-- **Forwarding chain**: Fully resolved to the final route
-
-### Test Examples
-
-```typescript
-// Returns the same route if no forwarding
-const state = router.forwardState("home", { id: 1 });
-expect(state.name).toBe("home");
-expect(state.params.id).toBe(1);
-
-// Forwarding with defaultParams merge
-router.forward("home", "admin");
-getConfig(router).defaultParams.home = { a: 1 };
-getConfig(router).defaultParams.admin = { b: 2 };
-
-const state = router.forwardState("home", { c: 3 });
-expect(state.name).toBe("admin");
-expect(state.params).toStrictEqual({ a: 1, b: 2, c: 3 });
-```
-
-### Argument Validation
-
-```typescript
-// TypeError for invalid routeName
-expect(() => router.forwardState(123 as any, {})).toThrowError(TypeError);
-expect(() => router.forwardState(null as any, {})).toThrowError(
-  /Invalid routeName/,
-);
-
-// TypeError for invalid routeParams
-expect(() => router.forwardState("home", "invalid" as any)).toThrowError(
-  TypeError,
-);
-expect(() => router.forwardState("home", (() => {}) as any)).toThrowError(
-  /Invalid routeParams/,
-);
-```
-
-### Edge Cases
-
-- **Non-existent route**: Returns as-is (without error)
-- **Non-existent forward target**: Returns the source name
-- **Empty routeParams `{}`**: Only defaultParams are merged
-- **Forwarding chain**: Resolved to final route (cached)
-
-### Guarantees
-
-- Pure function without side effects
-- Forwarding chain is fully resolved
-- defaultParams are merged in correct priority order
-- routeParams have highest priority
-- Argument validation before execution
-- Cached resolved forward map (O(1) lookup)
+| Aspect | `forwardState` | `buildState` |
+| --- | --- | --- |
+| Route existence check | No | Yes |
+| Segment metadata | No | Yes |
+| Forwarding resolution | Yes | Yes |
+| Returns | `SimpleState` | `RouteTreeState \| undefined` |
+| Plugin override point | Yes (primary) | No |
 
 ---
 
 ## Migration from router5
 
-### Version Comparison
+### No Breaking Changes
 
-|                          | router5 (master)                               | Real Router (current)                                      |
-| ------------------------ | ---------------------------------------------- | ---------------------------------------------------------- |
-| **Signature**            | `(routeName, routeParams) => { name, params }` | `<P>(routeName: string, routeParams: P) => SimpleState<P>` |
-| **Typing**               | JavaScript (no types)                          | TypeScript with generics                                   |
-| **Validation**           | No                                             | `isString()`, `isParams()`                                 |
-| **forwardMap access**    | `router.config.forwardMap`                     | `getResolvedForwardMap(router)` (cached)                   |
-| **defaultParams access** | `router.config.defaultParams`                  | `getConfig(router).defaultParams`                          |
+Method maintains full backward compatibility. Improvements:
 
-### Breaking Changes
+- Validation with clear error messages
+- Full TypeScript generics
+- Forwarding chains are pre-resolved and cached (O(1) lookup)
 
-| Severity | What Changed        | Was                      | Now                          | Impact      |
-| -------- | ------------------- | ------------------------ | ---------------------------- | ----------- |
-| LOW      | Argument validation | Fails with unclear error | TypeError with clear message | Improvement |
+### New Capability
 
-**Note:** All changes are backward compatible and improve behavior.
-
-### Implementation Changes
-
-**Implementation issues in master branch:**
-
-- **No validation**: Invalid arguments cause unclear errors
-- **Direct config access**: Violates encapsulation, doesn't use caching
-- **No chain resolution**: `forwardMap[routeName]` doesn't resolve chain `A → B → C`
-- **No typing**: JavaScript without types
-
-#### New Functionality
-
-| Change                     | Description                                                      |
-| -------------------------- | ---------------------------------------------------------------- |
-| **routeName validation**   | `isString()` with clear error message                            |
-| **routeParams validation** | `isParams()` — checks for plain object                           |
-| **TypeScript generics**    | `<P extends Params>` for parameter typing                        |
-| **Cached forwardMap**      | `getResolvedForwardMap()` — O(1) lookup with pre-resolved chains |
-| **Encapsulation**          | `getConfig()` instead of direct `router.config` access           |
-
-#### Forwarding Chain Resolution
-
-| Version     | Behavior                                                              |
-| ----------- | --------------------------------------------------------------------- |
-| **Master**  | `forwardMap[routeName]` — only one level                              |
-| **Current** | `resolvedForwardMap` — fully resolved chain (A → B → C becomes A → C) |
+Forwarding chains are now fully resolved:
 
 ```typescript
-// Master: requires multiple lookups
-// old → intermediate → final
-forwardMap["old"] = "intermediate";
-forwardMap["intermediate"] = "final";
-// forwardMap["old"] returns "intermediate", not "final"
-
-// Current: single lookup
-resolvedForwardMap["old"] = "final"; // Pre-resolved
+// router5: forwardMap["old"] = "intermediate" (one level only)
+// Real Router: resolvedForwardMap["old"] = "final" (full chain)
 ```
-
-### Migration Guide
-
-No migration required — all changes are backward compatible.
-
-#### New Capabilities
-
-```typescript
-// ✨ Validation with clear errors
-router.forwardState(123, {});
-// TypeError: [router.forwardState] Invalid routeName: number (123). Expected string.
-
-router.forwardState("home", "invalid");
-// TypeError: [router.forwardState] Invalid routeParams: string ("invalid"). Expected plain object.
-
-// ✨ Full typing
-interface UserParams {
-  id: string;
-  page?: number;
-}
-const state = router.forwardState<UserParams>("old-users", { id: "123" });
-// state.params is typed as UserParams
-
-// ✨ Forwarding chains are automatically resolved
-router.forward("a", "b");
-router.forward("b", "c");
-router.forwardState("a", {}); // { name: "c", params: {...} }
-```
-
-### Summary
-
-| Category          | Status                             |
-| ----------------- | ---------------------------------- |
-| Breaking Changes  | None (behavior improvements)       |
-| New validation    | `isString()`, `isParams()`         |
-| New functionality | Caching, chain resolution          |
-| Optimizations     | O(1) lookup via resolvedForwardMap |
-| TypeScript        | Full typing with generics          |
-
-> **Maximum severity**: NONE
->
-> All changes improve method behavior:
->
-> - Argument validation with clear error messages
-> - Full forwarding chain resolution (A → B → C → ... → Z)
-> - Caching for O(1) lookup
-> - Full TypeScript typing

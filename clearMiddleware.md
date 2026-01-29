@@ -60,11 +60,9 @@ Method does not throw errors.
 
 ## 7. Related Methods
 
-| Method                     | When to use                      |
-| -------------------------- | -------------------------------- |
-| `useMiddleware()`          | Register middleware              |
-| `getMiddlewareFactories()` | Get list of registered factories |
-| `getMiddlewareFunctions()` | Get list of compiled functions   |
+| Method            | When to use         |
+| ----------------- | ------------------- |
+| `useMiddleware()` | Register middleware |
 
 ## 8. Behavior
 
@@ -78,15 +76,22 @@ Method does not throw errors.
 
 ```typescript
 // Clear all middleware
-router.useMiddleware(() => transitionMiddleware);
+const spy = vi.fn();
+router.useMiddleware(() => (toState, fromState, done) => { spy(); done(); });
 
-expect(router.getMiddlewareFunctions()).toHaveLength(1);
-expect(router.getMiddlewareFactories()).toHaveLength(1);
+// Middleware registered
+router.start("/home", () => {
+  router.navigate("users");
+  expect(spy).toHaveBeenCalled();
+});
 
+// Clear all middleware
 router.clearMiddleware();
 
-expect(router.getMiddlewareFunctions()).toHaveLength(0);
-expect(router.getMiddlewareFactories()).toHaveLength(0);
+// Middleware no longer executed
+spy.mockClear();
+router.navigate("settings");
+expect(spy).not.toHaveBeenCalled();
 ```
 
 ### Edge Cases
@@ -104,11 +109,10 @@ const warnSpy = vi.spyOn(console, "warn").mockImplementation(noop);
 const factory = () => transitionMiddleware;
 const unsub = router.useMiddleware(factory);
 
-expect(router.getMiddlewareFactories()).toHaveLength(1);
+// Middleware registered
 
 // Clear all middleware
 router.clearMiddleware();
-expect(router.getMiddlewareFactories()).toHaveLength(0);
 
 // Unsubscribe after clear — warning, but no error
 expect(() => {
@@ -153,9 +157,6 @@ const factory2 = (r: typeof router) => {
 router.useMiddleware(factory1, factory2);
 
 // Both factories registered (commit phase adds them back)
-expect(router.getMiddlewareFactories()).toHaveLength(2);
-expect(router.getMiddlewareFactories()).toContain(factory1);
-expect(router.getMiddlewareFactories()).toContain(factory2);
 ```
 
 ### Guarantees

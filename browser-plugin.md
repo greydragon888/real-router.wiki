@@ -138,18 +138,17 @@ The plugin overrides `router.start()`:
 
 ### Used Router Methods
 
-| Method                 | Purpose                             |
-| ---------------------- | ----------------------------------- |
-| `buildPath`            | Building path from route name       |
-| `buildState`           | Building state from name and params |
-| `makeState`            | Creating full state object          |
-| `matchPath`            | Matching path to route              |
-| `navigateToState`      | Internal navigation to state        |
-| `navigateToDefault`    | Navigation to default route         |
-| `areStatesEqual`       | State comparison                    |
-| `invokeEventListeners` | Invoking event listeners            |
-| `getState`             | Getting current state               |
-| `getOptions`           | Getting router options              |
+| Method              | Purpose                             |
+| ------------------- | ----------------------------------- |
+| `buildPath`         | Building path from route name       |
+| `buildState`        | Building state from name and params |
+| `makeState`         | Creating full state object          |
+| `matchPath`         | Matching path to route              |
+| `navigateToState`   | Internal navigation to state        |
+| `navigateToDefault` | Navigation to default route         |
+| `areStatesEqual`    | State comparison                    |
+| `getState`          | Getting current state               |
+| `getOptions`        | Getting router options              |
 
 ## 6. Side Effects
 

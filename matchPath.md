@@ -1,13 +1,53 @@
 # router.matchPath
 
-## 1. Overview
+> Method for plugin authors
 
-- **What it does**: Matches URL path against routes in the router tree and returns a `State` object on match. Decodes URL parameters, applies route decoders, and performs forwarding when necessary.
-- **When to use**:
-  - For programmatically determining which route a URL matches
-  - For extracting parameters from URL
-  - For server-side rendering (SSR) to determine initial state
-  - For deep linking and state restoration from URL
+## 1. Plugin Use Case
+
+**Primary scenario**: Matching URL paths from external sources to determine corresponding route states.
+
+### Why This Method Exists for Plugins
+
+When a browser fires a `popstate` event (back/forward button), the URL has already changed. The plugin needs to:
+
+1. Parse the URL to determine which route it matches
+2. Create a State object for navigation
+
+**Why `navigate()` doesn't work**: It takes a route name, not a URL path. The plugin has a URL and needs to find which route it corresponds to.
+
+### Real Usage: browser-plugin
+
+```typescript
+// packages/browser-plugin/src/utils.ts:109-111
+function createStateFromEvent(evt, router, browser, options, source) {
+  const isNewState = !isState(evt.state);
+
+  if (isNewState) {
+    // URL changed but no history.state — match URL to find route
+    return router.matchPath(browser.getLocation(options), source);
+  }
+
+  // ... reconstruct from history.state
+}
+```
+
+```typescript
+// packages/browser-plugin/src/plugin.ts:243-247
+router.matchUrl = (url) => {
+  const path = urlToPath(url);
+
+  return path ? router.matchPath(path, source) : undefined;
+};
+```
+
+### When to Use
+
+| Scenario | Use matchPath? |
+| --- | --- |
+| Popstate event with no history.state | Yes |
+| Deep link handling | Yes |
+| SSR initial state | Yes |
+| User navigates via UI | No — use `navigate()` |
 
 ## 2. Signature
 
@@ -18,480 +58,160 @@ router.matchPath<P extends Params = Params, MP extends Params = Params>(
 ): State<P, MP> | undefined
 ```
 
-### Usage Examples
+### Parameters
+
+| Parameter | Type | Purpose |
+| --- | --- | --- |
+| `path` | `string` | URL path to match (e.g., `/users/123?tab=profile`) |
+| `source` | `string` (optional) | Navigation source identifier (stored in `state.meta.source`) |
+
+### Return Value
+
+- **Match found**: Frozen `State` object with route information
+- **No match**: `undefined`
 
 ```typescript
-// Basic usage
-const state = router.matchPath("/users/123");
-// Returns: { name: 'users.view', params: { id: '123' }, path: '/users/123', ... }
-
-// With query parameters
-const state = router.matchPath("/search?q=hello&page=1");
-// Returns: { name: 'search', params: { q: 'hello', page: '1' }, ... }
-
-// Non-existent path
-const state = router.matchPath("/unknown");
-// Returns: undefined
-
-// With source for debugging
-const state = router.matchPath("/home", "browser");
-// state.meta.source === "browser"
-
-// URL-encoded parameters
-const state = router.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
-// state.params.name === "日本語"
-```
-
-## 3. Parameters
-
-### `path` (required)
-
-- **Type**: `string`
-- **Purpose**: URL path to match against routes
-- **Allowed values**: Any string
-- **Important**: Path should start with `/` for successful matching
-- **On error**: `TypeError` for non-string values
-
-| Value                      | Behavior                     |
-| -------------------------- | ---------------------------- |
-| `"/home"`                  | ✅ Matches `home` route      |
-| `""` (empty string)        | ✅ Matches index route (`/`) |
-| `"home"` (without `/`)     | ❌ Won't find match          |
-| `"//home"` (double slash)  | ❌ Won't find match          |
-| `null`, `undefined`, `123` | ❌ `TypeError`               |
-
-### `source` (optional)
-
-- **Type**: `string`
-- **Purpose**: Navigation source identifier for debugging
-- **Default value**: `undefined`
-- **Usage**: Saved in `state.meta.source`
-
-## 4. Return Value
-
-- **Type**: `State<P, MP> | undefined`
-- **Successful result**: Frozen `State` object with route information:
-
-```typescript
+// Returned State structure
 {
-  name: "users.profile",        // Route name (dot-notation)
+  name: "users.profile",        // Route name
   params: { id: "123" },        // Decoded parameters
-  path: "/users/123",           // URL path (possibly rewritten)
+  path: "/users/123",           // URL path
   meta: {
-    params: { id: "123" },      // Meta-parameters
+    params: { id: "123" },      // Parameter metadata
     options: {},                // Navigation options
-    source: "browser",          // Source (if provided)
-    redirected: false           // Redirect flag
+    source: "popstate",         // Your source identifier
+    redirected: false           // Was redirected via forwardTo
   }
 }
 ```
 
-- **Unsuccessful result**: `undefined` — path doesn't match any route
-- **Special cases**:
-  - State object is frozen (immutable)
-  - When `rewritePathOnMatch: true` — `path` is rebuilt via `buildPath`
-  - When `forward` exists — returns target route state
-
-## 5. Side Effects
-
-Method has no side effects — it's a pure function (getter).
-
-- **Does not change router state**
-- **Does not trigger events**
-- **Does not affect browser**
-
-## 6. Possible Errors
-
-| Condition           | Behavior                                                           | How to handle                     |
-| ------------------- | ------------------------------------------------------------------ | --------------------------------- |
-| `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` | Validate input data               |
-| Decoder threw error | Error is propagated up                                             | Handle in decoder or calling code |
-
-```typescript
-// TypeError for invalid path
-router.matchPath(null); // TypeError: ... got object
-router.matchPath(undefined); // TypeError: ... got undefined
-router.matchPath(123); // TypeError: ... got number
-
-// Decoder error is propagated
-router.addRoute({
-  name: "user",
-  path: "/user/:id",
-  decodeParams: () => {
-    throw new Error("Decode failed");
-  },
-});
-router.matchPath("/user/123"); // Error: Decode failed
-```
-
-## 7. Related Methods
-
-| Method           | When to use                                                  |
-| ---------------- | ------------------------------------------------------------ |
-| `buildPath()`    | Build URL from route name and parameters (reverse operation) |
-| `forward()`      | Configure route redirects                                    |
-| `forwardState()` | Apply forwarding to state                                    |
-| `makeState()`    | Low-level state object creation                              |
-| `addRoute()`     | Add routes for matching                                      |
-
-### Relationship with buildPath
-
-```typescript
-// buildPath — reverse operation to matchPath
-const path = router.buildPath("users.view", { id: "123" });
-// path === "/users/123"
-
-const state = router.matchPath("/users/123");
-// state.name === "users.view", state.params.id === "123"
-```
-
-## 8. Behavior
-
-### Main Scenarios
-
-- **Successful match**: Returns `State` with route name and parameters
-- **Unsuccessful match**: Returns `undefined`
-- **Query parameters**: Extracted into `params`
-- **URL decoding**: Automatically decodes `%XX` sequences
-- **Forwarding**: Applied to match result
-
-### Test Examples
-
-```typescript
-// Basic matching
-const state = router.matchPath("/home");
-expect(state?.name).toBe("home");
-
-// Not found
-const state = router.matchPath("/unknown");
-expect(state).toBe(undefined);
-
-// With query parameters
-router.addRoute({ name: "search", path: "/search?q" });
-const state = router.matchPath("/search?q=test");
-expect(state?.params.q).toBe("test");
-
-// Forwarding
-router.forward("home", "sign-in");
-const state = router.matchPath("/home");
-expect(state?.name).toBe("sign-in");
-```
+## 3. Behavior Details
 
 ### URL Decoding
 
+Parameters are automatically URL-decoded:
+
 ```typescript
-// Unicode (Japanese)
-router.addRoute({ name: "user", path: "/user/:name" });
-const state = router.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
-expect(state?.params.name).toBe("日本語");
-
-// Special characters
-const state = router.matchPath("/file/test%26data%3Dvalue");
-expect(state?.params.name).toBe("test&data=value");
-
-// Spaces
-const state = router.matchPath("/search/hello%20world");
-expect(state?.params.query).toBe("hello world");
-
-// Plus sign is NOT decoded to space (only %20)
-const state = router.matchPath("/plus/a+b");
-expect(state?.params.value).toBe("a+b");
+router.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
+// state.params.name === "日本語"
 ```
 
-### Trailing Slash
+### Route Decoders
+
+If route has `decodeParams`, it's applied to the matched parameters:
 
 ```typescript
-// trailingSlash: "preserve" | "never" | "always" — doesn't affect matching
-// Both variants match
-expect(router.matchPath("/page")?.name).toBe("page");
-expect(router.matchPath("/page/")?.name).toBe("page");
-
-// trailingSlash: "strict" — strict mode
-// Route defined with /
-expect(router.matchPath("/with/")?.name).toBe("withSlash");
-expect(router.matchPath("/with")).toBeUndefined();
-
-// Route defined without /
-expect(router.matchPath("/without")?.name).toBe("withoutSlash");
-expect(router.matchPath("/without/")).toBeUndefined();
-```
-
-### Case Sensitivity
-
-```typescript
-// caseSensitive: false (default) — case-insensitive
-expect(router.matchPath("/page")?.name).toBe("page");
-expect(router.matchPath("/PAGE")?.name).toBe("page");
-expect(router.matchPath("/Page")?.name).toBe("page");
-
-// caseSensitive: true — case-sensitive
-expect(router.matchPath("/page")?.name).toBe("page");
-expect(router.matchPath("/PAGE")).toBeUndefined();
-
-// Parameter values preserve case
-const state = router.matchPath("/USER/JohnDoe");
-expect(state?.params.name).toBe("JohnDoe"); // Not "johndoe"
-```
-
-### Query Params Mode
-
-```typescript
-// queryParamsMode: "default" — all query parameters included
-router.addRoute({ name: "search", path: "/search" }); // Without ?q
-const state = router.matchPath("/search?q=test&limit=10");
-expect(state?.params.q).toBe("test");
-expect(state?.params.limit).toBe("10");
-
-// queryParamsMode: "strict" — only declared parameters
-router.addRoute({ name: "search", path: "/search" }); // Without ?q
-const state = router.matchPath("/search?q=test");
-expect(state).toBeUndefined(); // Doesn't match!
-
-// With declared parameter
-router.addRoute({ name: "search", path: "/search?q" });
-const state = router.matchPath("/search?q=test");
-expect(state?.params.q).toBe("test");
-
-// Additional parameter in strict mode
-const state = router.matchPath("/search?q=test&extra=ignored");
-expect(state).toBeUndefined(); // Doesn't match due to extra
-```
-
-### Decoder
-
-```typescript
-// Parameter transformation via decodeParams
 router.addRoute({
   name: "user",
   path: "/user/:id",
-  decodeParams: (params) => ({
-    id: Number.parseInt(params.id, 10),
-    originalId: params.id,
-  }),
+  decodeParams: (p) => ({ id: Number.parseInt(p.id, 10) }),
 });
 
 const state = router.matchPath("/user/123");
-expect(state?.params.id).toBe(123); // number!
-expect(state?.params.originalId).toBe("123");
-
-// Decoder applied BEFORE forwarding
-router.forward("legacy", "newRoute");
-const state = router.matchPath("/old/123");
-expect(state?.params.id).toBe("decoded-123");
+// state.params.id === 123 (number, not string)
 ```
 
-### rewritePathOnMatch
+### Forwarding
+
+If matched route has `forwardTo`, returns the target route state:
 
 ```typescript
-// rewritePathOnMatch: true (default)
-// path is rebuilt via buildPath
-const state = router.matchPath("/user/123/");
-expect(state?.path).toBe("/user/123"); // Normalized
-
-// rewritePathOnMatch: false
-// path is preserved as-is
-const state = router.matchPath("/static");
-expect(state?.path).toBe("/static");
+router.updateRoute("old-users", { forwardTo: "users" });
+const state = router.matchPath("/old-users/123");
+// state.name === "users" (forwarded)
+// state.meta.redirected === true
 ```
 
-### Edge Cases
+### Path Normalization
 
-- **Empty string `""`**: Matches index route (`/`)
-- **Path without `/`**: Doesn't match (`"home"` → `undefined`)
-- **Double slashes**: Doesn't match (`"//home"` → `undefined`)
-- **Raw unicode**: Doesn't match (browsers automatically encode)
-- **Very long paths**: Work (including splat parameters up to 5000+ characters)
-- **Deep nesting**: 10+ levels work correctly
+When `rewritePathOnMatch: true` (default), path is normalized via `buildPath`:
 
-### Guarantees
+```typescript
+const state = router.matchPath("/user/123/");
+// state.path === "/user/123" (trailing slash removed)
+```
 
-- Returned `State` is always frozen (immutable)
-- URL decoding is applied automatically
-- Decoder errors are propagated up (not suppressed)
-- Forwarding is applied after decoding
-- `path` is normalized via `buildPath` (if `rewritePathOnMatch: true`)
-- Query parameters are extracted according to `queryParamsMode`
-- Case sensitivity is controlled by `caseSensitive` option
-- Trailing slash behavior is controlled by `trailingSlash` option
+## 4. Plugin Implementation Example
+
+```typescript
+// Custom plugin that handles popstate-like events
+export function myBrowserPlugin(router: Router): Plugin {
+  function onExternalUrlChange(url: string) {
+    const path = extractPath(url);
+    const state = router.matchPath(path, "my-plugin");
+
+    if (!state) {
+      // No matching route — handle 404
+      router.navigateToDefault({ replace: true });
+      return;
+    }
+
+    // State found — navigate to it
+    router.navigateToState(
+      state,
+      router.getState(),
+      { replace: true },
+      (err) => {
+        if (err) console.error("Navigation failed:", err);
+      },
+      true, // emitSuccess
+    );
+  }
+
+  return {
+    onStart() {
+      window.addEventListener("customnavigation", onExternalUrlChange);
+    },
+    teardown() {
+      window.removeEventListener("customnavigation", onExternalUrlChange);
+    },
+  };
+}
+```
+
+## 5. Validation and Errors
+
+| Condition | Error |
+| --- | --- |
+| `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
+| Decoder throws | Error propagated (not suppressed) |
+
+## 6. Options That Affect Matching
+
+| Option | Effect |
+| --- | --- |
+| `caseSensitive` | Whether `/Users` matches route `/users` |
+| `trailingSlash` | How trailing slashes are handled |
+| `queryParamsMode` | `"default"` accepts any params, `"strict"` only declared |
+
+## 7. Related Methods
+
+| Method | When to Use |
+| --- | --- |
+| `buildPath()` | Reverse operation — route name to URL |
+| `navigate()` | Full navigation with route name and params |
+| `hasRoute()` | Check if route exists |
 
 ---
 
 ## Migration from router5
 
-### Version Comparison
-
-|                           | Master                             | Current                                                               |
-| ------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| **Signature**             | `(path, source?) => State \| null` | `<P, MP>(path: string, source?: string) => State<P, MP> \| undefined` |
-| **Return on failure**     | `null`                             | `undefined`                                                           |
-| **Path validation**       | ❌ No                              | ✅ TypeError for non-strings                                          |
-| **State immutability**    | ❌ Mutable                         | ✅ Frozen (Object.freeze)                                             |
-| **TypeScript**            | JavaScript (no types)              | ✅ Generic `<P, MP>`                                                  |
-| **Trailing slash option** | `trailingSlashMode`                | `trailingSlash`                                                       |
-
 ### Breaking Changes
 
-| Severity  | What Changed          | Was                 | Now             | Impact                                        |
-| --------- | --------------------- | ------------------- | --------------- | --------------------------------------------- |
-| 🟡 MEDIUM | Return on failure     | `null`              | `undefined`     | `=== null` checks will break                  |
-| 🟡 MEDIUM | Trailing slash option | `trailingSlashMode` | `trailingSlash` | Rename option                                 |
-| 🟡 MEDIUM | State immutability    | Mutable object      | Frozen object   | State mutations will throw in strict mode     |
-| 🟢 LOW    | Path validation       | No validation       | TypeError       | Code with invalid path will get error earlier |
+| Change | Was | Now |
+| --- | --- | --- |
+| Return on no match | `null` | `undefined` |
+| State mutability | Mutable | Frozen |
+| Option name | `trailingSlashMode` | `trailingSlash` |
 
-### Examples
-
-```typescript
-// ❌ Code that will break (null check)
-const state = router.matchPath("/path");
-if (state === null) {
-  // This code will NO LONGER work!
-}
-
-// ✅ Code after migration
-const state = router.matchPath("/path");
-if (state === undefined) {
-  // ...
-}
-// Or better:
-if (!state) {
-  // Works with both null and undefined
-}
-
-// ❌ Code that will break (state mutation)
-const state = router.matchPath("/users/123");
-state.params.id = "456"; // TypeError in strict mode!
-
-// ✅ Code after migration
-const state = router.matchPath("/users/123");
-const modifiedParams = { ...state.params, id: "456" };
-
-// ❌ Code that will break (option)
-const router = createRouter(routes, {
-  trailingSlashMode: "never", // Option doesn't exist!
-});
-
-// ✅ Code after migration
-const router = createRouter(routes, {
-  trailingSlash: "never",
-});
-```
-
-### Implementation Changes
-
-#### Architectural Changes
-
-| Aspect             | Master                 | Current                                   | Description                           |
-| ------------------ | ---------------------- | ----------------------------------------- | ------------------------------------- |
-| **Matching API**   | `rootNode.matchPath()` | `matchSegments()` from route-tree         | Low-level API for more flexibility    |
-| **State creation** | Direct `makeState()`   | `createRouteState()` + `makeState()`      | Two-stage creation via RouteTreeState |
-| **Meta structure** | `{ params, source }`   | `{ params, options, source, redirected }` | Extended meta-information             |
-
-#### New Functionality
-
-- **Path validation**: TypeError with detailed message `[real-router] matchPath: path must be a string, got {type}`
-- **Frozen state**: Returned State is immutable via `Object.freeze`
-- **TypeScript generics**: `<P extends Params, MP extends Params>` for typing params and meta.params
-- **Extended meta**: Added `options` and `redirected` fields
-
-#### Improvements
-
-| Aspect           | Description                                                    |
-| ---------------- | -------------------------------------------------------------- |
-| **Fail-fast**    | Early path validation with clear error message                 |
-| **Type safety**  | Generic types for params and meta.params                       |
-| **Immutability** | State frozen to prevent accidental mutations                   |
-| **Consistency**  | `undefined` instead of `null` (matches TypeScript conventions) |
-
-#### Options Changes
-
-| Master                         | Current                       | Type                                            |
-| ------------------------------ | ----------------------------- | ----------------------------------------------- |
-| `trailingSlashMode`            | `trailingSlash`               | `"preserve" \| "never" \| "always" \| "strict"` |
-| `rewritePathOnMatch === false` | `!options.rewritePathOnMatch` | Logic inverted for readability                  |
-
-### Migration Guide
-
-#### Checklist
-
-- [ ] Replace `=== null` checks with `=== undefined` or `!state`
-- [ ] Rename option `trailingSlashMode` → `trailingSlash`
-- [ ] Remove mutations of returned state (use spread)
-- [ ] Add TypeError handling for invalid path (if non-strings were passed)
-- [ ] Update types: use generic `State<P, MP>`
-
-#### Migration Examples
+### Migration Example
 
 ```typescript
-// ❌ Was (master) — null check
+// Before
 const state = router.matchPath(path);
-if (state === null) {
-  handleNotFound();
-}
+if (state === null) handleNotFound();
 
-// ✅ Now — undefined check
+// After
 const state = router.matchPath(path);
-if (state === undefined) {
-  handleNotFound();
-}
-
-// ❌ Was (master) — state mutation
-const state = router.matchPath(path);
-if (state) {
-  state.params.modified = true;
-  state.meta.custom = "value";
-}
-
-// ✅ Now — create copy
-const state = router.matchPath(path);
-if (state) {
-  const modified = {
-    ...state,
-    params: { ...state.params, modified: true },
-    meta: { ...state.meta, custom: "value" },
-  };
-}
-
-// ❌ Was (master) — option
-createRouter(routes, { trailingSlashMode: "always" });
-
-// ✅ Now — renamed option
-createRouter(routes, { trailingSlash: "always" });
-
-// ❌ Was (master) — without types
-const state = router.matchPath("/user/123");
-const id = state.params.id; // any
-
-// ✅ Now — with types
-interface UserParams {
-  id: string;
-}
-const state = router.matchPath<UserParams>("/user/123");
-const id = state?.params.id; // string | undefined
+if (!state) handleNotFound(); // Works with both null and undefined
 ```
-
-### Summary
-
-| Category         | Status                                                     |
-| ---------------- | ---------------------------------------------------------- |
-| Breaking Changes | 🟡 MEDIUM (null → undefined, frozen state, option renamed) |
-| New validation   | ✅ TypeError for non-string path                           |
-| Immutability     | ✅ Frozen state                                            |
-| TypeScript       | ✅ Generic types `<P, MP>`                                 |
-| Extended meta    | ✅ Added `options`, `redirected`                           |
-
-> **Maximum severity**: 🟡 MEDIUM
->
-> **Main changes**:
->
-> 1. `null` → `undefined` on unsuccessful match
-> 2. Option `trailingSlashMode` → `trailingSlash`
-> 3. Returned State is now frozen (immutable)
->
-> **Positive changes**:
->
-> - Early path validation with clear errors
-> - TypeScript generics for type safety
-> - Immutable state prevents accidental bugs
-> - Extended meta-information
->
-> **Recommendation**: Use `!state` instead of `=== null` for compatibility with both versions

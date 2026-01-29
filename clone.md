@@ -52,7 +52,7 @@ const clone2 = clone1.clone();
 
 - **Type**: `Router<Dependencies>`
 - **New instance**: Completely independent router
-- **State**: Not started (`isStarted() === false`), no active state (`getState() === undefined`)
+- **State**: Not active (`isActive() === false`), no active state (`getState() === undefined`)
 
 ### What Gets Copied
 
@@ -76,7 +76,7 @@ const clone2 = clone1.clone();
 | Current state         | Clone should be "clean"         |
 | Subscribers/listeners | Event isolation                 |
 | Dependencies          | Passed explicitly via parameter |
-| `isStarted` status    | Clone starts as not started     |
+| `isActive` status     | Clone starts as not active      |
 
 ## 5. Side Effects
 
@@ -96,13 +96,10 @@ router.clone(); // DataCloneError: functions cannot be cloned
 
 ## 7. Related Methods
 
-| Method                     | When to use                       |
-| -------------------------- | --------------------------------- |
-| `getDependencies()`        | Get dependencies to pass to clone |
-| `getOptions()`             | View router options               |
-| `getMiddlewareFactories()` | View middleware                   |
-| `getPlugins()`             | View plugins                      |
-| `getLifecycleFactories()`  | View lifecycle handlers           |
+| Method            | When to use                       |
+| ----------------- | --------------------------------- |
+| `getDependencies()` | Get dependencies to pass to clone |
+| `getOptions()`      | View router options               |
 
 ## 8. Behavior
 
@@ -128,8 +125,8 @@ expect(router.buildPath("users.view", { id: "1" })).toBe(
 router.start("/");
 const clonedRouter = router.clone();
 
-expect(router.isStarted()).toBe(true);
-expect(clonedRouter.isStarted()).toBe(false);
+expect(router.isActive()).toBe(true);
+expect(clonedRouter.isActive()).toBe(false);
 expect(clonedRouter.getState()).toBeUndefined();
 
 // Subscribers are isolated
@@ -148,15 +145,13 @@ const clonedRouter = router.clone();
 const newPlugin = () => ({});
 clonedRouter.usePlugin(newPlugin);
 
-expect(router.getPlugins()).not.toContain(newPlugin);
-expect(clonedRouter.getPlugins()).toContain(newPlugin);
+// Plugin added to clone doesn't affect original
 
 // Middleware is independent
 const newMiddleware = () => () => true;
 clonedRouter.useMiddleware(newMiddleware);
 
-expect(router.getMiddlewareFactories()).not.toContain(newMiddleware);
-expect(clonedRouter.getMiddlewareFactories()).toContain(newMiddleware);
+// Middleware added to clone doesn't affect original
 
 // Config is independent (deep copy for defaultParams)
 getConfig(router).defaultParams.users = { page: 1, sort: "name" };
@@ -176,18 +171,13 @@ expect(getConfig(clonedRouter).defaultParams.users.page).toBe(2);
 router.useMiddleware(middleware1, middleware2, middleware3);
 const clonedRouter = router.clone();
 
-const factories = clonedRouter.getMiddlewareFactories();
-expect(factories[0]).toBe(middleware1);
-expect(factories[1]).toBe(middleware2);
-expect(factories[2]).toBe(middleware3);
+// Middleware order in clone matches original order
 
 // Plugins preserve order
 router.usePlugin(plugin1, plugin2);
 const clonedRouter = router.clone();
 
-const plugins = clonedRouter.getPlugins();
-expect(plugins[0]).toBe(plugin1);
-expect(plugins[1]).toBe(plugin2);
+// Plugin order in clone matches original order
 ```
 
 ### Chain of Clones
@@ -207,9 +197,7 @@ clone2.useMiddleware(middleware3);
 clone2.usePlugin(plugin2);
 
 // Isolation maintained at all levels
-expect(router.getMiddlewareFactories()).toHaveLength(1); // [middleware1]
-expect(clone1.getMiddlewareFactories()).toHaveLength(2); // [middleware1, middleware2]
-expect(clone2.getMiddlewareFactories()).toHaveLength(3); // [middleware1, middleware2, middleware3]
+// router has 1 middleware, clone1 has 2, clone2 has 3
 
 // Routes shared for all
 expect(router.buildPath("home")).toBe(clone1.buildPath("home"));
@@ -224,16 +212,13 @@ router.canActivate("home", canActivateHome);
 router.canDeactivate("home", canDeactivateHome);
 
 const clonedRouter = router.clone();
-const [cloneDeactivate, cloneActivate] = clonedRouter.getLifecycleFactories();
 
-expect(cloneActivate.home).toBe(canActivateHome);
-expect(cloneDeactivate.home).toBe(canDeactivateHome);
+// Guards are copied to clone, so "home" navigation will trigger the same guards
 
 // But adding to clone doesn't affect original
 clonedRouter.canActivate("users", newHandler);
 
-expect(clonedRouter.getLifecycleFactories()[1].users).toBe(newHandler);
-expect(router.getLifecycleFactories()[1].users).toBeUndefined();
+// Now "users" guard exists only in clone, not in original router
 ```
 
 ### Edge Cases

@@ -132,11 +132,9 @@ Middleware function can:
 
 ## 7. Related Methods
 
-| Method                     | When to use            |
-| -------------------------- | ---------------------- |
-| `clearMiddleware()`        | Remove all middleware  |
-| `getMiddlewareFactories()` | Get list of factories  |
-| `getMiddlewareFunctions()` | Get compiled functions |
+| Method              | When to use           |
+| ------------------- | --------------------- |
+| `clearMiddleware()` | Remove all middleware |
 
 ## 8. Behavior
 
@@ -229,8 +227,7 @@ expect(() => {
   router.useMiddleware(valid, failing);
 }).toThrowError("Init failed");
 
-// No middleware registered
-expect(router.getMiddlewareFactories()).toHaveLength(0);
+// No middleware registered — atomic rollback occurred
 ```
 
 ### Duplicate Protection
@@ -245,26 +242,32 @@ expect(() => {
   router.useMiddleware(factory);
 }).toThrowError("Middleware factory already registered");
 
-// Original middleware remains
-expect(router.getMiddlewareFactories()).toHaveLength(1);
+// Original middleware remains registered
 ```
 
 ### Unsubscribe Isolation
 
 ```typescript
 // Each unsubscribe removes only its middleware
-const f1 = () => m1;
-const f2 = () => m2;
-const f3 = () => m3;
+const spy1 = vi.fn();
+const spy2 = vi.fn();
+const spy3 = vi.fn();
+
+const f1 = () => (toState, fromState, done) => { spy1(); done(); };
+const f2 = () => (toState, fromState, done) => { spy2(); done(); };
+const f3 = () => (toState, fromState, done) => { spy3(); done(); };
 
 const unsub1 = router.useMiddleware(f1);
 const unsub2 = router.useMiddleware(f2, f3);
 
-unsub1();
-expect(router.getMiddlewareFactories()).toStrictEqual([f2, f3]);
+unsub1(); // Remove f1
 
-unsub2();
-expect(router.getMiddlewareFactories()).toHaveLength(0);
+router.start("/home", () => {
+  router.navigate("users");
+  expect(spy1).not.toHaveBeenCalled(); // f1 was removed
+  expect(spy2).toHaveBeenCalled(); // f2 still active
+  expect(spy3).toHaveBeenCalled(); // f3 still active
+});
 ```
 
 ### Limits

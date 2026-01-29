@@ -201,27 +201,30 @@ expect(router.matchPath("/category/remove")).toBeUndefined(); // removed
 router.addRoute({
   name: "protected",
   path: "/protected",
-  canActivate: () => () => true,
+  canActivate: () => () => false, // Guard that blocks
 });
-const [, beforeActivate] = router.getLifecycleFactories();
-expect(beforeActivate.protected).toBeDefined();
+
+// Guard exists before removal
+router.start("/home", () => {
+  router.navigate("protected", {}, {}, (err) => {
+    expect(err?.code).toBe("CANNOT_ACTIVATE"); // Guard blocked
+  });
+});
 
 router.removeRoute("protected");
 
-const [, afterActivate] = router.getLifecycleFactories();
-expect(afterActivate.protected).toBeUndefined();
+// Route no longer exists — guard was cleaned up
+expect(router.hasRoute("protected")).toBe(false);
 
-// canDeactivate is cleaned up
-router.canDeactivate("editor", () => () => true);
+// canDeactivate is cleaned up when route is removed
+router.canDeactivate("editor", () => () => false);
 router.removeRoute("editor");
-const [afterDeactivate] = router.getLifecycleFactories();
-expect(afterDeactivate.editor).toBeUndefined();
+expect(router.hasRoute("editor")).toBe(false);
 
 // Children lifecycle handlers are cleaned up
-router.canDeactivate("area.page", () => () => true);
+router.canDeactivate("area.page", () => () => false);
 router.removeRoute("area");
-const [afterAreaDeactivate] = router.getLifecycleFactories();
-expect(afterAreaDeactivate["area.page"]).toBeUndefined();
+expect(router.hasRoute("area.page")).toBe(false);
 ```
 
 ### Config Cleanup

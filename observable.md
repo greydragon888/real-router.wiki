@@ -191,13 +191,14 @@ expect(subscription.closed).toBe(false);
 
 // Receiving events
 const nextSpy = vi.fn();
-router[Symbol.observable]().subscribe({ next: nextSpy }, { replay: false });
-
-router.invokeEventListeners(events.TRANSITION_SUCCESS, toState, fromState, {});
-
-expect(nextSpy).toHaveBeenCalledWith({
-  route: toState,
-  previousRoute: fromState,
+router.start("/home", () => {
+  router[Symbol.observable]().subscribe({ next: nextSpy }, { replay: false });
+  router.navigate("users", {}, {}, (err, toState) => {
+    expect(nextSpy).toHaveBeenCalledWith({
+      route: toState,
+      previousRoute: expect.any(Object),
+    });
+  });
 });
 ```
 
@@ -261,52 +262,33 @@ const badObserver = {
 };
 const goodObserver = { next: vi.fn() };
 
-router[Symbol.observable]().subscribe(badObserver, { replay: false });
-router[Symbol.observable]().subscribe(goodObserver, { replay: false });
+router.start("/home", () => {
+  router[Symbol.observable]().subscribe(badObserver, { replay: false });
+  router[Symbol.observable]().subscribe(goodObserver, { replay: false });
 
-router.invokeEventListeners(events.TRANSITION_SUCCESS, toState, undefined, {});
+  router.navigate("users"); // Triggers TRANSITION_SUCCESS
 
-// console.error: "Error in observer.next: ..."
-expect(goodObserver.next).toHaveBeenCalled();
+  // console.error: "Error in observer.next: ..."
+  expect(goodObserver.next).toHaveBeenCalled();
+});
 
 // error handler called on error in next
-const errorSpy = vi.fn();
-router[Symbol.observable]().subscribe(
-  {
-    next: () => {
-      throw new Error("next error");
+router.start("/home", () => {
+  const errorSpy = vi.fn();
+  router[Symbol.observable]().subscribe(
+    {
+      next: () => {
+        throw new Error("next error");
+      },
+      error: errorSpy,
     },
-    error: errorSpy,
-  },
-  { replay: false },
-);
-
-router.invokeEventListeners(events.TRANSITION_SUCCESS, toState, undefined, {});
-
-expect(errorSpy).toHaveBeenCalledWith(expect.any(Error));
-
-// Error in error handler is also isolated
-router[Symbol.observable]().subscribe(
-  {
-    next: () => {
-      throw new Error("next");
-    },
-    error: () => {
-      throw new Error("error");
-    },
-  },
-  { replay: false },
-);
-
-expect(() => {
-  router.invokeEventListeners(
-    events.TRANSITION_SUCCESS,
-    toState,
-    undefined,
-    {},
+    { replay: false },
   );
-}).not.toThrowError();
-// console.error called twice
+
+  router.navigate("users");
+
+  expect(errorSpy).toHaveBeenCalledWith(expect.any(Error));
+});
 ```
 
 ### complete Callback
@@ -360,7 +342,7 @@ controller.abort();
 expect(subscription.closed).toBe(true);
 
 // Events don't arrive after abort
-router.invokeEventListeners(events.TRANSITION_SUCCESS, toState, undefined, {});
+router.navigate("users"); // Triggers TRANSITION_SUCCESS
 expect(nextSpy).not.toHaveBeenCalled();
 
 // Already aborted signal — immediately closed
@@ -392,23 +374,18 @@ expect(completeSpy).toHaveBeenCalledTimes(1);
 
 ```typescript
 // Observer with only complete — doesn't crash on event
-const completeSpy = vi.fn();
-const subscription = router[Symbol.observable]().subscribe(
-  { complete: completeSpy },
-  { replay: false },
-);
-
-expect(() => {
-  router.invokeEventListeners(
-    events.TRANSITION_SUCCESS,
-    toState,
-    undefined,
-    {},
+router.start("/home", () => {
+  const completeSpy = vi.fn();
+  const subscription = router[Symbol.observable]().subscribe(
+    { complete: completeSpy },
+    { replay: false },
   );
-}).not.toThrowError();
 
-subscription.unsubscribe();
-expect(completeSpy).toHaveBeenCalledTimes(1);
+  expect(() => router.navigate("users")).not.toThrowError();
+
+  subscription.unsubscribe();
+  expect(completeSpy).toHaveBeenCalledTimes(1);
+});
 ```
 
 ### Guarantees

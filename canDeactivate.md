@@ -130,13 +130,10 @@ router
 
 ## 7. Related Methods
 
-| Method                    | When to use                    |
-| ------------------------- | ------------------------------ |
-| `canActivate()`           | Protection when entering route |
-| `clearCanDeactivate()`    | Remove guard                   |
-| `getLifecycleFactories()` | Get registered factories       |
-| `getLifecycleFunctions()` | Get compiled functions         |
-| `navigate()`              | Calls guards during navigation |
+| Method          | When to use                    |
+| --------------- | ------------------------------ |
+| `canActivate()` | Protection when entering route |
+| `navigate()`    | Calls guards during navigation |
 
 ## 8. Behavior
 
@@ -210,25 +207,16 @@ expect(() => {
   router.canDeactivate("route", () => null); // Factory returns null
 }).toThrowError(TypeError);
 
-// Guard is NOT registered
-const [factories] = router.getLifecycleFactories();
-expect(factories.route).toBe(undefined);
+// Guard is NOT registered - navigation will proceed without blocking
+router.start("/route", (err, state) => {
+  router.navigate("other", {}, {}, (navErr) => {
+    // No CANNOT_DEACTIVATE error - guard wasn't registered
+    expect(navErr?.code).not.toBe("CANNOT_DEACTIVATE");
+  });
+});
 
-// Map consistency after failed registration
-const [beforeFactories] = router.getLifecycleFactories();
-const [beforeFunctions] = router.getLifecycleFunctions();
-
-expect(() => router.canDeactivate("bad", "string")).toThrowError();
-
-const [afterFactories] = router.getLifecycleFactories();
-const [afterFunctions] = router.getLifecycleFunctions();
-
-expect(Object.keys(afterFactories)).toHaveLength(
-  Object.keys(beforeFactories).length,
-);
-expect(Object.keys(afterFunctions)).toHaveLength(
-  Object.keys(beforeFunctions).length,
-);
+// Invalid handler types are rejected
+expect(() => router.canDeactivate("bad", "string")).toThrowError(TypeError);
 ```
 
 ### Limits
@@ -275,7 +263,7 @@ router.canDeactivate("route1", false); // Overwrite — OK
 | **Rollback on error**   | No                            | Yes, atomic operation                                         |
 | **Limits**              | No                            | 50 warn / 100 error / 200 throw                               |
 | **Self-mod protection** | No                            | `registering` Set blocks                                      |
-| **clearCanDeactivate**  | `= undefined`                 | `Map.delete()` + warning if not found                         |
+| **Clearing guards**     | `clearCanDeactivate()`        | Use `canDeactivate(name, true)` to allow all                  |
 
 ### Breaking Changes
 
@@ -323,23 +311,20 @@ router.canDeactivate("route", 123); // TypeError: Handler must be a boolean or f
 
 **Impact:** Early fail-fast instead of delayed errors.
 
-#### 🟢 LOW — clearCanDeactivate Now Deletes from Map
+#### 🟢 LOW — Clearing Guards Changed
 
 **Was (master):**
 
 ```typescript
-router.clearCanDeactivate = (name) => {
-  canDeactivateFactories[name] = undefined;
-  canDeactivateFunctions[name] = undefined;
-  return router;
-};
-// Key remains in object with undefined value
+// Dedicated clear method
+router.clearCanDeactivate("route");
 ```
 
 **Now (current):**
 
 ```typescript
-router.clearCanDeactivate = (name, silent = false) => {
+// Set guard to always allow (effectively "clearing" it)
+router.canDeactivate("route", true);
   // Complete removal from Map
   canDeactivateFactories.delete(name);
   canDeactivateFunctions.delete(name);
@@ -348,7 +333,7 @@ router.clearCanDeactivate = (name, silent = false) => {
 };
 ```
 
-**Impact:** Memory management improvement and added `silent` parameter.
+**Impact:** Use `canDeactivate(name, true)` to effectively "clear" a guard.
 
 #### 🟢 LOW — Handler Count Limits
 
@@ -384,7 +369,7 @@ for (let i = 0; i < 200; i++) {
 - **Handler limits**: 50 warn / 100 error / 200 throw (separate for canActivate/canDeactivate)
 - **Warning on overwrite**: Logging for debugging
 - **TypeScript generics**: `Dependencies` type parameter
-- **Silent mode for clear**: `clearCanDeactivate(name, true)` suppresses warning
+- **Boolean shorthand**: `canDeactivate(name, true)` to allow all transitions
 
 #### Optimizations
 
@@ -405,7 +390,7 @@ for (let i = 0; i < 200; i++) {
 - [ ] Verify all route names are valid strings
 - [ ] Ensure handlers are `boolean` or `function`
 - [ ] If > 200 handlers — refactor to middleware
-- [ ] Update `clearCanDeactivate` calls if silent mode needed
+- [ ] Replace `clearCanDeactivate(name)` with `canDeactivate(name, true)`
 
 #### Migration Examples
 
@@ -429,14 +414,14 @@ router.canDeactivate("route", null);
 router.canDeactivate("route", false); // Explicit boolean
 ```
 
-**Silent clear**
+**Clearing guards**
 
 ```typescript
-// ❌ Old code — silently set undefined
-router.clearCanDeactivate("nonexistent");
+// ❌ Old code
+router.clearCanDeactivate("route");
 
-// ✅ New code — suppress warning
-router.clearCanDeactivate("nonexistent", true);
+// ✅ New code — set guard to always allow
+router.canDeactivate("route", true);
 ```
 
 ### Summary

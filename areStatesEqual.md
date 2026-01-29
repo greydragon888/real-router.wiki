@@ -135,12 +135,11 @@ router.areStatesEqual(undefined, state); // OK → false
 
 ## 7. Related Methods
 
-| Method                   | When to use                        |
-| ------------------------ | ---------------------------------- |
-| `getState()`             | Get current state for comparison   |
-| `getPreviousState()`     | Get previous state for comparison  |
-| `areStatesDescendants()` | Check route hierarchy (deprecated) |
-| `isActiveRoute()`        | Check if route is active           |
+| Method               | When to use                       |
+| -------------------- | --------------------------------- |
+| `getState()`         | Get current state for comparison  |
+| `getPreviousState()` | Get previous state for comparison |
+| `isActiveRoute()`    | Check if route is active          |
 
 ## 8. Behavior
 

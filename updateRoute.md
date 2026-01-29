@@ -180,14 +180,13 @@ router.updateRoute("r", { decodeParams: async (p) => p }); // TypeError: cannot 
 
 ## 7. Related Methods
 
-| Method          | When to use                                           |
-| --------------- | ----------------------------------------------------- |
-| `addRoute()`    | Adding new route                                      |
-| `removeRoute()` | Removing route                                        |
-| `getRoute()`    | Getting current configuration                         |
-| `hasRoute()`    | Checking route existence                              |
-| `canActivate()` | Direct canActivate handler registration               |
-| `forward()`     | Deprecated method, use `updateRoute` with `forwardTo` |
+| Method          | When to use                             |
+| --------------- | --------------------------------------- |
+| `addRoute()`    | Adding new route                        |
+| `removeRoute()` | Removing route                          |
+| `getRoute()`    | Getting current configuration           |
+| `hasRoute()`    | Checking route existence                |
+| `canActivate()` | Direct canActivate handler registration |
 
 ## 8. Behavior
 
@@ -294,17 +293,20 @@ expect(getConfig(router).encoders["users"]).toBeUndefined();
 // Adding guard
 const guardFactory = () => () => true;
 router.updateRoute("secure", { canActivate: guardFactory });
-const [, canActivateFactories] = router.getLifecycleFactories();
-expect(canActivateFactories["secure"]).toBe(guardFactory);
+// Guard will be checked during navigation
 
-// Updating guard
-const newGuard = () => () => false;
-router.updateRoute("secure", { canActivate: newGuard });
-expect(canActivateFactories["secure"]).toBe(newGuard);
+// Updating guard (blocks navigation)
+const blockingGuard = () => () => false;
+router.updateRoute("secure", { canActivate: blockingGuard });
+
+// Navigation to 'secure' will now be blocked
+router.navigate("secure", {}, {}, (err) => {
+  expect(err?.code).toBe("CANNOT_ACTIVATE");
+});
 
 // Removing via null
 router.updateRoute("secure", { canActivate: null });
-expect(canActivateFactories["secure"]).toBeUndefined();
+// Navigation now allowed
 ```
 
 ### Atomicity

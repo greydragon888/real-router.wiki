@@ -300,8 +300,7 @@ expect(() => {
 }).toThrowError('Route "first" already exists');
 
 // "new" is NOT added (atomicity)
-const [, canActivate] = router.getLifecycleFactories();
-expect(canActivate).not.toHaveProperty("new");
+expect(router.hasRoute("new")).toBe(false);
 
 // On circular forwardTo
 expect(() => {

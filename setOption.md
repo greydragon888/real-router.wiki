@@ -170,11 +170,11 @@ router.setOption("__proto__", {});
 
 ## 7. Related Methods
 
-| Method           | When to use                     |
-| ---------------- | ------------------------------- |
-| `getOptions()`   | Get current options             |
-| `createRouter()` | Set options when creating       |
-| `isStarted()`    | Check if options can be changed |
+| Method           | When to use               |
+| ---------------- | ------------------------- |
+| `getOptions()`   | Get current options       |
+| `createRouter()` | Set options when creating |
+| `isActive()`     | Check router state        |
 
 ## 8. Behavior
 

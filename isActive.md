@@ -23,17 +23,14 @@ if (router.isActive()) {
   console.log("Router is active (starting or started)");
 }
 
-// Difference between isActive and isStarted
+// After successful start
 router.start("/users", (err, state) => {
-  // After successful start
   console.log(router.isActive()); // true
-  console.log(router.isStarted()); // true
 });
 
 // During async middleware
 router.useMiddleware(() => async (toState, fromState, done) => {
   console.log(router.isActive()); // true — router is active
-  console.log(router.isStarted()); // false — not yet started
   await someAsyncOperation();
   done();
 });
@@ -52,10 +49,10 @@ The method takes no parameters.
 ## 4. Return Value
 
 - **Type**: `boolean`
-- **`true`**: Router is active — either started (`isStarted() === true`) or in the process of starting
+- **`true`**: Router is active — either started or in the process of starting
 - **`false`**: Router is not active — not started and not starting
 - **Special cases**:
-  - Returns `true` during async transition in `start()` (when `isStarted()` is still `false`)
+  - Returns `true` during async transition in `start()`
   - Returns `false` immediately after `stop()` (even if there was an active transition)
 
 ## 5. Side Effects
@@ -68,31 +65,29 @@ The method does not throw exceptions and does not return errors. It always retur
 
 ## 7. Related Methods
 
-| Method           | When to use                                       |
-| ---------------- | ------------------------------------------------- |
-| `isStarted()`    | To check if start completed successfully          |
-| `start()`        | Sets `isActive() === true` at the beginning       |
-| `stop()`         | Sets `isActive() === false`                       |
-| `isNavigating()` | To check if navigation is in progress after start |
+| Method    | When to use                                 |
+| --------- | ------------------------------------------- |
+| `start()` | Sets `isActive() === true` at the beginning |
+| `stop()`  | Sets `isActive() === false`                 |
 
 ## 8. Behavior
 
 ### Main Scenarios
 
 - **Before `start()`**: Returns `false`
-- **During async transition in `start()`**: Returns `true` (even when `isStarted() === false`)
+- **During async transition in `start()`**: Returns `true`
 - **After successful `start()`**: Returns `true`
 - **After `stop()`**: Returns `false` immediately
 
-### Comparison with isStarted()
+### State Table
 
-| State                             | isActive() | isStarted() |
-| --------------------------------- | ---------- | ----------- |
-| Before `start()`                  | `false`    | `false`     |
-| During async `start()` transition | `true`     | `false`     |
-| After successful `start()`        | `true`     | `true`      |
-| After error in `start()`          | `false`    | `false`     |
-| After `stop()`                    | `false`    | `false`     |
+| State                             | isActive() |
+| --------------------------------- | ---------- |
+| Before `start()`                  | `false`    |
+| During async `start()` transition | `true`     |
+| After successful `start()`        | `true`     |
+| After error in `start()`          | `false`    |
+| After `stop()`                    | `false`    |
 
 ### Usage in Transition
 
@@ -110,7 +105,7 @@ const isCancelled = () => cancelled || !router.isActive();
 
 ```typescript
 // In start():
-if (router.isStarted() || router.isActive()) {
+if (router.isActive()) {
   callback(new RouterError(errorCodes.ROUTER_ALREADY_STARTED));
   return router;
 }
@@ -137,12 +132,10 @@ Checking `isActive()` blocks second `start()` during async transition of first `
 router created
        ↓
    isActive() === false
-   isStarted() === false
        ↓
    start() called
        ↓
    isActive() === true    ← setIsActive()
-   isStarted() === false
        ↓
    async transition (guards, middleware)
        ↓
@@ -150,17 +143,14 @@ router created
 │  Success                          │
 │       ↓                           │
 │  isActive() === true              │
-│  isStarted() === true             │
 └───────────────────────────────────┘
 ┌───────────────────────────────────┐
 │  Error                            │
 │       ↓                           │
 │  isActive() === false  ← unsetIsActive()
-│  isStarted() === false            │
 └───────────────────────────────────┘
        ↓
    stop() called
        ↓
    isActive() === false   ← unsetIsActive()
-   isStarted() === false
 ```
