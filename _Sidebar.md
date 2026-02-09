@@ -59,7 +59,6 @@
 ### Options
 
 - [getOptions](./getOptions)
-- [setOption](./setOption)
 
 ### Dependencies
 
@@ -117,6 +116,12 @@
 - [Link](./Link)
 - [BaseLink](./BaseLink)
 - [ConnectedLink](./ConnectedLink)
+
+---
+
+## Reactive Streams (@real-router/rx)
+
+- [@real-router/rx](./rx-package)
 
 ---
 

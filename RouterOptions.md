@@ -260,21 +260,18 @@ const router = createRouter(routes, {
 });
 ```
 
-### Getting/Setting Options
+### Reading Options
 
 ```typescript
-// Get all options
+// Get all options (returns a copy)
 const options = router.getOptions();
-
-// Set individual option
-router.setOption("defaultRoute", "dashboard");
-router.setOption("trailingSlash", "always");
 ```
+
+> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time.
 
 ## Related Methods
 
-| Method                           | Description                 |
-| -------------------------------- | --------------------------- |
-| [`getOptions()`](getOptions)     | Get current router options  |
-| [`setOption()`](setOption)       | Set individual option value |
-| [`createRouter()`](createRouter) | Create router with options  |
+| Method                           | Description                |
+| -------------------------------- | -------------------------- |
+| [`getOptions()`](getOptions)     | Get current router options |
+| [`createRouter()`](createRouter) | Create router with options |

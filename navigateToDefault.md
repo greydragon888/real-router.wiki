@@ -127,8 +127,7 @@ setTimeout(() => cancel(), 100);
 | Method                                  | When to use                                                          |
 | --------------------------------------- | -------------------------------------------------------------------- |
 | `navigate(name, params?, opts?, done?)` | For navigation to specific route with parameters                     |
-| `setOption('defaultRoute', routeName)`  | To set default route                                                 |
-| `setOption('defaultParams', params)`    | To set default route parameters                                      |
+| `createRouter(routes, { defaultRoute })` | To set default route at creation time                               |
 | `getOptions()`                          | To get current settings including `defaultRoute` and `defaultParams` |
 | `isActive()`                            | To check if router is active                                         |
 
@@ -145,8 +144,7 @@ setTimeout(() => cancel(), 100);
 ### Edge Cases
 
 - **Without `defaultRoute`**: If `defaultRoute` is not set in router options, method immediately returns `noop` without calling callback
-- **Dynamic options change**: If `defaultRoute` or `defaultParams` are changed via `setOption()`, next `navigateToDefault()` call uses new values
-- **`defaultParams` mutation**: Router doesn't do deep copy — if you modify `defaultParams` object after `setOption()`, changes reflect in next navigation
+- **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards
 - **Concurrent calls**: With multiple simultaneous calls each returns its own cancel function; previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`
 - **Call on stopped router**: Delegates to `navigate()`, which returns `ROUTER_NOT_STARTED` error

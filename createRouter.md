@@ -206,7 +206,7 @@ const router = createRouter(routes, {
   - Routes: `addRoute()`, `buildPath()`, `matchPath()`, `isActiveRoute()`
   - Events: `addEventListener()`, `subscribe()`
   - Plugins: `usePlugin()`, `useMiddleware()`
-  - Config: `getOptions()`, `setOption()`, `getDependencies()`, `setDependency()`
+  - Config: `getOptions()`, `getDependencies()`, `setDependency()`
 
 ## 6. Side Effects
 

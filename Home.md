@@ -171,7 +171,6 @@ function Content() {
 #### Options
 
 - [getOptions](./getOptions) - Get router options
-- [setOption](./setOption) - Set router option
 
 #### Dependencies
 

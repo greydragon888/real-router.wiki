@@ -139,8 +139,8 @@ interface State {
 | `isActive()`                       | To check if starting or router is started |
 | `navigate()`                       | For navigation after start                |
 | `getState()`                       | To get current state                      |
-| `setOption('defaultRoute', name)`  | To set default route                      |
-| `setOption('allowNotFound', true)` | To allow unknown routes                   |
+| `createRouter(routes, { defaultRoute })` | To set default route at creation time     |
+| `createRouter(routes, { allowNotFound })` | To allow unknown routes                  |
 
 ## 8. Behavior
 

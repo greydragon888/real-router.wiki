@@ -38,9 +38,8 @@ useEffect(() => {
   };
 }, []);
 
-// Restart with new settings
+// Restart router
 router.stop();
-router.setOption("defaultRoute", "dashboard");
 router.start();
 ```
 

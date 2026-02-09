@@ -104,16 +104,17 @@ Method does not throw errors.
 
 | Method           | When to use                      |
 | ---------------- | -------------------------------- |
-| `setOption()`    | Change specific option           |
 | `createRouter()` | Set options when creating router |
 | `isActive()`     | Check router state               |
+
+> **Note:** Options are immutable after `createRouter()`. There is no `setOption()` method.
 
 ## 8. Behavior
 
 ### Main Scenarios
 
 - **Returns new object on each call**: Protection from mutations
-- **Reflects changes via setOption()**: Current values
+- **Options are immutable**: Set at creation time via `createRouter()`, cannot be changed afterwards
 - **Works before and after start()**: Always available
 
 ### Test Examples
@@ -132,9 +133,9 @@ opts.caseSensitive = !opts.caseSensitive;
 opts.trailingSlash = "always";
 expect(router.getOptions().caseSensitive).toBe(originalValue);
 
-// Reflects changes via setOption()
-router.setOption("caseSensitive", true);
-expect(router.getOptions().caseSensitive).toBe(true);
+// Options set at creation time
+const customRouter = createRouter(routes, { caseSensitive: true });
+expect(customRouter.getOptions().caseSensitive).toBe(true);
 
 // Works before start()
 const opts = router.getOptions();
@@ -189,7 +190,7 @@ expect(opts.defaultParams).toStrictEqual({ id: "123" });
 ### Edge Cases
 
 - **Multiple sequential calls**: All return different objects with same content
-- **Integration with setOption()**: Reflects all changes made via `setOption()`
+- **Options are immutable**: Values are set once at creation and do not change
 - **Shallow copy**: Sufficient for protecting primitives and object options
 
 ### Guarantees
@@ -197,7 +198,7 @@ expect(opts.defaultParams).toStrictEqual({ id: "123" });
 - Each call returns new object (mutation protection)
 - All options have default values (never `undefined`)
 - Works in any router state (before/after `start()`)
-- Reflects current values after `setOption()`
+- Options are immutable — set once via `createRouter()`
 
 ---
 
@@ -275,7 +276,7 @@ console.log(opts.defaultParams); // Record<string, unknown>
 
 #### Checklist
 
-- [ ] Replace mutations `getOptions().x = y` with `setOption("x", y)`
+- [ ] Replace mutations `getOptions().x = y` with passing options to `createRouter()`
 - [ ] Update code using removed options (`trailingSlashMode`, `strictTrailingSlash`, `autoCleanUp`, `strongMatching`)
 - [ ] Check behavior with `allowNotFound` (now `true` by default)
 - [ ] Check behavior with `queryParamsMode` (now `"loose"` by default)
@@ -287,8 +288,8 @@ console.log(opts.defaultParams); // Record<string, unknown>
 const opts = router.getOptions();
 opts.caseSensitive = true;
 
-// ✅ Now
-router.setOption("caseSensitive", true);
+// ✅ Now — set at creation time
+const router = createRouter(routes, { caseSensitive: true });
 
 // ❌ Was (deprecated options)
 createRouter(routes, {

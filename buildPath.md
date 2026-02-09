@@ -218,11 +218,10 @@ coldRouter.buildPath("home"); // "/home" — fallback without cache
 router.start();
 router.buildPath("home"); // Uses cached buildOptions
 
-// stop/start — cache is rebuilt
-router.stop();
-router.setOption("trailingSlash", "always");
-router.start();
-router.buildPath("home"); // "/home/" — new options
+// Options are immutable — set at creation time via createRouter(routes, options)
+const router2 = createRouter(routes, { trailingSlash: "always" });
+router2.start();
+router2.buildPath("home"); // "/home/"
 ```
 
 ### Numeric Values
