@@ -53,6 +53,15 @@ router.start({
 router.start({ name: "home", params: {}, path: "/home" }, (err, state) => {
   console.log("Hydrated state:", state);
 });
+
+// With dynamic defaultRoute callback (no startPath — resolved from callback)
+const router = createRouter<MyDependencies>(routes, {
+  defaultRoute: (getDependency) => getDependency("defaultPage"),
+});
+router.setDependency("defaultPage", "dashboard");
+router.start((err, state) => {
+  console.log(state.name); // "dashboard"
+});
 ```
 
 ## 3. Parameters
@@ -146,7 +155,7 @@ interface State {
 
 ### Main Scenarios
 
-- **Start without arguments**: Uses `defaultRoute` from router options
+- **Start without arguments**: Uses `defaultRoute` from router options. If `defaultRoute` is a callback function, it is resolved at this point using `getDependency`
 - **Start with path**: Matches path to routes via `matchPath()`
 - **Start with state**: Validates state via `isState()` and checks route existence
 - **Two-phase start**: Router is marked as started ONLY after successful transition
@@ -154,8 +163,8 @@ interface State {
 
 ### Options Affecting Behavior
 
-- **`defaultRoute`**: Used if `startPathOrState` is not specified
-- **`defaultParams`**: Parameters for `defaultRoute`
+- **`defaultRoute`**: Used if `startPathOrState` is not specified. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
+- **`defaultParams`**: Parameters for `defaultRoute`. Supports callback functions for dynamic resolution
 - **`allowNotFound`**: When `true`, unknown paths create `UNKNOWN_ROUTE` state
 
 ### Edge Cases

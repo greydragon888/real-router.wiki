@@ -49,6 +49,17 @@ const cancel = router.navigateToDefault((err) => {
 
 // Cancel after some time
 setTimeout(() => cancel(), 100);
+
+// With dynamic defaultRoute callback
+const router = createRouter<MyDependencies>(routes, {
+  defaultRoute: (getDependency) => {
+    const role = getDependency("userRole");
+    return role === "admin" ? "admin.dashboard" : "home";
+  },
+});
+router.setDependency("userRole", "admin");
+router.start("/some-path");
+router.navigateToDefault(); // navigates to "admin.dashboard"
 ```
 
 ## 3. Parameters
@@ -136,15 +147,16 @@ setTimeout(() => cancel(), 100);
 ### Main Scenarios
 
 - **Delegation to `navigate()`**: Method is a wrapper over `router.navigate()`, passing `defaultRoute`, `defaultParams`, options and callback
-- **Using `defaultParams`**: If `defaultParams` are set, they are passed to `navigate()` as route parameters
+- **Dynamic resolution**: If `defaultRoute` or `defaultParams` are callback functions, they are resolved at the time of the call using `getDependency`. See [RouterOptions](RouterOptions) for details
+- **Using `defaultParams`**: If `defaultParams` are set (static or resolved from callback), they are passed to `navigate()` as route parameters
 - **Empty `defaultParams`**: If `defaultParams` are not set, empty object `{}` is used
 - **Nested routes**: Works correctly with nested routes (`settings.account`, `orders.pending`, etc.)
 - **Event lifecycle**: Emits `TRANSITION_START` and `TRANSITION_SUCCESS` in correct order
 
 ### Edge Cases
 
-- **Without `defaultRoute`**: If `defaultRoute` is not set in router options, method immediately returns `noop` without calling callback
-- **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards
+- **Without `defaultRoute`**: If `defaultRoute` is not set in router options (or callback returns `""`), method immediately returns `noop` without calling callback
+- **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards. However, callback functions allow dynamic behavior by reading dependencies at resolution time
 - **Concurrent calls**: With multiple simultaneous calls each returns its own cancel function; previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`
 - **Call on stopped router**: Delegates to `navigate()`, which returns `ROUTER_NOT_STARTED` error

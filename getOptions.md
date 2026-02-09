@@ -18,8 +18,8 @@ router.getOptions(): Options
 
 ```typescript
 interface Options {
-  defaultRoute: string;
-  defaultParams: Record<string, unknown>;
+  defaultRoute: string | DefaultRouteCallback;
+  defaultParams: Params | DefaultParamsCallback;
   trailingSlash: "strict" | "never" | "always" | "preserve";
   queryParamsMode: "default" | "strict" | "loose";
   queryParams: {
@@ -33,6 +33,8 @@ interface Options {
   rewritePathOnMatch: boolean;
 }
 ```
+
+> **Note:** If `defaultRoute` or `defaultParams` were configured as callback functions, `getOptions()` returns the **function reference**, not the resolved value. The callbacks are resolved internally at the point of use (`start()`, `navigateToDefault()`).
 
 ### Usage Examples
 
@@ -72,8 +74,8 @@ Method takes no parameters.
 
 | Option                      | Type                                             | Default      | Description             |
 | --------------------------- | ------------------------------------------------ | ------------ | ----------------------- |
-| `defaultRoute`              | `string`                                         | `""`         | Default route           |
-| `defaultParams`             | `Record<string, unknown>`                        | `{}`         | Default parameters      |
+| `defaultRoute`              | `string \| DefaultRouteCallback`                 | `""`         | Default route           |
+| `defaultParams`             | `Params \| DefaultParamsCallback`                | `{}`         | Default parameters      |
 | `trailingSlash`             | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"` | Trailing slash mode     |
 | `queryParamsMode`           | `"default" \| "strict" \| "loose"`               | `"loose"`    | Query params mode       |
 | `queryParams.arrayFormat`   | `"none" \| "brackets" \| "index" \| "comma"`     | `"none"`     | Array format in query   |
@@ -107,7 +109,7 @@ Method does not throw errors.
 | `createRouter()` | Set options when creating router |
 | `isActive()`     | Check router state               |
 
-> **Note:** Options are immutable after `createRouter()`. There is no `setOption()` method.
+> **Note:** Options are immutable after `createRouter()`. There is no `setOption()` method. For dynamic behavior, use callback functions for `defaultRoute` and `defaultParams` — they are resolved at the point of use via `getDependency`.
 
 ## 8. Behavior
 

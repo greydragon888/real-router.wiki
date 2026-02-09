@@ -8,8 +8,8 @@ The `Options` interface defines configuration options for the router. These opti
 
 ```typescript
 interface Options {
-  defaultRoute: string;
-  defaultParams: Params;
+  defaultRoute: string | DefaultRouteCallback;
+  defaultParams: Params | DefaultParamsCallback;
   trailingSlash: "strict" | "never" | "always" | "preserve";
   caseSensitive: boolean;
   urlParamsEncoding: "default" | "uri" | "uriComponent" | "none";
@@ -19,17 +19,28 @@ interface Options {
   rewritePathOnMatch: boolean;
   logger?: Partial<LoggerConfig>;
 }
+
+type DefaultRouteCallback<Dependencies = object> = (
+  getDependency: <K extends keyof Dependencies>(name: K) => Dependencies[K],
+) => string;
+
+type DefaultParamsCallback<Dependencies = object> = (
+  getDependency: <K extends keyof Dependencies>(name: K) => Dependencies[K],
+) => Params;
 ```
 
 ## Properties
 
 ### defaultRoute
 
-| Property       | Type     | Default | Description                                                           |
-| -------------- | -------- | ------- | --------------------------------------------------------------------- |
-| `defaultRoute` | `string` | `""`    | Route to navigate to when no initial path provided or route not found |
+| Property       | Type                               | Default | Description                                                           |
+| -------------- | ---------------------------------- | ------- | --------------------------------------------------------------------- |
+| `defaultRoute` | `string \| DefaultRouteCallback`   | `""`    | Route to navigate to when no initial path provided or route not found |
+
+Accepts either a static string or a callback function that dynamically computes the route name using router dependencies.
 
 ```typescript
+// Static value
 const router = createRouter(routes, {
   defaultRoute: "home",
 });
@@ -38,17 +49,48 @@ const router = createRouter(routes, {
 router.start();
 ```
 
+```typescript
+// Dynamic callback — resolved at point of use (start, navigateToDefault)
+const router = createRouter<MyDependencies>(routes, {
+  defaultRoute: (getDependency) => {
+    const role = getDependency("userRole");
+    return role === "admin" ? "admin.dashboard" : "home";
+  },
+});
+
+router.setDependency("userRole", "admin");
+router.start(); // navigates to "admin.dashboard"
+```
+
+> **Note:** Callbacks are never cached — they are re-evaluated on every `start()` and `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value.
+
 ### defaultParams
 
-| Property        | Type     | Default | Description                              |
-| --------------- | -------- | ------- | ---------------------------------------- |
-| `defaultParams` | `Params` | `{}`    | Default parameters for the default route |
+| Property        | Type                               | Default | Description                              |
+| --------------- | ---------------------------------- | ------- | ---------------------------------------- |
+| `defaultParams` | `Params \| DefaultParamsCallback`  | `{}`    | Default parameters for the default route |
+
+Accepts either a static `Params` object or a callback function that dynamically computes the parameters using router dependencies.
 
 ```typescript
+// Static value
 const router = createRouter(routes, {
   defaultRoute: "users",
   defaultParams: { page: "1", sort: "name" },
 });
+```
+
+```typescript
+// Dynamic callback
+const router = createRouter<MyDependencies>(routes, {
+  defaultRoute: "users.view",
+  defaultParams: (getDependency) => ({
+    id: getDependency("currentUserId"),
+  }),
+});
+
+router.setDependency("currentUserId", "42");
+router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 ```
 
 ### trailingSlash
@@ -267,7 +309,7 @@ const router = createRouter(routes, {
 const options = router.getOptions();
 ```
 
-> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time.
+> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time. For `defaultRoute` and `defaultParams`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.
 
 ## Related Methods
 
