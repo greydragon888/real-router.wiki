@@ -52,11 +52,19 @@ router.addRoute({
 router.addRoute({ name: "existing-parent", path: "/parent" });
 router.addRoute({ name: "existing-parent.child", path: "/child" });
 
-// Route with redirect
+// Route with static redirect
 router.addRoute([
   { name: "old-url", path: "/old", forwardTo: "new-url" },
   { name: "new-url", path: "/new" },
 ]);
+
+// Route with dynamic redirect
+router.addRoute({
+  name: "landing",
+  path: "/landing",
+  forwardTo: (getDependency) =>
+    getDependency("auth").isAdmin ? "admin" : "user",
+});
 
 // Method chaining
 router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
@@ -78,7 +86,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | `path`          | `string`             | Yes      | URL path (may contain parameters) |
 | `children`      | `Route[]`            | No       | Nested routes                     |
 | `canActivate`   | `CanActivateFactory` | No       | Lifecycle guard factory           |
-| `forwardTo`     | `string`             | No       | Route name for redirect           |
+| `forwardTo`     | `string \| ForwardToCallback` | No | Route name or callback for redirect |
 | `defaultParams` | `Params`             | No       | Default parameters                |
 | `decodeParams`  | `(params) => params` | No       | Parameter decoder for matchPath   |
 | `encodeParams`  | `(params) => params` | No       | Parameter encoder for buildPath   |
@@ -94,7 +102,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | `defaultParams` | Plain object (if specified)                             |
 | `decodeParams`  | Synchronous function (if specified)                     |
 | `encodeParams`  | Synchronous function (if specified)                     |
-| `forwardTo`     | Existing route                                          |
+| `forwardTo`     | String (existing route) or synchronous function         |
 
 ## 4. Return Value
 
@@ -128,6 +136,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | `forwardTo` target doesn't exist    | `Error`     | `forwardTo target "{name}" does not exist`                   |
 | Circular redirect                   | `Error`     | `Circular forwardTo: {chain}`                                |
 | Chain depth exceeded                | `Error`     | `forwardTo chain exceeds maximum depth`                      |
+| `forwardTo` is async function       | `TypeError` | `forwardTo callback cannot be async`                         |
 | Route with getter/setter            | `TypeError` | `must not have getters or setters`                           |
 | Route is class instance             | `TypeError` | `must be a plain object`                                     |
 
@@ -315,7 +324,7 @@ expect(() => {
 ### forwardTo Chains
 
 ```typescript
-// Simple chain A → B → C
+// Simple chain A → B → C (static — cached at O(1))
 router.addRoute([
   { name: "A", path: "/a", forwardTo: "B" },
   { name: "B", path: "/b", forwardTo: "C" },
@@ -331,6 +340,43 @@ expect(resolvedMap.B).toBe("C");
 
 // Long chains (50 levels) work
 // Chains > 100 levels throw error
+```
+
+### Dynamic forwardTo
+
+```typescript
+// Dynamic redirect based on dependencies
+router.addRoute({
+  name: "landing",
+  path: "/landing",
+  forwardTo: (getDependency) =>
+    getDependency("auth").isAdmin ? "admin" : "user",
+});
+
+// Params are passed to the callback
+router.addRoute({
+  name: "router",
+  path: "/route/:target",
+  forwardTo: (_getDep, params) => params.target as string,
+});
+
+// Mixed chains (static → dynamic, dynamic → static) are supported
+router.addRoute([
+  { name: "A", path: "/a", forwardTo: "B" }, // static
+  {
+    name: "B",
+    path: "/b",
+    forwardTo: (getDep) => getDep("config").target, // dynamic
+  },
+  { name: "C", path: "/c" },
+]);
+
+// Async functions are always rejected (even with noValidate)
+router.addRoute({
+  name: "bad",
+  path: "/bad",
+  forwardTo: async () => "target", // TypeError!
+});
 ```
 
 ### Sanitization

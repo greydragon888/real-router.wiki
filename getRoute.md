@@ -82,7 +82,7 @@ if (route) {
 | `name`           | `string`              | Route name (short, without dot-notation) |
 | `path`           | `string`              | URL path of the route                    |
 | `children?`      | `Route[]`             | Nested routes (if any)                   |
-| `forwardTo?`     | `string`              | Route name for redirect                  |
+| `forwardTo?`     | `string \| ForwardToCallback` | Route name or callback for redirect |
 | `defaultParams?` | `Params`              | Default parameters                       |
 | `decodeParams?`  | `Function`            | Parameter decoder                        |
 | `encodeParams?`  | `Function`            | Parameter encoder                        |
@@ -202,10 +202,15 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ### Configuration Properties
 
 ```typescript
-// forwardTo
+// forwardTo (static)
 router.addRoute({ name: "target", path: "/target" });
 router.addRoute({ name: "source", path: "/source", forwardTo: "target" });
 expect(router.getRoute("source")?.forwardTo).toBe("target");
+
+// forwardTo (dynamic) — returns the function reference
+const fn = (getDep) => getDep("config").target;
+router.addRoute({ name: "dynamic", path: "/dynamic", forwardTo: fn });
+expect(router.getRoute("dynamic")?.forwardTo).toBe(fn);
 
 // defaultParams
 router.addRoute({

@@ -15,7 +15,7 @@ interface Route<
   name: string;
   path: string;
   canActivate?: ActivationFnFactory<Dependencies>;
-  forwardTo?: string;
+  forwardTo?: string | ForwardToCallback<Dependencies>;
   children?: Route<Dependencies>[];
   encodeParams?: (stateParams: Params) => Params;
   decodeParams?: (pathParams: Params) => Params;
@@ -30,7 +30,7 @@ interface Route<
 | `name`          | `string`              | Yes      | Route name (dot-separated for nested routes) |
 | `path`          | `string`              | Yes      | URL path pattern for this route              |
 | `canActivate`   | `ActivationFnFactory` | No       | Factory function returning activation guard  |
-| `forwardTo`     | `string`              | No       | Redirect to another route (URL alias)        |
+| `forwardTo`     | `string \| ForwardToCallback` | No | Redirect to another route (static or dynamic) |
 | `children`      | `Route[]`             | No       | Nested child routes                          |
 | `encodeParams`  | `(params) => Params`  | No       | Encode state params to URL params            |
 | `decodeParams`  | `(params) => Params`  | No       | Decode URL params to state params            |
@@ -132,11 +132,30 @@ const routes = [
 const routes = [
   { name: "home", path: "/" },
   { name: "dashboard", path: "/dashboard" },
-  // Old URL redirects to new location
+  // Old URL redirects to new location (static)
   { name: "old-dashboard", path: "/app", forwardTo: "dashboard" },
 ];
 
 // Navigation to "old-dashboard" or /app redirects to /dashboard
+```
+
+### With Dynamic Redirects
+
+```typescript
+const routes = [
+  { name: "home", path: "/" },
+  { name: "admin", path: "/admin" },
+  { name: "user", path: "/user" },
+  {
+    name: "landing",
+    path: "/landing",
+    // Dynamic redirect based on dependencies
+    forwardTo: (getDependency) =>
+      getDependency("auth").isAdmin ? "admin" : "user",
+  },
+];
+
+// Navigation to "landing" resolves at runtime based on auth dependency
 ```
 
 ### With Parameter Encoding/Decoding
@@ -211,6 +230,9 @@ type DoneFn = (
 - Route names must be unique across the entire route tree
 - Child routes inherit parent path prefix automatically
 - `forwardTo` creates URL aliases, not redirect chains
+- `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
+- Dynamic `forwardTo` callbacks must be synchronous (async throws `TypeError`)
+- Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
 - Guards on `forwardTo` source routes are NOT executed
 - `encodeParams` is called when building URLs
 - `decodeParams` is called when matching URLs

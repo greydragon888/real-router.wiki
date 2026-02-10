@@ -79,6 +79,7 @@ router
   - `defaultParams[name]` — removed
   - `forwardMap[name]` — removed (source)
   - `forwardMap[*] → name` — references to removed target cleared
+  - `forwardFnMap[name]` — removed (dynamic forwardTo callback)
 - **Lifecycle cleanup**:
   - `canActivate[name]` — removed
   - `canDeactivate[name]` — removed

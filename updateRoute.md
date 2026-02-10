@@ -20,7 +20,7 @@ router.updateRoute(name: string, updates: RouteUpdates<Dependencies>): Router<De
 
 ```typescript
 interface RouteUpdates<Dependencies> {
-  forwardTo?: string | null;
+  forwardTo?: string | ForwardToCallback<Dependencies> | null;
   defaultParams?: Params | null;
   decodeParams?: ((params: Params) => Params) | null;
   encodeParams?: ((params: Params) => Params) | null;
@@ -31,8 +31,14 @@ interface RouteUpdates<Dependencies> {
 ### Usage Examples
 
 ```typescript
-// Adding forwardTo
+// Adding static forwardTo
 router.updateRoute("old-page", { forwardTo: "new-page" });
+
+// Adding dynamic forwardTo
+router.updateRoute("landing", {
+  forwardTo: (getDependency) =>
+    getDependency("auth").isAdmin ? "admin" : "user",
+});
 
 // Removing forwardTo
 router.updateRoute("old-page", { forwardTo: null });
@@ -100,7 +106,7 @@ router
 
 | Field           | Type                                        | Description                 |
 | --------------- | ------------------------------------------- | --------------------------- |
-| `forwardTo`     | `string \| null`                            | Route name for redirect     |
+| `forwardTo`     | `string \| ForwardToCallback \| null`       | Route name or callback for redirect |
 | `defaultParams` | `Params \| null`                            | Default parameters          |
 | `decodeParams`  | `((params: Params) => Params) \| null`      | Parameter decoding function |
 | `encodeParams`  | `((params: Params) => Params) \| null`      | Parameter encoding function |
@@ -119,7 +125,7 @@ router
 
 ## 5. Side Effects
 
-- **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
+- **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
 - **Lifecycle update**: Registers/removes `canActivate` handler
 - **Forward cache**: On `forwardTo` change — revalidation and chain caching
 - **matchPath/buildPath**: Changes apply immediately
@@ -155,6 +161,8 @@ router
 | `forwardTo` indirect cycle                     | `Error`          | Circular forwardTo detected                  |
 | `forwardTo` chain > 100                        | `Error`          | exceeds maximum depth                        |
 | `forwardTo` target requires unavailable params | `Error`          | requires params [X] that are not available   |
+| `forwardTo` is async function                  | `TypeError`      | forwardTo callback cannot be async           |
+| `forwardTo` is async (transpiled)              | `TypeError`      | forwardTo callback cannot be async           |
 
 ### Warning (non-blocking)
 
@@ -212,6 +220,29 @@ router.updateRoute("alias", { forwardTo: "real" });
 const state = router.matchPath("/alias/123");
 expect(state?.name).toBe("real"); // Redirect applied
 expect(state?.params.id).toBe("123");
+```
+
+### Dynamic forwardTo
+
+```typescript
+// Switching from static to dynamic
+router.updateRoute("landing", {
+  forwardTo: (getDependency) =>
+    getDependency("config").target,
+});
+
+// Switching from dynamic to static
+router.updateRoute("landing", { forwardTo: "dashboard" });
+
+// Switching to null clears both static and dynamic
+router.updateRoute("landing", { forwardTo: null });
+
+// Dynamic forwardTo skips target/cycle validation at update time
+// (validated at navigation time instead)
+router.updateRoute("landing", {
+  forwardTo: (getDep) => getDep("config").target,
+});
+// No error even if "config" dependency target doesn't exist yet
 ```
 
 ### Cycle Detection

@@ -68,6 +68,7 @@ const clone2 = clone1.clone();
 | encoders      | ✅     | Shallow copy                  |
 | defaultParams | ✅     | Deep copy (`structuredClone`) |
 | forwardMap    | ✅     | Shallow copy                  |
+| forwardFnMap  | ✅     | Shallow copy (function refs)  |
 
 ### What Does NOT Get Copied
 

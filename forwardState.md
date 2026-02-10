@@ -94,7 +94,9 @@ interface SimpleState<P extends Params = Params> {
 
 ### Forwarding Resolution
 
-Resolves the entire `forwardTo` chain:
+Resolves the entire `forwardTo` chain. Supports three resolution paths:
+
+**Static chains** — pre-resolved and cached at O(1):
 
 ```typescript
 // old → intermediate → final
@@ -103,6 +105,29 @@ router.updateRoute("intermediate", { forwardTo: "final" });
 
 router.forwardState("old", { id: 1 });
 // { name: "final", params: { id: 1, ... } }
+```
+
+**Dynamic chains** — resolved per-navigation via callback:
+
+```typescript
+router.addRoute({
+  name: "landing",
+  path: "/landing",
+  forwardTo: (getDependency) =>
+    getDependency("auth").isAdmin ? "admin" : "user",
+});
+
+router.forwardState("landing", {});
+// { name: "admin", params: { ... } } — if isAdmin is true
+```
+
+**Mixed chains** — static and dynamic combined:
+
+```typescript
+// static → dynamic: A →(static) B →(dynamic fn) C
+// dynamic → static: A →(dynamic fn) B →(static) C
+// Both are supported. Dynamic segments are resolved at navigation time,
+// static segments use the cached resolved map.
 ```
 
 ### Parameter Merge Order
@@ -235,7 +260,8 @@ Method maintains full backward compatibility. Improvements:
 
 - Validation with clear error messages
 - Full TypeScript generics
-- Forwarding chains are pre-resolved and cached (O(1) lookup)
+- Static forwarding chains are pre-resolved and cached (O(1) lookup)
+- Dynamic `forwardTo` callbacks supported — resolved per-navigation with cycle detection
 
 ### New Capability
 
