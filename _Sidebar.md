@@ -14,9 +14,10 @@
 
 ## Core Router (@real-router/core)
 
-### Factory
+### Factory & Standalone Functions
 
 - [createRouter](./createRouter)
+- [getNavigator](./getNavigator)
 
 ### Router Lifecycle
 

@@ -98,6 +98,32 @@ router.addEventListener("TRANSITION_SUCCESS", handler); // Error!
 
 Internal change from Array to Set-based storage. Only affects code that relied on listener ordering or Array-specific behavior.
 
+### HIGH: getNavigator Extracted to Standalone Function
+
+`router.getNavigator()` method has been removed. Use the standalone `getNavigator(router)` function instead.
+
+```typescript
+// Before
+const navigator = router.getNavigator();
+
+// After
+import { getNavigator } from "@real-router/core";
+const navigator = getNavigator(router);
+```
+
+**Key behavior change**: The standalone function returns a new instance on each call (no caching). In React, wrap in `useMemo`:
+
+```typescript
+const navigator = useMemo(() => getNavigator(router), [router]);
+```
+
+**Automated migration:**
+
+```bash
+npx jscodeshift -t packages/core/codemods/get-navigator-standalone.ts \
+  --extensions=ts,tsx src/
+```
+
 ### LOW: New Logger Configuration
 
 New `options.logger` configuration available. Existing code works without changes.

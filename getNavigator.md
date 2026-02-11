@@ -1,0 +1,395 @@
+# getNavigator
+
+## 1. Overview
+
+- **What it does**: Returns a frozen Navigator interface with 5 safe methods for UI components
+- **When to use**:
+  - For passing router functionality to UI components (React, Vue, Angular)
+  - For implementing the principle of least privilege (components get only what they need)
+  - For preventing accidental calls to dangerous configuration methods
+  - For cleaner TypeScript autocomplete in UI code
+
+## 2. Signature
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+getNavigator(router: Router): Navigator
+```
+
+### Navigator Interface
+
+```typescript
+interface Navigator {
+  navigate: (
+    routeName: string,
+    routeParamsOrDone?: Params | DoneFn,
+    optionsOrDone?: NavigationOptions | DoneFn,
+    done?: DoneFn,
+  ) => CancelFn;
+  getState: () => State | undefined;
+  isActiveRoute: (
+    name: string,
+    params?: Params,
+    strictEquality?: boolean,
+    ignoreQueryParams?: boolean,
+  ) => boolean;
+  canNavigateTo: (name: string, params?: Params) => boolean;
+  subscribe: (listener: SubscribeFn) => Unsubscribe;
+}
+```
+
+### Navigator Methods
+
+| Method          | Description                                 |
+| --------------- | ------------------------------------------- |
+| `navigate`      | Programmatic navigation to routes           |
+| `getState`      | Get current route state                     |
+| `isActiveRoute` | Check if route is currently active          |
+| `canNavigateTo` | Check if navigation would be allowed (RBAC) |
+| `subscribe`     | Subscribe to successful route transitions   |
+
+### Usage Examples
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+// Get Navigator instance
+const navigator = getNavigator(router);
+
+// Pass to React component
+<NavigatorContext.Provider value={navigator}>
+  {children}
+</NavigatorContext.Provider>
+
+// In component
+const nav = useNavigator(); // Navigator type, not full Router
+
+nav.navigate('users.profile', { id: 123 }); // Works
+nav.isActiveRoute('users');                  // Works
+nav.canNavigateTo('admin');                  // Works (RBAC check)
+nav.setDependency('api', api);               // TypeScript Error!
+nav.clearMiddleware();                       // TypeScript Error!
+
+// Destructure methods
+const { navigate, canNavigateTo } = getNavigator(router);
+
+if (canNavigateTo('admin')) {
+  navigate('admin');
+}
+
+// Each call returns a new frozen instance
+const nav1 = getNavigator(router);
+const nav2 = getNavigator(router);
+console.log(nav1 === nav2); // false
+```
+
+## 3. Parameters
+
+### `router` (required)
+
+- **Type**: `Router`
+- **Purpose**: Router instance to extract navigator methods from
+
+## 4. Return Value
+
+- **Type**: `Navigator`
+- **Properties**: Frozen object with 5 methods (see table above)
+- **Frozen**: `Object.isFrozen(navigator) === true`
+- **Pure**: Returns a new instance on each call (use `useMemo` in React for memoization)
+
+## 5. Side Effects
+
+- **No caching**: Returns a new frozen object on each call
+- **No state change**: Does not modify router state
+
+## 6. Possible Errors
+
+This function does **not** throw errors.
+
+## 7. Related Methods
+
+All 5 Navigator methods are documented separately:
+
+| Method                      | Documentation                           |
+| --------------------------- | --------------------------------------- |
+| `navigator.navigate()`      | See [navigate](./navigate.md)           |
+| `navigator.getState()`      | See [getState](./getState.md)           |
+| `navigator.isActiveRoute()` | See [isActiveRoute](./isActiveRoute.md) |
+| `navigator.canNavigateTo()` | See [canNavigateTo](./canNavigateTo.md) |
+| `navigator.subscribe()`     | See [subscribe](./subscribe.md)         |
+
+## 8. Behavior
+
+### Main Scenarios
+
+- **Each call**: Creates a new Navigator object and freezes it
+- **Frozen object**: Cannot be modified (`Object.freeze()`)
+- **Method binding**: All methods are bound to the router instance (can be destructured safely)
+- **Works with cloned routers**: `getNavigator(router.clone())` works correctly
+
+### Test Examples
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+// Get Navigator
+const nav = getNavigator(router);
+
+// Navigator has 5 methods
+expect(typeof nav.navigate).toBe("function");
+expect(typeof nav.getState).toBe("function");
+expect(typeof nav.isActiveRoute).toBe("function");
+expect(typeof nav.canNavigateTo).toBe("function");
+expect(typeof nav.subscribe).toBe("function");
+
+// Navigator is frozen
+expect(Object.isFrozen(nav)).toBe(true);
+
+// Each call returns a new instance
+const nav2 = getNavigator(router);
+expect(nav).not.toBe(nav2);
+
+// Methods work correctly
+nav.navigate("users");
+expect(nav.getState()?.name).toBe("users");
+expect(nav.isActiveRoute("users")).toBe(true);
+```
+
+### Edge Cases
+
+- **Before `start()`**: Navigator can be obtained, but `getState()` returns `undefined`
+- **After `stop()`**: Navigator methods still work (router can be restarted)
+- **Cloned router**: Each call creates a new Navigator bound to the given router
+
+## Design Rationale
+
+### Why Standalone Function?
+
+Extracting `getNavigator` from the Router class provides:
+
+- **Tree-shaking**: Applications that don't use Navigator don't pay for it in bundle size
+- **Pure function**: No internal state or caching, predictable behavior
+- **Testability**: Easy to mock and test independently
+- **Memoization control**: Consumers choose their own caching strategy (e.g., `useMemo` in React)
+
+### Why Only 5 Methods?
+
+The full Router interface has 50+ methods, most of which are not needed (and potentially dangerous) for UI components:
+
+```typescript
+// Full Router interface (50+ methods)
+router.setDependency(); // Why does UI need this?
+router.clearMiddleware(); // UI can break routing!
+router.resetDependencies(); // Catastrophe with one call
+router.setOption(); // Change global settings from a component?
+// ... 40+ more methods
+```
+
+Navigator provides **only** what UI needs:
+
+- **Navigation**: `navigate()` — trigger route changes
+- **State inspection**: `getState()`, `isActiveRoute()` — read current route
+- **Access control**: `canNavigateTo()` — RBAC checks for conditional rendering
+- **Reactivity**: `subscribe()` — react to route changes
+
+### Why Frozen?
+
+```typescript
+const nav = getNavigator(router);
+
+// Frozen object prevents accidental mutations
+nav.navigate = () => {}; // TypeError in strict mode
+nav.customMethod = () => {}; // TypeError in strict mode
+```
+
+### Memoization in React
+
+Since `getNavigator` returns a new instance on each call, wrap it in `useMemo` for React:
+
+```typescript
+// Correct usage in React
+const navigator = useMemo(() => getNavigator(router), [router]);
+
+// RouterProvider and useRouteNode do this automatically
+```
+
+## Use Cases
+
+### React Context
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+// RouterProvider handles this automatically, but for custom setups:
+function App() {
+  const navigator = useMemo(() => getNavigator(router), [router]);
+
+  return (
+    <NavigatorContext.Provider value={navigator}>
+      <Routes />
+    </NavigatorContext.Provider>
+  );
+}
+
+// Hook
+function useNavigator() {
+  const nav = useContext(NavigatorContext);
+  if (!nav) throw new Error("Navigator not found");
+  return nav;
+}
+
+// Component
+function UserProfile() {
+  const nav = useNavigator();
+
+  return (
+    <button onClick={() => nav.navigate("users.edit", { id: 123 })}>
+      Edit Profile
+    </button>
+  );
+}
+```
+
+### Vue Composition API
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+// Provide Navigator
+const app = createApp(App);
+app.provide("navigator", getNavigator(router));
+
+// Inject in component
+export default {
+  setup() {
+    const nav = inject("navigator");
+
+    const goToProfile = () => {
+      nav.navigate("users.profile", { id: 123 });
+    };
+
+    return { goToProfile };
+  },
+};
+```
+
+### Angular Service
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+@Injectable({ providedIn: "root" })
+export class NavigatorService {
+  private navigator: Navigator;
+
+  constructor() {
+    this.navigator = getNavigator(router);
+  }
+
+  navigate(name: string, params?: Params) {
+    return this.navigator.navigate(name, params);
+  }
+
+  canNavigateTo(name: string, params?: Params) {
+    return this.navigator.canNavigateTo(name, params);
+  }
+}
+```
+
+### RBAC Menu Filtering
+
+```typescript
+import { getNavigator } from "@real-router/core";
+
+function Navigation() {
+  const nav = getNavigator(router);
+
+  const menuItems = [
+    { route: "home", label: "Home" },
+    { route: "admin", label: "Admin Panel" },
+    { route: "users", label: "Users" },
+  ].filter(item => nav.canNavigateTo(item.route));
+
+  return (
+    <nav>
+      {menuItems.map(item => (
+        <button key={item.route} onClick={() => nav.navigate(item.route)}>
+          {item.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+```
+
+## What's NOT Included
+
+The following methods are **intentionally excluded** from Navigator:
+
+| Method                   | Reason                                                  |
+| ------------------------ | ------------------------------------------------------- |
+| `navigateToDefault`      | Rare use case. Use `navigate('home')` explicitly.       |
+| `getPreviousState`       | Rare use case. Track in `subscribe()` if needed.        |
+| `buildPath` / `buildUrl` | Rare use case. Use `navigate()` for navigation.         |
+| `matchPath`              | For SSR/plugins, not UI components                      |
+| `getDependency`          | Dependencies are internal (middleware, guards, plugins) |
+| `isStarted`              | UI renders after router start, check not needed         |
+| `cancel`                 | Advanced use case, not needed in typical UI             |
+| `addEventListener`       | Use `subscribe()` instead                               |
+| Configuration methods    | Never needed in UI (addRoute, setOption, etc.)          |
+
+## Benefits
+
+1. **Safety** — UI cannot break router configuration
+2. **Simplicity** — 5 methods instead of 50+
+3. **Clarity** — Immediately clear what UI can do
+4. **Better TypeScript DX** — Clean autocomplete
+5. **Easier testing** — Simple interface to mock
+6. **Principle of least privilege** — Components only get what they need
+7. **RBAC support** — `canNavigateTo()` enables permission-based UI rendering
+8. **Tree-shakeable** — Standalone function, not bundled if unused
+
+## Migration from `router.getNavigator()`
+
+The `getNavigator()` method was extracted from the Router class into a standalone function.
+
+```typescript
+// Before
+const navigator = router.getNavigator();
+
+// After
+import { getNavigator } from "@real-router/core";
+const navigator = getNavigator(router);
+```
+
+### Key differences:
+
+| Aspect | Before (method) | After (standalone) |
+| --- | --- | --- |
+| Call syntax | `router.getNavigator()` | `getNavigator(router)` |
+| Caching | Cached on router instance | New instance each call |
+| Tree-shaking | Always in bundle | Only if imported |
+| React usage | Could skip `useMemo` (cached) | Must use `useMemo` |
+
+### Automated migration:
+
+```bash
+npx jscodeshift -t packages/core/codemods/get-navigator-standalone.ts \
+  --extensions=ts,tsx src/
+```
+
+## Notes
+
+- Navigator is **frozen** — cannot be modified
+- Navigator is **pure** — new instance on each call (memoize externally if needed)
+- Navigator methods are **bound** — can be destructured safely
+- Navigator is **UI-safe** — no dangerous configuration methods
+- Navigator is **framework-agnostic** — works with React, Vue, Angular, vanilla JS
+
+## See Also
+
+- [RFC-3: getNavigator() Method](https://github.com/greydragon888/real-router/blob/main/packages/core/.claude/rfc/1-dx-improve-rfc-list/rfc-3-get-navigator-method.md) — Original design rationale
+- [canNavigateTo](./canNavigateTo.md) — RBAC use case documentation
+- [navigate](./navigate.md) — Navigation method documentation
+- [subscribe](./subscribe.md) — Subscription method documentation
