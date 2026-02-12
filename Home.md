@@ -28,16 +28,39 @@ The ultimate goal of Real Router is to build a **simple and performant ecosystem
 
 ### Installation
 
+#### npm
+
 ```bash
-# Core router
 npm install @real-router/core
-
-# React bindings
 npm install @real-router/react
-
-# Browser plugin (for URL sync)
 npm install @real-router/browser-plugin
 ```
+
+#### pnpm
+
+```bash
+pnpm add @real-router/core
+pnpm add @real-router/react
+pnpm add @real-router/browser-plugin
+```
+
+#### Yarn
+
+```bash
+yarn add @real-router/core
+yarn add @real-router/react
+yarn add @real-router/browser-plugin
+```
+
+#### Bun
+
+```bash
+bun add @real-router/core
+bun add @real-router/react
+bun add @real-router/browser-plugin
+```
+
+> **Note:** `@real-router/core` is the only required package. React bindings and plugins are optional — install only what you need.
 
 ### Basic Usage
 

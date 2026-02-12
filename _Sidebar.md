@@ -7,8 +7,8 @@
 ## Getting Started
 
 - [createRouter](./createRouter)
-- [Quick Start Guide](./Home#quick-start)
-- [Installation](./Home#installation)
+- [Quick Start Guide](#quick-start)
+- [Installation](#installation)
 
 ---
 
