@@ -188,12 +188,16 @@ function Content() {
 
 #### Route Lifecycle (Guards)
 
-- [canActivate](./canActivate) - Register activation guard
-- [canDeactivate](./canDeactivate) - Register deactivation guard
+- [addActivateGuard](./addActivateGuard) - Register activation guard
+- [addDeactivateGuard](./addDeactivateGuard) - Register deactivation guard
+- [removeActivateGuard](./removeActivateGuard) - Remove activation guard
+- [removeDeactivateGuard](./removeDeactivateGuard) - Remove deactivation guard
+- [canNavigateTo](./canNavigateTo) - Check if navigation is allowed
 
 #### Options
 
 - [getOptions](./getOptions) - Get router options
+- [getOption](./getOption) - Get single option value
 
 #### Dependencies
 
@@ -218,7 +222,6 @@ function Content() {
 
 - [subscribe](./subscribe) - Subscribe to state changes
 - [addEventListener](./addEventListener) - Add event listener
-- [Symbol.observable](./observable) - RxJS/Observable integration
 
 #### Plugin Development API
 
@@ -226,6 +229,7 @@ function Content() {
 
 - [makeState](./makeState) - Create state object
 - [buildState](./buildState) - Build state from route name and params
+- [buildNavigationState](./buildNavigationState) - Build complete navigation state (dry-run)
 - [forwardState](./forwardState) - Resolve forwardTo redirects
 - [matchPath](./matchPath) - Match URL path to route
 - [setRootPath](./setRootPath) - Set base path for all routes
