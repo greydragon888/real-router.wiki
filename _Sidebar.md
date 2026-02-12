@@ -35,6 +35,7 @@
 - [getState](./getState)
 - [getPreviousState](./getPreviousState)
 - [areStatesEqual](./areStatesEqual)
+- [buildNavigationState](./buildNavigationState)
 
 ### Routes
 
@@ -54,8 +55,13 @@
 
 ### Route Lifecycle (Guards)
 
-- [canActivate](./canActivate)
-- [canDeactivate](./canDeactivate)
+- [addActivateGuard](./addActivateGuard)
+- [addDeactivateGuard](./addDeactivateGuard)
+- [removeActivateGuard](./removeActivateGuard)
+- [removeDeactivateGuard](./removeDeactivateGuard)
+- [canNavigateTo](./canNavigateTo)
+- [canActivate](./canActivate) _(deprecated)_
+- [canDeactivate](./canDeactivate) _(deprecated)_
 
 ### Options
 

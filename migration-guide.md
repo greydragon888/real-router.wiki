@@ -106,21 +106,54 @@ router.addRoute({ name: "old-route", path: "/old", forwardTo: "new-route" });
 router.updateRoute("old-route", { forwardTo: "new-route" });
 ```
 
+### canActivate() / canDeactivate() — Renamed
+
+Guard registration methods renamed for clarity:
+
+```typescript
+// ❌ Old
+router.canActivate("admin", () => () => { ... });
+router.canDeactivate("form", () => () => { ... });
+
+// ✅ New
+router.addActivateGuard("admin", () => () => { ... });
+router.addDeactivateGuard("form", () => () => { ... });
+```
+
+See [addActivateGuard](addActivateGuard) and [addDeactivateGuard](addDeactivateGuard).
+
 ### clearCanActivate / clearCanDeactivate — Removed
 
-Use `removeRoute()` to remove a route with its guards, or override with new handler:
+Use the new guard removal methods:
 
 ```typescript
 // ❌ Old
 router.clearCanActivate("route");
+router.clearCanDeactivate("route");
 
-// ✅ New — override with permissive handler
-router.canActivate("route", true);
-
-// Or remove and re-add route without guard
-router.removeRoute("route");
-router.addRoute({ name: "route", path: "/route" });
+// ✅ New
+router.removeActivateGuard("route");
+router.removeDeactivateGuard("route");
 ```
+
+See [removeActivateGuard](removeActivateGuard) and [removeDeactivateGuard](removeDeactivateGuard).
+
+### skipTransition Option — Removed
+
+Use `buildNavigationState()` for dry-run state building:
+
+```typescript
+// ❌ Old
+router.navigate("route", params, { skipTransition: true }, (err, state) => {
+  console.log(state);
+});
+
+// ✅ New
+const state = router.buildNavigationState("route", params);
+console.log(state);
+```
+
+See [buildNavigationState](buildNavigationState) for full documentation.
 
 ### makeNotFoundState — Removed
 
@@ -140,6 +173,31 @@ router.useMiddleware(() => (toState, fromState, done) => {
 });
 ```
 
+### setOption() — Removed
+
+Options are now immutable after `createRouter()`. All options must be set at creation time:
+
+```typescript
+// ❌ Old
+const router = createRouter(routes);
+router.setOption("caseSensitive", true);
+router.setOption("trailingSlash", "never");
+router.start();
+
+// ✅ New
+const router = createRouter(routes, {
+  caseSensitive: true,
+  trailingSlash: "never",
+});
+router.start();
+```
+
+See [setOption (Removed)](setOption) and [RouterOptions](RouterOptions).
+
+### lock() / unlock() — Removed
+
+Option locking lifecycle has been removed (no longer needed since options are immutable). Remove any `lock()`/`unlock()`/`isLocked()` calls.
+
 ### areStatesDescendants — Removed
 
 Use route name comparison:
@@ -156,6 +214,27 @@ const isDescendant = state2.name.startsWith(state1.name + ".");
 
 Plugin list is no longer exposed. Track plugins in your application code if needed.
 
+### router[Symbol.observable]() — Moved to @real-router/rx
+
+`Symbol.observable` has been removed from the core package and moved to `@real-router/rx`:
+
+```typescript
+// ❌ Old
+import { from } from "rxjs";
+const stream = from(router);
+
+// ✅ New
+import { from } from "rxjs";
+import { observable } from "@real-router/rx";
+const stream = from(observable(router));
+
+// ✅ Or use state$() directly (recommended)
+import { state$ } from "@real-router/rx";
+state$(router).subscribe(({ route }) => console.log(route.name));
+```
+
+See [@real-router/rx](rx-package) for full documentation.
+
 ### Internal Methods Removed from Public API
 
 The following methods were internal and are no longer available:
@@ -171,6 +250,20 @@ The following methods were internal and are no longer available:
 ## New Methods
 
 Real Router adds several new methods not available in router5:
+
+### buildNavigationState()
+
+Build a complete State object without triggering navigation (replaces `skipTransition`):
+
+```typescript
+const state = router.buildNavigationState("users.view", { id: 123 });
+if (state) {
+  console.log(state.name); // 'users.view'
+  console.log(state.path); // '/users/view/123'
+}
+```
+
+See [buildNavigationState documentation](buildNavigationState).
 
 ### removeRoute()
 
@@ -217,6 +310,42 @@ const serverRouter = router.clone();
 ```
 
 See [clone documentation](clone).
+
+### addActivateGuard() / addDeactivateGuard()
+
+Renamed from `canActivate()` / `canDeactivate()` for clearer intent:
+
+```typescript
+router.addActivateGuard("admin", () => (toState, fromState, done) => {
+  if (!isAuthorized()) done({ redirect: { name: "login" } });
+  else done();
+});
+```
+
+See [addActivateGuard](addActivateGuard) and [addDeactivateGuard](addDeactivateGuard).
+
+### removeActivateGuard() / removeDeactivateGuard()
+
+First-class guard removal (replaces `clearCanActivate` / `clearCanDeactivate`):
+
+```typescript
+router.removeActivateGuard("admin");
+router.removeDeactivateGuard("form");
+```
+
+See [removeActivateGuard](removeActivateGuard) and [removeDeactivateGuard](removeDeactivateGuard).
+
+### canNavigateTo()
+
+Synchronous check whether navigation to a route is allowed, without performing the navigation. Enables RBAC-driven UI (menu filtering, button disabling):
+
+```typescript
+if (router.canNavigateTo("admin.dashboard")) {
+  showAdminLink();
+}
+```
+
+See [canNavigateTo](canNavigateTo).
 
 ---
 
@@ -322,9 +451,10 @@ router.subscribe({
 // ✅ New - Function callback only
 router.subscribe((state) => { ... });
 
-// ✅ Or use Symbol.observable for RxJS
+// ✅ Or use @real-router/rx for RxJS
 import { from } from "rxjs";
-from(router).subscribe({
+import { observable } from "@real-router/rx";
+from(observable(router)).subscribe({
   next: (state) => { ... },
   error: (err) => { ... }
 });
@@ -516,16 +646,23 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] `router.add()` → `router.addRoute()`
 - [ ] `router.isStarted()` → `router.isActive()`
 - [ ] `router.forward()` → use `forwardTo` in route config
+- [ ] `router.canActivate()` → `router.addActivateGuard()`
+- [ ] `router.canDeactivate()` → `router.addDeactivateGuard()`
 
 ### Removed Methods
 
+- [ ] `setOption()` → pass all options to `createRouter(routes, options)`
+- [ ] `lock()` / `unlock()` / `isLocked()` → remove (no longer needed)
 - [ ] `removeEventListener()` → use unsubscribe function from `addEventListener()`
 - [ ] `isNavigating()` → track via middleware/events
-- [ ] `clearCanActivate()` / `clearCanDeactivate()` → override with new handler
+- [ ] `clearCanActivate()` → `removeActivateGuard()`
+- [ ] `clearCanDeactivate()` → `removeDeactivateGuard()`
+- [ ] `skipTransition` option → use `buildNavigationState()`
 - [ ] `makeNotFoundState()` → use `navigateToDefault()` or middleware
 - [ ] `areStatesDescendants()` → use name comparison
 - [ ] `getPlugins()` → track in application code
 - [ ] (Plugin authors) Internal access `rootNode.path` → `getRootPath()`
+- [ ] `router[Symbol.observable]()` → `observable(router)` from `@real-router/rx`
 
 ### Type Changes
 
@@ -553,6 +690,10 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Use `clearRoutes()` for hot reload
 - [ ] Use `updateRoute()` for runtime configuration
 - [ ] Use `clone()` for SSR
+- [ ] Use `addActivateGuard()` / `addDeactivateGuard()` (replaces `canActivate()` / `canDeactivate()`)
+- [ ] Use `removeActivateGuard()` / `removeDeactivateGuard()` for guard removal
+- [ ] Use `canNavigateTo()` for synchronous accessibility checks
+- [ ] Use `buildNavigationState()` for dry-run state building (replaces `skipTransition`)
 
 ### Testing
 

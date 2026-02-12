@@ -17,7 +17,6 @@ interface NavigationOptions {
 
   replace?: boolean | undefined;
   reload?: boolean | undefined;
-  skipTransition?: boolean | undefined;
   force?: boolean | undefined;
   forceDeactivate?: boolean | undefined;
   redirected?: boolean | undefined;
@@ -57,33 +56,6 @@ router.navigate(router.getState().name, router.getState().params, {
 
 // Or navigate to same route with reload
 router.navigate("users", { id: "123" }, { reload: true });
-```
-
-### skipTransition
-
-| Property         | Type      | Default | Description                                       |
-| ---------------- | --------- | ------- | ------------------------------------------------- |
-| `skipTransition` | `boolean` | `false` | Preview navigation without side effects (dry-run) |
-
-> **Deprecated**: Consider using `router.buildState()` + `router.makeState()` instead.
-
-When `true`, returns the would-be target state WITHOUT:
-
-- Executing `canDeactivate`/`canActivate` guards
-- Executing middleware
-- Updating router state
-- Emitting transition events
-
-```typescript
-// Preview what state navigation would produce
-const previewState = await router.navigate(
-  "users.profile",
-  { id: "123" },
-  {
-    skipTransition: true,
-  },
-);
-console.log("Would navigate to:", previewState);
 ```
 
 ### force
@@ -249,6 +221,7 @@ console.log(state.meta.options);
 
 | Method                                     | Description                          |
 | ------------------------------------------ | ------------------------------------ |
-| [`navigate()`](navigate)                   | Navigate to route with options       |
-| [`navigateToDefault()`](navigateToDefault) | Navigate to default route            |
-| [`start()`](start)                         | Start router with initial navigation |
+| [`navigate()`](navigate)                                 | Navigate to route with options                          |
+| [`navigateToDefault()`](navigateToDefault)               | Navigate to default route                               |
+| [`buildNavigationState()`](buildNavigationState)         | Build state without navigation (replaces skipTransition)|
+| [`start()`](start)                                       | Start router with initial navigation                    |

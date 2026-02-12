@@ -85,6 +85,7 @@ Method takes no parameters.
 | `urlParamsEncoding`         | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | URL params encoding     |
 | `allowNotFound`             | `boolean`                                        | `true`       | Allow 404 routes        |
 | `rewritePathOnMatch`        | `boolean`                                        | `true`       | Rewrite path on match   |
+| `limits`                    | `LimitsConfig`                                   | See [RouterOptions](RouterOptions#limits) | Resource limits |
 
 ### Data Isolation
 

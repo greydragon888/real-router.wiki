@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`, `canActivate`. Use `null` to remove a property.
+- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`, `canActivate`, `canDeactivate`. Use `null` to remove a property.
 - **When to use**:
   - Dynamic redirect changes (`forwardTo`)
   - Updating default parameters
@@ -25,6 +25,7 @@ interface RouteUpdates<Dependencies> {
   decodeParams?: ((params: Params) => Params) | null;
   encodeParams?: ((params: Params) => Params) | null;
   canActivate?: ActivationFnFactory<Dependencies> | null;
+  canDeactivate?: ActivationFnFactory<Dependencies> | null;
 }
 ```
 
@@ -56,7 +57,7 @@ router.updateRoute("products", {
   encodeParams: (params) => ({ ...params, id: `product-${params.id}` }),
 });
 
-// Updating guard
+// Updating activation guard
 router.updateRoute("admin", {
   canActivate: (router, deps) => (toState, fromState, done) => {
     if (deps.auth.isAdmin()) {
@@ -66,6 +67,20 @@ router.updateRoute("admin", {
     }
   },
 });
+
+// Adding deactivation guard
+router.updateRoute("editor", {
+  canDeactivate: (router) => (toState, fromState, done) => {
+    if (router.getDependency("formState").isDirty()) {
+      done({ code: "CANNOT_DEACTIVATE" });
+    } else {
+      done();
+    }
+  },
+});
+
+// Removing deactivation guard
+router.updateRoute("editor", { canDeactivate: null });
 
 // Multiple updates
 router.updateRoute("dashboard", {
@@ -110,7 +125,8 @@ router
 | `defaultParams` | `Params \| null`                            | Default parameters          |
 | `decodeParams`  | `((params: Params) => Params) \| null`      | Parameter decoding function |
 | `encodeParams`  | `((params: Params) => Params) \| null`      | Parameter encoding function |
-| `canActivate`   | `ActivationFnFactory<Dependencies> \| null` | Lifecycle guard factory     |
+| `canActivate`   | `ActivationFnFactory<Dependencies> \| null` | Activation guard factory    |
+| `canDeactivate` | `ActivationFnFactory<Dependencies> \| null` | Deactivation guard factory  |
 
 #### Semantics of `null`
 
@@ -126,7 +142,7 @@ router
 ## 5. Side Effects
 
 - **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
-- **Lifecycle update**: Registers/removes `canActivate` handler
+- **Lifecycle update**: Registers/removes `canActivate` and `canDeactivate` handlers
 - **Forward cache**: On `forwardTo` change — revalidation and chain caching
 - **matchPath/buildPath**: Changes apply immediately
 
@@ -338,6 +354,29 @@ router.navigate("secure", {}, {}, (err) => {
 // Removing via null
 router.updateRoute("secure", { canActivate: null });
 // Navigation now allowed
+```
+
+### canDeactivate
+
+```typescript
+// Adding guard
+const guardFactory = () => () => false;
+router.updateRoute("editor", { canDeactivate: guardFactory });
+
+// Navigation away from 'editor' will now be blocked
+router.navigate("editor");
+router.navigate("home", {}, {}, (err) => {
+  expect(err?.code).toBe("CANNOT_DEACTIVATE");
+});
+
+// Replacing guard
+const newGuard = () => () => true;
+router.updateRoute("editor", { canDeactivate: newGuard });
+// Navigation now allowed
+
+// Removing via null
+router.updateRoute("editor", { canDeactivate: null });
+// Guard cleared, navigation allowed
 ```
 
 ### Atomicity

@@ -18,6 +18,8 @@ interface Options {
   allowNotFound: boolean;
   rewritePathOnMatch: boolean;
   logger?: Partial<LoggerConfig>;
+  limits?: Partial<LimitsConfig>;
+  noValidate?: boolean;
 }
 
 type DefaultRouteCallback<Dependencies = object> = (
@@ -301,6 +303,86 @@ const router = createRouter(routes, {
   },
 });
 ```
+
+---
+
+## limits
+
+Resource limits to prevent memory leaks and performance degradation. All limits have sensible defaults; override only when needed.
+
+```typescript
+const router = createRouter(routes, {
+  limits: {
+    maxPlugins: 100,
+    maxDependencies: 200,
+  },
+});
+```
+
+### LimitsConfig
+
+| Property | Type | Default | Max | Description |
+| --- | --- | --- | --- | --- |
+| `maxPlugins` | `number` | `50` | `1000` | Maximum registered plugins |
+| `maxMiddleware` | `number` | `50` | `1000` | Maximum middleware functions |
+| `maxDependencies` | `number` | `100` | `10000` | Maximum injected dependencies |
+| `maxListeners` | `number` | `10000` | `100000` | Maximum event listeners per event type |
+| `maxEventDepth` | `number` | `5` | `100` | Maximum recursive event propagation depth |
+| `maxLifecycleHandlers` | `number` | `200` | `10000` | Maximum canActivate/canDeactivate handlers |
+
+Set any limit to `0` to disable the check (unlimited).
+
+Partial configuration is supported — unspecified limits use defaults:
+
+```typescript
+createRouter(routes, {
+  limits: { maxPlugins: 100 }, // Only override maxPlugins
+});
+```
+
+---
+
+## noValidate
+
+Disables runtime argument validation for production performance. When `true`, ~40 validation calls per navigation cycle are skipped.
+
+```typescript
+// Development (default) — all validations enabled
+const router = createRouter(routes);
+
+// Production — skip validations for performance
+const router = createRouter(routes, {
+  noValidate: process.env.NODE_ENV === "production",
+});
+```
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `noValidate` | `boolean` | `false` | Disable argument validation |
+
+### What is skipped
+
+- Type checks on method arguments (`navigate`, `addRoute`, `buildPath`, etc.)
+- Range/format validation on params, options, route names
+- ~10-30% improvement on hot navigation paths
+
+### What is NOT skipped
+
+- Constructor options validation (to validate `noValidate` itself)
+- Async `forwardTo` callback rejection (always enforced)
+- Route tree structural validation
+
+### When to use
+
+All skipped validations protect against **developer errors** (wrong argument types, invalid options), not user input. In production with tested code, these checks add overhead without benefit.
+
+```typescript
+const router = createRouter(routes, {
+  noValidate: process.env.NODE_ENV === "production",
+});
+```
+
+---
 
 ### Reading Options
 

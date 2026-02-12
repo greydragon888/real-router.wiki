@@ -28,7 +28,7 @@ interface Route<Dependencies> {
   path: string; // URL path pattern
   children?: Route<Dependencies>[]; // Nested routes
   canActivate?: ActivationFnFactory; // Activation guard
-  forwardTo?: string; // Redirect to another route
+  forwardTo?: string | ForwardToCallback<Dependencies>; // Redirect to another route (static or dynamic)
   encodeParams?: (params: Params) => Params;
   decodeParams?: (params: Params) => Params;
   defaultParams?: Params;
@@ -44,7 +44,9 @@ interface Options {
   queryParams?: QueryParamsOptions;
   allowNotFound: boolean; // Default: true
   rewritePathOnMatch: boolean; // Default: false
-  logger?: Partial<LoggerConfig>; // NEW: Logger configuration
+  logger?: Partial<LoggerConfig>; // Logger configuration
+  limits?: Partial<LimitsConfig>; // Resource limits
+  noValidate?: boolean; // Default: false — skip validation in production
 }
 
 // Logger configuration

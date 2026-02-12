@@ -43,10 +43,32 @@ router.subscribe({
 // ✅ New - Function callback only
 router.subscribe((state) => { ... });
 
-// ✅ Or use Symbol.observable for RxJS
+// ✅ Or use @real-router/rx for RxJS
 import { from } from "rxjs";
-from(router).subscribe({ next, error });
+import { observable } from "@real-router/rx";
+from(observable(router)).subscribe({ next, error });
 ```
+
+### HIGH: Symbol.observable Removed from Core
+
+`router[Symbol.observable]()` has been removed from `@real-router/core` and moved to the `@real-router/rx` package.
+
+```typescript
+// ❌ Old
+import { from } from "rxjs";
+const stream = from(router); // Used router[Symbol.observable]()
+
+// ✅ New
+import { from } from "rxjs";
+import { observable } from "@real-router/rx";
+const stream = from(observable(router));
+
+// ✅ Or use state$() directly (recommended)
+import { state$ } from "@real-router/rx";
+state$(router).subscribe(({ route }) => console.log(route.name));
+```
+
+See [@real-router/rx](rx-package) for full documentation.
 
 ### HIGH: State Types Changed
 
@@ -94,6 +116,27 @@ router.addEventListener("TRANSITION_SUCCESS", handler);
 router.addEventListener("TRANSITION_SUCCESS", handler); // Error!
 ```
 
+### HIGH: setOption() Removed — Options Immutable
+
+`setOption()` has been removed. Options are now immutable after `createRouter()`.
+
+```typescript
+// ❌ Old
+const router = createRouter(routes);
+router.setOption("caseSensitive", true);
+router.setOption("trailingSlash", "never");
+router.start();
+
+// ✅ New
+const router = createRouter(routes, {
+  caseSensitive: true,
+  trailingSlash: "never",
+});
+router.start();
+```
+
+Related removals: `lock()`, `unlock()`, `isLocked()` lifecycle methods are also removed (no longer needed with immutable options).
+
 ### LOW: Listener Storage Changed
 
 Internal change from Array to Set-based storage. Only affects code that relied on listener ordering or Array-specific behavior.
@@ -123,6 +166,97 @@ const navigator = useMemo(() => getNavigator(router), [router]);
 npx jscodeshift -t packages/core/codemods/get-navigator-standalone.ts \
   --extensions=ts,tsx src/
 ```
+
+### HIGH: Guard Registration API Renamed
+
+`canActivate()` and `canDeactivate()` have been renamed to `addActivateGuard()` and `addDeactivateGuard()` for clearer intent (registering a guard, not checking a condition).
+
+```typescript
+// ❌ Old
+router.canActivate("admin", () => () => { ... });
+router.canDeactivate("form", () => () => { ... });
+
+// ✅ New
+router.addActivateGuard("admin", () => () => { ... });
+router.addDeactivateGuard("form", () => () => { ... });
+```
+
+**New guard removal methods:**
+
+```typescript
+router.removeActivateGuard("admin");
+router.removeDeactivateGuard("form");
+```
+
+**New synchronous accessibility check:**
+
+```typescript
+// Check if navigation is allowed without performing it
+const allowed = router.canNavigateTo("admin.dashboard");
+```
+
+The `Navigator` interface now has 5 methods (added `canNavigateTo`).
+
+**Automated migration:**
+
+```bash
+scripts/codemods/rename-guard-methods.sh src/
+```
+
+### HIGH: skipTransition Option Removed
+
+The `skipTransition` navigation option has been removed. Use `buildNavigationState()` instead for stateless dry-run state building.
+
+```typescript
+// ❌ Old
+router.navigate("route", params, { skipTransition: true }, (err, state) => {
+  console.log(state);
+});
+
+// ✅ New
+const state = router.buildNavigationState("route", params);
+console.log(state);
+```
+
+Key differences:
+
+| Aspect | `skipTransition` | `buildNavigationState` |
+| --- | --- | --- |
+| API style | Callback | Synchronous return |
+| Guards/middleware | Skipped but code path complex | Not involved at all |
+| Return type | `State` via callback | `State \| undefined` |
+| Side effects | Minimal but non-zero | Zero |
+
+See [buildNavigationState](buildNavigationState) for full documentation.
+
+### MEDIUM: isStarted() Renamed to isActive()
+
+```typescript
+// ❌ Old
+if (router.isStarted()) { ... }
+
+// ✅ New
+if (router.isActive()) { ... }
+```
+
+### MEDIUM: Legacy Methods Removed
+
+The following methods have been removed from the public API:
+
+| Removed Method | Replacement |
+| --- | --- |
+| `removeEventListener()` | Use unsubscribe function from `addEventListener()` |
+| `forward()` | Use `forwardTo` in route config or `updateRoute()` |
+| `isNavigating()` | Track via middleware/events |
+| `clearCanActivate()` | `removeActivateGuard()` |
+| `clearCanDeactivate()` | `removeDeactivateGuard()` |
+| `makeNotFoundState()` | `navigateToDefault()` or middleware |
+| `areStatesDescendants()` | `state2.name.startsWith(state1.name + ".")` |
+| `getPlugins()` | Track in application code |
+
+Internal methods also removed: `invokeEventListeners`, `setState`, `hasListeners`, `getLifecycleFactories`, `getLifecycleFunctions`, `getMiddlewareFactories`, `getMiddlewareFunctions`.
+
+See [Migration Guide](migration-guide#removed-methods) for detailed migration instructions.
 
 ### LOW: New Logger Configuration
 

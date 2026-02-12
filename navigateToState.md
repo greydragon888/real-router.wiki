@@ -94,7 +94,6 @@ router.navigateToState(
 interface NavigationOptions {
   replace?: boolean;    // Replace history entry instead of push
   reload?: boolean;     // Force reload even if same state
-  skipTransition?: boolean;  // Skip guards and middleware
   source?: string;      // Navigation source identifier
   forceDeactivate?: boolean; // Skip canDeactivate guards
   // ...custom options passed to plugins via event

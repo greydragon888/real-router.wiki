@@ -1,5 +1,9 @@
 # router.canActivate
 
+> **⚠️ DEPRECATED**: This method is deprecated as of v9.x. Use [`addActivateGuard()`](./addActivateGuard.md) instead.
+> The functionality is identical, but the new name better reflects the method's purpose (adding a guard).
+> See [Migration Guide](#migration) below.
+
 ## 1. Overview
 
 - **What it does**: Registers a guard (protective function) that is called before route activation. The guard can allow or block navigation to the route.
@@ -133,6 +137,24 @@ router
 | ----------------- | ------------------------------ |
 | `canDeactivate()` | Protection when leaving route  |
 | `navigate()`      | Calls guards during navigation |
+
+## Migration
+
+Replace `router.canActivate(name, guard)` with `router.addActivateGuard(name, guard)`.
+
+**Before:**
+
+```typescript
+router.canActivate("admin", authGuardFactory);
+```
+
+**After:**
+
+```typescript
+router.addActivateGuard("admin", authGuardFactory);
+```
+
+The functionality is identical. A deprecation warning will be logged to the console when using the old method.
 
 ## 8. Behavior
 

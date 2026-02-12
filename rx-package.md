@@ -26,7 +26,7 @@ Creates a reactive stream of router state changes.
 ```typescript
 function state$(
   router: Router,
-  options?: { signal?: AbortSignal }
+  options?: { replay?: boolean }
 ): RxObservable<SubscribeState>
 ```
 
@@ -35,7 +35,7 @@ function state$(
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `router` | `Router` | Router instance |
-| `options.signal` | `AbortSignal` | Optional AbortSignal for automatic unsubscription |
+| `options.replay` | `boolean` | Replay current state to new subscriber (default: `true`) |
 
 **Returns:** `RxObservable<SubscribeState>`
 
@@ -59,14 +59,24 @@ state$(router).subscribe(({ route, previousRoute }) => {
 });
 ```
 
-**With AbortSignal:**
+**With replay disabled:**
+
+```typescript
+// Only receive future navigations, not current state
+state$(router, { replay: false }).subscribe((state) => {
+  console.log("Route:", state.route.name);
+});
+```
+
+**With AbortSignal (on subscribe):**
 
 ```typescript
 const controller = new AbortController();
 
-state$(router, { signal: controller.signal }).subscribe((state) => {
-  console.log("Route:", state.route.name);
-});
+state$(router).subscribe(
+  (state) => console.log("Route:", state.route.name),
+  { signal: controller.signal },
+);
 
 // Later: unsubscribe
 controller.abort();
@@ -101,7 +111,7 @@ type RouterEvent =
       type: "TRANSITION_SUCCESS";
       toState: State;
       fromState?: State;
-      opts: NavigationOptions;
+      options: NavigationOptions;
     }
   | {
       type: "TRANSITION_ERROR";

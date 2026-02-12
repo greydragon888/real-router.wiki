@@ -15,6 +15,7 @@ interface Route<
   name: string;
   path: string;
   canActivate?: ActivationFnFactory<Dependencies>;
+  canDeactivate?: ActivationFnFactory<Dependencies>;
   forwardTo?: string | ForwardToCallback<Dependencies>;
   children?: Route<Dependencies>[];
   encodeParams?: (stateParams: Params) => Params;
@@ -29,8 +30,9 @@ interface Route<
 | --------------- | --------------------- | -------- | -------------------------------------------- |
 | `name`          | `string`              | Yes      | Route name (dot-separated for nested routes) |
 | `path`          | `string`              | Yes      | URL path pattern for this route              |
-| `canActivate`   | `ActivationFnFactory` | No       | Factory function returning activation guard  |
-| `forwardTo`     | `string \| ForwardToCallback` | No | Redirect to another route (static or dynamic) |
+| `canActivate`   | `ActivationFnFactory` | No       | Factory function returning activation guard    |
+| `canDeactivate` | `ActivationFnFactory` | No       | Factory function returning deactivation guard  |
+| `forwardTo`     | `string \| ForwardToCallback` | No | Redirect to another route (static or dynamic)  |
 | `children`      | `Route[]`             | No       | Nested child routes                          |
 | `encodeParams`  | `(params) => Params`  | No       | Encode state params to URL params            |
 | `decodeParams`  | `(params) => Params`  | No       | Decode URL params to state params            |
@@ -120,6 +122,25 @@ const routes = [
         done();
       } else {
         done({ redirect: { name: "login" } });
+      }
+    },
+  },
+];
+```
+
+### With Deactivation Guards
+
+```typescript
+const routes = [
+  {
+    name: "editor",
+    path: "/editor",
+    canDeactivate: (router) => (toState, fromState, done) => {
+      const hasUnsaved = router.getDependency("formState").isDirty();
+      if (hasUnsaved) {
+        done({ code: "CANNOT_DEACTIVATE" });
+      } else {
+        done();
       }
     },
   },
@@ -233,7 +254,7 @@ type DoneFn = (
 - `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
 - Dynamic `forwardTo` callbacks must be synchronous (async throws `TypeError`)
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
-- Guards on `forwardTo` source routes are NOT executed
+- Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
 - `encodeParams` is called when building URLs
 - `decodeParams` is called when matching URLs
 

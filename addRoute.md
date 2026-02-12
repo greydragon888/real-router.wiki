@@ -33,6 +33,7 @@ router.addRoute({
   name: "admin",
   path: "/admin",
   canActivate: authGuardFactory,
+  canDeactivate: unsavedChangesGuardFactory,
   defaultParams: { tab: "dashboard" },
   decodeParams: (params) => ({ ...params, decoded: true }),
   encodeParams: (params) => ({ ...params, encoded: true }),
@@ -85,7 +86,8 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | `name`          | `string`             | Yes      | Unique route name                 |
 | `path`          | `string`             | Yes      | URL path (may contain parameters) |
 | `children`      | `Route[]`            | No       | Nested routes                     |
-| `canActivate`   | `CanActivateFactory` | No       | Lifecycle guard factory           |
+| `canActivate`   | `ActivationFnFactory` | No      | Activation guard factory            |
+| `canDeactivate` | `ActivationFnFactory` | No      | Deactivation guard factory          |
 | `forwardTo`     | `string \| ForwardToCallback` | No | Route name or callback for redirect |
 | `defaultParams` | `Params`             | No       | Default parameters                |
 | `decodeParams`  | `(params) => params` | No       | Parameter decoder for matchPath   |
@@ -99,6 +101,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | `path`          | String without spaces/tabs/newlines                     |
 | `children`      | Array (if specified)                                    |
 | `canActivate`   | Function (if specified)                                 |
+| `canDeactivate` | Function (if specified)                                 |
 | `defaultParams` | Plain object (if specified)                             |
 | `decodeParams`  | Synchronous function (if specified)                     |
 | `encodeParams`  | Synchronous function (if specified)                     |
@@ -113,7 +116,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 
 - **Route tree**: Route tree is rebuilt
 - **Config**: `decoders`, `encoders`, `defaultParams`, `forwardMap` are registered
-- **Lifecycle handlers**: `canActivate` handlers are registered
+- **Lifecycle handlers**: `canActivate` and `canDeactivate` handlers are registered
 - **Forward cache**: Forward redirect cache is revalidated
 
 ## 6. Possible Errors
@@ -130,6 +133,7 @@ router.addRoute({ name: "a", path: "/a" }).addRoute({ name: "b", path: "/b" });
 | Parent doesn't exist (dot-notation) | `Error`     | `parent route "{name}" does not exist`                       |
 | `children` not array                | `TypeError` | `[router.addRoute] Route "{name}" children must be an array` |
 | `canActivate` not function          | `TypeError` | `canActivate must be a function`                             |
+| `canDeactivate` not function        | `TypeError` | `canDeactivate must be a function`                           |
 | `defaultParams` not object          | `TypeError` | `defaultParams must be an object`                            |
 | `decodeParams` not function         | `TypeError` | `decodeParams must be a function`                            |
 | `encodeParams` not function         | `TypeError` | `encodeParams must be a function`                            |
@@ -224,6 +228,15 @@ router.addRoute({
   canActivate: canActivateFactory,
 });
 // canActivateFactory is registered for "secure"
+
+// canDeactivate is automatically registered
+const canDeactivateFactory = () => () => true;
+router.addRoute({
+  name: "editor",
+  path: "/editor",
+  canDeactivate: canDeactivateFactory,
+});
+// canDeactivateFactory is registered for "editor"
 
 // forwardTo is registered in forwardMap
 router.addRoute([

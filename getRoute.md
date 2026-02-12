@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Returns route configuration by name. Includes all properties: name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate.
+- **What it does**: Returns route configuration by name. Includes all properties: name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate, canDeactivate.
 - **When to use**:
   - Inspecting route configuration
   - Debugging routing
@@ -86,7 +86,8 @@ if (route) {
 | `defaultParams?` | `Params`              | Default parameters                       |
 | `decodeParams?`  | `Function`            | Parameter decoder                        |
 | `encodeParams?`  | `Function`            | Parameter encoder                        |
-| `canActivate?`   | `ActivationFnFactory` | Lifecycle guard factory                  |
+| `canActivate?`   | `ActivationFnFactory` | Activation guard factory                 |
+| `canDeactivate?` | `ActivationFnFactory` | Deactivation guard factory               |
 
 ### Return Value Examples
 
@@ -102,6 +103,7 @@ if (route) {
   decodeParams: [Function],
   encodeParams: [Function],
   canActivate: [Function],
+  canDeactivate: [Function],
   forwardTo: "newUsers"
 }
 
@@ -248,6 +250,15 @@ router.addRoute({
   canActivate: guardFactory,
 });
 expect(router.getRoute("protected")?.canActivate).toBe(guardFactory);
+
+// canDeactivate
+const deactivateGuard = () => () => false;
+router.addRoute({
+  name: "editor",
+  path: "/editor",
+  canDeactivate: deactivateGuard,
+});
+expect(router.getRoute("editor")?.canDeactivate).toBe(deactivateGuard);
 ```
 
 ### Isolation (Sanitization)

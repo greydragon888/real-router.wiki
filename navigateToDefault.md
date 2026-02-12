@@ -97,7 +97,6 @@ router.navigateToDefault(); // navigates to "admin.dashboard"
 | `replace`        | `boolean` | `false` | Replace current browser history entry instead of adding new one                                                  |
 | `reload`         | `boolean` | `false` | Reload route even if already on it                                                                               |
 | `force`          | `boolean` | `false` | Force navigation, ignoring same state check                                                                      |
-| `skipTransition` | `boolean` | `false` | Skip transition execution (guards, middleware) — callback receives state but `TRANSITION_SUCCESS` is not emitted |
 | `source`         | `string`  | —       | Arbitrary navigation source identifier for debugging                                                             |
 | `[key: string]`  | `any`     | —       | Arbitrary additional fields for use in middleware/guards                                                         |
 
@@ -115,7 +114,7 @@ router.navigateToDefault(); // navigates to "admin.dashboard"
 - **State change**: On successful navigation updates current router state (`router.getState()`)
 - **Event triggers**:
   - `TRANSITION_START` — at transition start
-  - `TRANSITION_SUCCESS` — on successful completion (unless `skipTransition` is set)
+  - `TRANSITION_SUCCESS` — on successful completion
   - `TRANSITION_ERROR` — on navigation error
   - `TRANSITION_CANCEL` — on navigation cancellation
 - **Previous navigation cancellation**: If there was an active navigation, it is cancelled

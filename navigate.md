@@ -101,7 +101,6 @@ cancel(); // Will cancel if transition not yet completed
 | `replace`         | `boolean` | `false` | Replace current history entry instead of adding new one              |
 | `reload`          | `boolean` | `false` | Reload route even if states are equal (triggers lifecycle)           |
 | `force`           | `boolean` | `false` | Force transition, ignoring state equality check                      |
-| `skipTransition`  | `boolean` | `false` | Return state without executing transition (dry-run) — **deprecated** |
 | `forceDeactivate` | `boolean` | `false` | Skip `canDeactivate` guards (data loss risk!)                        |
 | `redirected`      | `boolean` | `false` | **Internal**: redirect flag (set automatically)                      |
 | `[key: string]`   | `any`     | —       | Arbitrary custom fields are preserved in `state.meta.options`        |
@@ -112,7 +111,7 @@ cancel(); // Will cancel if transition not yet completed
 - **Successful result**: Function to cancel current transition
 - **Unsuccessful result**: Returns noop function (safe to call multiple times)
 - **Special cases**:
-  - For `ROUTER_NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES`, `skipTransition: true` — returns noop
+  - For `ROUTER_NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — returns noop
   - Calling cancel after transition completes is safe (does nothing)
 
 ## 5. Side Effects
@@ -120,7 +119,7 @@ cancel(); // Will cancel if transition not yet completed
 - **State change**: On successful transition `router.setState(newState)` is called
 - **Event triggers** (in order):
   1. `TRANSITION_START` — before executing guards
-  2. `TRANSITION_SUCCESS` — after successful transition (not with `skipTransition`)
+  2. `TRANSITION_SUCCESS` — after successful transition
   3. `TRANSITION_ERROR` — on error (guard block, route not found, etc.)
   4. `TRANSITION_CANCEL` — on transition cancellation
 - **Browser impact**: When using browser plugin — URL and history changes
@@ -173,7 +172,6 @@ cancel(); // Will cancel if transition not yet completed
 - Callback is called exactly once (either with error or state)
 - `TRANSITION_START` always precedes other transition events
 - After `TRANSITION_SUCCESS` — `router.getState()` contains new state
-- With `skipTransition: true` — router state is NOT changed, callback receives preview-state
 - Guards are replaced, not accumulated when re-registering on same route
 - State objects are frozen (immutable)
 

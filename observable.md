@@ -1,5 +1,17 @@
 # Symbol.observable API
 
+> **Moved:** `router[Symbol.observable]()` has been removed from `@real-router/core`. Use `observable(router)` from [`@real-router/rx`](./rx-package) instead.
+>
+> ```typescript
+> // Before (removed from core)
+> import { from } from "rxjs";
+> const stream = from(router);
+>
+> // After
+> import { observable } from "@real-router/rx";
+> const stream = from(observable(router));
+> ```
+
 ## 1. Overview
 
 - **What it does**: Provides an Observable interface for subscribing to router state changes. Implements TC39 Observable proposal with RxJS-compatible API support, subscription deduplication, error isolation, current state replay, and AbortSignal for automatic unsubscription.
