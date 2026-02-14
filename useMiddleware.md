@@ -28,10 +28,7 @@ type MiddlewareFactory<Dependencies> = (
 type Middleware = (
   toState: State,
   fromState: State | undefined,
-  done: DoneFn,
 ) => boolean | Promise<boolean> | State | Promise<State> | void;
-
-type DoneFn = (err?: Error | boolean | null, state?: State) => void;
 
 type Unsubscribe = () => void;
 ```
@@ -53,12 +50,11 @@ const unsubscribe = router.useMiddleware(
 const authMiddleware: MiddlewareFactory<MyDeps> = (router, getDep) => {
   const auth = getDep("authService");
 
-  return (toState, fromState, done) => {
+  return (toState, fromState) => {
     if (requiresAuth(toState) && !auth.isLoggedIn()) {
-      done(new Error("Not authenticated"));
-    } else {
-      done();
+      throw new Error("Not authenticated");
     }
+    return true;
   };
 };
 
@@ -95,10 +91,10 @@ Factory function must:
 
 Middleware function can:
 
-1. Return `true` / call `done()` — allow transition
-2. Return `false` / call `done(false)` — block transition
-3. Return `Error` / call `done(error)` — block with error
-4. Return `State` / call `done(null, state)` — redirect
+1. Return `true` — allow transition
+2. Return `false` — block transition
+3. Throw `Error` — block with error
+4. Return `State` — redirect
 5. Return `Promise` for async operations
 
 ## 4. Return Value
@@ -152,7 +148,7 @@ const mware = { transition: transitionMiddleware };
 spyOnFunctions(mware);
 
 router.useMiddleware(() => mware.transition);
-router.navigate("users");
+await router.navigate("users");
 
 expect(mware.transition).toHaveBeenCalled();
 expect(router.getState().hitMware).toBe(true);
@@ -165,7 +161,7 @@ router.useMiddleware(
   () => mock1,
   () => mock2,
 );
-router.navigate("users");
+await router.navigate("users");
 
 expect(mock1).toHaveBeenCalled();
 expect(mock2).toHaveBeenCalled();
@@ -175,12 +171,12 @@ expect(mock2).toHaveBeenCalled();
 
 ```typescript
 // Middleware with error blocks transition
-router.useMiddleware(() => (toState, fromState, done) => {
-  done(new RouterError("ERR_CODE"));
+router.useMiddleware(() => (toState, fromState) => {
+  throw new RouterError("ERR_CODE");
 });
 
-router.navigate("users", (err) => {
-  expect(err?.code).toBe(errorCodes.TRANSITION_ERR);
+await expect(router.navigate("users")).rejects.toMatchObject({
+  code: errorCodes.TRANSITION_ERR,
 });
 ```
 
@@ -195,7 +191,7 @@ const redirectMiddleware = () => (toState) => ({
 });
 
 router.useMiddleware(redirectMiddleware);
-router.navigate("index");
+await router.navigate("index");
 
 expect(router.getState()?.name).toBe("home");
 ```
@@ -208,8 +204,7 @@ const asyncMware: Middleware = (toState) =>
   Promise.resolve({ ...toState, asyncFlag: true });
 
 router.useMiddleware(() => asyncMware);
-
-await new Promise((resolve) => router.navigate("users", resolve));
+await router.navigate("users");
 
 expect(router.getState().asyncFlag).toBe(true);
 ```
@@ -253,21 +248,20 @@ const spy1 = vi.fn();
 const spy2 = vi.fn();
 const spy3 = vi.fn();
 
-const f1 = () => (toState, fromState, done) => { spy1(); done(); };
-const f2 = () => (toState, fromState, done) => { spy2(); done(); };
-const f3 = () => (toState, fromState, done) => { spy3(); done(); };
+const f1 = () => (toState, fromState) => { spy1(); return true; };
+const f2 = () => (toState, fromState) => { spy2(); return true; };
+const f3 = () => (toState, fromState) => { spy3(); return true; };
 
 const unsub1 = router.useMiddleware(f1);
 const unsub2 = router.useMiddleware(f2, f3);
 
 unsub1(); // Remove f1
 
-router.start("/home", () => {
-  router.navigate("users");
-  expect(spy1).not.toHaveBeenCalled(); // f1 was removed
-  expect(spy2).toHaveBeenCalled(); // f2 still active
-  expect(spy3).toHaveBeenCalled(); // f3 still active
-});
+await router.start("/home");
+await router.navigate("users");
+expect(spy1).not.toHaveBeenCalled(); // f1 was removed
+expect(spy2).toHaveBeenCalled(); // f2 still active
+expect(spy3).toHaveBeenCalled(); // f3 still active
 ```
 
 ### Limits
@@ -460,12 +454,12 @@ routes.forEach((route) => {
 });
 
 // ✅ New code — one middleware with logic
-router.useMiddleware((router) => (toState, fromState, done) => {
+router.useMiddleware((router) => (toState, fromState) => {
   const guard = guards[toState.name];
   if (guard) {
-    return guard(toState, fromState, done);
+    return guard(toState, fromState);
   }
-  done();
+  return true;
 });
 ```
 

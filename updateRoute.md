@@ -59,22 +59,22 @@ router.updateRoute("products", {
 
 // Updating activation guard
 router.updateRoute("admin", {
-  canActivate: (router, deps) => (toState, fromState, done) => {
+  canActivate: (router, deps) => (toState, fromState) => {
     if (deps.auth.isAdmin()) {
-      done();
+      return true;
     } else {
-      done({ redirect: { name: "login" } });
+      return router.makeState("login", {}, "/login");
     }
   },
 });
 
 // Adding deactivation guard
 router.updateRoute("editor", {
-  canDeactivate: (router) => (toState, fromState, done) => {
+  canDeactivate: (router) => (toState, fromState) => {
     if (router.getDependency("formState").isDirty()) {
-      done({ code: "CANNOT_DEACTIVATE" });
+      return false;
     } else {
-      done();
+      return true;
     }
   },
 });
@@ -347,9 +347,11 @@ const blockingGuard = () => () => false;
 router.updateRoute("secure", { canActivate: blockingGuard });
 
 // Navigation to 'secure' will now be blocked
-router.navigate("secure", {}, {}, (err) => {
+try {
+  await router.navigate("secure");
+} catch (err) {
   expect(err?.code).toBe("CANNOT_ACTIVATE");
-});
+}
 
 // Removing via null
 router.updateRoute("secure", { canActivate: null });
@@ -364,10 +366,12 @@ const guardFactory = () => () => false;
 router.updateRoute("editor", { canDeactivate: guardFactory });
 
 // Navigation away from 'editor' will now be blocked
-router.navigate("editor");
-router.navigate("home", {}, {}, (err) => {
+await router.navigate("editor");
+try {
+  await router.navigate("home");
+} catch (err) {
   expect(err?.code).toBe("CANNOT_DEACTIVATE");
-});
+}
 
 // Replacing guard
 const newGuard = () => () => true;

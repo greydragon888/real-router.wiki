@@ -22,12 +22,12 @@ const apiClient = router.getDependency("apiClient");
 const analytics = router.getDependency("analytics");
 
 // Use in middleware
-const canActivate = (toState, fromState, done) => {
+const canActivate = (toState, fromState) => {
   const authService = router.getDependency("authService");
   if (authService.isAuthenticated()) {
-    done();
+    return true;
   } else {
-    done({ redirect: { name: "login" } });
+    return router.makeState("login", {}, "/login");
   }
 };
 

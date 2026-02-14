@@ -182,7 +182,7 @@ router.addEventListener(events.ROUTER_START, () => {
 router.addEventListener(events.ROUTER_START, cb2);
 router.addEventListener(events.ROUTER_START, cb3);
 
-router.start("/home");
+await router.start("/home");
 // console.error: "Error in listener..."
 // cb2 and cb3 are still called
 ```
@@ -195,7 +195,7 @@ router.addEventListener(events.ROUTER_START, () => calls.push(1));
 router.addEventListener(events.ROUTER_START, () => calls.push(2));
 router.addEventListener(events.ROUTER_START, () => calls.push(3));
 
-router.start("/home");
+await router.start("/home");
 // calls === [1, 2, 3]
 ```
 
@@ -210,7 +210,7 @@ const unsub2 = router.addEventListener(events.ROUTER_START, () =>
 router.addEventListener(events.ROUTER_START, () => calls.push(3));
 
 unsub2();
-router.start("/home");
+await router.start("/home");
 // calls === [1, 3]
 ```
 
@@ -227,9 +227,9 @@ unsub = router.addEventListener(events.ROUTER_START, () => {
 });
 router.addEventListener(events.ROUTER_START, () => calls.push(2));
 
-router.start("/home"); // [1, 2] — both listeners called
+await router.start("/home"); // [1, 2] — both listeners called
 router.stop();
-router.start("/home"); // [2] — first listener removed itself
+await router.start("/home"); // [2] — first listener removed itself
 // calls === [1, 2, 2]
 ```
 
@@ -243,11 +243,11 @@ router.addEventListener(events.ROUTER_START, () => {
 });
 router.addEventListener(events.ROUTER_START, () => calls.push(2));
 
-router.start("/home");
+await router.start("/home");
 // calls === [1, 2] — new listener not called in current iteration
 
 router.stop();
-router.start("/home");
+await router.start("/home");
 // calls adds [1, 2, 3, 3] — now called
 ```
 
@@ -255,7 +255,7 @@ router.start("/home");
 
 ```typescript
 router.addEventListener(events.ROUTER_START, cb); // OK — can register before start
-router.start("/home");
+await router.start("/home");
 // cb is called during start
 ```
 

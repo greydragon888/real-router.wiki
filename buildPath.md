@@ -215,12 +215,12 @@ const coldRouter = createTestRouter();
 coldRouter.buildPath("home"); // "/home" — fallback without cache
 
 // After start() uses cache
-router.start();
+await router.start();
 router.buildPath("home"); // Uses cached buildOptions
 
 // Options are immutable — set at creation time via createRouter(routes, options)
 const router2 = createRouter(routes, { trailingSlash: "always" });
-router2.start();
+await router2.start();
 router2.buildPath("home"); // "/home/"
 ```
 

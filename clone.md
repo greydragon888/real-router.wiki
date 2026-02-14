@@ -62,8 +62,8 @@ const clone2 = clone1.clone();
 | Options       | ✅     | By value                      |
 | Middleware    | ✅     | Factory references            |
 | Plugins       | ✅     | Factory references            |
-| canActivate   | ✅     | Factory references            |
-| canDeactivate | ✅     | Factory references            |
+| Activate guards   | ✅     | Factory references            |
+| Deactivate guards | ✅     | Factory references            |
 | decoders      | ✅     | Shallow copy                  |
 | encoders      | ✅     | Shallow copy                  |
 | defaultParams | ✅     | Deep copy (`structuredClone`) |
@@ -123,7 +123,7 @@ expect(router.buildPath("users.view", { id: "1" })).toBe(
 );
 
 // State is not transferred
-router.start("/");
+await router.start("/");
 const clonedRouter = router.clone();
 
 expect(router.isActive()).toBe(true);
@@ -134,7 +134,7 @@ expect(clonedRouter.getState()).toBeUndefined();
 const listener = vi.fn();
 router.subscribe(listener);
 const clonedRouter = router.clone();
-clonedRouter.start("/");
+await clonedRouter.start("/");
 expect(listener).not.toHaveBeenCalled(); // Original listener not called
 ```
 
@@ -208,16 +208,16 @@ expect(clone1.buildPath("home")).toBe(clone2.buildPath("home"));
 ### Lifecycle Handlers
 
 ```typescript
-// canActivate and canDeactivate are copied
-router.canActivate("home", canActivateHome);
-router.canDeactivate("home", canDeactivateHome);
+// Activate and deactivate guards are copied
+router.addActivateGuard("home", canActivateHome);
+router.addDeactivateGuard("home", canDeactivateHome);
 
 const clonedRouter = router.clone();
 
 // Guards are copied to clone, so "home" navigation will trigger the same guards
 
 // But adding to clone doesn't affect original
-clonedRouter.canActivate("users", newHandler);
+clonedRouter.addActivateGuard("users", newHandler);
 
 // Now "users" guard exists only in clone, not in original router
 ```

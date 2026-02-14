@@ -226,16 +226,16 @@ const router = createRouter([
 // Language will be added to all URLs
 router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
-router.start();
+await router.start();
 
 // URL: /?lang=en
-router.navigate("users");
+await router.navigate("users");
 // URL: /users?lang=en (lang automatically added)
 
-router.navigate("home", { lang: "ru" });
+await router.navigate("home", { lang: "ru" });
 // URL: /?lang=ru (lang updated)
 
-router.navigate("users");
+await router.navigate("users");
 // URL: /users?lang=ru (new value preserved)
 ```
 
@@ -244,13 +244,13 @@ router.navigate("users");
 ```typescript
 router.usePlugin(persistentParamsPluginFactory(["mode", "debug"]));
 
-router.navigate("home", { mode: "dev", debug: true });
+await router.navigate("home", { mode: "dev", debug: true });
 // URL: /?mode=dev&debug=true
 
-router.navigate("users", { debug: undefined });
+await router.navigate("users", { debug: undefined });
 // URL: /users?mode=dev (debug removed from persistent parameters)
 
-router.navigate("home");
+await router.navigate("home");
 // URL: /?mode=dev (debug no longer added)
 ```
 

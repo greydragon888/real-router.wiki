@@ -122,20 +122,19 @@ expect(typeof unsubscribe).toStrictEqual("function");
 const listener = vi.fn();
 router.subscribe(listener);
 
-router.start("/home", (err, startState) => {
-  // First navigation - previousRoute is undefined
-  expect(listener).toHaveBeenCalledWith({
-    route: startState,
-    previousRoute: undefined,
-  });
+const startState = await router.start("/home");
 
-  // Subsequent navigation - previousRoute is the previous state
-  router.navigate("users", {}, {}, (navErr, toState) => {
-    expect(listener).toHaveBeenCalledWith({
-      route: toState,
-      previousRoute: startState,
-    });
-  });
+// First navigation - previousRoute is undefined
+expect(listener).toHaveBeenCalledWith({
+  route: startState,
+  previousRoute: undefined,
+});
+
+// Subsequent navigation - previousRoute is the previous state
+const toState = await router.navigate("users");
+expect(listener).toHaveBeenCalledWith({
+  route: toState,
+  previousRoute: startState,
 });
 ```
 
@@ -148,11 +147,10 @@ const spy2 = vi.fn();
 router.subscribe(spy1);
 router.subscribe(spy2);
 
-router.start("/home", () => {
-  router.navigate("users");
-  expect(spy1).toHaveBeenCalled();
-  expect(spy2).toHaveBeenCalled();
-});
+await router.start("/home");
+await router.navigate("users");
+expect(spy1).toHaveBeenCalled();
+expect(spy2).toHaveBeenCalled();
 ```
 
 ### Unsubscribe
@@ -163,10 +161,9 @@ const unsubscribe = router.subscribe(spy);
 
 unsubscribe();
 
-router.start("/home", () => {
-  router.navigate("users");
-  expect(spy).not.toHaveBeenCalled(); // Unsubscribed, won't receive events
-});
+await router.start("/home");
+await router.navigate("users");
+expect(spy).not.toHaveBeenCalled(); // Unsubscribed, won't receive events
 ```
 
 ### Multiple Unsubscribe Calls

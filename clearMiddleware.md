@@ -77,20 +77,19 @@ Method does not throw errors.
 ```typescript
 // Clear all middleware
 const spy = vi.fn();
-router.useMiddleware(() => (toState, fromState, done) => { spy(); done(); });
+router.useMiddleware(() => (toState, fromState) => { spy(); return true; });
 
 // Middleware registered
-router.start("/home", () => {
-  router.navigate("users");
-  expect(spy).toHaveBeenCalled();
-});
+await router.start("/home");
+await router.navigate("users");
+expect(spy).toHaveBeenCalled();
 
 // Clear all middleware
 router.clearMiddleware();
 
 // Middleware no longer executed
 spy.mockClear();
-router.navigate("settings");
+await router.navigate("settings");
 expect(spy).not.toHaveBeenCalled();
 ```
 

@@ -183,7 +183,7 @@ const router = createRouter(routes);
 expect(router.canNavigateTo("admin")).toBe(true); // No current state
 
 // Same route (current)
-router.start("/admin");
+await router.start("/admin");
 expect(router.canNavigateTo("admin")).toBe(true);
 ```
 
@@ -232,7 +232,7 @@ expect(router.canNavigateTo("old-url")).toBe(false);
 #### Deactivation Guards
 
 ```typescript
-router.start("/editor");
+await router.start("/editor");
 router.addDeactivateGuard("editor", false); // Block leaving
 
 // Checks deactivation guard for current route
@@ -254,7 +254,7 @@ router.addActivateGuard("admin", false);
 // Before start(), no current state to deactivate from
 expect(router.canNavigateTo("admin")).toBe(true); // ⚠️ Returns true!
 
-router.start("/home");
+await router.start("/home");
 expect(router.canNavigateTo("admin")).toBe(false); // Now checks guard
 ```
 

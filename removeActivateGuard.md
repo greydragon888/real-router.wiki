@@ -92,14 +92,12 @@ router.addActivateGuard("premium", newGuardFactory);
 ```typescript
 // Remove guard then navigate
 router.addActivateGuard("admin", false); // Block
-router.navigate("admin", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_ACTIVATE);
+await expect(router.navigate("admin")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_ACTIVATE,
 });
 
 router.removeActivateGuard("admin"); // Remove guard
-router.navigate("admin", (err) => {
-  expect(err).toBe(undefined); // Now passes
-});
+await router.navigate("admin"); // Now passes
 expect(router.getState()?.name).toBe("admin");
 
 // Remove non-existent guard (no error)
@@ -109,9 +107,7 @@ router.removeActivateGuard("nonexistent"); // Silent - no error
 router.addActivateGuard("premium", false);
 router.removeActivateGuard("premium");
 router.addActivateGuard("premium", true); // New guard
-router.navigate("premium", (err) => {
-  expect(err).toBe(undefined); // Passes with new guard
-});
+await router.navigate("premium"); // Passes with new guard
 ```
 
 ### Edge Cases
@@ -146,9 +142,7 @@ router.removeActivateGuard("route🚀"); // TypeError: emoji
 // Removal is immediate
 router.addActivateGuard("route", false);
 router.removeActivateGuard("route");
-router.navigate("route", (err) => {
-  expect(err).toBe(undefined); // Guard removed immediately
-});
+await router.navigate("route"); // Guard removed immediately
 
 // Multiple removals are safe
 router.removeActivateGuard("route");

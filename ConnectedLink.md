@@ -33,8 +33,6 @@ function Navigation() {
 | `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params               |
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler              |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                |
-| `successCallback`   | `(state?) => void`  | No       | —          | Callback on successful navigation |
-| `errorCallback`     | `(err?) => void`    | No       | —          | Callback on error                 |
 | `target`            | `string`            | No       | —          | HTML target attribute             |
 | `children`          | `ReactNode`         | No       | —          | Link content                      |
 
@@ -117,8 +115,6 @@ function Navigation() {
 | ----------------- | -------------------------------------- | --------------------- |
 | `onClick`         | `MouseEventHandler<HTMLAnchorElement>` | Link click            |
 | `onMouseOver`     | `MouseEventHandler<HTMLAnchorElement>` | Mouse hover           |
-| `successCallback` | `(state?: State) => void`              | Successful navigation |
-| `errorCallback`   | `(error?: RouterError) => void`        | Navigation error      |
 
 ## 10. Behavior
 
@@ -300,10 +296,12 @@ function Good() {
 
 ### 1. Breaking Changes
 
-| Severity | What Changed            | Was                       | Now                  | Impact          |
-| -------- | ----------------------- | ------------------------- | -------------------- | --------------- |
-| LOW      | Internal implementation | HOC `withRoute(BaseLink)` | FC with `useRoute()` | No API impact   |
-| LOW      | BaseLink type           | Class Component           | Function Component   | No usage impact |
+| Severity | What Changed            | Was                       | Now                                  | Impact                                    |
+| -------- | ----------------------- | ------------------------- | ------------------------------------ | ----------------------------------------- |
+| LOW      | Internal implementation | HOC `withRoute(BaseLink)` | FC with `useRoute()`                 | No API impact                             |
+| LOW      | BaseLink type           | Class Component           | Function Component                   | No usage impact                           |
+| MEDIUM   | `successCallback`       | Prop on link              | Removed                              | Use `router.navigate()` promise instead   |
+| MEDIUM   | `errorCallback`         | Prop on link              | Removed                              | Use `router.navigate()` promise instead   |
 
 #### Props Changes
 
@@ -319,8 +317,8 @@ Props remain compatible:
 | `activeStrict`      | Yes | Yes           | No change   |
 | `ignoreQueryParams` | Yes | Yes           | No change   |
 | `onClick`           | Yes | Yes           | No change   |
-| `successCallback`   | Yes | Yes           | No change   |
-| `errorCallback`     | Yes | Yes           | No change   |
+| `successCallback`   | Yes | No            | **Removed** |
+| `errorCallback`     | Yes | No            | **Removed** |
 
 #### Examples
 
@@ -389,22 +387,24 @@ function CheckoutLink() {
 
 - [ ] Update package import from `react-router5` to `@real-router/react`
 - [ ] If `routeOptions` was used in `ConnectedLink` — switch to `BaseLink`
+- [ ] If `successCallback`/`errorCallback` was used — use `router.navigate()` which returns `Promise<State>`
 - [ ] If `withRoute` HOC was used — replace with `useRoute()` hook
 
 #### Step-by-Step Migration
 
 1. **Update imports**: Replace `react-router5` with `@real-router/react`
 2. **Check routeOptions**: If used — switch to `BaseLink`
-3. **Replace HOC**: `withRoute` → `useRoute()` hook
+3. **Replace callbacks**: If `successCallback`/`errorCallback` was used — call `router.navigate()` directly and handle the returned `Promise<State>`
+4. **Replace HOC**: `withRoute` → `useRoute()` hook
 
 ### 5. Summary
 
-| Category         | Status                     |
-| ---------------- | -------------------------- |
-| Breaking Changes | LOW (routeOptions)         |
-| New props        | None                       |
-| Removed props    | `routeOptions` filtered    |
-| Behavior changes | None                       |
-| Optimizations    | Hooks instead of HOC       |
+| Category         | Status                                                      |
+| ---------------- | ----------------------------------------------------------- |
+| Breaking Changes | MEDIUM (routeOptions, successCallback, errorCallback)       |
+| New props        | None                                                        |
+| Removed props    | `routeOptions` filtered, `successCallback`/`errorCallback`  |
+| Behavior changes | Navigation results via `router.navigate()` promise          |
+| Optimizations    | Hooks instead of HOC                                        |
 
-> **Maximum severity**: LOW — API almost fully compatible, only `routeOptions` needs attention
+> **Maximum severity**: MEDIUM — `routeOptions` needs attention, `successCallback`/`errorCallback` removed in favor of `router.navigate()` returning `Promise<State>`

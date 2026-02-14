@@ -23,10 +23,9 @@ getNavigator(router: Router): Navigator
 interface Navigator {
   navigate: (
     routeName: string,
-    routeParamsOrDone?: Params | DoneFn,
-    optionsOrDone?: NavigationOptions | DoneFn,
-    done?: DoneFn,
-  ) => CancelFn;
+    routeParams?: Params,
+    options?: NavigationOptions,
+  ) => Promise<State>;
   getState: () => State | undefined;
   isActiveRoute: (
     name: string,
@@ -151,7 +150,7 @@ const nav2 = getNavigator(router);
 expect(nav).not.toBe(nav2);
 
 // Methods work correctly
-nav.navigate("users");
+await nav.navigate("users");
 expect(nav.getState()?.name).toBe("users");
 expect(nav.isActiveRoute("users")).toBe(true);
 ```

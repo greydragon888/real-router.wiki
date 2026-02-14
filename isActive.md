@@ -24,21 +24,20 @@ if (router.isActive()) {
 }
 
 // After successful start
-router.start("/users", (err, state) => {
-  console.log(router.isActive()); // true
-});
+await router.start("/users");
+console.log(router.isActive()); // true
 
 // During async middleware
-router.useMiddleware(() => async (toState, fromState, done) => {
+router.useMiddleware(() => async (toState, fromState) => {
   console.log(router.isActive()); // true — router is active
   await someAsyncOperation();
-  done();
+  return true;
 });
-router.start("/users");
+void router.start("/users");
 
 // Protection against concurrent start
 if (!router.isActive()) {
-  router.start("/");
+  void router.start("/");
 }
 ```
 

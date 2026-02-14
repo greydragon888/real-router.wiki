@@ -49,13 +49,13 @@ router.areStatesEqual(state1, undefined); // false
 router.areStatesEqual(null, null); // true
 
 // In middleware
-router.useMiddleware(() => (toState, fromState, done) => {
+router.useMiddleware(() => (toState, fromState) => {
   if (router.areStatesEqual(toState, fromState)) {
     // Navigation to same route, can skip
-    return done();
+    return true;
   }
   // Continue navigation
-  done();
+  return true;
 });
 ```
 

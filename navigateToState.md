@@ -19,11 +19,9 @@ When a browser fires a `popstate` event, the plugin has a complete State from `h
 ### Real Usage: browser-plugin
 
 ```typescript
-// packages/browser-plugin/src/plugin.ts:356-379
-function onPopState(evt: PopStateEvent) {
+// packages/browser-plugin/src/plugin.ts
+async function onPopState(evt: PopStateEvent) {
   const routerState = router.getState();
-
-  // State reconstructed from history.state (with original meta.id)
   const state = createStateFromEvent(evt, router, browser, options, source);
 
   if (shouldSkipTransition(state, routerState, router)) {
@@ -32,18 +30,20 @@ function onPopState(evt: PopStateEvent) {
 
   isTransitioning = true;
 
-  // Navigate using pre-built State
-  router.navigateToState(
-    state!,
-    routerState,
-    transitionOptions,
-    (err, toState) => {
-      isTransitioning = false;
-      handleTransitionResult(err, toState, routerState, isNewState, router, browser, options);
-      processDeferredEvent();
-    },
-    true, // emitSuccess = true
-  );
+  try {
+    const toState = await router.navigateToState(
+      state!,
+      routerState,
+      transitionOptions,
+      true, // emitSuccess = true
+    );
+    handleTransitionResult(undefined, toState, routerState, isNewState, router, browser, options);
+  } catch (err) {
+    handleTransitionResult(err, undefined, routerState, isNewState, router, browser, options);
+  } finally {
+    isTransitioning = false;
+    processDeferredEvent();
+  }
 }
 ```
 
@@ -73,9 +73,8 @@ router.navigateToState(
   toState: State,
   fromState: State | undefined,
   opts: NavigationOptions,
-  callback: DoneFn,
   emitSuccess: boolean
-): void
+): Promise<State>
 ```
 
 ### Parameters
@@ -85,7 +84,6 @@ router.navigateToState(
 | `toState` | `State` | Target state to navigate to |
 | `fromState` | `State \| undefined` | Current state (or `undefined` if first navigation) |
 | `opts` | `NavigationOptions` | Navigation options (`replace`, `reload`, etc.) |
-| `callback` | `DoneFn` | Called when navigation completes (success or error) |
 | `emitSuccess` | `boolean` | Whether to emit `TRANSITION_SUCCESS` event |
 
 ### NavigationOptions
@@ -100,14 +98,10 @@ interface NavigationOptions {
 }
 ```
 
-### Callback Signature
+### Return Value
 
-```typescript
-type DoneFn = (err?: RouterError, state?: State) => void;
-```
-
-- On success: `callback(undefined, toState)`
-- On error: `callback(error, undefined)` or `callback(error, toState)` for some errors
+- On success: Promise resolves with `toState`
+- On error: Promise rejects with `RouterError`
 
 ## 3. Key Behaviors
 
@@ -121,21 +115,21 @@ Navigation goes through the full pipeline:
 4. Run middleware chain
 5. Set new state
 6. Emit `TRANSITION_SUCCESS` (if `emitSuccess = true`)
-7. Call `callback(undefined, toState)`
+7. Promise resolves with `toState`
 
 ### Error Handling
 
 On any error:
 
 1. Emit `TRANSITION_ERROR` to plugins
-2. Call `callback(error, toState)`
+2. Promise rejects with `RouterError`
 
 ### Options Passed to Events
 
 The `opts` object is passed to `TRANSITION_SUCCESS` event:
 
 ```typescript
-router.navigateToState(state, fromState, { replace: true, source: "popstate" }, callback, true);
+await router.navigateToState(state, fromState, { replace: true, source: "popstate" }, true);
 // TRANSITION_SUCCESS event receives opts: { replace: true, source: "popstate" }
 ```
 
@@ -147,32 +141,16 @@ This allows other plugins to react to navigation options.
 // Plugin that restores state from external storage
 export function stateRestorePlugin(router: Router): Plugin {
   return {
-    onStart() {
+    async onStart() {
       const stored = externalStorage.load();
-
       if (stored) {
-        // Reconstruct State from storage
-        const state = router.makeState(
-          stored.name,
-          stored.params,
-          stored.path,
-          stored.meta,
-          stored.meta?.id,
-        );
-
-        // Navigate to restored state
-        router.navigateToState(
-          state,
-          undefined, // No fromState on initial restore
-          { replace: true, source: "restore" },
-          (err) => {
-            if (err) {
-              console.error("Failed to restore state:", err);
-              router.navigateToDefault();
-            }
-          },
-          true, // Emit success event
-        );
+        const state = router.makeState(stored.name, stored.params, stored.path, stored.meta, stored.meta?.id);
+        try {
+          await router.navigateToState(state, undefined, { replace: true, source: "restore" }, true);
+        } catch (err) {
+          console.error("Failed to restore state:", err);
+          await router.navigateToDefault();
+        }
       }
     },
   };
@@ -182,7 +160,7 @@ export function stateRestorePlugin(router: Router): Plugin {
 ```typescript
 // Plugin that handles external navigation events
 export function externalNavigationPlugin(router: Router): Plugin {
-  function handleExternalNavigation(event: CustomEvent) {
+  async function handleExternalNavigation(event: CustomEvent) {
     const { name, params } = event.detail;
 
     // Build and validate state
@@ -206,19 +184,12 @@ export function externalNavigationPlugin(router: Router): Plugin {
     );
 
     // Navigate
-    router.navigateToState(
-      state,
-      router.getState(),
-      { source: "external" },
-      (err) => {
-        if (err) {
-          event.detail.onError?.(err);
-        } else {
-          event.detail.onSuccess?.();
-        }
-      },
-      true,
-    );
+    try {
+      await router.navigateToState(state, router.getState(), { source: "external" }, true);
+      event.detail.onSuccess?.();
+    } catch (err) {
+      event.detail.onError?.(err);
+    }
   }
 
   return {
@@ -241,7 +212,7 @@ export function externalNavigationPlugin(router: Router): Plugin {
 | `opts` not plain object | `TypeError: [router.navigateToState] opts must be a plain object` |
 | `emitSuccess` not boolean | `TypeError: [router.navigateToState] emitSuccess must be a boolean` |
 
-### Transition Errors (via callback)
+### Transition Errors (via Promise rejection)
 
 | Code | When |
 | --- | --- |
@@ -264,6 +235,7 @@ export function externalNavigationPlugin(router: Router): Plugin {
 | Aspect | `navigate()` | `navigateToState()` |
 | --- | --- | --- |
 | Input | Route name + params | Pre-built State |
+| Return type | `Promise<State>` | `Promise<State>` |
 | State building | Automatic | Manual (you provide) |
 | Forwarding | Resolved | Already resolved in State |
 | `emitSuccess` | Always `true` | Configurable |
@@ -302,11 +274,10 @@ Use `makeState()` to create valid States.
 For proper transition handling, `fromState` should typically be `router.getState()`:
 
 ```typescript
-router.navigateToState(
+await router.navigateToState(
   newState,
   router.getState(), // Current state
   { replace: true },
-  callback,
   true,
 );
 ```

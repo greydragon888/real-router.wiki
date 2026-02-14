@@ -116,13 +116,9 @@ const routes = [
   {
     name: "dashboard",
     path: "/dashboard",
-    canActivate: (router) => (toState, fromState, done) => {
+    canActivate: (router) => (toState, fromState) => {
       const isAuthenticated = router.getDependency("auth").isLoggedIn();
-      if (isAuthenticated) {
-        done();
-      } else {
-        done({ redirect: { name: "login" } });
-      }
+      return isAuthenticated;
     },
   },
 ];
@@ -135,13 +131,9 @@ const routes = [
   {
     name: "editor",
     path: "/editor",
-    canDeactivate: (router) => (toState, fromState, done) => {
+    canDeactivate: (router) => (toState, fromState) => {
       const hasUnsaved = router.getDependency("formState").isDirty();
-      if (hasUnsaved) {
-        done({ code: "CANNOT_DEACTIVATE" });
-      } else {
-        done();
-      }
+      return !hasUnsaved;
     },
   },
 ];
@@ -226,24 +218,13 @@ Factory function that creates activation guards:
 ```typescript
 type ActivationFnFactory<Dependencies> = (
   router: Router<Dependencies>,
-  dependencies: Dependencies,
+  getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => ActivationFn;
 
 type ActivationFn = (
   toState: State,
   fromState: State | undefined,
-  done: DoneFn,
-) => void | boolean | Promise<boolean | void>;
-```
-
-### DoneFn
-
-Callback to complete guard execution:
-
-```typescript
-type DoneFn = (
-  err?: Error | RouterError | { redirect: SimpleState } | null,
-) => void;
+) => boolean | Promise<boolean | State | void> | State | void;
 ```
 
 ## Important Notes

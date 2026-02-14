@@ -111,7 +111,7 @@ if (state?.meta?.redirected) {
 import { createRouter } from "@real-router/core";
 
 const router = createRouter(routes);
-router.start();
+await router.start();
 
 // Simple navigation
 router.navigate("users");
@@ -192,11 +192,11 @@ router.navigate(
 );
 
 // Access in middleware
-const middleware = (router) => (toState, fromState, done) => {
+const middleware = (router) => (toState, fromState) => {
   if (toState.meta?.options?.trackEvent) {
     analytics.track("navigation", { source: toState.meta.options.source });
   }
-  done();
+  return true;
 };
 ```
 

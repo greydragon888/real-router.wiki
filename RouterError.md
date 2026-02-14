@@ -199,36 +199,30 @@ router
 ### In Guards
 
 ```typescript
-const authGuard = (router) => (toState, fromState, done) => {
+const authGuard = (router) => (toState, fromState) => {
   if (!isAuthenticated()) {
-    done(
-      new RouterError("CANNOT_ACTIVATE", {
-        message: "Authentication required",
-        redirect: { name: "login", params: { returnUrl: toState.path } },
-      }),
-    );
-  } else {
-    done();
+    throw new RouterError("CANNOT_ACTIVATE", {
+      message: "Authentication required",
+      redirect: { name: "login", params: { returnUrl: toState.path } },
+    });
   }
+  return true;
 };
 ```
 
-### Error Callbacks
+### Error Handling with Promises
 
 ```typescript
-router.navigate(
-  "users",
-  {},
-  {},
-  (state) => console.log("Success:", state),
-  (error) => {
-    console.error("Navigation failed:", error.code);
-    console.error("Message:", error.message);
-    if (error.redirect) {
-      console.log("Redirect to:", error.redirect.name);
-    }
-  },
-);
+try {
+  const state = await router.navigate("users");
+  console.log("Success:", state);
+} catch (error) {
+  console.error("Navigation failed:", error.code);
+  console.error("Message:", error.message);
+  if (error.redirect) {
+    console.log("Redirect to:", error.redirect.name);
+  }
+}
 ```
 
 ### Event Listeners

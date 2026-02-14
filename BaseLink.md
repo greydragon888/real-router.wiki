@@ -40,8 +40,6 @@ function Navigation() {
 | `activeStrict`      | `boolean`          | No       | `false`    | Strict activity check                      |
 | `ignoreQueryParams` | `boolean`          | No       | `true`     | Ignore query params when checking activity |
 | `onClick`           | `(evt) => void`    | No       | —          | Custom click handler                       |
-| `successCallback`   | `(state?) => void` | No       | —          | Callback on successful navigation          |
-| `errorCallback`     | `(err) => void`    | No       | —          | Callback on navigation error               |
 | `target`            | `string`           | No       | —          | HTML target attribute                      |
 | `children`          | `ReactNode`        | No       | —          | Link content                               |
 
@@ -160,27 +158,6 @@ Custom click handler. Called before navigation.
 </BaseLink>
 ```
 
-#### successCallback and errorCallback
-
-Callbacks for navigation result.
-
-```tsx
-<BaseLink
-  router={router}
-  routeName="checkout"
-  successCallback={(state) => {
-    console.log("Navigated to:", state?.name);
-    analytics.track("checkout_started");
-  }}
-  errorCallback={(err) => {
-    console.error("Navigation failed:", err);
-    showNotification("Navigation blocked");
-  }}
->
-  Checkout
-</BaseLink>
-```
-
 ## 4. Children
 
 - **Type**: `ReactNode`
@@ -286,8 +263,6 @@ a[data-active="true"] {
 | Event             | Signature                                      | Description           |
 | ----------------- | ---------------------------------------------- | --------------------- |
 | `onClick`         | `(evt: MouseEvent<HTMLAnchorElement>) => void` | Link click            |
-| `successCallback` | `(state?: State) => void`                      | Successful navigation |
-| `errorCallback`   | `(err: RouterError) => void`                   | Navigation error      |
 
 ### Click Handling Logic
 
@@ -295,7 +270,7 @@ a[data-active="true"] {
 2. If `evt.defaultPrevented` — navigation is cancelled
 3. `shouldNavigate()` is checked (left button, no modifiers)
 4. If `target="_blank"` — navigation is not intercepted
-5. `router.navigate()` is called with callbacks
+5. `router.navigate()` is called
 
 ## 10. Behavior
 
@@ -305,8 +280,6 @@ a[data-active="true"] {
 - Adds `activeClassName` when route is active
 - Calls `onClick` on click
 - Navigates on left click without modifiers
-- Calls `successCallback` after successful navigation
-- Calls `errorCallback` on navigation error
 
 ### Edge Cases
 
@@ -368,30 +341,31 @@ function UserLink({ userId, userName }) {
 }
 ```
 
-### With Navigation Result Handling
+### Navigation Result Handling
+
+For per-navigation result handling, use `router.navigate()` directly instead of BaseLink:
 
 ```tsx
-function CheckoutLink() {
+function CheckoutButton() {
   const router = useRouter();
   const [isNavigating, setIsNavigating] = useState(false);
 
+  const handleClick = async () => {
+    setIsNavigating(true);
+    try {
+      await router.navigate("checkout");
+      analytics.track("checkout_started");
+    } catch (err) {
+      toast.error(`Cannot proceed: ${err.message}`);
+    } finally {
+      setIsNavigating(false);
+    }
+  };
+
   return (
-    <BaseLink
-      router={router}
-      routeName="checkout"
-      onClick={() => setIsNavigating(true)}
-      successCallback={() => {
-        setIsNavigating(false);
-        analytics.track("checkout_started");
-      }}
-      errorCallback={(err) => {
-        setIsNavigating(false);
-        toast.error(`Cannot proceed: ${err.message}`);
-      }}
-      className={isNavigating ? "loading" : ""}
-    >
+    <button onClick={handleClick} disabled={isNavigating}>
       {isNavigating ? "Loading..." : "Proceed to Checkout"}
-    </BaseLink>
+    </button>
   );
 }
 ```
@@ -518,18 +492,19 @@ function Good() {
 | Severity | What Changed           | Was                  | Now                         | Impact                                           |
 | -------- | ---------------------- | -------------------- | --------------------------- | ------------------------------------------------ |
 | HIGH     | CSS class order        | `"active className"` | `"className active"`        | CSS selectors with `:first-child` or class order |
+| CRITICAL | `successCallback`/`errorCallback` removed | Accepted props | Removed — use router.navigate() with try/catch | Code using navigation callbacks on links will break |
 | MEDIUM   | Prop `route` removed   | Accepted             | Ignored                     | Code passing `route`                             |
-| MEDIUM   | `errorCallback` typing | `(error?: any)`      | `(err: RouterError)`        | TypeScript projects with custom typing           |
 | LOW      | Data attributes added  | Missing              | `data-route`, `data-active` | CSS/JS relying on DOM structure                  |
 
 ### Props Changes
 
 | Prop            | Change                                   | Migration                        |
 | --------------- | ---------------------------------------- | -------------------------------- |
-| `route`         | Removed                                  | Remove passing this prop         |
-| `onMouseOver`   | Moved to rest props                      | Works, but not in explicit types |
-| `errorCallback` | Type `any` → `RouterError`               | Update handler types             |
-| `routeParams`   | Type `{ [key: string]: any }` → `Params` | Use types from `@real-router/core` |
+| `route`           | Removed                                  | Remove passing this prop                |
+| `onMouseOver`     | Moved to rest props                      | Works, but not in explicit types        |
+| `successCallback` | Removed                                  | Use router.navigate() with try/catch    |
+| `errorCallback`   | Removed                                  | Use router.navigate() with try/catch    |
+| `routeParams`     | Type `{ [key: string]: any }` → `Params` | Use types from `@real-router/core`     |
 
 ### Rendering Changes
 
@@ -567,6 +542,8 @@ a[data-active="true"] { /* New way via data attribute */ }
 #### Removed Props
 
 - **route**: Internal logic reworked, prop no longer used
+- **successCallback**: Removed — use `router.navigate()` with try/catch
+- **errorCallback**: Removed — use `router.navigate()` with try/catch
 
 #### New Props
 
@@ -588,7 +565,6 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 #### Typing Improvements
 
-- **RouterError**: Strict error typing instead of `any`
 - **Params**: Using type from `@real-router/core` instead of `{ [key: string]: any }`
 
 ## 3. Dependency Changes
@@ -606,8 +582,8 @@ a[data-active="true"] { /* New way via data attribute */ }
 ### Checklist
 
 - [ ] Remove passing prop `route` (if used)
+- [ ] Remove `successCallback` and `errorCallback` props — use `router.navigate()` with try/catch instead
 - [ ] Check CSS selectors depending on class order
-- [ ] Update `errorCallback` types to `RouterError`
 - [ ] Update imports from `router5` to `@real-router/core`
 - [ ] Check CSS/JS relying on absence of data attributes
 
@@ -615,18 +591,18 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 1. **Update imports**: Replace `router5` with `@real-router/core` in types and imports
 2. **Remove route prop**: Find all places where `route` is passed and remove
-3. **Check CSS**: Ensure CSS selectors don't depend on class order
-4. **Update error types**: If custom `errorCallback` typing is used, update to `RouterError`
+3. **Remove callback props**: Replace `successCallback`/`errorCallback` with `router.navigate()` using try/catch
+4. **Check CSS**: Ensure CSS selectors don't depend on class order
 5. **Use data attributes**: Optionally — can use `data-active` instead of `activeClassName` for styling
 
 ## 5. Summary
 
 | Category         | Status             |
 | ---------------- | ------------------ |
-| Breaking Changes | HIGH (class order) |
+| Breaking Changes | CRITICAL (callback removal), HIGH (class order) |
 | New props        | None               |
-| Removed props    | `route`            |
+| Removed props    | `route`, `successCallback`, `errorCallback` |
 | DOM changes      | data attributes    |
 | Accessibility    | No changes         |
 
-> **Maximum severity**: HIGH — CSS class order changed, which may break selectors depending on order.
+> **Maximum severity**: CRITICAL — `successCallback`/`errorCallback` props removed; use `router.navigate()` with try/catch instead.

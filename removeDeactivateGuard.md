@@ -92,15 +92,13 @@ router.addDeactivateGuard("form", newGuardFactory);
 ```typescript
 // Remove guard then navigate away
 router.addDeactivateGuard("editor", false); // Block leaving
-router.navigate("editor");
-router.navigate("home", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_DEACTIVATE);
+await router.navigate("editor");
+await expect(router.navigate("home")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_DEACTIVATE,
 });
 
 router.removeDeactivateGuard("editor"); // Remove guard
-router.navigate("home", (err) => {
-  expect(err).toBe(undefined); // Now passes
-});
+await router.navigate("home"); // Now passes
 expect(router.getState()?.name).toBe("home");
 
 // Remove non-existent guard (no error)
@@ -110,10 +108,8 @@ router.removeDeactivateGuard("nonexistent"); // Silent - no error
 router.addDeactivateGuard("form", false);
 router.removeDeactivateGuard("form");
 router.addDeactivateGuard("form", true); // New guard
-router.navigate("form");
-router.navigate("home", (err) => {
-  expect(err).toBe(undefined); // Passes with new guard
-});
+await router.navigate("form");
+await router.navigate("home"); // Passes with new guard
 ```
 
 ### Edge Cases
@@ -147,10 +143,8 @@ router.removeDeactivateGuard("route..name"); // TypeError: double dot
 // Removal is immediate
 router.addDeactivateGuard("route", false);
 router.removeDeactivateGuard("route");
-router.navigate("route");
-router.navigate("other", (err) => {
-  expect(err).toBe(undefined); // Guard removed immediately
-});
+await router.navigate("route");
+await router.navigate("other"); // Guard removed immediately
 
 // Multiple removals are safe
 router.removeDeactivateGuard("route");

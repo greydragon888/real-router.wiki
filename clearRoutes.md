@@ -213,17 +213,17 @@ router.usePlugin(plugin);
 router.clearRoutes();
 
 router.addRoute({ name: "home", path: "/home" });
-router.start("/home");
+await router.start("/home");
 expect(onStart).toHaveBeenCalled(); // Plugin still active
 
 // Middleware are preserved
 const middlewareSpy = vi.fn();
-const middleware = () => (_, __, done) => { middlewareSpy(); done(); };
+const middleware = () => (_, __) => { middlewareSpy(); return true; };
 router.useMiddleware(middleware);
 router.clearRoutes();
 
 router.addRoute({ name: "home", path: "/home" });
-router.start("/home");
+await router.start("/home");
 expect(middlewareSpy).toHaveBeenCalled(); // Middleware still active
 
 // Dependencies are preserved
@@ -243,7 +243,7 @@ router.addEventListener(events.TRANSITION_SUCCESS, () =>
 );
 router.clearRoutes();
 router.addRoute({ name: "test", path: "/test" });
-router.navigate("test");
+await router.navigate("test");
 expect(eventLog).toContain("success"); // listener fired
 ```
 
@@ -251,7 +251,7 @@ expect(eventLog).toContain("success"); // listener fired
 
 ```typescript
 // State is reset to undefined
-router.navigate("home");
+await router.navigate("home");
 expect(router.getState()?.name).toBe("home");
 
 router.clearRoutes();
@@ -262,7 +262,7 @@ expect(router.matchPath("/home")).toBeUndefined();
 // Can navigate to new route after clear + add
 router.clearRoutes();
 router.addRoute({ name: "dashboard", path: "/dashboard" });
-router.navigate("dashboard");
+await router.navigate("dashboard");
 expect(router.getState()?.name).toBe("dashboard");
 ```
 

@@ -48,7 +48,7 @@ const router = createRouter(routes, {
 });
 
 // On start without path, navigates to "home"
-router.start();
+await router.start();
 ```
 
 ```typescript
@@ -61,7 +61,7 @@ const router = createRouter<MyDependencies>(routes, {
 });
 
 router.setDependency("userRole", "admin");
-router.start(); // navigates to "admin.dashboard"
+await router.start(); // navigates to "admin.dashboard"
 ```
 
 > **Note:** Callbacks are never cached — they are re-evaluated on every `start()` and `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value.
@@ -92,7 +92,7 @@ const router = createRouter<MyDependencies>(routes, {
 });
 
 router.setDependency("currentUserId", "42");
-router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
+await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 ```
 
 ### trailingSlash

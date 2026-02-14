@@ -72,9 +72,9 @@ No direct replacement. Use middleware or events to track navigation state:
 ```typescript
 // ✅ Alternative: track via middleware
 let isNavigating = false;
-router.useMiddleware(() => (toState, fromState, done) => {
+router.useMiddleware(() => (toState, fromState) => {
   isNavigating = true;
-  done();
+  return true;
 });
 router.addEventListener("TRANSITION_SUCCESS", () => { isNavigating = false; });
 router.addEventListener("TRANSITION_ERROR", () => { isNavigating = false; });
@@ -144,9 +144,7 @@ Use `buildNavigationState()` for dry-run state building:
 
 ```typescript
 // ❌ Old
-router.navigate("route", params, { skipTransition: true }, (err, state) => {
-  console.log(state);
-});
+router.navigate("route", params, { skipTransition: true });
 
 // ✅ New
 const state = router.buildNavigationState("route", params);
@@ -164,12 +162,11 @@ Use `navigateToDefault()` or handle unknown routes via middleware:
 router.navigateToDefault({ replace: true });
 
 // Or handle in middleware
-router.useMiddleware(() => (toState, fromState, done) => {
+router.useMiddleware(() => (toState, fromState) => {
   if (!router.hasRoute(toState.name)) {
-    done(undefined, router.makeState("not-found", { path: toState.path }));
-  } else {
-    done();
+    return router.makeState("not-found", { path: toState.path });
   }
+  return true;
 });
 ```
 
@@ -316,13 +313,84 @@ See [clone documentation](clone).
 Renamed from `canActivate()` / `canDeactivate()` for clearer intent:
 
 ```typescript
-router.addActivateGuard("admin", () => (toState, fromState, done) => {
-  if (!isAuthorized()) done({ redirect: { name: "login" } });
-  else done();
+router.addActivateGuard("admin", () => (toState, fromState) => {
+  return isAuthorized(); // true = allow, false = block
 });
 ```
 
 See [addActivateGuard](addActivateGuard) and [addDeactivateGuard](addDeactivateGuard).
+
+### Promise-Based Navigation API
+
+All navigation methods now return `Promise<State>` instead of using callbacks:
+
+```typescript
+// ❌ Old — callback-based
+router.navigate("route", params, options, (err, state) => {
+  if (err) console.error(err);
+  else console.log(state);
+});
+
+// ✅ New — Promise-based
+try {
+  const state = await router.navigate("route", params, options);
+  console.log(state);
+} catch (err) {
+  console.error(err);
+}
+```
+
+Affected methods:
+- `navigate()` — returns `Promise<State>`
+- `navigateToDefault()` — returns `Promise<State>`
+- `start()` — returns `Promise<State>` (no longer returns `Router`; only accepts `string` path, not `State` object)
+- `navigateToState()` — returns `Promise<State>` (callback parameter removed)
+
+Removed types:
+- `DoneFn` — no longer needed
+- `CancelFn` — no longer needed
+- `StrictDoneFn` — no longer needed
+
+Guards and middleware no longer receive a `done` callback:
+- `ActivationFn` — now `(toState, fromState) => boolean | Promise<boolean | State | void> | State | void`
+- `Middleware` — now `(toState, fromState) => boolean | Promise<boolean> | State | Promise<State> | void`
+
+Navigation cancellation:
+
+```typescript
+// ❌ Old — cancel via return value
+const cancel = router.navigate("route", params);
+cancel(); // Cancel the navigation
+
+// ✅ New — cancel via router.cancel()
+router.navigate("route", params);
+router.cancel(); // Cancel the active navigation
+```
+
+`start()` signature change:
+
+```typescript
+// ❌ Old — start with State object
+router.start(stateObject);
+
+// ✅ New — start with path string only
+await router.start("/users/123");
+```
+
+BaseLink component:
+
+```typescript
+// ❌ Old — callback props
+<BaseLink
+  router={router}
+  routeName="checkout"
+  successCallback={(state) => console.log(state)}
+  errorCallback={(err) => console.error(err)}
+/>
+
+// ✅ New — callback props removed, use navigate() Promise directly
+<BaseLink router={router} routeName="checkout" />
+```
 
 ### removeActivateGuard() / removeDeactivateGuard()
 
@@ -370,23 +438,21 @@ For **plugin authors**, Real Router provides dedicated methods. These are stable
 ```typescript
 // Plugin that handles external navigation events
 export function myPlugin(router: Router): Plugin {
-  function handleExternalUrl(url: string) {
+  async function handleExternalUrl(url: string) {
     // Match URL to route
     const state = router.matchPath(url, "external");
 
     if (!state) {
-      router.navigateToDefault({ replace: true });
+      await router.navigateToDefault({ replace: true });
       return;
     }
 
     // Navigate with pre-built state
-    router.navigateToState(
-      state,
-      router.getState(),
-      { replace: true },
-      (err) => { if (err) console.error(err); },
-      true
-    );
+    try {
+      await router.navigateToState(state, router.getState(), { replace: true }, true);
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   return {
@@ -425,6 +491,12 @@ import { createRouter } from "@real-router/core";
 | `subscribe()` | Only function callbacks | Remove object observers |
 | `addRoute()` | Method renamed from `add()` | Rename calls |
 | `isStarted()` | Renamed to `isActive()` | Rename calls |
+| `navigate()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
+| `navigateToDefault()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
+| `start()` | Returns `Promise<State>`, accepts `string` only | Replace `start(state)` with `start(path)`; update chained calls |
+| `navigateToState()` | Returns `Promise<State>` | Remove callback parameter |
+| Guards/middleware | `done` callback removed | Return `boolean`, `State`, or `Promise` instead |
+| `cancel()` | New method for cancellation | Replace `const cancel = navigate(...)` pattern |
 
 #### New Feature: Logger Configuration
 
@@ -489,6 +561,7 @@ import {
 | `useRoute` | `route` is `State \| undefined` | Add optional chaining |
 | `useRouteNode` | `route` is `undefined` when inactive | Use `route` for activity check |
 | All hooks | Throw if no provider | Ensure RouterProvider wraps |
+| `BaseLink` | `successCallback`/`errorCallback` props removed | Use `navigate()` Promise directly |
 
 ```typescript
 // ❌ Old
@@ -676,6 +749,13 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Remove object observers from `subscribe()` (use function callbacks)
 - [ ] Remove `routeOptions` prop from `Link`/`ConnectedLink` (use `BaseLink`)
 - [ ] Update `useRouteNode` activity checks (use `!!route` instead of checking name)
+- [ ] Replace callback-based `navigate()` with `async/await`
+- [ ] Replace `const cancel = router.navigate(...)` with `router.navigate(...)` + `router.cancel()`
+- [ ] Remove `done` callback from guard factories
+- [ ] Remove `done` callback from middleware factories
+- [ ] Remove `successCallback`/`errorCallback` from BaseLink
+- [ ] Replace `start(state)` with `start(path)`
+- [ ] `start()` returns `Promise<State>` not `Router` — update chained calls
 
 ### Plugin Options
 

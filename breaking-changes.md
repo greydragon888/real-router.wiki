@@ -89,6 +89,74 @@ if (previousRoute !== undefined) { ... }
 if (previousRoute) { ... }
 ```
 
+### CRITICAL: Promise-Based Navigation API (RFC-8)
+
+All navigation methods now return `Promise<State>` instead of using callbacks. `DoneFn` and `CancelFn` types have been removed.
+
+```typescript
+// ❌ Old
+router.navigate("users", { id: "123" }, {}, (err, state) => {
+  if (err) console.error(err);
+  else console.log(state.name);
+});
+const cancel = router.navigate("route");
+cancel();
+
+// ✅ New
+try {
+  const state = await router.navigate("users", { id: "123" });
+  console.log(state.name);
+} catch (err) {
+  console.error(err);
+}
+router.navigate("route");
+router.cancel();
+```
+
+### CRITICAL: start() Returns Promise<State> Instead of Router
+
+`router.start()` now returns `Promise<State>` instead of `Router`. Chaining after `start()` no longer works. The `State` parameter has also been removed — only `string` path is accepted.
+
+```typescript
+// ❌ Old
+router.start("/users", (err, state) => { ... });
+router.start({ name: "users", params: {}, path: "/users" });
+
+// ✅ New
+const state = await router.start("/users");
+```
+
+### CRITICAL: ActivationFn Simplified — No done Callback
+
+Guards and middleware no longer receive a `done` callback. Return values directly instead.
+
+```typescript
+// ❌ Old
+router.addActivateGuard("admin", () => (toState, fromState, done) => {
+  if (isAuthed()) done();
+  else done(new Error("Not authenticated"));
+});
+
+// ✅ New
+router.addActivateGuard("admin", () => (toState, fromState) => {
+  return isAuthed(); // true = allow, false = block
+});
+```
+
+### HIGH: router.cancel() Restored
+
+`router.cancel()` is available again for programmatic cancellation (replaces `CancelFn` pattern).
+
+```typescript
+// ❌ Old
+const cancel = router.navigate("route");
+cancel();
+
+// ✅ New
+router.navigate("route");
+router.cancel();
+```
+
 ### MEDIUM: addRoute() Return Type
 
 `addRoute()` now returns `void` instead of `Router`.
@@ -325,6 +393,31 @@ The order of CSS classes changed from `activeClassName + className` to `classNam
 
 CSS selectors relying on class order (like `:first-child`) may break.
 
+### CRITICAL: BaseLink successCallback/errorCallback Removed
+
+`successCallback` and `errorCallback` props have been removed from `BaseLink`, `Link`, and `ConnectedLink`.
+
+```typescript
+// ❌ Old
+<BaseLink
+  router={router}
+  routeName="checkout"
+  successCallback={(state) => console.log(state)}
+  errorCallback={(err) => console.error(err)}
+>
+  Checkout
+</BaseLink>
+
+// ✅ New — use router.navigate() directly for result handling
+const handleClick = async () => {
+  try {
+    await router.navigate("checkout");
+  } catch (err) {
+    console.error(err);
+  }
+};
+```
+
 ### MEDIUM: RouterProvider State Type
 
 `previousRoute` changed from `null` to `undefined`.
@@ -513,9 +606,9 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 | Package                                 | Maximum Severity | Main Changes                                   |
 | --------------------------------------- | ---------------- | ---------------------------------------------- |
-| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types        |
-| `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation |
-| `@real-router/browser-plugin`           | CRITICAL         | Export type, options types                     |
+| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API |
+| `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation, Promise API |
+| `@real-router/browser-plugin`           | CRITICAL         | Export type, options types, Promise API         |
 | `@real-router/logger-plugin`            | CRITICAL         | Export type, log format, new features          |
 | `@real-router/persistent-params-plugin` | CRITICAL         | Export type, validation, double init           |
 

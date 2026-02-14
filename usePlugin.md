@@ -182,7 +182,7 @@ const onTransitionSuccess = vi.fn();
 const plugin = () => ({ onTransitionStart, onTransitionSuccess });
 
 router.usePlugin(plugin);
-router.navigate("users");
+await router.navigate("users");
 
 expect(onTransitionStart).toHaveBeenCalled();
 expect(onTransitionSuccess).toHaveBeenCalled();
@@ -204,7 +204,7 @@ const unsub = router.usePlugin(plugin);
 unsub();
 
 router.stop();
-router.start();
+await router.start();
 
 expect(onStart).not.toHaveBeenCalled();
 ```
@@ -283,7 +283,7 @@ const unsub1 = router.usePlugin(f1);
 const unsub2 = router.usePlugin(f2, f3);
 
 // All plugins registered
-router.start("/home");
+await router.start("/home");
 expect(onStart1).toHaveBeenCalled();
 expect(onStart2).toHaveBeenCalled();
 expect(onStart3).toHaveBeenCalled();
@@ -291,7 +291,7 @@ expect(onStart3).toHaveBeenCalled();
 router.stop();
 unsub1(); // Remove f1
 
-router.start("/home");
+await router.start("/home");
 expect(onStart1).toHaveBeenCalledTimes(1); // Not called again
 expect(onStart2).toHaveBeenCalledTimes(2); // Still active
 ```

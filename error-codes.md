@@ -36,8 +36,8 @@ const router = createRouter(routes);
 router.navigate("home");
 
 // ✅ Start router first
-router.start();
-router.navigate("home");
+await router.start();
+await router.navigate("home");
 ```
 
 ---
@@ -61,7 +61,7 @@ router.start();
 
 // ✅ Check first or stop
 if (!router.isActive()) {
-  router.start();
+  await router.start();
 }
 ```
 
@@ -85,13 +85,13 @@ const router = createRouter(routes);
 router.start();
 
 // ✅ Option 1: Provide path
-router.start("/home");
+await router.start("/home");
 
 // ✅ Option 2: Configure defaultRoute
 const router = createRouter(routes, {
   defaultRoute: "home",
 });
-router.start();
+await router.start();
 ```
 
 ---
@@ -203,10 +203,10 @@ router.navigate("dashboard");
 await login(credentials);
 router.navigate("dashboard");
 
-// Handle with redirect
+// Handle with fallback navigation
 router.navigate("dashboard").catch((error) => {
-  if (error.code === "CANNOT_ACTIVATE" && error.redirect) {
-    router.navigate(error.redirect.name, error.redirect.params);
+  if (error.code === "CANNOT_ACTIVATE") {
+    router.navigate("login");
   }
 });
 ```
@@ -308,9 +308,7 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 router.addEventListener("TRANSITION_ERROR", ({ error, toState, fromState }) => {
   switch (error.code) {
     case "CANNOT_ACTIVATE":
-      if (error.redirect) {
-        router.navigate(error.redirect.name, error.redirect.params);
-      }
+      router.navigate("login");
       break;
     case "ROUTE_NOT_FOUND":
       router.navigate("not-found");
@@ -338,21 +336,9 @@ try {
 }
 ```
 
-### Callback Pattern
-
-```typescript
-router.navigate(
-  "users",
-  { id: "123" },
-  {},
-  (state) => console.log("Success:", state.name),
-  (error) => console.error("Error:", error.code),
-);
-```
-
 ## Related
 
 - [RouterError](RouterError) - Error class documentation
 - [`navigate()`](navigate) - Navigation method
-- [`canActivate()`](canActivate) - Activation guards
-- [`canDeactivate()`](canDeactivate) - Deactivation guards
+- [`addActivateGuard()`](addActivateGuard) - Activation guards
+- [`addDeactivateGuard()`](addDeactivateGuard) - Deactivation guards

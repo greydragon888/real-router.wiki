@@ -28,10 +28,7 @@ type ActivationFnFactory<Dependencies> = (
 type ActivationFn = (
   toState: State,
   fromState: State | undefined,
-  done: DoneFn,
-) => boolean | Promise<boolean> | void;
-
-type DoneFn = (err?: Error | boolean | null) => void;
+) => boolean | Promise<boolean | State | void> | State | void;
 ```
 
 ### Usage Examples
@@ -47,12 +44,8 @@ router.addActivateGuard("admin", false);
 router.addActivateGuard("profile", (router, getDependency) => {
   const auth = getDependency("auth");
 
-  return (toState, fromState, done) => {
-    if (auth.isLoggedIn()) {
-      done(); // Allow
-    } else {
-      done(new Error("Not authenticated")); // Block
-    }
+  return (toState, fromState) => {
+    return auth.isLoggedIn(); // true = allow, false = block
   };
 });
 
@@ -95,7 +88,7 @@ router
 - **Allowed values**:
   - `true` — always allow activation
   - `false` — always block activation
-  - Factory function `(router, getDependency) => ActivationFn`
+  - Factory function `(router, getDependency) => ActivationFn` — guards return `boolean | Promise<boolean | State | void> | State | void` (no done callback)
 - **On error**:
   - `TypeError` for `null`, `undefined`, numbers, strings, objects
   - `TypeError` if factory returns non-function
@@ -142,7 +135,7 @@ router
 ### Main Scenarios
 
 - **Blocking navigation**: If guard returns `false` or Error, navigation is cancelled with `CANNOT_ACTIVATE` code
-- **Allowing navigation**: If guard returns `true` or calls `done()`, navigation continues
+- **Allowing navigation**: If guard returns `true`, a resolved Promise, or void, navigation continues
 - **Overwriting**: New guard replaces previous one (with warning)
 - **Fluent interface**: Method returns `router` for chaining
 
@@ -151,22 +144,20 @@ router
 ```typescript
 // Blocking navigation
 router.addActivateGuard("admin", false);
-router.navigate("admin", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_ACTIVATE);
-  expect(err?.segment).toBe("admin");
+await expect(router.navigate("admin")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_ACTIVATE,
+  segment: "admin",
 });
 
 // Allowing navigation
 router.addActivateGuard("admin", true);
-router.navigate("admin", (err) => {
-  expect(err).toBe(undefined);
-});
+await router.navigate("admin");
 expect(router.getState()?.name).toBe("admin");
 
 // Overwriting guard
 router.addActivateGuard("admin", false);
 router.addActivateGuard("admin", true); // Warning in console
-router.navigate("admin");
+await router.navigate("admin");
 expect(router.getState()?.name).toBe("admin"); // Passes
 
 // Factory receives router and getDependency
@@ -217,12 +208,10 @@ expect(() =>
 ).toThrowError();
 
 // Factory is NOT registered - navigation will proceed without blocking
-router.start("/home", () => {
-  router.navigate("route", {}, {}, (err) => {
-    // No CANNOT_ACTIVATE error - guard wasn't registered
-    expect(err?.code).not.toBe("CANNOT_ACTIVATE");
-  });
-});
+await router.start("/home");
+const state = await router.navigate("route");
+// No CANNOT_ACTIVATE error - guard wasn't registered
+expect(state.name).toBe("route");
 
 // Protection from self-modification
 expect(() => {

@@ -237,10 +237,10 @@ const router = createRouter(routes, {
 });
 
 router.usePlugin(browserPluginFactory());
-router.start();
+await router.start();
 
 // Navigation
-router.navigate("users.view", { id: "123" });
+await router.navigate("users.view", { id: "123" });
 
 // Building URL
 const url = router.buildUrl("users.view", { id: "123" });
@@ -280,10 +280,10 @@ router.usePlugin(
   }),
 );
 
-router.start();
+await router.start();
 
 // URL will be: /app/users?page=1&lang=en&theme=dark
-router.navigate("users", { page: "1", lang: "en", theme: "dark" });
+await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
 router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
@@ -305,10 +305,10 @@ router.usePlugin(
   }),
 );
 
-router.start();
+await router.start();
 
 // URL will be: example.com/#!/users/view/123
-router.navigate("users.view", { id: "123" });
+await router.navigate("users.view", { id: "123" });
 ```
 
 ---

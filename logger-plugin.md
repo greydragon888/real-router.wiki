@@ -306,7 +306,7 @@ const routes = [
 const router = createRouter(routes);
 
 router.usePlugin(loggerPluginFactory());
-router.start();
+await router.start();
 
 router.navigate("users");
 // Console output:
@@ -340,7 +340,7 @@ const router = createRouter(routes);
 router.usePlugin(loggerPluginFactory());
 // Note: usePerformanceMarks is enabled via DEFAULT_CONFIG
 
-router.start();
+await router.start();
 router.navigate("users");
 router.stop();
 

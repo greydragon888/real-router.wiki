@@ -114,14 +114,14 @@ The method does not throw errors.
 expect(router.getPreviousState()).toBeUndefined();
 
 // Returns previous state after navigation
-router.navigate("sign-in");
+await router.navigate("sign-in");
 const previousState = router.getPreviousState();
 expect(previousState).toBeDefined();
 expect(previousState?.name).toBe("home");
 
 // Updates previous state on subsequent navigations
-router.navigate("sign-in");
-router.navigate("users");
+await router.navigate("sign-in");
+await router.navigate("users");
 const previousState = router.getPreviousState();
 expect(previousState?.name).toBe("sign-in");
 ```
@@ -130,8 +130,8 @@ expect(previousState?.name).toBe("sign-in");
 
 ```typescript
 // Previous state preserves parameters
-router.navigate("users.view", { id: "123" });
-router.navigate("home");
+await router.navigate("users.view", { id: "123" });
+await router.navigate("home");
 
 const previousState = router.getPreviousState();
 expect(previousState?.name).toBe("users.view");
@@ -142,7 +142,7 @@ expect(previousState?.params).toStrictEqual({ id: "123" });
 
 ```typescript
 // State is frozen (immutable)
-router.navigate("sign-in");
+await router.navigate("sign-in");
 const previousState = router.getPreviousState();
 expect(Object.isFrozen(previousState)).toBe(true);
 ```
@@ -194,8 +194,8 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 ```typescript
 // Previous state tracking is now available
-router.navigate("settings");
-router.navigate("profile");
+await router.navigate("settings");
+await router.navigate("profile");
 
 const previous = router.getPreviousState();
 console.log(previous?.name); // 'settings'

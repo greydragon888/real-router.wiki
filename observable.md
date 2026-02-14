@@ -82,7 +82,7 @@ const subscription = router[Symbol.observable]().subscribe(({ route }) =>
 
 // With AbortController for automatic unsubscription
 const controller = new AbortController();
-router[Symbol.observable]().subscribe(
+observable(router).subscribe(
   { next: ({ route }) => console.log(route) },
   { signal: controller.signal },
 );
@@ -90,20 +90,18 @@ router[Symbol.observable]().subscribe(
 controller.abort();
 
 // Without current state replay
-router[Symbol.observable]().subscribe(
+observable(router).subscribe(
   { next: ({ route }) => console.log(route) },
   { replay: false },
 );
 
 // Integration with RxJS
 import { from } from "rxjs";
-const routerState$ = from(router);
+import { observable } from "@real-router/rx";
+const routerState$ = from(observable(router));
 routerState$
   .pipe(filter(({ route }) => route.name === "users"))
   .subscribe(console.log);
-
-// Fallback for environments without Symbol.observable
-const observable = router["@@observable"]();
 ```
 
 ## 3. `subscribe()` Method Parameters
@@ -203,14 +201,12 @@ expect(subscription.closed).toBe(false);
 
 // Receiving events
 const nextSpy = vi.fn();
-router.start("/home", () => {
-  router[Symbol.observable]().subscribe({ next: nextSpy }, { replay: false });
-  router.navigate("users", {}, {}, (err, toState) => {
-    expect(nextSpy).toHaveBeenCalledWith({
-      route: toState,
-      previousRoute: expect.any(Object),
-    });
-  });
+await router.start("/home");
+router[Symbol.observable]().subscribe({ next: nextSpy }, { replay: false });
+const toState = await router.navigate("users");
+expect(nextSpy).toHaveBeenCalledWith({
+  route: toState,
+  previousRoute: expect.any(Object),
 });
 ```
 
@@ -274,33 +270,31 @@ const badObserver = {
 };
 const goodObserver = { next: vi.fn() };
 
-router.start("/home", () => {
-  router[Symbol.observable]().subscribe(badObserver, { replay: false });
-  router[Symbol.observable]().subscribe(goodObserver, { replay: false });
+await router.start("/home");
+router[Symbol.observable]().subscribe(badObserver, { replay: false });
+router[Symbol.observable]().subscribe(goodObserver, { replay: false });
 
-  router.navigate("users"); // Triggers TRANSITION_SUCCESS
+await router.navigate("users"); // Triggers TRANSITION_SUCCESS
 
-  // console.error: "Error in observer.next: ..."
-  expect(goodObserver.next).toHaveBeenCalled();
-});
+// console.error: "Error in observer.next: ..."
+expect(goodObserver.next).toHaveBeenCalled();
 
 // error handler called on error in next
-router.start("/home", () => {
-  const errorSpy = vi.fn();
-  router[Symbol.observable]().subscribe(
-    {
-      next: () => {
-        throw new Error("next error");
-      },
-      error: errorSpy,
+await router.start("/home");
+const errorSpy = vi.fn();
+router[Symbol.observable]().subscribe(
+  {
+    next: () => {
+      throw new Error("next error");
     },
-    { replay: false },
-  );
+    error: errorSpy,
+  },
+  { replay: false },
+);
 
-  router.navigate("users");
+await router.navigate("users");
 
-  expect(errorSpy).toHaveBeenCalledWith(expect.any(Error));
-});
+expect(errorSpy).toHaveBeenCalledWith(expect.any(Error));
 ```
 
 ### complete Callback
@@ -386,18 +380,17 @@ expect(completeSpy).toHaveBeenCalledTimes(1);
 
 ```typescript
 // Observer with only complete — doesn't crash on event
-router.start("/home", () => {
-  const completeSpy = vi.fn();
-  const subscription = router[Symbol.observable]().subscribe(
-    { complete: completeSpy },
-    { replay: false },
-  );
+await router.start("/home");
+const completeSpy = vi.fn();
+const subscription = router[Symbol.observable]().subscribe(
+  { complete: completeSpy },
+  { replay: false },
+);
 
-  expect(() => router.navigate("users")).not.toThrowError();
+await expect(router.navigate("users")).resolves.toBeDefined();
 
-  subscription.unsubscribe();
-  expect(completeSpy).toHaveBeenCalledTimes(1);
-});
+subscription.unsubscribe();
+expect(completeSpy).toHaveBeenCalledTimes(1);
 ```
 
 ### Guarantees

@@ -26,12 +26,13 @@ if (router.isActive()) {
   router.stop();
 }
 
-// Method chaining
-router.stop().start("/new-route");
+// Stop and restart
+router.stop();
+await router.start("/new-route");
 
 // Cleanup on unmount (React)
 useEffect(() => {
-  router.start("/");
+  void router.start("/");
 
   return () => {
     router.stop();
@@ -40,7 +41,7 @@ useEffect(() => {
 
 // Restart router
 router.stop();
-router.start();
+await router.start();
 ```
 
 ## 3. Parameters

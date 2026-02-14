@@ -146,7 +146,7 @@ expect(opts).toBeDefined();
 expect(opts.caseSensitive).toBe(false);
 
 // Works after start()
-router.start();
+await router.start();
 const opts = router.getOptions();
 expect(opts).toBeDefined();
 ```

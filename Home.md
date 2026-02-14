@@ -86,13 +86,8 @@ const router = createRouter(routes, {
 router.usePlugin(browserPluginFactory());
 
 // Start the router
-router.start((err, state) => {
-  if (err) {
-    console.error("Router start failed:", err);
-  } else {
-    console.log("Router started at:", state.name);
-  }
-});
+const state = await router.start();
+console.log("Router started at:", state.name);
 ```
 
 ### React Integration

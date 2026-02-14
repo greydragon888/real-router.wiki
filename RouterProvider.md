@@ -49,7 +49,7 @@ const router = createRouter([
 ]);
 
 // Optional: start the router
-router.start();
+void router.start();
 
 <RouterProvider router={router}>{/* ... */}</RouterProvider>;
 ```
@@ -180,7 +180,7 @@ const router = createRouter([
   { name: "about", path: "/about" },
 ]);
 
-router.start();
+void router.start();
 
 function App() {
   return (
@@ -202,7 +202,7 @@ const router = createRouter(routes);
 
 router.usePlugin(browserPluginFactory());
 
-router.start();
+void router.start();
 
 function App() {
   return (
@@ -224,7 +224,7 @@ function App() {
   const router = useMemo(() => createRouter(routes), []);
 
   useEffect(() => {
-    router.start();
+    void router.start();
     return () => router.stop();
   }, [real-router]);
 
@@ -309,7 +309,7 @@ function Good() {
   const router = useMemo(() => createRouter(routes), []);
 
   useEffect(() => {
-    router.start();
+    void router.start();
     return () => router.stop();
   }, [real-router]);
 

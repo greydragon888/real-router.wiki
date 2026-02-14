@@ -32,10 +32,7 @@ type ActivationFnFactory<Dependencies> = (
 type ActivationFn = (
   toState: State,
   fromState: State | undefined,
-  done: DoneFn,
-) => boolean | Promise<boolean> | void;
-
-type DoneFn = (err?: Error | boolean | null) => void;
+) => boolean | Promise<boolean | State | void> | State | void;
 ```
 
 ### Usage Examples
@@ -51,13 +48,12 @@ router.canDeactivate("editor", false);
 router.canDeactivate("editor", (router, getDependency) => {
   const formState = getDependency("formState");
 
-  return (toState, fromState, done) => {
+  return (toState, fromState) => {
     if (formState.hasUnsavedChanges()) {
       const confirmed = confirm("Discard unsaved changes?");
-      done(confirmed ? undefined : new Error("User cancelled"));
-    } else {
-      done(); // Allow leaving
+      return confirmed; // true to allow, false to block
     }
+    return true; // Allow leaving
   };
 });
 
@@ -162,7 +158,7 @@ The functionality is identical. A deprecation warning will be logged to the cons
 ### Main Scenarios
 
 - **Blocking navigation**: If guard returns `false`, Promise.reject(), or Error, navigation is cancelled with `CANNOT_DEACTIVATE` code
-- **Allowing navigation**: If guard returns `true` or calls `done()`, navigation continues
+- **Allowing navigation**: If guard returns `true`, navigation continues
 - **Overwriting**: New guard replaces previous one (with warning)
 - **Fluent interface**: Method returns `router` for chaining
 
@@ -171,28 +167,26 @@ The functionality is identical. A deprecation warning will be logged to the cons
 ```typescript
 // Blocking with Promise.reject
 router.canDeactivate("users.list", () => () => Promise.reject());
-router.navigate("users.list");
-router.navigate("users", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_DEACTIVATE);
-  expect(err?.segment).toBe("users.list");
+await router.navigate("users.list");
+await expect(router.navigate("users")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_DEACTIVATE,
+  segment: "users.list",
 });
 
 // Blocking with throw Error
 router.canDeactivate("users.list", () => () => {
   throw new Error("blocked");
 });
-router.navigate("users.list");
-router.navigate("users", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_DEACTIVATE);
+await router.navigate("users.list");
+await expect(router.navigate("users")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_DEACTIVATE,
 });
 
 // Overwriting guard
 router.canDeactivate("users.list", false); // Blocks
 router.canDeactivate("users.list", true); // Warning + allows
-router.navigate("users.list");
-router.navigate("users", (err) => {
-  expect(err).toBe(undefined); // Passes
-});
+await router.navigate("users.list");
+await router.navigate("users"); // Passes
 ```
 
 ### Edge Cases
@@ -230,11 +224,10 @@ expect(() => {
 }).toThrowError(TypeError);
 
 // Guard is NOT registered - navigation will proceed without blocking
-router.start("/route", (err, state) => {
-  router.navigate("other", {}, {}, (navErr) => {
-    // No CANNOT_DEACTIVATE error - guard wasn't registered
-    expect(navErr?.code).not.toBe("CANNOT_DEACTIVATE");
-  });
+await router.start("/route");
+await expect(router.navigate("other")).resolves.not.toMatchObject({
+  // No CANNOT_DEACTIVATE error - guard wasn't registered
+  code: "CANNOT_DEACTIVATE",
 });
 
 // Invalid handler types are rejected

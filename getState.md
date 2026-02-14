@@ -156,12 +156,12 @@ const router = createRouter(routes);
 expect(router.getState()).toBe(undefined);
 
 // 2. After start
-router.start("/home");
+await router.start("/home");
 expect(router.getState()).toBeDefined();
 expect(router.getState()?.name).toBe("home");
 
 // 3. After navigation
-router.navigate("users");
+await router.navigate("users");
 expect(router.getState()?.name).toBe("users");
 
 // 4. After stop

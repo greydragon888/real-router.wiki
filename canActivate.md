@@ -32,10 +32,7 @@ type ActivationFnFactory<Dependencies> = (
 type ActivationFn = (
   toState: State,
   fromState: State | undefined,
-  done: DoneFn,
-) => boolean | Promise<boolean> | void;
-
-type DoneFn = (err?: Error | boolean | null) => void;
+) => boolean | Promise<boolean | State | void> | State | void;
 ```
 
 ### Usage Examples
@@ -51,12 +48,11 @@ router.canActivate("admin", false);
 router.canActivate("profile", (router, getDependency) => {
   const auth = getDependency("auth");
 
-  return (toState, fromState, done) => {
+  return (toState, fromState) => {
     if (auth.isLoggedIn()) {
-      done(); // Allow
-    } else {
-      done(new Error("Not authenticated")); // Block
+      return true; // Allow
     }
+    return false; // Block
   };
 });
 
@@ -161,7 +157,7 @@ The functionality is identical. A deprecation warning will be logged to the cons
 ### Main Scenarios
 
 - **Blocking navigation**: If guard returns `false` or Error, navigation is cancelled with `CANNOT_ACTIVATE` code
-- **Allowing navigation**: If guard returns `true` or calls `done()`, navigation continues
+- **Allowing navigation**: If guard returns `true`, navigation continues
 - **Overwriting**: New guard replaces previous one (with warning)
 - **Fluent interface**: Method returns `router` for chaining
 
@@ -170,16 +166,14 @@ The functionality is identical. A deprecation warning will be logged to the cons
 ```typescript
 // Blocking navigation
 router.canActivate("admin", false);
-router.navigate("admin", (err) => {
-  expect(err?.code).toBe(errorCodes.CANNOT_ACTIVATE);
-  expect(err?.segment).toBe("admin");
+await expect(router.navigate("admin")).rejects.toMatchObject({
+  code: errorCodes.CANNOT_ACTIVATE,
+  segment: "admin",
 });
 
 // Allowing navigation
 router.canActivate("admin", true);
-router.navigate("admin", (err) => {
-  expect(err).toBe(undefined);
-});
+await router.navigate("admin");
 expect(router.getState()?.name).toBe("admin");
 
 // Overwriting guard
@@ -234,11 +228,10 @@ const factoryThatThrows = () => {
 expect(() => router.canActivate("route", factoryThatThrows)).toThrowError();
 
 // Factory is NOT registered - navigation will proceed without blocking
-router.start("/home", () => {
-  router.navigate("route", {}, {}, (err) => {
-    // No CANNOT_ACTIVATE error - guard wasn't registered
-    expect(err?.code).not.toBe("CANNOT_ACTIVATE");
-  });
+await router.start("/home");
+await expect(router.navigate("route")).resolves.not.toMatchObject({
+  // No CANNOT_ACTIVATE error - guard wasn't registered
+  code: "CANNOT_ACTIVATE",
 });
 
 // Protection from self-modification
@@ -431,11 +424,11 @@ routes.forEach((route) => {
 });
 
 // ✅ New code — middleware
-router.useMiddleware(() => (toState, fromState, done) => {
+router.useMiddleware(() => (toState, fromState) => {
   if (requiresAuth(toState.name)) {
-    return authCheck(toState, fromState, done);
+    return authCheck(toState, fromState);
   }
-  done();
+  return true;
 });
 ```
 

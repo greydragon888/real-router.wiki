@@ -140,24 +140,19 @@ export function navigationValidatorPlugin(router: Router): Plugin {
   // Override navigate to validate before transition
   const originalNavigate = router.navigate.bind(router);
 
-  router.navigate = (name, params = {}, opts = {}, done) => {
+  router.navigate = (name, params = {}, opts = {}) => {
     // Pre-validate route exists
     const state = router.buildState(name, params);
 
     if (!state) {
       console.error(`Navigation to "${name}" failed: route not found`);
-
-      if (done) {
-        done({ code: "ROUTE_NOT_FOUND", segment: name } as RouterError);
-      }
-
-      return router;
+      return Promise.reject({ code: "ROUTE_NOT_FOUND", segment: name } as RouterError);
     }
 
     // Log segment metadata for debugging
     console.debug("Navigation metadata:", state.meta);
 
-    return originalNavigate(state.name, state.params, opts, done);
+    return originalNavigate(state.name, state.params, opts);
   };
 
   return {

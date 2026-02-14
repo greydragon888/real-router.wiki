@@ -80,7 +80,7 @@ interface SimpleState<P extends Params = Params> {
 import { createRouter } from "@real-router/core";
 
 const router = createRouter(routes);
-router.start("/users/123");
+await router.start("/users/123");
 
 const state = router.getState();
 console.log(state.name); // "users.profile"
