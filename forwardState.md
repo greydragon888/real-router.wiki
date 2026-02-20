@@ -52,9 +52,10 @@ return (router): Plugin => {
 
 - `buildState()` — before creating `RouteTreeState`
 - `navigate()` — before building target state
+- `matchPath()` — when matching URL paths to route states (e.g., during `start()` or popstate handling)
 - `buildPath()` — doesn't call forwardState (uses params directly)
 
-By intercepting `forwardState`, the plugin affects all state building and navigation.
+By intercepting `forwardState`, the plugin affects all state building, path matching, and navigation.
 
 ### When to Use
 

@@ -80,7 +80,6 @@
 ### Middleware
 
 - [useMiddleware](./useMiddleware)
-- [clearMiddleware](./clearMiddleware)
 
 ### Plugins
 

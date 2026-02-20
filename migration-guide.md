@@ -362,9 +362,13 @@ Navigation cancellation:
 const cancel = router.navigate("route", params);
 cancel(); // Cancel the navigation
 
-// ✅ New — cancel via router.cancel()
+// ✅ New — concurrent navigation cancels previous
 router.navigate("route", params);
-router.cancel(); // Cancel the active navigation
+router.navigate("other-route"); // Previous rejects with TRANSITION_CANCELLED
+
+// ✅ Or use stop()/dispose()
+router.navigate("route", params);
+router.stop(); // Cancels in-flight transition
 ```
 
 `start()` signature change:
@@ -373,8 +377,14 @@ router.cancel(); // Cancel the active navigation
 // ❌ Old — start with State object
 router.start(stateObject);
 
-// ✅ New — start with path string only
+// ❌ Old — start without arguments
+router.start(); // No longer works in core
+
+// ✅ New — start with path string (required in core)
 await router.start("/users/123");
+
+// ✅ With browser-plugin — path is optional (injects browser URL)
+await router.start();
 ```
 
 BaseLink component:
@@ -449,7 +459,7 @@ export function myPlugin(router: Router): Plugin {
 
     // Navigate with pre-built state
     try {
-      await router.navigateToState(state, router.getState(), { replace: true }, true);
+      await router.navigateToState(state, router.getState(), { replace: true });
     } catch (err) {
       console.error(err);
     }
@@ -493,10 +503,10 @@ import { createRouter } from "@real-router/core";
 | `isStarted()` | Renamed to `isActive()` | Rename calls |
 | `navigate()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
 | `navigateToDefault()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
-| `start()` | Returns `Promise<State>`, accepts `string` only | Replace `start(state)` with `start(path)`; update chained calls |
+| `start()` | Returns `Promise<State>`; `path` is required (string only) | Replace `start(state)` with `start(path)`; always provide path; update chained calls |
 | `navigateToState()` | Returns `Promise<State>` | Remove callback parameter |
 | Guards/middleware | `done` callback removed | Return `boolean`, `State`, or `Promise` instead |
-| `cancel()` | New method for cancellation | Replace `const cancel = navigate(...)` pattern |
+| `cancel()` | Removed (was briefly available) | Use concurrent navigation, `stop()`, or `dispose()` |
 
 #### New Feature: Logger Configuration
 
@@ -750,11 +760,12 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Remove `routeOptions` prop from `Link`/`ConnectedLink` (use `BaseLink`)
 - [ ] Update `useRouteNode` activity checks (use `!!route` instead of checking name)
 - [ ] Replace callback-based `navigate()` with `async/await`
-- [ ] Replace `const cancel = router.navigate(...)` with `router.navigate(...)` + `router.cancel()`
+- [ ] Replace `const cancel = router.navigate(...)` — use concurrent navigation, `stop()`, or `dispose()` to cancel
 - [ ] Remove `done` callback from guard factories
 - [ ] Remove `done` callback from middleware factories
 - [ ] Remove `successCallback`/`errorCallback` from BaseLink
 - [ ] Replace `start(state)` with `start(path)`
+- [ ] `start()` requires `path` in core — always provide a path string; use `@real-router/browser-plugin` if path should come from browser URL
 - [ ] `start()` returns `Promise<State>` not `Router` — update chained calls
 
 ### Plugin Options

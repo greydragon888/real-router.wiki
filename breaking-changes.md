@@ -109,8 +109,8 @@ try {
 } catch (err) {
   console.error(err);
 }
-router.navigate("route");
-router.cancel();
+// Cancellation: start a new navigation (previous one is cancelled automatically)
+router.navigate("other-route");
 ```
 
 ### CRITICAL: start() Returns Promise<State> Instead of Router
@@ -124,6 +124,21 @@ router.start({ name: "users", params: {}, path: "/users" });
 
 // ✅ New
 const state = await router.start("/users");
+```
+
+### HIGH: start() Requires Path Argument
+
+`path` is now a required parameter in core. Core is platform-agnostic — the caller always provides the path. `@real-router/browser-plugin` overrides `start(path?)` via module augmentation to make path optional.
+
+```typescript
+// ❌ Old — start without arguments
+router.start(); // No longer works in core
+
+// ✅ New — always provide path in core
+await router.start("/users");
+
+// ✅ With browser-plugin — path is optional
+await router.start(); // Plugin injects browser URL
 ```
 
 ### CRITICAL: ActivationFn Simplified — No done Callback
@@ -143,18 +158,25 @@ router.addActivateGuard("admin", () => (toState, fromState) => {
 });
 ```
 
-### HIGH: router.cancel() Restored
+### HIGH: CancelFn and router.cancel() Removed
 
-`router.cancel()` is available again for programmatic cancellation (replaces `CancelFn` pattern).
+Both the `CancelFn` return value from `navigate()` and the `router.cancel()` method have been removed. Cancellation now happens implicitly through concurrent navigation, or explicitly via `stop()` / `dispose()`.
 
 ```typescript
-// ❌ Old
+// ❌ Old — CancelFn
 const cancel = router.navigate("route");
 cancel();
 
-// ✅ New
-router.navigate("route");
+// ❌ Old — router.cancel()
 router.cancel();
+
+// ✅ New — concurrent navigation (previous is cancelled automatically)
+router.navigate("slow-route");
+router.navigate("other-route"); // cancels "slow-route"
+
+// ✅ New — stop/dispose
+router.stop();    // cancels active transition, router can be restarted
+router.dispose(); // cancels active transition, router is permanently terminated
 ```
 
 ### MEDIUM: addRoute() Return Type
@@ -606,7 +628,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 | Package                                 | Maximum Severity | Main Changes                                   |
 | --------------------------------------- | ---------------- | ---------------------------------------------- |
-| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API |
+| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API, start() path required |
 | `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation, Promise API |
 | `@real-router/browser-plugin`           | CRITICAL         | Export type, options types, Promise API         |
 | `@real-router/logger-plugin`            | CRITICAL         | Export type, log format, new features          |

@@ -42,20 +42,20 @@ const state = await router.navigate(
 );
 console.log("Arrived at:", state.path);
 
-// Cancel navigation
+// Concurrent navigation cancels previous
 router.navigate("slow-route", { id: 1 });
-router.cancel(); // Will cancel if transition not yet completed
+router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCELLED
 ```
 
 ## 3. Parameters
 
 ### Call Forms (polymorphic method)
 
-| Form                            | Description                            |
-| ------------------------------- | -------------------------------------- |
-| `navigate(name)`                | Simple navigation without parameters   |
-| `navigate(name, params)`        | Navigation with route parameters       |
-| `navigate(name, params, opts)`  | Navigation with parameters and options |
+| Form                           | Description                            |
+| ------------------------------ | -------------------------------------- |
+| `navigate(name)`               | Simple navigation without parameters   |
+| `navigate(name, params)`       | Navigation with route parameters       |
+| `navigate(name, params, opts)` | Navigation with parameters and options |
 
 ### Argument Descriptions
 
@@ -88,14 +88,14 @@ router.cancel(); // Will cancel if transition not yet completed
 
 ### Options (NavigationOptions)
 
-| Option            | Type      | Default | Description                                                          |
-| ----------------- | --------- | ------- | -------------------------------------------------------------------- |
-| `replace`         | `boolean` | `false` | Replace current history entry instead of adding new one              |
-| `reload`          | `boolean` | `false` | Reload route even if states are equal (triggers lifecycle)           |
-| `force`           | `boolean` | `false` | Force transition, ignoring state equality check                      |
-| `forceDeactivate` | `boolean` | `false` | Skip `canDeactivate` guards (data loss risk!)                        |
-| `redirected`      | `boolean` | `false` | **Internal**: redirect flag (set automatically)                      |
-| `[key: string]`   | `any`     | —       | Arbitrary custom fields are preserved in `state.meta.options`        |
+| Option            | Type      | Default | Description                                                   |
+| ----------------- | --------- | ------- | ------------------------------------------------------------- |
+| `replace`         | `boolean` | `false` | Replace current history entry instead of adding new one       |
+| `reload`          | `boolean` | `false` | Reload route even if states are equal (triggers lifecycle)    |
+| `force`           | `boolean` | `false` | Force transition, ignoring state equality check               |
+| `forceDeactivate` | `boolean` | `false` | Skip `canDeactivate` guards (data loss risk!)                 |
+| `redirected`      | `boolean` | `false` | **Internal**: redirect flag (set automatically)               |
+| `[key: string]`   | `any`     | —       | Arbitrary custom fields are preserved in `state.meta.options` |
 
 ## 4. Return Value
 
@@ -104,7 +104,7 @@ router.cancel(); // Will cancel if transition not yet completed
 - **Unsuccessful result**: Rejects with `RouterError`
 - **Special cases**:
   - For `ROUTER_NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — Promise rejects, no events emitted for `ROUTER_NOT_STARTED`
-  - For cancellation — use `router.cancel()` to cancel the current navigation; the Promise rejects with `TRANSITION_CANCELLED`
+  - For cancellation — starting a new navigation cancels the previous one; `stop()` or `dispose()` also cancel in-flight transitions. The Promise rejects with `TRANSITION_CANCELLED`
 
 ## 5. Side Effects
 
@@ -118,27 +118,28 @@ router.cancel(); // Will cancel if transition not yet completed
 
 ## 6. Possible Errors
 
-| Condition                              | Error Code             | Behavior                                      | How to Handle                       |
-| -------------------------------------- | ---------------------- | --------------------------------------------- | ----------------------------------- |
-| Router not started                     | `ROUTER_NOT_STARTED`   | Promise rejects with error, no events         | Check `router.isActive()`           |
-| Route not found                        | `ROUTE_NOT_FOUND`      | Promise rejects + `TRANSITION_ERROR` event    | Check route name                    |
-| Current and target states equal        | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event    | Use `reload: true` or `force: true` |
-| Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event    | Check guard logic                   |
-| Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event    | Use `forceDeactivate: true`         |
-| Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event   | Expected when calling cancel()      |
-| Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**            | Validate input data                 |
-| Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**            | Validate options                    |
-| Invalid params (NaN/Infinity)          | —                      | **Promise rejects with TypeError**            | Use finite numbers                  |
+| Condition                              | Error Code             | Behavior                                    | How to Handle                       |
+| -------------------------------------- | ---------------------- | ------------------------------------------- | ----------------------------------- |
+| Router not started                     | `ROUTER_NOT_STARTED`   | Promise rejects with error, no events       | Check `router.isActive()`           |
+| Route not found                        | `ROUTE_NOT_FOUND`      | Promise rejects + `TRANSITION_ERROR` event  | Check route name                    |
+| Current and target states equal        | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event  | Use `reload: true` or `force: true` |
+| Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event  | Check guard logic                   |
+| Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`         |
+| Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation |
+| Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**          | Validate input data                 |
+| Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                    |
+| Invalid params (NaN/Infinity)          | —                      | **Promise rejects with TypeError**          | Use finite numbers                  |
 
 ## 7. Related Methods
 
-| Method              | When to use                                      |
-| ------------------- | ------------------------------------------------ |
-| `navigateToDefault` | Navigate to default route (from router settings) |
-| `addActivateGuard`  | Register guard for route entry                   |
-| `addDeactivateGuard`| Register guard for route exit                    |
-| `useMiddleware`     | Add middleware for transition handling            |
-| `cancel`            | Cancel current navigation                        |
+| Method               | When to use                                      |
+| -------------------- | ------------------------------------------------ |
+| `navigateToDefault`  | Navigate to default route (from router settings) |
+| `addActivateGuard`   | Register guard for route entry                   |
+| `addDeactivateGuard` | Register guard for route exit                    |
+| `useMiddleware`      | Add middleware for transition handling           |
+| `stop`               | Stop router (cancels in-flight navigation)       |
+| `dispose`            | Permanently terminate router                     |
 
 ## 8. Behavior
 
@@ -173,27 +174,27 @@ router.cancel(); // Will cancel if transition not yet completed
 
 ### Version Comparison
 
-|               | router5 (master)                         | Real Router (current)                                                           |
-| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
+|               | router5 (master)                         | Real Router (current)                                                               |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
 | **Signature** | `navigate(...args): void \| CancelFn`    | `navigate(name: string, params?: Params, opts?: NavigationOptions): Promise<State>` |
-| **Typing**    | JavaScript (no types)                    | Full TypeScript typing                                                          |
-| **Export**    | `export default function withNavigation` | `export function withNavigation`                                                |
+| **Typing**    | JavaScript (no types)                    | Full TypeScript typing                                                              |
+| **Export**    | `export default function withNavigation` | `export function withNavigation`                                                    |
 
 ### Breaking Changes
 
-| Severity     | What Changed               | Was                                                               | Now                                             | Impact                                               |
-| ------------ | -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| **CRITICAL** | Promise-based API          | Callback-based: `navigate(name, cb)` returns `CancelFn`          | Promise-based: `navigate(name)` returns `Promise<State>` | All callback-based navigate calls must be rewritten  |
-| **CRITICAL** | CancelFn removed           | `const cancel = router.navigate(...)` returned cancel function    | Use `router.cancel()` to cancel navigation      | All cancel patterns must use `router.cancel()`       |
-| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Guards CANNOT redirect                          | Code with redirects in guards will break             |
-| **CRITICAL** | Error format               | `{ code: string }` — plain object                                 | `RouterError` — class with methods              | Check `err.code` works, but `instanceof` will change |
-| **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `navigateToState`                    | Code with `router.transitionToState()` will break    |
-| **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                    | `addActivateGuard` / `addDeactivateGuard`       | Guard registration calls must be renamed             |
-| **MEDIUM**   | Options validation         | No validation — any values accepted                               | Strict field type validation                    | Invalid options will throw TypeError                 |
-| **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError            | Code with NaN in params will break                   |
-| **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined rejected with TypeError          | Early error detection                                |
-| **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel()                                 | Event order changed                                  |
-| **LOW**      | meta.redirected            | Always false                                                      | Reflects opts.redirected                        | More accurate redirect information                   |
+| Severity     | What Changed               | Was                                                               | Now                                                                | Impact                                               |
+| ------------ | -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------- |
+| **CRITICAL** | Promise-based API          | Callback-based: `navigate(name, cb)` returns `CancelFn`           | Promise-based: `navigate(name)` returns `Promise<State>`           | All callback-based navigate calls must be rewritten  |
+| **CRITICAL** | CancelFn removed           | `const cancel = router.navigate(...)` returned cancel function    | Concurrent `navigate()` cancels previous; use `stop()`/`dispose()` | All cancel patterns must be rewritten                |
+| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Guards CANNOT redirect                                             | Code with redirects in guards will break             |
+| **CRITICAL** | Error format               | `{ code: string }` — plain object                                 | `RouterError` — class with methods                                 | Check `err.code` works, but `instanceof` will change |
+| **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `navigateToState`                                       | Code with `router.transitionToState()` will break    |
+| **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                   | `addActivateGuard` / `addDeactivateGuard`                          | Guard registration calls must be renamed             |
+| **MEDIUM**   | Options validation         | No validation — any values accepted                               | Strict field type validation                                       | Invalid options will throw TypeError                 |
+| **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError                               | Code with NaN in params will break                   |
+| **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined rejected with TypeError                             | Early error detection                                |
+| **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel()                                                    | Event order changed                                  |
+| **LOW**      | meta.redirected            | Always false                                                      | Removed — use `meta.options.redirected` instead                    | Check redirect status via options field              |
 
 ### Migration Examples
 
@@ -218,7 +219,7 @@ try {
 }
 ```
 
-#### CancelFn -> router.cancel() (CRITICAL)
+#### CancelFn Removed (CRITICAL)
 
 ```typescript
 // Code that will break (router5 / old Real Router)
@@ -227,9 +228,16 @@ const cancel = router.navigate("slow-page", { id: 1 });
 cancel(); // CancelFn no longer returned!
 
 // Code after migration (Real Router)
+// Option 1: Concurrent navigation cancels previous
 router.navigate("slow-page", { id: 1 });
-// ... later
-router.cancel(); // Use router.cancel() method
+router.navigate("other-page"); // Previous promise rejects with TRANSITION_CANCELLED
+
+// Option 2: Stop the router (cancels in-flight transition)
+router.navigate("slow-page", { id: 1 });
+router.stop();
+
+// Option 3: Permanently terminate (cancels + prevents restart)
+router.dispose();
 ```
 
 #### Redirects from Guards (CRITICAL)
@@ -275,8 +283,8 @@ router.addDeactivateGuard("route", guardFn);
 router.transitionToState(toState, fromState, opts, callback);
 
 // Code after migration (Real Router)
-router.navigateToState(toState, fromState, opts, callback, emitSuccess);
-// Note: 5th parameter emitSuccess added
+const state = await router.navigateToState(toState, fromState, opts);
+// Promise-based, no callback or emitSuccess parameter
 ```
 
 #### Options Validation (MEDIUM)
@@ -293,7 +301,7 @@ router.navigate("users", {}, { replace: true }); // boolean, not string
 ### Migration Checklist
 
 - [ ] **Replace callback-based navigate** with async/await and try/catch
-- [ ] **Replace CancelFn pattern** (`const cancel = router.navigate(...)`) with `router.cancel()`
+- [ ] **Replace CancelFn pattern** (`const cancel = router.navigate(...)`) — use concurrent navigation, `stop()`, or `dispose()`
 - [ ] **Remove redirects from guards** — move to middleware
 - [ ] **Replace `canActivate`** with `addActivateGuard`
 - [ ] **Replace `canDeactivate`** with `addDeactivateGuard`
@@ -317,8 +325,8 @@ grep -rn "\.canActivate\|\.canDeactivate" --include="*.ts" --include="*.js"
 # Find redirects in guards
 grep -r "redirect:" --include="*.ts" --include="*.js" | grep -E "canActivate|canDeactivate"
 
-# Find router.cancel()
-grep -r "router.cancel()" --include="*.ts" --include="*.js"
+# Find old cancel patterns
+grep -r "\.cancel()" --include="*.ts" --include="*.js"
 
 # Find transitionToState
 grep -r "transitionToState" --include="*.ts" --include="*.js"

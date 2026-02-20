@@ -105,8 +105,7 @@ const isCancelled = () => cancelled || !router.isActive();
 ```typescript
 // In start():
 if (router.isActive()) {
-  callback(new RouterError(errorCodes.ROUTER_ALREADY_STARTED));
-  return router;
+  throw new RouterError(errorCodes.ROUTER_ALREADY_STARTED);
 }
 ```
 
@@ -134,7 +133,7 @@ router created
        ↓
    start() called
        ↓
-   isActive() === true    ← setIsActive()
+   isActive() === true    ← FSM: IDLE → STARTING
        ↓
    async transition (guards, middleware)
        ↓
@@ -142,14 +141,16 @@ router created
 │  Success                          │
 │       ↓                           │
 │  isActive() === true              │
+│  FSM: STARTING → READY           │
 └───────────────────────────────────┘
 ┌───────────────────────────────────┐
 │  Error                            │
 │       ↓                           │
-│  isActive() === false  ← unsetIsActive()
+│  isActive() === false             │
+│  FSM: STARTING → IDLE            │
 └───────────────────────────────────┘
        ↓
    stop() called
        ↓
-   isActive() === false   ← unsetIsActive()
+   isActive() === false   ← FSM: READY → IDLE
 ```

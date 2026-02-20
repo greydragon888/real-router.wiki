@@ -36,8 +36,8 @@ const router = createRouter(routes);
 router.navigate("home");
 
 // ✅ Start router first
-await router.start();
-await router.navigate("home");
+await router.start("/home");
+await router.navigate("users");
 ```
 
 ---
@@ -56,12 +56,12 @@ await router.navigate("home");
 
 ```typescript
 // ❌ This will throw ALREADY_STARTED
-router.start();
-router.start();
+router.start("/home");
+router.start("/home");
 
 // ✅ Check first or stop
 if (!router.isActive()) {
-  await router.start();
+  await router.start("/home");
 }
 ```
 
@@ -75,23 +75,25 @@ if (!router.isActive()) {
 
 **Description**: No initial route or path provided to start the router.
 
-**When thrown**: When `router.start()` is called without a path argument and no `defaultRoute` is configured.
+**When thrown**: When `router.start("")` is called with an empty path and no `defaultRoute` is configured.
 
-**How to fix**: Either provide a path to `start()` or configure `defaultRoute` option.
+> **Note:** In core, `path` is a required parameter (`start(path: string)`). This error occurs when an empty string is passed. When using `@real-router/browser-plugin`, `start()` without arguments injects the browser URL, so this error typically doesn't occur.
+
+**How to fix**: Provide a non-empty path to `start()` or configure `defaultRoute` option.
 
 ```typescript
 // ❌ This will throw NO_START_PATH_OR_STATE
 const router = createRouter(routes);
-router.start();
+await router.start("");
 
 // ✅ Option 1: Provide path
 await router.start("/home");
 
-// ✅ Option 2: Configure defaultRoute
+// ✅ Option 2: Configure defaultRoute (for empty path fallback)
 const router = createRouter(routes, {
   defaultRoute: "home",
 });
-await router.start();
+await router.start("");
 ```
 
 ---
@@ -245,6 +247,34 @@ router.navigate("users").catch((error) => {
 
 ---
 
+### ROUTER_DISPOSED
+
+| Key                | Value        |
+| ------------------ | ------------ |
+| `ROUTER_DISPOSED`  | `"DISPOSED"` |
+
+**Description**: Router has been permanently terminated via `dispose()`.
+
+**When thrown**: When any mutating method is called after `router.dispose()`. Read-only methods (`getState`, `isActive`, `getOptions`, `buildPath`) remain functional.
+
+**How to fix**: Create a new router instance or avoid calling methods after disposal.
+
+```typescript
+router.dispose(); // Permanent termination
+
+// ❌ These will throw DISPOSED
+router.navigate("home");
+router.start("/");
+router.usePlugin(myPlugin);
+
+// ✅ These still work after dispose
+const state = router.getState();
+const path = router.buildPath("users", { id: "123" });
+const active = router.isActive(); // false
+```
+
+---
+
 ### TRANSITION_CANCELLED
 
 | Key                    | Value         |
@@ -256,7 +286,7 @@ router.navigate("users").catch((error) => {
 **When thrown**:
 
 - User initiated new navigation before current one completed
-- Navigation explicitly cancelled via cancel function
+- `stop()` or `dispose()` called during active transition
 - Route was removed during navigation
 
 **How to fix**: This is often intentional; handle gracefully.

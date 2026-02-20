@@ -41,7 +41,7 @@ useEffect(() => {
 
 // Restart router
 router.stop();
-await router.start();
+await router.start("/new-path");
 ```
 
 ## 3. Parameters
@@ -76,6 +76,7 @@ The method does not throw exceptions and does not return errors. It is always sa
 | Method       | When to use                                        |
 | ------------ | -------------------------------------------------- |
 | `start()`    | To start the router after stopping                 |
+| `dispose()`  | To permanently terminate (cannot restart)           |
 | `isActive()` | To check if router is active (started or starting) |
 | `getState()` | Returns `undefined` after stopping                 |
 | `navigate()` | Returns `ROUTER_NOT_STARTED` after stopping        |
@@ -158,8 +159,8 @@ router.getState() === undefined
 
 |              | router5 (master)                     | Real Router (current)                                     |
 | ------------ | ------------------------------------ | --------------------------------------------------------- |
-| **Order**    | `setState` → `started=false` → event | `isActive=false` → `isStarted=false` → `setState` → event |
-| **isActive** | Not available                        | Added for cancelling in-flight transitions                |
+| **Order**    | `setState` → `started=false` → event | Cancel transition → `setState` → FSM `STOP` event         |
+| **isActive** | Not available                        | FSM-driven: `isActive()` reflects FSM state               |
 | **setState** | `setState(null)`                     | `setState(undefined)`                                     |
 
 ### Breaking Changes
@@ -182,18 +183,13 @@ router.stop = () => {
 **Real Router (new):**
 
 ```typescript
-router.stop = () => {
-  unsetIsActive(); // 1. First cancel transitions
-  if (router.isStarted()) {
-    unsetIsStarted(); // 2. Flag
-    router.setState(undefined); // 3. Clearing
-    router.invokeEventListeners(ROUTER_STOP);
-  }
-  return router;
-};
+// Conceptual flow (FSM-driven):
+// 1. Cancel in-flight transition if any (FSM CANCEL event)
+// 2. Clear state via setState(undefined)
+// 3. FSM STOP event → emitRouterStop()
 ```
 
-**Impact:** Minimal. Operation order changed for correct in-flight transition cancellation, but result for user is identical.
+**Impact:** Minimal. Operation order changed for correct in-flight transition cancellation, but result for user is identical. All state management is now FSM-driven (no boolean flags).
 
 #### setState(null) → setState(undefined)
 

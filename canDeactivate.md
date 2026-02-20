@@ -130,10 +130,11 @@ router
 
 ## 7. Related Methods
 
-| Method          | When to use                    |
-| --------------- | ------------------------------ |
-| `canActivate()` | Protection when entering route |
-| `navigate()`    | Calls guards during navigation |
+| Method                  | When to use                              |
+| ----------------------- | ---------------------------------------- |
+| `addDeactivateGuard()`  | Recommended replacement for this method  |
+| `addActivateGuard()`    | Protection when entering route           |
+| `navigate()`            | Calls guards during navigation           |
 
 ## Migration
 
@@ -278,7 +279,7 @@ router.canDeactivate("route1", false); // Overwrite — OK
 | **Rollback on error**   | No                            | Yes, atomic operation                                         |
 | **Limits**              | No                            | 50 warn / 100 error / 200 throw                               |
 | **Self-mod protection** | No                            | `registering` Set blocks                                      |
-| **Clearing guards**     | `clearCanDeactivate()`        | Use `canDeactivate(name, true)` to allow all                  |
+| **Clearing guards**     | `clearCanDeactivate()`        | `removeDeactivateGuard(name)` or `canDeactivate(name, true)`  |
 
 ### Breaking Changes
 
@@ -340,12 +341,6 @@ router.clearCanDeactivate("route");
 ```typescript
 // Set guard to always allow (effectively "clearing" it)
 router.canDeactivate("route", true);
-  // Complete removal from Map
-  canDeactivateFactories.delete(name);
-  canDeactivateFunctions.delete(name);
-  // Warning if handler not found (and silent !== true)
-  return router;
-};
 ```
 
 **Impact:** Use `canDeactivate(name, true)` to effectively "clear" a guard.
@@ -405,7 +400,7 @@ for (let i = 0; i < 200; i++) {
 - [ ] Verify all route names are valid strings
 - [ ] Ensure handlers are `boolean` or `function`
 - [ ] If > 200 handlers — refactor to middleware
-- [ ] Replace `clearCanDeactivate(name)` with `canDeactivate(name, true)`
+- [ ] Replace `clearCanDeactivate(name)` with `removeDeactivateGuard(name)`
 
 #### Migration Examples
 
@@ -435,8 +430,8 @@ router.canDeactivate("route", false); // Explicit boolean
 // ❌ Old code
 router.clearCanDeactivate("route");
 
-// ✅ New code — set guard to always allow
-router.canDeactivate("route", true);
+// ✅ New code — remove guard
+router.removeDeactivateGuard("route");
 ```
 
 ### Summary

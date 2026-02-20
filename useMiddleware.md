@@ -104,7 +104,6 @@ Middleware function can:
 - **Characteristics**:
   - Removes only middleware from THIS call
   - Safe to call multiple times
-  - Outputs warning when called after `clearMiddleware()`
 
 ## 5. Side Effects
 
@@ -126,13 +125,7 @@ Middleware function can:
 | Limit exceeded (50)          | `Error`     | `Middleware limit exceeded (50)`                                |
 | Factory throws error         | `Error`     | Original factory error                                          |
 
-## 7. Related Methods
-
-| Method              | When to use           |
-| ------------------- | --------------------- |
-| `clearMiddleware()` | Remove all middleware |
-
-## 8. Behavior
+## 7. Behavior
 
 ### Main Scenarios
 

@@ -68,7 +68,6 @@ nav.navigate('users.profile', { id: 123 }); // Works
 nav.isActiveRoute('users');                  // Works
 nav.canNavigateTo('admin');                  // Works (RBAC check)
 nav.setDependency('api', api);               // TypeScript Error!
-nav.clearMiddleware();                       // TypeScript Error!
 
 // Destructure methods
 const { navigate, canNavigateTo } = getNavigator(router);
@@ -179,7 +178,6 @@ The full Router interface has 50+ methods, most of which are not needed (and pot
 ```typescript
 // Full Router interface (50+ methods)
 router.setDependency(); // Why does UI need this?
-router.clearMiddleware(); // UI can break routing!
 router.resetDependencies(); // Catastrophe with one call
 router.setOption(); // Change global settings from a component?
 // ... 40+ more methods

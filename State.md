@@ -12,17 +12,19 @@ interface State<P extends Params = Params, MP extends Params = Params> {
   params: P;
   path: string;
   meta?: StateMeta<MP> | undefined;
+  transition?: TransitionMeta | undefined;
 }
 ```
 
 ## Properties
 
-| Property | Type               | Required | Description                                                           |
-| -------- | ------------------ | -------- | --------------------------------------------------------------------- |
-| `name`   | `string`           | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
-| `params` | `P extends Params` | Yes      | Route parameters extracted from URL and query string                  |
-| `path`   | `string`           | Yes      | Computed URL path for this state                                      |
-| `meta`   | `StateMeta<MP>`    | No       | Optional metadata about the navigation                                |
+| Property     | Type               | Required | Description                                                           |
+| ------------ | ------------------ | -------- | --------------------------------------------------------------------- |
+| `name`       | `string`           | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
+| `params`     | `P extends Params` | Yes      | Route parameters extracted from URL and query string                  |
+| `path`       | `string`           | Yes      | Computed URL path for this state                                      |
+| `meta`       | `StateMeta<MP>`    | No       | Optional metadata about the navigation                                |
+| `transition` | `TransitionMeta`   | No       | Transition details after successful navigation (deeply frozen)        |
 
 ## Related Types
 
@@ -56,9 +58,41 @@ interface StateMeta<P extends Params = Params> {
   id: number; // Auto-generated unique ID
   params: P; // Meta parameters
   options: NavigationOptions; // Navigation options used
-  redirected: boolean; // Whether this is from a redirect
-  source?: string | undefined; // Source identifier
 }
+```
+
+### TransitionMeta
+
+Metadata about the last transition, set after every successful navigation:
+
+```typescript
+interface TransitionMeta {
+  phase: TransitionPhase; // "deactivating" | "activating" | "middleware"
+  from?: string; // Previous route name (undefined on first navigation)
+  reason: TransitionReason; // "success" | "blocked" | "cancelled" | "error"
+  segments: {
+    deactivated: string[]; // Route segments that were deactivated (frozen)
+    activated: string[]; // Route segments that were activated (frozen)
+    intersection: string; // Common ancestor segment
+  };
+}
+```
+
+The `transition` field and its nested objects are **deeply frozen**. Transition timing is available via `@real-router/logger-plugin`.
+
+```typescript
+const state = await router.navigate("users.profile", { id: "123" });
+console.log(state.transition);
+// {
+//   phase: "middleware",
+//   from: "home",
+//   reason: "success",
+//   segments: {
+//     deactivated: ["home"],
+//     activated: ["users", "users.profile"],
+//     intersection: ""
+//   }
+// }
 ```
 
 ### SimpleState
@@ -132,7 +166,7 @@ const state = router.getState();
 
 if (state?.meta) {
   console.log("Navigation ID:", state.meta.id);
-  console.log("Was redirected:", state.meta.redirected);
+  console.log("Was redirected:", state.meta.options.redirected);
   console.log("Navigation options:", state.meta.options);
 }
 ```
@@ -152,7 +186,7 @@ if (state?.meta) {
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern
 - `meta.id` is auto-incremented for each navigation
-- `meta.redirected` is `true` when navigation resulted from a redirect
+- `meta.options.redirected` is `true` when navigation resulted from a redirect
 
 ## Related Methods
 

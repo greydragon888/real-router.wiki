@@ -131,10 +131,10 @@ The plugin adds the following methods and properties via module augmentation:
 
 ### router.start Override
 
-The plugin overrides `router.start()`:
+The plugin overrides `router.start(path?)` via module augmentation to make path optional:
 
-- If path is not specified, uses current browser URL
-- Supports all standard `start()` signatures
+- If path is not specified, injects the current browser URL via `browser.getLocation()`
+- If path is provided, uses it directly (same as core behavior)
 
 ### Used Router Methods
 

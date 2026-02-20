@@ -138,6 +138,7 @@ function Content() {
 | [`@real-router/browser-plugin`](./browser-plugin)                        | Browser history and URL synchronization                                                         |
 | [`@real-router/logger-plugin`](./logger-plugin)                          | Logging plugin for debugging                                                                    |
 | [`@real-router/persistent-params-plugin`](./persistent-params-plugin)    | Persist parameters across navigations                                                           |
+| [`@real-router/rx`](./rx-package)                                        | Reactive extensions — Observable API, `state$()`, operators                                     |
 | `@real-router/helpers`                                                   | Helper utilities                                                                                |
 
 ## Documentation Structure
@@ -192,7 +193,6 @@ function Content() {
 #### Options
 
 - [getOptions](./getOptions) - Get router options
-- [getOption](./getOption) - Get single option value
 
 #### Dependencies
 
@@ -207,7 +207,6 @@ function Content() {
 #### Middleware
 
 - [useMiddleware](./useMiddleware) - Add middleware
-- [clearMiddleware](./clearMiddleware) - Clear all middleware
 
 #### Plugins
 

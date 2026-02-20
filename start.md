@@ -10,17 +10,13 @@
 ## 2. Signature
 
 ```typescript
-router.start(): Promise<State>;
 router.start(path: string): Promise<State>;
 ```
 
 ### Usage Examples
 
 ```typescript
-// Minimal start — uses defaultRoute
-await router.start();
-
-// With initial path
+// Start with initial path
 const state = await router.start("/users/list");
 
 // Error handling
@@ -30,32 +26,18 @@ try {
 } catch (err) {
   console.error("Start failed:", err.code);
 }
-
-// With dynamic defaultRoute callback (no startPath — resolved from callback)
-const router = createRouter<MyDependencies>(routes, {
-  defaultRoute: (getDependency) => getDependency("defaultPage"),
-});
-router.setDependency("defaultPage", "dashboard");
-const state = await router.start();
-console.log(state.name); // "dashboard"
 ```
+
+> **Note:** `path` is required in core. When using `@real-router/browser-plugin`, the plugin overrides `start(path?)` to make path optional — it injects the current browser URL when no path is given.
 
 ## 3. Parameters
 
-### Call Forms
-
-| Form           | Description                        |
-| -------------- | ---------------------------------- |
-| `start()`      | Start with `defaultRoute` (if set) |
-| `start(path)`  | Start with specified URL path      |
-
 ### Argument Descriptions
 
-#### `path` (optional)
+#### `path` (required)
 
 - **Purpose**: Initial path for the router
 - **Allowed values**: `string` — URL path (e.g., `/users/list`)
-- **Behavior when absent**: Uses `defaultRoute` from router options
 - **Error behavior**: Promise rejects with `RouterError`
 
 ## 4. Return Value
@@ -69,8 +51,8 @@ console.log(state.name); // "dashboard"
 ## 5. Side Effects
 
 - **State changes**:
-  - Sets `isStarted() === true` (only on success)
-  - Sets `isActive() === true` during transition
+  - FSM transitions to `READY` state (only on success)
+  - `isActive() === true` during and after transition
   - Sets current state via `setState()`
 - **Event triggers** (in order of invocation on success):
   1. `TRANSITION_START` — transition begins
@@ -86,7 +68,7 @@ console.log(state.name); // "dashboard"
 | Condition                          | Error Code                              | Description                                              |
 | ---------------------------------- | --------------------------------------- | -------------------------------------------------------- |
 | Router already started             | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately     |
-| No path and no `defaultRoute`      | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects          |
+| Empty path and no `defaultRoute`   | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects          |
 | Path doesn't match any route       | `ROUTE_NOT_FOUND`                       | Route not found (if `allowNotFound: false`); Promise rejects |
 | Guard blocked transition           | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                  |
 | Middleware blocked transition      | `TRANSITION_ERR`                        | Middleware returned `false` or threw error; Promise rejects |
@@ -107,14 +89,14 @@ console.log(state.name); // "dashboard"
 
 ### Main Scenarios
 
-- **Start without arguments**: Uses `defaultRoute` from router options. If `defaultRoute` is a callback function, it is resolved at this point using `getDependency`
 - **Start with path**: Matches path to routes via `matchPath()`
+- **Start with empty path**: Falls back to `defaultRoute` from router options. If `defaultRoute` is a callback function, it is resolved at this point using `getDependency`
 - **Two-phase start**: Router is marked as started ONLY after successful transition
 - **Events in correct order**: `TRANSITION_START` → `ROUTER_START` → `TRANSITION_SUCCESS`
 
 ### Options Affecting Behavior
 
-- **`defaultRoute`**: Used if `path` is not specified. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
+- **`defaultRoute`**: Used when `path` is empty. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
 - **`defaultParams`**: Parameters for `defaultRoute`. Supports callback functions for dynamic resolution
 - **`allowNotFound`**: When `true`, unknown paths create `UNKNOWN_ROUTE` state
 
@@ -124,11 +106,11 @@ console.log(state.name); // "dashboard"
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
-- **Empty string as path**: Treated as no path, uses `defaultRoute`
+- **Empty string as path**: Falls back to `defaultRoute`
 
 ### Guarantees
 
-- `isStarted() === true` only after successful transition
+- FSM reaches `READY` state only after successful transition
 - `getState()` is defined only after successful transition
 - `ROUTER_START` is emitted only on success
 - `TRANSITION_ERROR` is emitted for ALL error types
@@ -152,7 +134,7 @@ start() called
 +-----------------------------------+
 |  Success                          |
 |       |                           |
-|  isStarted() = true               |
+|  FSM: STARTING → READY           |
 |       |                           |
 |  ROUTER_START                     |
 |       |                           |
@@ -163,13 +145,11 @@ start() called
 +-----------------------------------+
 |  Error                            |
 |       |                           |
-|  isActive() = false               |
+|  FSM: STARTING → IDLE            |
 |       |                           |
 |  TRANSITION_ERROR                 |
 |       |                           |
 |  Promise rejects with error       |
-|       |                           |
-|  isStarted() = false              |
 +-----------------------------------+
 ```
 
@@ -181,8 +161,8 @@ start() called
 
 |                | router5 (master)                            | Real Router (current)                         |
 | -------------- | ------------------------------------------- | --------------------------------------------- |
-| **Signature**  | `start(...args): Router` (untyped rest)     | `start(path?: string): Promise<State>`        |
-| **Two-phase**  | `isStarted()=true` BEFORE transition        | `isStarted()=true` AFTER successful transition|
+| **Signature**  | `start(...args): Router` (untyped rest)     | `start(path: string): Promise<State>`         |
+| **Two-phase**  | `isStarted()=true` BEFORE transition        | FSM `READY` AFTER successful transition       |
 | **isActive**   | Not available                               | Added to protect against concurrent calls     |
 | **Redirect**   | Support for `err.redirect` from guards      | Removed                                       |
 | **Fallback**   | Silent fallback to `defaultRoute` on errors | Removed                                       |
@@ -196,7 +176,7 @@ start() called
 
 ```typescript
 router.start("/users");
-console.log(router.isStarted()); // true (immediately!)
+console.log(router.isActive()); // true (immediately!)
 console.log(router.getState()); // undefined (not set yet!)
 ```
 
@@ -204,12 +184,12 @@ console.log(router.getState()); // undefined (not set yet!)
 
 ```typescript
 const state = await router.start("/users");
-// Here isStarted() = true, state is defined
-console.log(router.isStarted()); // true
+// Here isActive() = true, state is defined
+console.log(router.isActive()); // true
 console.log(state); // { name: 'users', params: {}, path: '/users' }
 ```
 
-**Impact:** `start()` now returns `Promise<State>` instead of `Router`. Use `await` or `.then()` to get the resolved state. Synchronous `isStarted()` check right after `start()` will still be `false` until the Promise resolves.
+**Impact:** `start()` now returns `Promise<State>` instead of `Router`. Use `await` or `.then()` to get the resolved state. The router enters FSM `READY` state only after successful transition.
 
 #### Silent Fallback to defaultRoute Removed
 
@@ -269,11 +249,33 @@ router.start({ name: "users", params: {}, path: "/users" }); // State object acc
 await router.start("/users");
 ```
 
+#### `path` Parameter Is Now Required
+
+**Previous Real Router:**
+
+```typescript
+router.start();         // Used defaultRoute
+router.start("/users"); // Used path
+```
+
+**Real Router (current):**
+
+```typescript
+// Core: path is required
+await router.start("/users");
+
+// Browser-plugin: path is optional (injects browser URL)
+await router.start(); // OK with @real-router/browser-plugin
+```
+
+**Impact:** Core is now platform-agnostic — the caller always provides the path. `@real-router/browser-plugin` overrides `start(path?)` via module augmentation to make path optional.
+
 ### Migration Checklist
 
 - [ ] **Replace callbacks with async/await**: `start()` now returns `Promise<State>` instead of accepting `DoneFn`
 - [ ] **Replace State object arguments with path strings**: `start(state)` is no longer supported
-- [ ] **Update `isStarted()` checks**: Use `await` or `.then()` instead of synchronous check
+- [ ] **Always provide path to `start()`**: `start()` without arguments no longer works in core (use `@real-router/browser-plugin` if path should come from browser URL)
+- [ ] **Use `isActive()` instead of `isStarted()`**: Router state is now FSM-driven
 - [ ] **Add error handling to `start()`**: Use `try/catch` with `await` — no more silent fallback
 - [ ] **Move redirect logic from guards to middleware**
 - [ ] **Update tests**: Account for Promise-based API and new event order
@@ -285,7 +287,7 @@ await router.start("/users");
 ```typescript
 // Old code
 router.start("/users");
-if (router.isStarted()) {
+if (router.isActive()) {
   doSomething(router.getState()); // May be undefined!
 }
 

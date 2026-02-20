@@ -92,14 +92,14 @@ useEffect(() => {
 | Listener is null           | `TypeError` | `[router.subscribe] Expected a function...` |
 | Listener is an object      | `TypeError` | `[router.subscribe] Expected a function...` |
 
-**Note**: For subscription with an observer object, use `router[Symbol.observable]().subscribe(observer)`.
+**Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
 
 ## 7. Related Methods
 
 | Method                        | When to use                                        |
 | ----------------------------- | -------------------------------------------------- |
 | `addEventListener()`          | For subscribing to specific event types            |
-| `router[Symbol.observable]()` | For Observable API (RxJS-compatible)               |
+| `observable(router)` from `@real-router/rx` | For Observable API (RxJS-compatible)  |
 | `navigate()`                  | Initiates transition that will trigger `subscribe` |
 
 ## 8. Behavior
@@ -183,7 +183,7 @@ expect(() => {
 
 - **First navigation**: `previousRoute` will be `undefined`
 - **TypeError for non-functions**: Throws error for `null`, objects, strings, etc.
-- **Object with subscribe method**: NOT supported (use `Symbol.observable` API)
+- **Object with subscribe method**: NOT supported (use `@real-router/rx`)
 
 ### Difference from Observable API
 
@@ -192,8 +192,9 @@ expect(() => {
 router.subscribe({ next: (state) => console.log(state) });
 // TypeError: Expected a function
 
-// ✅ For observer object use Observable API
-router[Symbol.observable]().subscribe({
+// ✅ For observer object use @real-router/rx
+import { observable } from "@real-router/rx";
+observable(router).subscribe({
   next: (state) => console.log(state),
 });
 ```
@@ -252,7 +253,7 @@ router.subscribe({ next: (state) => console.log(state) });
 // For Observable pattern use router[Symbol.observable]().subscribe(observer)
 ```
 
-**Impact:** Code using `router.subscribe({ next: fn })` will stop working. Migration to `Symbol.observable` API required.
+**Impact:** Code using `router.subscribe({ next: fn })` will stop working. Migration to `@real-router/rx` Observable API required.
 
 #### MEDIUM — Unified return type
 
@@ -301,7 +302,7 @@ router.subscribe(null);
 
 #### Removed Functionality
 
-- **Observer object support**: Moved to `Symbol.observable` API
+- **Observer object support**: Moved to `@real-router/rx` package
 - **Auto-detect listener type**: Removed `typeof listener === 'object'`
 - **Polymorphic return**: Always returns function
 
@@ -309,11 +310,11 @@ router.subscribe(null);
 
 - **Strict typing**: `SubscribeFn` and `Unsubscribe` types
 - **Listener validation**: `TypeError` for non-functions
-- **Informative error message**: Points to alternative (`Symbol.observable`)
+- **Informative error message**: Points to alternative (`@real-router/rx`)
 
 #### Architectural Changes
 
-- **Separation of concerns**: `subscribe()` — simple API for functions, `Symbol.observable` — full Observable API
+- **Separation of concerns**: `subscribe()` — simple API for functions, `@real-router/rx` — full Observable API
 - **Code simplification**: Removed conditional logic for objects
 
 ### 3. Migration Guide
@@ -321,13 +322,13 @@ router.subscribe(null);
 #### Checklist
 
 - [ ] Find all calls to `router.subscribe({ next: ... })`
-- [ ] Migrate to `router[Symbol.observable]().subscribe({ next: ... })`
+- [ ] Migrate to `observable(router).subscribe({ next: ... })` from `@real-router/rx`
 - [ ] Update return value handling (if used `.unsubscribe()`)
 - [ ] Verify that listener is always a function
 
 #### Migration Examples
 
-**Observer object → Symbol.observable**
+**Observer object → @real-router/rx**
 
 ```typescript
 // ❌ Old code
@@ -337,7 +338,8 @@ const subscription = router.subscribe({
 subscription.unsubscribe();
 
 // ✅ New code
-const subscription = router[Symbol.observable]().subscribe({
+import { observable } from "@real-router/rx";
+const subscription = observable(router).subscribe({
   next: (state) => console.log(state.route.name),
 });
 subscription.unsubscribe();
@@ -380,4 +382,4 @@ unsubscribe();
 
 > **Maximum severity**: HIGH
 >
-> Code using `router.subscribe({ next: fn })` requires migration to `router[Symbol.observable]().subscribe()`. The new API is cleaner and follows the separation of concerns principle: `subscribe()` for simple callbacks, `Symbol.observable` for the full Observable pattern.
+> Code using `router.subscribe({ next: fn })` requires migration to `observable(router).subscribe()` from `@real-router/rx`. The new API is cleaner and follows the separation of concerns principle: `subscribe()` for simple callbacks, `@real-router/rx` for the full Observable pattern.

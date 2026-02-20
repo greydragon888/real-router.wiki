@@ -19,12 +19,12 @@ When a browser fires a `popstate` event (back/forward button), the URL has alrea
 
 ```typescript
 // packages/browser-plugin/src/utils.ts:109-111
-function createStateFromEvent(evt, router, browser, options, source) {
+function createStateFromEvent(evt, router, browser, options) {
   const isNewState = !isState(evt.state);
 
   if (isNewState) {
     // URL changed but no history.state — match URL to find route
-    return router.matchPath(browser.getLocation(options), source);
+    return router.matchPath(browser.getLocation(options));
   }
 
   // ... reconstruct from history.state
@@ -36,34 +36,32 @@ function createStateFromEvent(evt, router, browser, options, source) {
 router.matchUrl = (url) => {
   const path = urlToPath(url);
 
-  return path ? router.matchPath(path, source) : undefined;
+  return path ? router.matchPath(path) : undefined;
 };
 ```
 
 ### When to Use
 
-| Scenario | Use matchPath? |
-| --- | --- |
-| Popstate event with no history.state | Yes |
-| Deep link handling | Yes |
-| SSR initial state | Yes |
-| User navigates via UI | No — use `navigate()` |
+| Scenario                             | Use matchPath?        |
+| ------------------------------------ | --------------------- |
+| Popstate event with no history.state | Yes                   |
+| Deep link handling                   | Yes                   |
+| SSR initial state                    | Yes                   |
+| User navigates via UI                | No — use `navigate()` |
 
 ## 2. Signature
 
 ```typescript
 router.matchPath<P extends Params = Params, MP extends Params = Params>(
-  path: string,
-  source?: string
+  path: string
 ): State<P, MP> | undefined
 ```
 
 ### Parameters
 
-| Parameter | Type | Purpose |
-| --- | --- | --- |
-| `path` | `string` | URL path to match (e.g., `/users/123?tab=profile`) |
-| `source` | `string` (optional) | Navigation source identifier (stored in `state.meta.source`) |
+| Parameter | Type     | Purpose                                            |
+| --------- | -------- | -------------------------------------------------- |
+| `path`    | `string` | URL path to match (e.g., `/users/123?tab=profile`) |
 
 ### Return Value
 
@@ -77,10 +75,9 @@ router.matchPath<P extends Params = Params, MP extends Params = Params>(
   params: { id: "123" },        // Decoded parameters
   path: "/users/123",           // URL path
   meta: {
+    id: 1,                      // Auto-generated unique ID
     params: { id: "123" },      // Parameter metadata
-    options: {},                // Navigation options
-    source: "popstate",         // Your source identifier
-    redirected: false           // Was redirected via forwardTo
+    options: {}                 // Navigation options
   }
 }
 ```
@@ -113,13 +110,13 @@ const state = router.matchPath("/user/123");
 
 ### Forwarding
 
-If matched route has `forwardTo`, returns the target route state:
+If matched route has `forwardTo`, returns the target route state. `matchPath` calls `forwardState` through the facade, so plugins that override `forwardState` (e.g., `persistent-params-plugin`) can intercept during path matching.
 
 ```typescript
 router.updateRoute("old-users", { forwardTo: "users" });
 const state = router.matchPath("/old-users/123");
 // state.name === "users" (forwarded)
-// state.meta.redirected === true
+// state.meta.options.redirected === true
 ```
 
 ### Path Normalization
@@ -136,9 +133,9 @@ const state = router.matchPath("/user/123/");
 ```typescript
 // Custom plugin that handles popstate-like events
 export function myBrowserPlugin(router: Router): Plugin {
-  function onExternalUrlChange(url: string) {
+  async function onExternalUrlChange(url: string) {
     const path = extractPath(url);
-    const state = router.matchPath(path, "my-plugin");
+    const state = router.matchPath(path);
 
     if (!state) {
       // No matching route — handle 404
@@ -147,15 +144,11 @@ export function myBrowserPlugin(router: Router): Plugin {
     }
 
     // State found — navigate to it
-    router.navigateToState(
-      state,
-      router.getState(),
-      { replace: true },
-      (err) => {
-        if (err) console.error("Navigation failed:", err);
-      },
-      true, // emitSuccess
-    );
+    try {
+      await router.navigateToState(state, router.getState(), { replace: true });
+    } catch (err) {
+      console.error("Navigation failed:", err);
+    }
   }
 
   return {
@@ -171,26 +164,26 @@ export function myBrowserPlugin(router: Router): Plugin {
 
 ## 5. Validation and Errors
 
-| Condition | Error |
-| --- | --- |
+| Condition           | Error                                                                   |
+| ------------------- | ----------------------------------------------------------------------- |
 | `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
-| Decoder throws | Error propagated (not suppressed) |
+| Decoder throws      | Error propagated (not suppressed)                                       |
 
 ## 6. Options That Affect Matching
 
-| Option | Effect |
-| --- | --- |
-| `caseSensitive` | Whether `/Users` matches route `/users` |
-| `trailingSlash` | How trailing slashes are handled |
+| Option            | Effect                                                   |
+| ----------------- | -------------------------------------------------------- |
+| `caseSensitive`   | Whether `/Users` matches route `/users`                  |
+| `trailingSlash`   | How trailing slashes are handled                         |
 | `queryParamsMode` | `"default"` accepts any params, `"strict"` only declared |
 
 ## 7. Related Methods
 
-| Method | When to Use |
-| --- | --- |
-| `buildPath()` | Reverse operation — route name to URL |
-| `navigate()` | Full navigation with route name and params |
-| `hasRoute()` | Check if route exists |
+| Method        | When to Use                                |
+| ------------- | ------------------------------------------ |
+| `buildPath()` | Reverse operation — route name to URL      |
+| `navigate()`  | Full navigation with route name and params |
+| `hasRoute()`  | Check if route exists                      |
 
 ---
 
@@ -198,11 +191,15 @@ export function myBrowserPlugin(router: Router): Plugin {
 
 ### Breaking Changes
 
-| Change | Was | Now |
-| --- | --- | --- |
-| Return on no match | `null` | `undefined` |
-| State mutability | Mutable | Frozen |
-| Option name | `trailingSlashMode` | `trailingSlash` |
+| Change             | Was                 | Now             |
+| ------------------ | ------------------- | --------------- |
+| Return on no match | `null`              | `undefined`     |
+| State mutability   | Mutable             | Frozen          |
+| Option name        | `trailingSlashMode` | `trailingSlash` |
+
+### Bug Fix: Plugin Interception
+
+`matchPath` now calls `forwardState` through the facade instead of at the namespace level. This means plugins that override `forwardState` (like `persistent-params-plugin`) now correctly intercept during `matchPath()` — including during `router.start()`.
 
 ### Migration Example
 

@@ -33,9 +33,9 @@ try {
   console.error("Navigation failed:", err.message);
 }
 
-// Cancel navigation
+// Concurrent navigation cancels previous
 void router.navigateToDefault();
-router.cancel();
+router.navigate("other-route"); // Previous is cancelled
 
 // With dynamic defaultRoute callback
 const router = createRouter<MyDependencies>(routes, {
@@ -84,7 +84,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 - **Unsuccessful result**: Promise rejects with `RouterError`
 - **Special cases**:
   - If `defaultRoute` is not set, Promise rejects with `ROUTE_NOT_FOUND`
-  - Use `router.cancel()` to cancel an in-progress navigation
+  - Starting a new navigation cancels the in-progress one; `stop()` or `dispose()` also cancel
 
 ## 5. Side Effects
 
@@ -105,7 +105,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | Router not started                                 | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED`   | Call only after `router.start()`                        |
 | Guard returned `false`                             | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE`      | Check canActivate guards logic                          |
 | Middleware returned `false`                        | Promise rejects with `RouterError` with code `TRANSITION_ERR`       | Check middleware logic                                  |
-| Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected behavior when calling `router.cancel()`        |
+| Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
 | Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES`          | Use `{ force: true }` or `{ reload: true }`             |
 | Invalid options type                               | `TypeError` is thrown                                               | Pass only object                                        |
 
@@ -133,7 +133,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 - **Without `defaultRoute`**: If `defaultRoute` is not set in router options (or callback returns `""`), the returned Promise rejects with `ROUTE_NOT_FOUND`
 - **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards. However, callback functions allow dynamic behavior by reading dependencies at resolution time
-- **Concurrent calls**: With multiple simultaneous calls previous navigations are automatically cancelled; use `router.cancel()` to cancel the current navigation
+- **Concurrent calls**: With multiple simultaneous calls previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`
 - **Call on stopped router**: Delegates to `navigate()`, which returns `ROUTER_NOT_STARTED` error
 - **Special characters in params**: Supports unicode, URL characters, empty strings, zero and negative numbers in `defaultParams`
@@ -157,7 +157,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | **Return**     | Cancel function                        | `Promise<State>`                                                       |
 | **Typing**     | Untyped rest parameter                 | Full typing with overloads                                             |
 | **Validation** | Not available                          | Options validation with `TypeError`                                    |
-| **Cancel**     | Via returned cancel function           | Via `router.cancel()`                                                  |
+| **Cancel**     | Via returned cancel function           | Via concurrent navigation, `stop()`, or `dispose()`                    |
 
 ### Breaking Changes
 
@@ -211,7 +211,7 @@ try {
 ### Migration Checklist
 
 - [ ] **Replace callback patterns** with `async`/`await` or `.then()`/`.catch()`
-- [ ] **Replace `const cancel = router.navigateToDefault(...)`** with `router.navigateToDefault(...)` + `router.cancel()`
+- [ ] **Replace `const cancel = router.navigateToDefault(...)`** — cancel via concurrent navigation, `stop()`, or `dispose()`
 - [ ] **Remove `DoneFn` callback arguments** from all `navigateToDefault()` calls
 - [ ] **Check all `navigateToDefault()` calls** for invalid arguments
 - [ ] **Check options field types:** `replace: true` (boolean), not `replace: "true"` (string)

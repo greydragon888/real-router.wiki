@@ -35,7 +35,6 @@ async function onPopState(evt: PopStateEvent) {
       state!,
       routerState,
       transitionOptions,
-      true, // emitSuccess = true
     );
     handleTransitionResult(undefined, toState, routerState, isNewState, router, browser, options);
   } catch (err) {
@@ -46,15 +45,6 @@ async function onPopState(evt: PopStateEvent) {
   }
 }
 ```
-
-### Key Insight: emitSuccess Parameter
-
-The `emitSuccess` parameter controls whether `TRANSITION_SUCCESS` event is emitted:
-
-- `true`: Emit event (for browser-plugin popstate handling)
-- `false`: Skip event (caller will emit manually with custom options)
-
-Public `navigate()` always calls with `emitSuccess = true`.
 
 ### When to Use
 
@@ -73,7 +63,6 @@ router.navigateToState(
   toState: State,
   fromState: State | undefined,
   opts: NavigationOptions,
-  emitSuccess: boolean
 ): Promise<State>
 ```
 
@@ -84,7 +73,6 @@ router.navigateToState(
 | `toState` | `State` | Target state to navigate to |
 | `fromState` | `State \| undefined` | Current state (or `undefined` if first navigation) |
 | `opts` | `NavigationOptions` | Navigation options (`replace`, `reload`, etc.) |
-| `emitSuccess` | `boolean` | Whether to emit `TRANSITION_SUCCESS` event |
 
 ### NavigationOptions
 
@@ -114,7 +102,7 @@ Navigation goes through the full pipeline:
 3. Run `canActivate` guards
 4. Run middleware chain
 5. Set new state
-6. Emit `TRANSITION_SUCCESS` (if `emitSuccess = true`)
+6. Emit `TRANSITION_SUCCESS` via FSM `COMPLETE` event
 7. Promise resolves with `toState`
 
 ### Error Handling
@@ -129,7 +117,7 @@ On any error:
 The `opts` object is passed to `TRANSITION_SUCCESS` event:
 
 ```typescript
-await router.navigateToState(state, fromState, { replace: true, source: "popstate" }, true);
+await router.navigateToState(state, fromState, { replace: true, source: "popstate" });
 // TRANSITION_SUCCESS event receives opts: { replace: true, source: "popstate" }
 ```
 
@@ -146,7 +134,7 @@ export function stateRestorePlugin(router: Router): Plugin {
       if (stored) {
         const state = router.makeState(stored.name, stored.params, stored.path, stored.meta, stored.meta?.id);
         try {
-          await router.navigateToState(state, undefined, { replace: true, source: "restore" }, true);
+          await router.navigateToState(state, undefined, { replace: true, source: "restore" });
         } catch (err) {
           console.error("Failed to restore state:", err);
           await router.navigateToDefault();
@@ -185,7 +173,7 @@ export function externalNavigationPlugin(router: Router): Plugin {
 
     // Navigate
     try {
-      await router.navigateToState(state, router.getState(), { source: "external" }, true);
+      await router.navigateToState(state, router.getState(), { source: "external" });
       event.detail.onSuccess?.();
     } catch (err) {
       event.detail.onError?.(err);
@@ -210,7 +198,6 @@ export function externalNavigationPlugin(router: Router): Plugin {
 | `toState` not valid State | `TypeError: [router.navigateToState] toState must be a valid State object` |
 | `fromState` invalid (not State or undefined) | `TypeError: [router.navigateToState] fromState must be State or undefined` |
 | `opts` not plain object | `TypeError: [router.navigateToState] opts must be a plain object` |
-| `emitSuccess` not boolean | `TypeError: [router.navigateToState] emitSuccess must be a boolean` |
 
 ### Transition Errors (via Promise rejection)
 
@@ -227,7 +214,8 @@ export function externalNavigationPlugin(router: Router): Plugin {
 | --- | --- |
 | `navigate()` | User-initiated navigation (builds State internally) |
 | `navigateToDefault()` | Navigate to default route |
-| `cancel()` | Cancel current navigation |
+| `stop()` | Stop router (cancels in-flight navigation) |
+| `dispose()` | Permanently terminate router |
 | `getState()` | Get current state for `fromState` parameter |
 
 ## 7. Comparison: navigate vs navigateToState
@@ -238,7 +226,7 @@ export function externalNavigationPlugin(router: Router): Plugin {
 | Return type | `Promise<State>` | `Promise<State>` |
 | State building | Automatic | Manual (you provide) |
 | Forwarding | Resolved | Already resolved in State |
-| `emitSuccess` | Always `true` | Configurable |
+| Events | Always emitted | Always emitted |
 | Typical caller | Application code | Plugins |
 
 **Use `navigate()` when:** You have route name and params, want automatic state building.
@@ -278,7 +266,6 @@ await router.navigateToState(
   newState,
   router.getState(), // Current state
   { replace: true },
-  true,
 );
 ```
 
@@ -291,13 +278,12 @@ await router.navigateToState(
 This method provides explicit control over state navigation that was previously achieved through internal router5 APIs. It's designed specifically for plugin authors who need to:
 
 1. Navigate with pre-built States
-2. Control whether success events are emitted
-3. Handle external state sources (history, storage, etc.)
+2. Handle external state sources (history, storage, etc.)
 
 ### Comparison with router5 Internals
 
 | Aspect | router5 (internal) | Real Router (`navigateToState`) |
 | --- | --- | --- |
 | Validation | Minimal | Full type checking |
-| Event control | Limited | `emitSuccess` parameter |
+| Event control | Limited | FSM-driven events |
 | TypeScript | No | Full typing |

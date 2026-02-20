@@ -28,9 +28,7 @@ type State<P extends Params = Params, MP extends Params = Params> = {
 type StateMeta<MP extends Params = Params> = {
   id: number;
   params: MP;
-  options?: NavigationOptions;
-  redirected: boolean;
-  source?: string;
+  options: NavigationOptions;
 };
 
 type Params = Record<string, unknown>;
@@ -97,12 +95,12 @@ The method takes no parameters.
 
 ### State Structure
 
-| Field    | Type             | Description                        |
-| -------- | ---------------- | ---------------------------------- |
-| `name`   | `string`         | Route name (dot-separated)         |
-| `params` | `P`              | Route parameters                   |
-| `path`   | `string`         | URL path                           |
-| `meta`   | `StateMeta<MP>?` | Metadata (id, options, redirected) |
+| Field    | Type             | Description                    |
+| -------- | ---------------- | ------------------------------ |
+| `name`   | `string`         | Route name (dot-separated)     |
+| `params` | `P`              | Route parameters               |
+| `path`   | `string`         | URL path                       |
+| `meta`   | `StateMeta<MP>?` | Metadata (id, params, options) |
 
 ### Characteristics
 
