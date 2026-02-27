@@ -1,61 +1,27 @@
-# router.getRootPath
+# getPluginApi().getRootPath
 
-> Method for plugin authors
+## 1. Overview
 
-## 1. Plugin Use Case
-
-**Primary scenario**: Reading the current root path before modifying it, to enable proper restoration in `teardown()`.
-
-### Why This Method Exists for Plugins
-
-When a plugin needs to modify the root path via `setRootPath()`, it must:
-
-1. Store the original value
-2. Modify the root path
-3. Restore the original in `teardown()`
-
-**Why this pattern matters**: Plugins should be cleanly removable. After `unsubscribe()`, the router should return to its original state.
-
-### Real Usage: persistent-params-plugin
-
-```typescript
-// packages/persistent-params-plugin/src/plugin.ts:129
-return (router): Plugin => {
-  // Step 1: Store original root path
-  const originalRootPath = router.getRootPath();
-
-  // Step 2: Modify with query params
-  router.setRootPath(`${basePath}?${newQueryString}`);
-
-  return {
-    teardown() {
-      // Step 3: Restore original
-      router.setRootPath(originalRootPath);
-    },
-  };
-};
-```
-
-### When to Use
-
-| Scenario | Use getRootPath? |
-| --- | --- |
-| Before calling setRootPath | Yes — store for restoration |
-| Debugging router state | Yes |
-| Building absolute URLs | Yes — combine with buildPath |
-| Reading static config | Maybe — depends on use case |
+- **What it does**: Returns the current root path prefix used for URL matching and building.
+- **When to use**:
+  - Before calling `setRootPath` -- store the original value for restoration in `teardown()`
+  - Debugging router state
+  - Building absolute URLs by combining with `buildPath`
 
 ## 2. Signature
 
 ```typescript
-router.getRootPath(): string
+import { getPluginApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+api.getRootPath(): string
 ```
 
-### Parameters
+## 3. Parameters
 
 None.
 
-### Return Value
+## 4. Return Value
 
 - **Type**: `string`
 - **Default**: `""` (empty string)
@@ -68,15 +34,26 @@ None.
 | After `setRootPath("")` | `""` |
 | After `setRootPath("?lang")` | `"?lang"` |
 
-## 3. Key Behaviors
+## 5. Possible Errors
+
+None. This is a pure getter with no validation and no disposed check.
+
+## 6. Related Methods
+
+| Method | When to Use |
+| --- | --- |
+| [getPluginApi().setRootPath](./setRootPath) | Modify the root path |
+| [buildPath](./buildPath) | Build URL (includes root path) |
+
+## 7. Behavior
 
 ### Pure Getter
 
-Method has no side effects — it simply returns the current value:
+Method has no side effects -- it simply returns the current value:
 
 ```typescript
-const path1 = router.getRootPath();
-const path2 = router.getRootPath();
+const path1 = api.getRootPath();
+const path2 = api.getRootPath();
 // path1 === path2 (unless setRootPath called between)
 ```
 
@@ -86,120 +63,46 @@ Never returns `undefined` or `null`:
 
 ```typescript
 const router = createRouter([]);
-console.log(router.getRootPath()); // "" (not undefined)
+const api = getPluginApi(router);
+console.log(api.getRootPath()); // "" (not undefined)
 ```
 
 ### Reflects setRootPath Changes
 
 ```typescript
-console.log(router.getRootPath()); // ""
+console.log(api.getRootPath()); // ""
 
-router.setRootPath("/app");
-console.log(router.getRootPath()); // "/app"
+api.setRootPath("/app");
+console.log(api.getRootPath()); // "/app"
 
-router.setRootPath("/admin");
-console.log(router.getRootPath()); // "/admin"
+api.setRootPath("/admin");
+console.log(api.getRootPath()); // "/admin"
 ```
 
-## 4. Plugin Implementation Pattern
+### Plugin Implementation Pattern
 
 Every plugin that modifies root path should follow this pattern:
 
 ```typescript
-export function myPathPlugin(): PluginFactory {
-  return (router): Plugin => {
-    // 1. Store original
-    const originalRootPath = router.getRootPath();
+import { getPluginApi } from "@real-router/core";
 
-    // 2. Apply modifications
-    router.setRootPath(computeNewPath(originalRootPath));
+const myPlugin = (router) => {
+  const api = getPluginApi(router);
 
-    return {
-      // 3. Restore in teardown
-      teardown() {
-        router.setRootPath(originalRootPath);
-      },
-    };
+  // 1. Store original
+  const originalRootPath = api.getRootPath();
+
+  // 2. Apply modifications
+  api.setRootPath(computeNewPath(originalRootPath));
+
+  return {
+    // 3. Restore in teardown
+    teardown() {
+      api.setRootPath(originalRootPath);
+    },
   };
-}
+};
 ```
-
-### Multiple Plugins Example
-
-When multiple plugins modify root path, proper teardown order ensures correct restoration:
-
-```typescript
-// Plugin A modifies first
-const unsubA = router.usePlugin(pluginA); // "" → "/a"
-
-// Plugin B modifies second
-const unsubB = router.usePlugin(pluginB); // "/a" → "/a/b"
-
-// Unsubscribe in reverse order
-unsubB(); // "/a/b" → "/a"
-unsubA(); // "/a" → ""
-```
-
-## 5. Use Cases
-
-### Building Absolute URLs
-
-```typescript
-function getAbsoluteUrl(router: Router, routeName: string, params: object) {
-  const rootPath = router.getRootPath();
-  const routePath = router.buildPath(routeName, params);
-
-  // buildPath already includes rootPath, but for custom logic:
-  return `${window.location.origin}${routePath}`;
-}
-```
-
-### Conditional Logic Based on Current Path
-
-```typescript
-export function conditionalPlugin(): PluginFactory {
-  return (router): Plugin => {
-    const currentRoot = router.getRootPath();
-
-    if (currentRoot.startsWith("/admin")) {
-      // Admin-specific plugin behavior
-    }
-
-    return {};
-  };
-}
-```
-
-### Debugging and Logging
-
-```typescript
-export function loggingPlugin(): PluginFactory {
-  return (router): Plugin => {
-    console.log("Router root path:", router.getRootPath());
-
-    return {
-      onTransitionSuccess(toState) {
-        console.log(`Navigation: ${router.getRootPath()}${toState.path}`);
-      },
-    };
-  };
-}
-```
-
-## 6. Related Methods
-
-| Method | When to Use |
-| --- | --- |
-| `buildPath()` | Build URL (includes root path) |
-
-## 7. Comparison with setRootPath
-
-| Aspect | `getRootPath()` | `setRootPath()` |
-| --- | --- | --- |
-| Operation | Read | Write |
-| Side effects | None | Rebuilds route tree |
-| Return value | Current root path | `void` |
-| Called typically | Before setRootPath | To modify |
 
 ---
 
@@ -214,7 +117,8 @@ This method is **new** in Real Router. In router5, accessing root path required 
 const path = router.rootNode.path;
 
 // Real Router (public API)
-const path = router.getRootPath();
+const api = getPluginApi(router);
+const path = api.getRootPath();
 ```
 
 ### Benefits
@@ -235,8 +139,9 @@ router.rootNode.setPath("/new");
 router.rootNode.setPath(originalPath);
 
 // After (Real Router)
-const originalPath = router.getRootPath();
-router.setRootPath("/new");
+const api = getPluginApi(router);
+const originalPath = api.getRootPath();
+api.setRootPath("/new");
 // ... later
-router.setRootPath(originalPath);
+api.setRootPath(originalPath);
 ```

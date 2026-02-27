@@ -1,56 +1,57 @@
-# router.setDependency
+# getDependenciesApi().set
 
 ## 1. Overview
 
-- **What it does**: Sets one router dependency by name. Supports fluent interface. `undefined` value is ignored (for conditional configuration). Warns when overwriting existing dependency.
+- **What it does**: Sets one router dependency by name. `undefined` value is silently ignored (feature for conditional configuration). Warns when overwriting an existing dependency with a different value.
 - **When to use**:
-  - For adding one dependency (service, API client, analytics)
-  - For conditional configuration: `setDependency("analytics", isDev ? mockAnalytics : realAnalytics)`
-  - For updating existing dependency (with warning)
+  - For adding a single dependency (service, API client, analytics)
+  - For conditional configuration: `depsApi.set("analytics", isDev ? mockAnalytics : undefined)`
+  - For updating an existing dependency (with warning)
 
 ## 2. Signature
 
 ```typescript
-router.setDependency<K extends keyof Dependencies & string>(
-  dependencyName: K,
-  dependencyValue: Dependencies[K]
-): Router<Dependencies>
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+
+depsApi.set<K extends keyof Dependencies & string>(
+  name: K,
+  value: Dependencies[K],
+): void;
 ```
 
 ### Usage Examples
 
 ```typescript
-// Add dependency
-router.setDependency("apiClient", new ApiClient());
+import { getDependenciesApi } from "@real-router/core";
 
-// Fluent interface
-router
-  .setDependency("analytics", analyticsService)
-  .setDependency("store", reduxStore)
-  .setDependency("api", apiClient);
+const depsApi = getDependenciesApi(router);
+
+// Add dependency
+depsApi.set("apiClient", new ApiClient());
 
 // Conditional configuration (undefined ignored)
-router.setDependency("devTools", isDev ? devToolsInstance : undefined);
+depsApi.set("devTools", isDev ? devToolsInstance : undefined);
 
 // Update existing dependency (outputs warning)
-router.setDependency("config", newConfig); // ⚠️ console.warn
+depsApi.set("config", newConfig); // console.warn
 
-// Idempotency (same value — no warning)
-router.setDependency("version", "1.0.0");
-router.setDependency("version", "1.0.0"); // No warning
+// Idempotency (same value -- no warning)
+depsApi.set("version", "1.0.0");
+depsApi.set("version", "1.0.0"); // No warning
 ```
 
 ## 3. Parameters
 
-### `dependencyName` (required)
+### `name` (required)
 
 - **Type**: `K extends keyof Dependencies & string`
 - **Purpose**: Dependency name
 - **Allowed values**: Any string (including empty)
-- **On error**: `TypeError` — `dependency name must be a string, got {type}`
-- **Note**: If `dependencyValue === undefined`, key validation is skipped
+- **On error**: `TypeError` -- `[router.setDependency]: dependency name must be a string, got {type}`
 
-### `dependencyValue` (required)
+### `value` (required)
 
 - **Type**: `Dependencies[K]`
 - **Purpose**: Dependency value
@@ -60,326 +61,222 @@ router.setDependency("version", "1.0.0"); // No warning
   - Special: `Infinity`, `-Infinity`, `NaN`
   - Circular references
 - **Special behavior**:
-  - `undefined` → method returns router without changes (ignored)
-  - `null` → set as normal value
+  - `undefined` -- silently does nothing (dependency is not set, no error)
+  - `null` -- set as a normal value
 
 ## 4. Return Value
 
-- **Type**: `Router<Dependencies>`
-- **Description**: Returns router instance for fluent interface
+- **Type**: `void`
+- **Description**: Does not return a value.
 
 ## 5. Side Effects
 
-- **State change**: Adds or updates dependency
+- **State change**: Adds or updates dependency in the store
 - **Warnings**:
-  - `console.warn` when overwriting existing dependency with different value
-  - `console.warn` when reaching 20 dependencies
-  - `console.error` when reaching 50 dependencies
-- **Errors**: `Error` when exceeding 100 dependency limit
+  - `console.warn` when overwriting an existing dependency with a different value
+  - `console.warn` when reaching the warn threshold (20% of `maxDependencies`, i.e. 20 at default limit of 100)
+  - `console.error` when reaching the error threshold (50% of `maxDependencies`, i.e. 50 at default limit of 100)
+- **Errors**: `Error` when exceeding `maxDependencies` limit (default: 100)
+- **NaN idempotency**: Overwriting `NaN` with `NaN` does NOT trigger a warning (treated as same value via `Number.isNaN()`)
 
 ## 6. Possible Errors
 
-| Condition                       | Error Type  | Message                                                |
-| ------------------------------- | ----------- | ------------------------------------------------------ |
-| `dependencyName` not string     | `TypeError` | `dependency name must be a string, got {type}`         |
-| Dependency limit exceeded (100) | `Error`     | `Dependency limit exceeded (100). Current: {count}...` |
+| Condition                              | Error Type    | Message                                                                   |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| Router disposed                        | `RouterError` | Code: `DISPOSED`                                                          |
+| `name` is not a string                 | `TypeError`   | `[router.setDependency]: dependency name must be a string, got {type}`    |
+| Dependency limit exceeded (default 100)| `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
 
 ### Error Examples
 
 ```typescript
-// TypeError: invalid key
-router.setDependency(123, "value");
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+
+// TypeError: invalid name
+depsApi.set(123, "value");
 // TypeError: [router.setDependency]: dependency name must be a string, got number
 
-router.setDependency(null, "value");
+depsApi.set(null, "value");
 // TypeError: [router.setDependency]: dependency name must be a string, got object
 
-// Error: limit exceeded
-// After adding 100 dependencies:
-router.setDependency("dep101", value);
+// RouterError: router disposed
+router.dispose();
+depsApi.set("foo", "bar");
+// RouterError: DISPOSED
+
+// Error: limit exceeded (after adding 100 dependencies)
+depsApi.set("dep101", value);
 // Error: [router.setDependency] Dependency limit exceeded (100)...
-```
-
-### Special Cases (no error)
-
-```typescript
-// undefined value — key not validated, method returns router
-router.setDependency(123, undefined); // OK, no changes
-router.setDependency(null, undefined); // OK, no changes
 ```
 
 ## 7. Related Methods
 
-| Method                | When to use               |
-| --------------------- | ------------------------- |
-| `getDependency()`     | Get dependency by name    |
-| `setDependencies()`   | Set multiple dependencies |
-| `hasDependency()`     | Check existence           |
-| `removeDependency()`  | Remove dependency         |
-| `getDependencies()`   | Get all dependencies      |
-| `resetDependencies()` | Clear all dependencies    |
+| Method                        | When to use               |
+| ----------------------------- | ------------------------- |
+| `getDependenciesApi().get`    | Get dependency by name    |
+| `getDependenciesApi().setAll` | Set multiple dependencies |
+| `getDependenciesApi().has`    | Check existence           |
+| `getDependenciesApi().remove` | Remove dependency         |
+| `getDependenciesApi().getAll` | Get all dependencies      |
+| `getDependenciesApi().reset`  | Clear all dependencies    |
 
 ## 8. Behavior
 
 ### Main Scenarios
 
 - **New dependency**: Added without warnings
-- **Overwrite**: Updated with warning
-- **undefined**: Ignored (conditional configuration)
-- **Idempotency**: Same value — no warning
+- **Overwrite with different value**: Updated with `console.warn`
+- **Overwrite with same value**: Updated without warning (idempotent)
+- **`undefined` value**: Silently ignored (conditional configuration)
+- **NaN idempotency**: `NaN` overwrites `NaN` without warning
 
 ### Test Examples
 
 ```typescript
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+
 // Set new dependency
-router.setDependency("bar", "hello");
-expect(router.getDependency("bar")).toBe("hello");
+depsApi.set("bar", "hello");
+expect(depsApi.get("bar")).toBe("hello");
 
 // Overwrite existing
-router.setDependency("foo", 2);
-expect(router.getDependency("foo")).toBe(2);
-
-// Fluent interface
-const result = router.setDependency("foo", 3);
-expect(result).toBe(router);
+depsApi.set("foo", 2);
+expect(depsApi.get("foo")).toBe(2);
 
 // undefined ignored
-router.setDependency("foo", undefined);
-expect(router.getDependency("foo")).toBe(1); // Kept initial value
+depsApi.set("foo", undefined);
+expect(depsApi.get("foo")).toBe(1); // Kept initial value
 
 // Conditional configuration
 const isDev = false;
-router.setDependency("devLogger", isDev ? console : undefined);
-expect(router.hasDependency("devLogger")).toBe(false);
+depsApi.set("devLogger", isDev ? console : undefined);
+expect(depsApi.has("devLogger")).toBe(false);
 ```
 
 ### Overwrite Warnings
 
 ```typescript
 // Warning when overwriting with different value
-router.setDependency("foo", 1);
-router.setDependency("foo", 2); // ⚠️ console.warn
+depsApi.set("foo", 1);
+depsApi.set("foo", 2); // console.warn
 
 // No warning for same value
-router.setDependency("foo", 42);
-router.setDependency("foo", 42); // No warning
+depsApi.set("foo", 42);
+depsApi.set("foo", 42); // No warning
 
 // Special NaN handling
-router.setDependency("foo", NaN);
-router.setDependency("foo", NaN); // No warning (NaN === NaN in this context)
+depsApi.set("foo", NaN);
+depsApi.set("foo", NaN); // No warning (NaN === NaN for idempotency check)
 ```
 
 ### Prototype Pollution Protection
 
 ```typescript
 // Safe due to Object.create(null)
-router.setDependency("constructor", "safe1");
-router.setDependency("__proto__", "safe2");
-router.setDependency("hasOwnProperty", "safe3");
+depsApi.set("constructor", "safe1");
+depsApi.set("__proto__", "safe2");
+depsApi.set("hasOwnProperty", "safe3");
 
-expect(router.getDependency("constructor")).toBe("safe1");
-expect(router.getDependency("__proto__")).toBe("safe2");
-expect(router.getDependency("hasOwnProperty")).toBe("safe3");
+expect(depsApi.get("constructor")).toBe("safe1");
+expect(depsApi.get("__proto__")).toBe("safe2");
+expect(depsApi.get("hasOwnProperty")).toBe("safe3");
 ```
 
 ### Value Types
 
 ```typescript
 // Falsy values (except undefined)
-router.setDependency("foo", 0); // OK
-router.setDependency("bar", false); // OK
-router.setDependency("baz", ""); // OK
-router.setDependency("qux", null); // OK
+depsApi.set("foo", 0); // OK
+depsApi.set("bar", false); // OK
+depsApi.set("baz", ""); // OK
+depsApi.set("qux", null); // OK
 
 // Special numeric values
-router.setDependency("inf", Infinity); // OK
-router.setDependency("neg", -Infinity); // OK
-router.setDependency("nan", NaN); // OK
+depsApi.set("inf", Infinity); // OK
+depsApi.set("neg", -Infinity); // OK
+depsApi.set("nan", NaN); // OK
 
 // Functions and classes
-router.setDependency("factory", () => ({ value: 42 }));
-router.setDependency("Service", ServiceClass);
+depsApi.set("factory", () => ({ value: 42 }));
+depsApi.set("Service", ServiceClass);
 
 // Circular references
 const obj = { name: "circular" };
 obj.self = obj;
-router.setDependency("circular", obj); // OK
+depsApi.set("circular", obj); // OK
 ```
 
 ### Dependency Limits
 
+Default thresholds (with `maxDependencies = 100`):
+
+| Threshold | Count | Action          |
+| --------- | ----- | --------------- |
+| Warn      | 20    | `console.warn`  |
+| Error     | 50    | `console.error` |
+| Max       | 100   | throws `Error`  |
+
 ```typescript
-// Warning at 20 dependencies
-for (let i = 0; i < 20; i++) {
-  router.setDependency(`dep${i}`, i);
-}
-// ⚠️ console.warn: "20 dependencies registered..."
+// Overwriting existing at limit -- allowed (doesn't increase count)
+depsApi.set("dep0", 999); // OK
+```
 
-// Error at 50 dependencies (console.error)
-// ...
+### Disposed Router
 
-// Limit exceeded at 100
-for (let i = 0; i < 100; i++) {
-  router.setDependency(`dep${i}`, i);
-}
-router.setDependency("dep100", 100);
-// Error: Dependency limit exceeded (100)
-
-// Overwriting existing at limit — allowed
-router.setDependency("dep0", 999); // OK, doesn't increase count
+```typescript
+router.dispose();
+depsApi.set("foo", "bar");
+// throws RouterError with code DISPOSED
 ```
 
 ### Edge Cases
 
 - **Empty string as key**: Accepted
-- **undefined as value**: Ignored (method returns router)
-- **null as value**: Set normally
-- **NaN idempotency**: NaN === NaN for overwrite check
+- **`undefined` as value**: Silently ignored (no changes, no error)
+- **`null` as value**: Set normally
+- **NaN idempotency**: `NaN` overwrites `NaN` without warning
 - **Circular references**: Supported
+- **Overwriting at limit**: Allowed (overwrite does not increase count)
 
-### Guarantees
+## 9. Migration
 
-- Fluent interface (returns router)
-- Key validation as string (if value !== undefined)
-- Prototype pollution protection (Object.create(null))
-- Warning when overwriting with different value
-- Idempotency for same value (no warning)
-- Dependency limits (warn: 20, error: 50, throw: 100)
-- Overwriting existing doesn't increase count
-
----
-
-## Migration from router5
-
-### Version Comparison
-
-|                                    | Master                                   | Current                                                                                                  |
-| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Signature**                      | `(dependencyName, dependency) => Router` | `<K extends keyof Dependencies & string>(dependencyName: K, dependencyValue: Dependencies[K]) => Router` |
-| **Typing**                         | JavaScript (no types)                    | ✅ TypeScript with generics                                                                              |
-| **Key validation**                 | ❌ No                                    | ✅ `typeof key === "string"`                                                                             |
-| **undefined handling**             | Sets undefined                           | ✅ Ignores (conditional configuration)                                                                   |
-| **Overwrite warning**              | ❌ No                                    | ✅ `console.warn`                                                                                        |
-| **Dependency limit**               | ❌ No                                    | ✅ warn: 20, error: 50, throw: 100                                                                       |
-| **Prototype pollution protection** | ❌ No                                    | ✅ `Object.create(null)`                                                                                 |
-
-### 1. Breaking Changes
-
-| Severity  | What Changed       | Was               | Now               | Impact                            |
-| --------- | ------------------ | ----------------- | ----------------- | --------------------------------- |
-| 🟡 MEDIUM | undefined handling | undefined was set | undefined ignored | Code setting undefined won't work |
-| 🟡 MEDIUM | Dependency limit   | No restrictions   | Max 100           | Error when exceeded               |
-| 🟢 LOW    | Key validation     | Any type          | Strings only      | TypeError for non-strings         |
-
-### Examples
+### Old API (removed)
 
 ```typescript
-// ❌ Code that will change behavior (undefined)
-router.setDependency("config", undefined);
-// Master: sets undefined, getDependency("config") === undefined
-// Current: ignores, dependency not set
+// Old -- no longer available
+router.setDependency("apiClient", new ApiClient());
 
-// ✅ If you need to set "empty" value
-router.setDependency("config", null); // Use null instead of undefined
-
-// ❌ Code that will break (non-string)
-router.setDependency(123, "value");
-// Master: works (key becomes "123")
-// Current: TypeError
-
-// ✅ Code after migration
-router.setDependency("123", "value");
-
-// ❌ Code that will break (limit)
-for (let i = 0; i < 150; i++) {
-  router.setDependency(`dep${i}`, i);
-}
-// Master: works
-// Current: Error at 101st dependency
+// Fluent chaining -- no longer available
+router
+  .setDependency("analytics", analyticsService)
+  .setDependency("store", reduxStore);
 ```
 
-### 2. Implementation Changes
-
-**Master implementation issues:**
-
-- **No validation**: Any key type accepted
-- **Prototype pollution**: `setDependency("__proto__", {...})` dangerous
-- **undefined is set**: No conditional configuration option
-- **No warnings**: Overwriting happens silently
-- **No limits**: Can add infinitely many dependencies
-- **No typing**: JavaScript without types
-
-#### New Functionality
-
-| Change                             | Description                                                                 |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| **undefined ignored**              | For conditional configuration: `setDependency("x", cond ? val : undefined)` |
-| **Key validation**                 | `typeof key === "string"` → TypeError                                       |
-| **Overwrite warning**              | `console.warn` when value changes                                           |
-| **Idempotency**                    | Same value — no warning                                                     |
-| **NaN handling**                   | `Number.isNaN()` for correct idempotency                                    |
-| **Dependency limit**               | warn: 20, error: 50, throw: 100                                             |
-| **Prototype pollution protection** | `Object.create(null)` for storage                                           |
-| **TypeScript generics**            | Type safety at compile time                                                 |
-
-### Prototype Pollution Protection
-
-| Aspect               | Master                   | Current                  |
-| -------------------- | ------------------------ | ------------------------ |
-| **Storage**          | Regular object `{}`      | `Object.create(null)`    |
-| **`__proto__`**      | ⚠️ Potentially dangerous | ✅ Safe (null prototype) |
-| **`constructor`**    | ⚠️ Potentially dangerous | ✅ Safe                  |
-| **`hasOwnProperty`** | ⚠️ Could break           | ✅ Safe                  |
-
-### 3. Migration Guide
-
-#### Checklist
-
-- [ ] Replace `setDependency(key, undefined)` with `setDependency(key, null)` or remove call
-- [ ] Ensure keys are strings (not numbers, not symbols)
-- [ ] Check that you have no more than 100 dependencies
-- [ ] Account for overwrite warnings in logs
-
-#### Migration Examples
+### New API
 
 ```typescript
-// ❌ Was (undefined was set)
-router.setDependency("config", someValue || undefined);
+import { getDependenciesApi } from "@real-router/core";
 
-// ✅ Now (conditional configuration)
-if (someValue) {
-  router.setDependency("config", someValue);
-}
-// Or use null
-router.setDependency("config", someValue || null);
+const depsApi = getDependenciesApi(router);
 
-// ❌ Was (numeric key)
-router.setDependency(1, "first");
-router.setDependency(2, "second");
+// New -- standalone API
+depsApi.set("apiClient", new ApiClient());
 
-// ✅ Now (string keys)
-router.setDependency("1", "first");
-router.setDependency("2", "second");
+// No fluent chaining (returns void), use separate calls
+depsApi.set("analytics", analyticsService);
+depsApi.set("store", reduxStore);
 ```
 
-### 4. Summary
+### Key Differences
 
-| Category          | Status                                       |
-| ----------------- | -------------------------------------------- |
-| Breaking Changes  | 🟡 MEDIUM (undefined handling, limit)        |
-| New validation    | ✅ Key, dependency limits                    |
-| Security          | ✅ Prototype pollution protection            |
-| New functionality | ✅ Conditional config, idempotency, warnings |
-| TypeScript        | ✅ Generics for type safety                  |
-
-> **Maximum severity**: 🟡 MEDIUM
->
-> **Main changes**:
->
-> 1. **undefined ignored** — for conditional configuration (previously was set)
-> 2. **100 dependency limit** — Error when exceeded
-> 3. **Key validation** — only strings accepted
-> 4. **Overwrite warnings** — help with debugging
-> 5. **Prototype pollution protection** — safe storage
->
-> Code setting `undefined` as value or using non-string keys needs to be updated.
+| Aspect           | Old (`router.setDependency`)           | New (`getDependenciesApi(router).set`) |
+| ---------------- | -------------------------------------- | -------------------------------------- |
+| **Access**       | Method on router instance              | Standalone API function                |
+| **Return value** | `Router` (fluent interface)            | `void`                                 |
+| **Chaining**     | Supported                              | Not supported                          |
+| **Tree-shaking** | Always bundled                         | Tree-shakeable                         |
+| **Import**       | N/A (on router)                        | `import { getDependenciesApi }`        |

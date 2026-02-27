@@ -225,7 +225,6 @@ router.navigate("dashboard").catch((error) => {
 
 **When thrown**:
 
-- Middleware threw an error
 - Promise rejection in lifecycle hooks
 - Invalid return type from guards
 - Unexpected errors during transition
@@ -335,7 +334,9 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 ### Global Error Handler
 
 ```typescript
-router.addEventListener("TRANSITION_ERROR", ({ error, toState, fromState }) => {
+import { getPluginApi } from "@real-router/core";
+
+getPluginApi(router).addEventListener("TRANSITION_ERROR", ({ error, toState, fromState }) => {
   switch (error.code) {
     case "CANNOT_ACTIVATE":
       router.navigate("login");
@@ -370,5 +371,4 @@ try {
 
 - [RouterError](RouterError) - Error class documentation
 - [`navigate()`](navigate) - Navigation method
-- [`addActivateGuard()`](addActivateGuard) - Activation guards
-- [`addDeactivateGuard()`](addDeactivateGuard) - Deactivation guards
+- [`getLifecycleApi()`](getLifecycleApi) - Activation and deactivation guards

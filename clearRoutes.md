@@ -1,8 +1,8 @@
-# router.clearRoutes
+# getRoutesApi().clear
 
 ## 1. Overview
 
-- **What it does**: Removes ALL routes from the router. Clears all related configurations (lifecycle handlers, decoders, encoders, defaultParams, forwardMap) and current state.
+- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`), and resets current state to `undefined`.
 - **When to use**:
   - Complete replacement of route configuration (clear + add)
   - Resetting router to initial state
@@ -12,17 +12,27 @@
 ## 2. Signature
 
 ```typescript
-router.clearRoutes(): Router<Dependencies>
+import { getRoutesApi } from "@real-router/core";
+
+const routesApi = getRoutesApi(router);
+
+routesApi.clear(): void
 ```
 
 ### Usage Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Clear all routes
-router.clearRoutes();
+routesApi.clear();
 
 // Complete route replacement (clear-then-add pattern)
-router.clearRoutes().addRoute([
+routesApi.clear();
+routesApi.add([
   { name: "home", path: "/" },
   { name: "about", path: "/about" },
   { name: "contact", path: "/contact" },
@@ -31,14 +41,14 @@ router.clearRoutes().addRoute([
 // Hot reload configuration
 async function reloadRoutes(newRoutes) {
   router.stop();
-  router.clearRoutes();
-  router.addRoute(newRoutes);
-  router.start();
+  routesApi.clear();
+  routesApi.add(newRoutes);
+  router.start("/");
 }
 
 // Reset between tests
 afterEach(() => {
-  router.clearRoutes();
+  routesApi.clear();
 });
 ```
 
@@ -48,46 +58,45 @@ Method takes no parameters.
 
 ## 4. Return Value
 
-- **Type**: `Router<Dependencies>`
-- Returns router instance for method chaining
-- Returns router even if operation is blocked (during navigation)
+- **Type**: `void`
 
 ## 5. Side Effects
 
-- **Route tree**: Route tree is completely cleared
-- **State**: Current state (`getState()`) is reset to `undefined`
-- **Config cleanup**:
-  - `decoders` — completely cleared
-  - `encoders` — completely cleared
-  - `defaultParams` — completely cleared
-  - `forwardMap` — completely cleared
+- **Route store**: Route tree, route definitions, and matcher are completely reset
+- **State**: Current state (`router.getState()`) is reset to `undefined`
 - **Lifecycle cleanup**:
-  - `canActivate` — all handlers removed
-  - `canDeactivate` — all handlers removed
+  - `canActivate` -- all handlers removed
+  - `canDeactivate` -- all handlers removed
 
 ### What is NOT cleared
 
 | Component       | Reason                    |
 | --------------- | ------------------------- |
 | Plugins         | Not related to routes     |
-| Middleware      | Not related to routes     |
 | Dependencies    | Not related to routes     |
 | Options         | Router configuration      |
 | Event listeners | Subscribers are preserved |
 
 ## 6. Possible Errors
 
-Method doesn't throw errors.
+| Condition       | Error         | Message          |
+| --------------- | ------------- | ---------------- |
+| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
 
 ### Blocking (error log + no-op)
 
-| Condition              | Action                                              |
-| ---------------------- | --------------------------------------------------- |
-| Navigation in progress | `console.error()`, operation blocked, returns router |
+| Condition              | Action                                    |
+| ---------------------- | ----------------------------------------- |
+| Navigation in progress | `console.error()`, operation blocked, returns without clearing |
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Blocking during navigation
-router.addRoute({
+routesApi.add({
   name: "asyncRoute",
   path: "/async",
   canActivate: () => async () => {
@@ -97,108 +106,82 @@ router.addRoute({
 });
 
 router.navigate("asyncRoute"); // Started async navigation
-router.clearRoutes();
+routesApi.clear();
 // Error: Cannot clear routes while navigation is in progress.
 // Routes are NOT cleared
 
-// After navigation completes — works
+// After navigation completes -- works
 await waitForNavigation();
-router.clearRoutes(); // OK
+routesApi.clear(); // OK
+```
+
+```typescript
+// Disposed router throws
+router.dispose();
+routesApi.clear();
+// RouterError: ROUTER_DISPOSED
 ```
 
 ## 7. Related Methods
 
-| Method          | When to use                          |
-| --------------- | ------------------------------------ |
-| `removeRoute()` | Remove specific route                |
-| `addRoute()`    | Add routes after clearing            |
-| `stop()`        | Stop router before clearing          |
-| `start()`       | Start router after adding new routes |
+| Method                                     | When to use                          |
+| ------------------------------------------ | ------------------------------------ |
+| [`getRoutesApi().add`](addRoute)           | Add routes after clearing            |
+| [`getRoutesApi().remove`](removeRoute)     | Remove a specific route              |
+| [`getRoutesApi().has`](hasRoute)           | Check if route exists                |
+| [`getRoutesApi().get`](getRoute)           | Get route information                |
+| [`getRoutesApi().update`](updateRoute)     | Update route configuration           |
 
 ## 8. Behavior
 
 ### Main Scenarios
 
-- **Complete cleanup**: All routes removed, `matchPath` returns `undefined`
-- **State reset**: `getState()` returns `undefined`
+- **Complete cleanup**: All routes removed, `getPluginApi(router).matchPath()` returns `undefined`
+- **State reset**: `router.getState()` returns `undefined`
 - **Re-add**: Can add new routes after clearing
 - **Multiple calls**: Safe to call multiple times in a row
 
 ### Test Examples
 
 ```typescript
-// Complete cleanup
-expect(router.matchPath("/")).toBeDefined();
-router.clearRoutes();
-expect(router.matchPath("/")).toBeUndefined();
+import { createRouter, getRoutesApi } from "@real-router/core";
 
-// Returns router for chaining
-const result = router.clearRoutes();
-expect(result).toBe(router);
+const router = createRouter([{ name: "home", path: "/home" }]);
+const routesApi = getRoutesApi(router);
+
+// Complete cleanup
+routesApi.clear();
+expect(routesApi.has("home")).toBe(false);
 
 // Can add routes after clearing
-router.clearRoutes();
-router.addRoute({ name: "newHome", path: "/new-home" });
-expect(router.matchPath("/new-home")?.name).toBe("newHome");
-
-// Nested routes are cleared
-router.addRoute({
-  name: "parent",
-  path: "/parent",
-  children: [
-    {
-      name: "child",
-      path: "/child",
-      children: [{ name: "grandchild", path: "/grandchild" }],
-    },
-  ],
-});
-router.clearRoutes();
-expect(router.matchPath("/parent")).toBeUndefined();
-expect(router.matchPath("/parent/child")).toBeUndefined();
-expect(router.matchPath("/parent/child/grandchild")).toBeUndefined();
+routesApi.clear();
+routesApi.add({ name: "newHome", path: "/new-home" });
+expect(routesApi.has("newHome")).toBe(true);
 
 // Safe to call multiple times
-router.clearRoutes();
-router.clearRoutes();
-router.clearRoutes();
-router.addRoute({ name: "test", path: "/test" });
-expect(router.matchPath("/test")?.name).toBe("test");
-```
-
-### Config Cleanup
-
-```typescript
-// decoders are cleared
-router.addRoute({
-  name: "encoded",
-  path: "/encoded/:id",
-  decodeParams: (p) => ({ ...p, id: Number(p.id) }),
-});
-expect(getConfig(router).decoders.encoded).toBeDefined();
-router.clearRoutes();
-expect(Object.keys(getConfig(router).decoders)).toHaveLength(0);
-
-// encoders are cleared
-// defaultParams are cleared
-// forwardMap is cleared
+routesApi.clear();
+routesApi.clear();
+routesApi.clear();
+routesApi.add({ name: "test", path: "/test" });
+expect(routesApi.has("test")).toBe(true);
 ```
 
 ### Lifecycle Cleanup
 
 ```typescript
 // canActivate is cleared
-router.addRoute({
+routesApi.add({
   name: "protected",
   path: "/protected",
   canActivate: () => () => true,
 });
 
-// Guard exists before clearRoutes
+// Guard exists before clear
 
-router.clearRoutes();
+routesApi.clear();
 
-// Guard is cleared — route no longer exists
+// Guard is cleared -- route no longer exists
+expect(routesApi.has("protected")).toBe(false);
 
 // All handlers for all routes are cleared
 ```
@@ -206,62 +189,57 @@ router.clearRoutes();
 ### Preserves Non-Route State
 
 ```typescript
+import { createRouter, getRoutesApi, getPluginApi, getDependenciesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+const pluginApi = getPluginApi(router);
+const dependenciesApi = getDependenciesApi(router);
+
 // Plugins are preserved
 const onStart = vi.fn();
 const plugin = () => ({ onStart });
 router.usePlugin(plugin);
-router.clearRoutes();
+routesApi.clear();
 
-router.addRoute({ name: "home", path: "/home" });
+routesApi.add({ name: "home", path: "/home" });
 await router.start("/home");
 expect(onStart).toHaveBeenCalled(); // Plugin still active
 
-// Middleware are preserved
-const middlewareSpy = vi.fn();
-const middleware = () => (_, __) => { middlewareSpy(); return true; };
-router.useMiddleware(middleware);
-router.clearRoutes();
-
-router.addRoute({ name: "home", path: "/home" });
-await router.start("/home");
-expect(middlewareSpy).toHaveBeenCalled(); // Middleware still active
-
 // Dependencies are preserved
-router.setDependency("api", { fetch: () => {} });
-router.clearRoutes();
-expect(router.hasDependency("api")).toBe(true);
+dependenciesApi.set("api", { fetch: () => {} });
+routesApi.clear();
+expect(dependenciesApi.has("api")).toBe(true);
 
 // Options are preserved
-const options = router.getOptions();
-router.clearRoutes();
-expect(router.getOptions().caseSensitive).toBe(options.caseSensitive);
+const options = pluginApi.getOptions();
+routesApi.clear();
+expect(pluginApi.getOptions().caseSensitive).toBe(options.caseSensitive);
 
 // Event listeners are preserved
 const eventLog = [];
-router.addEventListener(events.TRANSITION_SUCCESS, () =>
+pluginApi.addEventListener(events.TRANSITION_SUCCESS, () =>
   eventLog.push("success"),
 );
-router.clearRoutes();
-router.addRoute({ name: "test", path: "/test" });
+routesApi.clear();
+routesApi.add({ name: "test", path: "/test" });
 await router.navigate("test");
 expect(eventLog).toContain("success"); // listener fired
 ```
 
-### State After clearRoutes
+### State After clear
 
 ```typescript
 // State is reset to undefined
 await router.navigate("home");
 expect(router.getState()?.name).toBe("home");
 
-router.clearRoutes();
+routesApi.clear();
 
 expect(router.getState()).toBeUndefined();
-expect(router.matchPath("/home")).toBeUndefined();
 
 // Can navigate to new route after clear + add
-router.clearRoutes();
-router.addRoute({ name: "dashboard", path: "/dashboard" });
+routesApi.add({ name: "dashboard", path: "/dashboard" });
 await router.navigate("dashboard");
 expect(router.getState()?.name).toBe("dashboard");
 ```
@@ -272,17 +250,17 @@ expect(router.getState()?.name).toBe("dashboard");
 - **Multiple calls**: Safe to call multiple times in a row
 - **Not started router**: Works before calling `start()`
 - **Stopped router**: Works after calling `stop()`
-- **Independent instances**: Doesn't affect other router instances
+- **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
+- **Independent instances**: Does not affect other router instances
 
 ### Guarantees
 
 - All routes are removed
 - State is reset to `undefined`
-- All config (decoders, encoders, defaultParams, forwardMap) are cleared
-- All lifecycle handlers (canActivate, canDeactivate) are removed
-- Plugins, middleware, dependencies, options, listeners — are preserved
+- All lifecycle handlers (`canActivate`, `canDeactivate`) are removed
+- Route store (tree, definitions, matcher) is completely reset
+- Plugins, dependencies, options, listeners are preserved
 - Blocked during active navigation (error log + no-op)
-- Returns router for chaining even when blocked
 - Safe to call multiple times
 
 ---
@@ -291,14 +269,26 @@ expect(router.getState()?.name).toBe("dashboard");
 
 **New method.** Absent in master branch.
 
+### Version Comparison
+
+|                          | router5 (master)          | Real Router (current)              |
+| ------------------------ | ------------------------- | ---------------------------------- |
+| **Method**               | Not available             | `getRoutesApi(router).clear()`     |
+| **Return value**         | N/A                       | `void`                             |
+| **Route clearing**       | Recreate the router       | Single method call                 |
+| **Navigation safety**    | No                        | Blocking during navigation         |
+| **Plugins preserved**    | No (lost on recreation)   | Yes                                |
+| **Dependencies preserved** | No (lost on recreation) | Yes                                |
+| **State preserved**      | No (lost on recreation)   | Reset to `undefined` (intentional) |
+
 ### Analog in master
 
-In master version there was no ability to clear all routes. Only option — recreate the router:
+In master version there was no ability to clear all routes. Only option -- recreate the router:
 
 ```typescript
 // Master: recreating router to "clear" routes
 const newRouter = createRouter([], options, dependencies);
-// Lost: state, subscribers, plugins, middleware
+// Lost: state, subscribers, plugins
 ```
 
 **Problems with master approach:**
@@ -309,73 +299,40 @@ const newRouter = createRouter([], options, dependencies);
 | **State loss**        | Recreating router loses current state         |
 | **Subscriber loss**   | All listeners need re-registration            |
 | **Plugin loss**       | Plugins need reconnection                     |
-| **Middleware loss**   | Middleware need reconnection                  |
 | **Dependencies loss** | Dependencies need re-setting                  |
 | **No hot reload**     | Impossible to replace routes on the fly       |
-
-### Advantages of New Method
-
-| Aspect                | Master (no method) | Current (`clearRoutes()`)  |
-| --------------------- | ------------------ | -------------------------- |
-| **API**               | Absent             | Explicit public method     |
-| **Plugins**           | Lost               | Preserved                  |
-| **Middleware**        | Lost               | Preserved                  |
-| **Dependencies**      | Lost               | Preserved                  |
-| **Options**           | Lost               | Preserved                  |
-| **Event listeners**   | Lost               | Preserved                  |
-| **Config cleanup**    | Manual             | Automatic                  |
-| **Lifecycle cleanup** | Manual             | Automatic                  |
-| **Hot reload**        | Impossible         | clear + add                |
-| **Navigation safety** | No                 | Blocking during navigation |
 
 ### Typical Usage Scenarios
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Hot module replacement (HMR)
 if (module.hot) {
   module.hot.accept("./routes", () => {
     router.stop();
-    router.clearRoutes();
-    router.addRoute(require("./routes").default);
-    router.start();
+    routesApi.clear();
+    routesApi.add(require("./routes").default);
+    router.start("/");
   });
 }
 
 // Complete configuration replacement
-router.clearRoutes().addRoute(newRouteConfig);
+routesApi.clear();
+routesApi.add(newRouteConfig);
 
 // Reset in tests
 afterEach(() => {
-  router.clearRoutes();
+  routesApi.clear();
 });
 
 // Dynamic route loading
 async function loadFeatureRoutes(feature) {
   const routes = await import(`./features/${feature}/routes`);
-  router.clearRoutes().addRoute(routes.default);
+  routesApi.clear();
+  routesApi.add(routes.default);
 }
 ```
-
-### Summary
-
-| Category                         | Status            |
-| -------------------------------- | ----------------- |
-| Breaking Changes                 | None (new method) |
-| Public API                       | Added             |
-| Config cleanup                   | Automatic cleanup |
-| Lifecycle cleanup                | Automatic cleanup |
-| Preserve plugins/middleware/deps | Preserved         |
-| Navigation safety                | Blocking          |
-| TypeScript                       | Full typing       |
-
-> **Maximum severity**: No breaking changes
->
-> This is a **new method** that wasn't in master.
->
-> Advantages:
->
-> - Complete route clearing without recreating router
-> - Preserving plugins, middleware, dependencies, options, listeners
-> - Automatic cleanup of all related configurations
-> - Support for hot reload and dynamic route replacement
-> - Protection from clearing during active navigation

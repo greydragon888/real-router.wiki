@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Performs programmatic navigation to the specified route, triggering the full transition lifecycle (guards, middleware, events).
+- **What it does**: Performs programmatic navigation to the specified route, triggering the full transition lifecycle (guards, events).
 - **When to use**: For programmatic navigation between pages/states in response to user actions or application logic.
 
 ## 2. Signature
@@ -132,14 +132,13 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 
 ## 7. Related Methods
 
-| Method               | When to use                                      |
-| -------------------- | ------------------------------------------------ |
-| `navigateToDefault`  | Navigate to default route (from router settings) |
-| `addActivateGuard`   | Register guard for route entry                   |
-| `addDeactivateGuard` | Register guard for route exit                    |
-| `useMiddleware`      | Add middleware for transition handling           |
-| `stop`               | Stop router (cancels in-flight navigation)       |
-| `dispose`            | Permanently terminate router                     |
+| Method                                          | When to use                                      |
+| ----------------------------------------------- | ------------------------------------------------ |
+| `router.navigateToDefault()`                    | Navigate to default route (from router settings) |
+| `getLifecycleApi(router).addActivateGuard()`    | Register guard for route entry                   |
+| `getLifecycleApi(router).addDeactivateGuard()`  | Register guard for route exit                    |
+| `router.stop()`                                 | Stop router (cancels in-flight navigation)       |
+| `router.dispose()`                              | Permanently terminate router                     |
 
 ## 8. Behavior
 
@@ -186,10 +185,10 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 | ------------ | -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------- |
 | **CRITICAL** | Promise-based API          | Callback-based: `navigate(name, cb)` returns `CancelFn`           | Promise-based: `navigate(name)` returns `Promise<State>`           | All callback-based navigate calls must be rewritten  |
 | **CRITICAL** | CancelFn removed           | `const cancel = router.navigate(...)` returned cancel function    | Concurrent `navigate()` cancels previous; use `stop()`/`dispose()` | All cancel patterns must be rewritten                |
-| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Guards CANNOT redirect                                             | Code with redirects in guards will break             |
+| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Use route config `canActivate` (ActivationFn) for redirects        | Code with redirects in guards will break             |
 | **CRITICAL** | Error format               | `{ code: string }` — plain object                                 | `RouterError` — class with methods                                 | Check `err.code` works, but `instanceof` will change |
-| **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `navigateToState`                                       | Code with `router.transitionToState()` will break    |
-| **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                   | `addActivateGuard` / `addDeactivateGuard`                          | Guard registration calls must be renamed             |
+| **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `getPluginApi(router).navigateToState()`                | Code with `router.transitionToState()` will break    |
+| **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                   | `getLifecycleApi(router).addActivateGuard()` / `.addDeactivateGuard()` | Guard registration calls must be renamed             |
 | **MEDIUM**   | Options validation         | No validation — any values accepted                               | Strict field type validation                                       | Invalid options will throw TypeError                 |
 | **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError                               | Code with NaN in params will break                   |
 | **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined rejected with TypeError                             | Early error detection                                |
@@ -243,6 +242,7 @@ router.dispose();
 #### Redirects from Guards (CRITICAL)
 
 ```typescript
+import { getPluginApi } from "@real-router/core";
 // Code that will break (router5)
 router.canActivate("protected", () => (toState, fromState, done) => {
   if (!isAuthenticated) {
@@ -254,36 +254,48 @@ router.canActivate("protected", () => (toState, fromState, done) => {
 });
 
 // Code after migration (Real Router)
-// Use middleware for redirects
-router.useMiddleware(() => (toState, fromState) => {
-  if (toState.name === "protected" && !isAuthenticated) {
-    // Middleware can return redirect
-    return router.makeState("login");
-  }
-  return true;
-});
+// Use route config canActivate (ActivationFn) for redirects
+const routes = [
+  {
+    name: "protected",
+    path: "/protected",
+    canActivate: (router) => (toState, fromState) => {
+      if (!isAuthenticated) {
+        // ActivationFn can return State for redirect
+        return getPluginApi(router).buildState("login");
+      }
+      return true;
+    },
+  },
+];
 ```
 
 #### Guard Registration API (HIGH)
 
 ```typescript
+import { getLifecycleApi } from "@real-router/core";
+
 // Code that will break (router5 / old Real Router)
 router.canActivate("route", guardFn);
 router.canDeactivate("route", guardFn);
 
 // Code after migration (Real Router)
-router.addActivateGuard("route", guardFn);
-router.addDeactivateGuard("route", guardFn);
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("route", guardFn);
+lifecycle.addDeactivateGuard("route", guardFn);
 ```
 
 #### transitionToState Method (HIGH)
 
 ```typescript
+import { getPluginApi } from "@real-router/core";
+
 // Code that will break (router5)
 router.transitionToState(toState, fromState, opts, callback);
 
 // Code after migration (Real Router)
-const state = await router.navigateToState(toState, fromState, opts);
+const pluginApi = getPluginApi(router);
+const state = await pluginApi.navigateToState(toState, fromState, opts);
 // Promise-based, no callback or emitSuccess parameter
 ```
 
@@ -302,10 +314,10 @@ router.navigate("users", {}, { replace: true }); // boolean, not string
 
 - [ ] **Replace callback-based navigate** with async/await and try/catch
 - [ ] **Replace CancelFn pattern** (`const cancel = router.navigate(...)`) — use concurrent navigation, `stop()`, or `dispose()`
-- [ ] **Remove redirects from guards** — move to middleware
-- [ ] **Replace `canActivate`** with `addActivateGuard`
-- [ ] **Replace `canDeactivate`** with `addDeactivateGuard`
-- [ ] **Replace `transitionToState`** with `navigateToState`
+- [ ] **Remove redirects from guards** — use route config `canActivate` (ActivationFn can return State)
+- [ ] **Replace `canActivate`** with `getLifecycleApi(router).addActivateGuard()`
+- [ ] **Replace `canDeactivate`** with `getLifecycleApi(router).addDeactivateGuard()`
+- [ ] **Replace `transitionToState`** with `getPluginApi(router).navigateToState()`
 - [ ] **Check options types** — `replace`, `reload`, `force` must be boolean
 - [ ] **Check params for NaN/Infinity** — will be rejected
 - [ ] **Update error handling** — err is now RouterError (but err.code works)

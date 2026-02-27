@@ -136,12 +136,14 @@ The method does not throw errors.
 ### Test Examples
 
 ```typescript
+import { getPluginApi } from "@real-router/core";
+const pluginApi = getPluginApi(router);
 // Returns undefined when router is not started
 router.stop();
 expect(router.getState()).toBe(undefined);
 
 // Returns set state
-const state = router.makeState("home", { id: 1 }, "/home");
+const state = pluginApi.makeState("home", { id: 1 }, "/home");
 router.setState(state);
 expect(router.getState()).toStrictEqual(state);
 ```
@@ -298,6 +300,8 @@ if (!router.getState()) {
 **State Modification → Creating Copy**
 
 ```typescript
+import { getPluginApi } from "@real-router/core";
+const pluginApi = getPluginApi(router);
 // ❌ Old code — direct modification
 const state = router.getState();
 state.params.newParam = "value";
@@ -310,7 +314,7 @@ const modified = {
 };
 
 // ✅ Or use makeState
-const modified = router.makeState(
+const modified = pluginApi.makeState(
   state.name,
   { ...state.params, newParam: "value" },
   state.path,

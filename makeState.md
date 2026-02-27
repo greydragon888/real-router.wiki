@@ -1,30 +1,148 @@
-# router.makeState
+# getPluginApi().makeState
 
-> Method for plugin authors
+## 1. Overview
 
-## 1. Plugin Use Case
+- **What it does**: Creates a frozen `State` object with full control over all fields, including `meta.id`
+- **Access**: `getPluginApi(router).makeState(...)` -- a plugin/infrastructure API, not available on the router instance directly
+- **Primary use case**: Reconstructing `State` objects from serialized data (e.g., `history.state`) where the original `meta.id` must be preserved
+- **Does NOT**: Check disposed state, validate route existence, resolve forwarding, run guards, or trigger navigation
 
-**Primary scenario**: Creating State objects with full control over metadata, especially the `meta.id`.
-
-### Why This Method Exists for Plugins
-
-When a browser handles a `popstate` event, `history.state` contains the full State data including `meta.id`. The plugin needs to reconstruct the exact State — including the original ID — to maintain consistent history tracking.
-
-**Why `buildState()` doesn't work**: It generates a new ID on each call. When restoring from history, we need the exact same ID that was stored.
-
-### Real Usage: browser-plugin
+## 2. Signature
 
 ```typescript
-// packages/browser-plugin/src/utils.ts:113-125
-function createStateFromEvent(evt, router, browser, options, source) {
+import { getPluginApi } from "@real-router/core";
+
+import type { Router, PluginApi } from "@real-router/core";
+
+const api: PluginApi = getPluginApi(router);
+
+api.makeState<P extends Params = Params, MP extends Params = Params>(
+  name: string,
+  params?: P,
+  path?: string,
+  meta?: StateMetaInput<MP>,
+  forceId?: number,
+): State<P, MP>
+```
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | `string` | Yes | Route name (e.g. `"users.view"`) |
+| `params` | `P` | No | Route parameters (merged with route's `defaultParams`) |
+| `path` | `string` | No | URL path. Auto-generated via `buildPath` if omitted |
+| `meta` | `StateMetaInput<MP>` | No | State metadata (without `id` -- added automatically) |
+| `forceId` | `number` | No | Force a specific `meta.id` instead of auto-increment |
+
+### StateMetaInput Structure
+
+```typescript
+interface StateMetaInput<P extends Params = Params> {
+  params: P;                 // Parameter source info (which segment each param came from)
+  options: NavigationOptions; // Navigation options (reload, replace, etc.)
+}
+```
+
+`StateMetaInput` is `StateMeta` with the `id` field omitted -- `id` is assigned by `makeState` itself.
+
+## 3. Return Value
+
+- **Type**: `State<P, MP>` -- always returns a State object (never `undefined`)
+- **Frozen**: The returned State is deeply frozen via `Object.freeze()`
+
+```typescript
+{
+  name: "users.view",
+  params: { id: "123" },
+  path: "/users/123",
+  meta: {                          // present only if `meta` argument was provided
+    id: 5,                         // auto-incremented or `forceId`
+    params: { "users.view": { id: "url" } },
+    options: {},
+  },
+}
+```
+
+## 4. Possible Errors
+
+| Condition | Error |
+| --------- | ----- |
+| `name` is not a string | `TypeError: [router.makeState] Invalid name: {type}. Expected string.` |
+| `params` is not a plain object (when provided) | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
+| `path` is not a string (when provided) | `TypeError: [router.makeState] Invalid path: {type}. Expected string.` |
+| `forceId` is not a number (when provided) | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.` |
+
+Validation is skipped when the router is created with `noValidate: true`.
+
+## 5. Related Methods
+
+| Method | Difference |
+| ------ | ---------- |
+| [buildState](./buildState) | Validates route existence, resolves forwarding, returns `RouteTreeState \| undefined` with segment metadata -- no path, no frozen State |
+| [forwardState](./forwardState) | Resolves route forwarding only -- returns `{ name, params }` |
+| [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined` |
+
+**Typical plugin workflow**: `buildState()` to validate and get segment metadata, then `makeState()` to assemble the final frozen State with custom `meta.id`.
+
+## 6. Behavior
+
+### Parameter Merging
+
+Passed `params` are merged with the route's `defaultParams` (route defaults first, then overridden by passed params):
+
+```typescript
+// If route "admin" has defaultParams = { lang: "en" }
+api.makeState("admin", { id: 123 }, "/admin");
+// state.params = { lang: "en", id: 123 }
+```
+
+### Path Auto-Generation
+
+If `path` is omitted, it is generated via `buildPath`:
+
+```typescript
+api.makeState("users.view", { id: "123" });
+// state.path = "/users/123" (auto-generated)
+```
+
+### ID Assignment
+
+The `meta.id` field is only present when the `meta` argument is provided:
+
+```typescript
+// Auto-increment (meta provided, no forceId)
+api.makeState("home", {}, "/", { params: {}, options: {} });
+// state.meta.id = 1 (increments on each call)
+
+// Forced ID (for history restoration)
+api.makeState("home", {}, "/", { params: {}, options: {} }, 999);
+// state.meta.id = 999
+
+// No meta = no ID
+api.makeState("home", {}, "/");
+// state.meta = undefined
+```
+
+### No Disposed Check
+
+Unlike `navigateToState`, `setRootPath`, and `addEventListener`, `makeState` does **not** throw `ROUTER_DISPOSED` when called on a disposed router. It is a pure state factory with no side effects.
+
+### Real-World Usage: browser-plugin
+
+**Reconstructing state from `popstate` event** -- the `meta.id` from `history.state` must be preserved exactly:
+
+```typescript
+// packages/browser-plugin/src/utils.ts
+function createStateFromEvent(evt, api, browser, options) {
   const isNewState = !isState(evt.state);
 
   if (isNewState) {
-    return router.matchPath(browser.getLocation(options), source);
+    return api.matchPath(browser.getLocation(options));
   }
 
   // Reconstruct State with exact meta.id from history
-  return router.makeState(
+  return api.makeState(
     evt.state.name,
     evt.state.params,
     evt.state.path,
@@ -32,34 +150,32 @@ function createStateFromEvent(evt, router, browser, options, source) {
       ...evt.state.meta,
       params: evt.state.meta?.params ?? {},
       options: evt.state.meta?.options ?? {},
-      redirected: !!evt.state.meta?.redirected,
-      source,
     },
-    evt.state.meta?.id, // <-- forceId: preserve original ID
+    evt.state.meta?.id, // forceId: preserve original ID
   );
 }
 ```
 
+**Replacing history state** -- creating a State with a controlled `meta.id`:
+
 ```typescript
-// packages/browser-plugin/src/plugin.ts:253-276
+// packages/browser-plugin/src/plugin.ts
 router.replaceHistoryState = (name, params = {}) => {
-  const state = router.buildState(name, params);
+  const state = api.buildState(name, params);
 
   if (!state) {
     throw new Error(`Route "${name}" is not found`);
   }
 
-  // Create State with segment metadata for history
-  const builtState = router.makeState(
+  const builtState = api.makeState(
     state.name,
     state.params,
     router.buildPath(state.name, state.params),
     {
-      params: state.meta, // segment metadata from buildState
+      params: state.meta,
       options: {},
-      redirected: false,
     },
-    1, // forceId: use constant ID for replace operations
+    1, // forceId: constant ID for replace operations
   );
 
   updateBrowserState(builtState, url, true, browser, options);
@@ -69,174 +185,32 @@ router.replaceHistoryState = (name, params = {}) => {
 ### When to Use
 
 | Scenario | Use makeState? |
-| --- | --- |
-| Reconstructing State from history.state | Yes — need exact `meta.id` |
-| Creating State for history replacement | Yes — need controlled `meta.id` |
-| Building State for navigation | No — use `navigate()` |
-| Checking route existence | No — use `buildState()` |
+| -------- | -------------- |
+| Reconstructing State from `history.state` | Yes -- need exact `meta.id` |
+| Creating State for history replacement | Yes -- need controlled `meta.id` |
+| Building State for navigation | No -- use `navigate()` or `buildNavigationState()` |
+| Checking route existence | No -- use `buildState()` |
 
-## 2. Signature
+## 7. Migration
 
-```typescript
-router.makeState<P extends Params = Params, MP extends Params = Params>(
-  name: string,
-  params?: P,
-  path?: string,
-  meta?: StateMetaInput<MP>,
-  forceId?: number
-): State<P, MP>
-```
-
-### Parameters
-
-| Parameter | Type | Purpose |
-| --- | --- | --- |
-| `name` | `string` | Route name |
-| `params` | `P` (optional) | Route parameters (merged with `defaultParams`) |
-| `path` | `string` (optional) | URL path (auto-generated via `buildPath` if omitted) |
-| `meta` | `StateMetaInput<MP>` (optional) | State metadata (without `id` — added automatically) |
-| `forceId` | `number` (optional) | Force specific ID instead of auto-increment |
-
-### Meta Structure
+`makeState` has been moved from the router instance to the Plugin API:
 
 ```typescript
-interface StateMetaInput<P extends Params = Params> {
-  params: P; // Parameter source info (which segment each param came from)
-  options: NavigationOptions; // Navigation options (reload, replace, etc.)
-  redirected: boolean; // Was this State created via forwardTo redirect
-  source?: string; // Navigation source identifier
-}
+// Before
+router.makeState("home", {}, "/home", meta, forceId);
+
+// After
+import { getPluginApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+api.makeState("home", {}, "/home", meta, forceId);
 ```
 
-### Return Value
+The method signature and behavior are unchanged. Only the access path has changed.
 
-- **Type**: `State<P, MP>` — always returns a frozen State object
-- **Important**: State is deeply frozen via `Object.freeze()`
+## See Also
 
-## 3. Key Behaviors
-
-### Parameter Merging
-
-Passed params are merged with route's `defaultParams`:
-
-```typescript
-// If defaultParams["admin"] = { lang: "en" }
-router.makeState("admin", { id: 123 }, "/admin");
-// state.params = { lang: "en", id: 123 }
-```
-
-### Path Auto-Generation
-
-If `path` is omitted, it's generated via `buildPath`:
-
-```typescript
-router.makeState("users.view", { id: "123" });
-// path automatically = "/users/123"
-```
-
-### ID Assignment
-
-```typescript
-// Auto-increment (when meta provided but no forceId)
-router.makeState("home", {}, "/", { params: {}, options: {}, redirected: false });
-// state.meta.id = 1 (increments each call)
-
-// Forced ID (for restoration)
-router.makeState("home", {}, "/", { params: {}, options: {}, redirected: false }, 999);
-// state.meta.id = 999
-
-// No meta = no ID
-router.makeState("home", {}, "/");
-// state.meta = undefined
-```
-
-## 4. Plugin Implementation Example
-
-```typescript
-// Plugin that syncs with external state store
-export function stateStorePlugin(router: Router): Plugin {
-  let lastStoredState: HistoryEntry | null = null;
-
-  return {
-    onTransitionSuccess(toState) {
-      // Store state with ID for later restoration
-      lastStoredState = {
-        name: toState.name,
-        params: toState.params,
-        path: toState.path,
-        meta: toState.meta,
-      };
-      externalStore.save(lastStoredState);
-    },
-
-    onStart() {
-      const stored = externalStore.load();
-      if (stored) {
-        // Reconstruct exact State with original ID
-        const state = router.makeState(
-          stored.name,
-          stored.params,
-          stored.path,
-          stored.meta,
-          stored.meta?.id, // Preserve original ID
-        );
-
-        router.navigateToState(state, undefined, { replace: true }, () => {}, true);
-      }
-    },
-  };
-}
-```
-
-## 5. Validation and Errors
-
-| Condition | Error |
-| --- | --- |
-| `name` not string | `TypeError: [router.makeState] Invalid name: {type}. Expected string.` |
-| `params` not plain object | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
-| `path` not string | `TypeError: [router.makeState] Invalid path: {type}. Expected string.` |
-| `forceId` not number | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.` |
-
-## 6. Related Methods
-
-| Method | When to Use |
-| --- | --- |
-| `navigate()` | Full navigation (builds State internally) |
-| `getState()` | Get current router state |
-| `buildPath()` | Generate path from name and params |
-
-## 7. Comparison: makeState vs buildState
-
-| Aspect | `makeState` | `buildState` |
-| --- | --- | --- |
-| Returns | Always `State` | `RouteTreeState \| undefined` |
-| Route existence check | No | Yes |
-| Meta structure | Your `StateMetaInput` | Segment parameter metadata |
-| ID control | `forceId` parameter | Always auto-generated |
-| Forwarding | Not resolved | Resolved |
-
-**Rule of thumb:**
-
-- Use `buildState()` first to validate route and get segment metadata
-- Use `makeState()` to create final State with your metadata
-
----
-
-## Migration from router5
-
-### Changes
-
-| Aspect | router5 | Real Router |
-| --- | --- | --- |
-| State mutability | Mutable | Frozen |
-| Path parameter | Required | Optional (auto-generated) |
-| `forceId` | Existed | Unchanged |
-| Typing | JavaScript | TypeScript generics |
-
-### No Breaking Changes
-
-Method maintains backward compatibility. New features:
-
-- Path auto-generation when omitted
-- Frozen State (immutable)
-- TypeScript generics for type safety
+- [State](./State) -- State object structure
+- [buildNavigationState](./buildNavigationState) -- High-level State builder (forward + build + make)
+- [buildState](./buildState) -- Route validation and segment metadata
+- [NavigationOptions](./NavigationOptions) -- Navigation options reference

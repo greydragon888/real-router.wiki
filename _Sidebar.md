@@ -7,101 +7,93 @@
 ## Getting Started
 
 - [createRouter](./createRouter)
-- [Quick Start Guide](#quick-start)
-- [Installation](#installation)
+- [getNavigator](./getNavigator)
 
 ---
 
-## Core Router (@real-router/core)
+## Router Methods
 
-### Factory & Standalone Functions
-
-- [createRouter](./createRouter)
-- [getNavigator](./getNavigator)
-
-### Router Lifecycle
+### Lifecycle
 
 - [start](./start)
 - [stop](./stop)
+- [dispose](./stop#dispose)
 - [isActive](./isActive)
 
 ### Navigation
 
 - [navigate](./navigate)
 - [navigateToDefault](./navigateToDefault)
+- [canNavigateTo](./canNavigateTo)
 
-### State Management
+### State
 
 - [getState](./getState)
 - [getPreviousState](./getPreviousState)
 - [areStatesEqual](./areStatesEqual)
-- [buildNavigationState](./buildNavigationState)
 
-### Routes
-
-- [addRoute](./addRoute)
-- [removeRoute](./removeRoute)
-- [clearRoutes](./clearRoutes)
-- [getRoute](./getRoute)
-- [hasRoute](./hasRoute)
-- [updateRoute](./updateRoute)
-- [clone](./clone)
-
-### URL Utilities
+### URL & Path
 
 - [buildPath](./buildPath)
 - [isActiveRoute](./isActiveRoute)
 - [shouldUpdateNode](./shouldUpdateNode)
 
-### Route Lifecycle (Guards)
+### Events
+
+- [subscribe](./subscribe)
+- [usePlugin](./usePlugin)
+
+---
+
+## Standalone API
+
+> Tree-shakeable functions — import only what you need.
+
+### Routes — `getRoutesApi(router)`
+
+- [add (addRoute)](./addRoute)
+- [remove (removeRoute)](./removeRoute)
+- [clear (clearRoutes)](./clearRoutes)
+- [get (getRoute)](./getRoute)
+- [has (hasRoute)](./hasRoute)
+- [update (updateRoute)](./updateRoute)
+- [getConfig](./getRoute#getConfig)
+
+### Dependencies — `getDependenciesApi(router)`
+
+- [get (getDependency)](./getDependency)
+- [getAll (getDependencies)](./getDependencies)
+- [set (setDependency)](./setDependency)
+- [setAll (setDependencies)](./setDependencies)
+- [has (hasDependency)](./hasDependency)
+- [remove (removeDependency)](./removeDependency)
+- [reset (resetDependencies)](./resetDependencies)
+
+### Guards — `getLifecycleApi(router)`
 
 - [addActivateGuard](./addActivateGuard)
 - [addDeactivateGuard](./addDeactivateGuard)
 - [removeActivateGuard](./removeActivateGuard)
 - [removeDeactivateGuard](./removeDeactivateGuard)
-- [canNavigateTo](./canNavigateTo)
-- [canActivate](./canActivate) _(deprecated)_
-- [canDeactivate](./canDeactivate) _(deprecated)_
 
-### Options
+### Plugin Infrastructure — `getPluginApi(router)`
 
-- [getOptions](./getOptions)
-
-### Dependencies
-
-- [getDependency](./getDependency)
-- [getDependencies](./getDependencies)
-- [setDependency](./setDependency)
-- [setDependencies](./setDependencies)
-- [hasDependency](./hasDependency)
-- [removeDependency](./removeDependency)
-- [resetDependencies](./resetDependencies)
-
-### Middleware
-
-- [useMiddleware](./useMiddleware)
-
-### Plugins
-
-- [usePlugin](./usePlugin)
-
-### Events & Observable
-
-- [subscribe](./subscribe)
-- [addEventListener](./addEventListener)
-- [Symbol.observable](./observable)
-
-### Plugin Development API
-
-> Methods for plugin authors, not for general use.
+> For plugin authors, not for general use.
 
 - [makeState](./makeState)
 - [buildState](./buildState)
+- [buildNavigationState](./buildNavigationState)
 - [forwardState](./forwardState)
 - [matchPath](./matchPath)
 - [setRootPath](./setRootPath)
 - [getRootPath](./getRootPath)
 - [navigateToState](./navigateToState)
+- [addEventListener](./addEventListener)
+- [getOptions](./getOptions)
+
+### SSR — `cloneRouter(router, deps?)`
+
+- [cloneRouter (clone)](./clone)
 
 ---
 

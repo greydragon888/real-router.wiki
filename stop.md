@@ -65,7 +65,7 @@ The method takes no parameters.
 - **Event triggers**:
   - `ROUTER_STOP` — emitted only if router was started
 - **Transition cancellation**: All active asynchronous transitions are cancelled with `TRANSITION_CANCELLED` error
-- **Configuration preservation**: Options, routes, middleware and plugins are preserved for next `start()`
+- **Configuration preservation**: Options, routes and plugins are preserved for next `start()`
 
 ## 6. Possible Errors
 
@@ -102,7 +102,6 @@ After `stop()` the following are preserved:
 
 - Options (`defaultRoute`, `allowNotFound`, `trailingSlash`, etc.)
 - Registered routes
-- Middleware
 - Plugins
 - Event listeners
 
@@ -120,10 +119,10 @@ After `stop()` all navigation methods return `ROUTER_NOT_STARTED` error:
 - `navigate()`
 - `navigateToDefault()`
 
-### Middleware and Plugins
+### Plugins
 
-- **Not triggered on stop**: Middleware and plugins are not called
-- **Preserved for next start**: On subsequent `start()` middleware and plugins work
+- **Not triggered on stop**: Plugins are not called
+- **Preserved for next start**: On subsequent `start()` plugins work
 
 ### Guarantees
 

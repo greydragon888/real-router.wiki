@@ -77,7 +77,7 @@ router.navigate("dashboard", {}, { force: true });
 | ----------------- | --------- | ------- | --------------------------------------------- |
 | `forceDeactivate` | `boolean` | `false` | Skip `canDeactivate` guards during transition |
 
-Bypasses only `canDeactivate` hooks; `canActivate` guards and middleware still execute.
+Bypasses only `canDeactivate` hooks; `canActivate` guards still execute.
 
 > **Warning**: Data loss risk - unsaved changes will be lost.
 
@@ -92,13 +92,13 @@ router.navigate("home", {}, { forceDeactivate: true });
 | ------------ | --------- | ------- | ------------------------------------------------------ |
 | `redirected` | `boolean` | `false` | Internal flag indicating navigation is from a redirect |
 
-> **Internal**: This flag is automatically set by the router when a redirect is triggered from middleware or lifecycle hooks. You should not set this manually.
+> **Internal**: This flag is automatically set by the router when a redirect is triggered from lifecycle hooks. You should not set this manually.
 
 ```typescript
 // Automatically set by router during redirects
 // Check if current navigation was redirected:
 const state = router.getState();
-if (state?.meta?.redirected) {
+if (state?.meta?.options?.redirected) {
   console.log("This navigation was a redirect");
 }
 ```
@@ -181,7 +181,7 @@ router.navigate(
 The interface allows custom options via index signature:
 
 ```typescript
-// Pass custom options to middleware/plugins
+// Pass custom options to plugins
 router.navigate(
   "analytics",
   { page: "home" },
@@ -191,13 +191,14 @@ router.navigate(
   },
 );
 
-// Access in middleware
-const middleware = (router) => (toState, fromState) => {
-  if (toState.meta?.options?.trackEvent) {
-    analytics.track("navigation", { source: toState.meta.options.source });
-  }
-  return true;
-};
+// Access in a plugin
+const analyticsPlugin = (router) => ({
+  onTransitionSuccess(toState, fromState, opts) {
+    if (opts?.trackEvent) {
+      analytics.track("navigation", { source: opts.source });
+    }
+  },
+});
 ```
 
 ## Options in State Metadata

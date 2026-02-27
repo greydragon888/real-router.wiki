@@ -1,4 +1,4 @@
-# router.addDeactivateGuard
+# getLifecycleApi().addDeactivateGuard
 
 ## 1. Overview
 
@@ -11,37 +11,45 @@
 ## 2. Signature
 
 ```typescript
-router.addDeactivateGuard(
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+
+lifecycle.addDeactivateGuard(
   name: string,
-  canDeactivateHandler: ActivationFnFactory<Dependencies> | boolean,
-): Router<Dependencies>
+  canDeactivateHandler: GuardFnFactory<Dependencies> | boolean,
+): void
 ```
 
 ### Types
 
 ```typescript
-type ActivationFnFactory<Dependencies> = (
+type GuardFnFactory<Dependencies> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
-) => ActivationFn;
+) => GuardFn;
 
-type ActivationFn = (
+type GuardFn = (
   toState: State,
   fromState: State | undefined,
-) => boolean | Promise<boolean | State | void> | State | void;
+) => boolean | Promise<boolean>;
 ```
 
 ### Usage Examples
 
 ```typescript
-// Boolean shorthand — always allow leaving
-router.addDeactivateGuard("public", true);
+import { getLifecycleApi } from "@real-router/core";
 
-// Boolean shorthand — block leaving
-router.addDeactivateGuard("editor", false);
+const lifecycle = getLifecycleApi(router);
+
+// Boolean shorthand -- always allow leaving
+lifecycle.addDeactivateGuard("public", true);
+
+// Boolean shorthand -- block leaving
+lifecycle.addDeactivateGuard("editor", false);
 
 // Factory function with confirmation
-router.addDeactivateGuard("editor", (router, getDependency) => {
+lifecycle.addDeactivateGuard("editor", (router, getDependency) => {
   const formState = getDependency("formState");
 
   return (toState, fromState) => {
@@ -53,18 +61,12 @@ router.addDeactivateGuard("editor", (router, getDependency) => {
 });
 
 // Async guard with autosave
-router.addDeactivateGuard("document", (router) => {
+lifecycle.addDeactivateGuard("document", (router) => {
   return async (toState, fromState) => {
     await autosave();
     return true; // Allow leaving after save
   };
 });
-
-// Chaining (fluent interface)
-router
-  .addDeactivateGuard("editor", unsavedChangesGuard)
-  .addDeactivateGuard("wizard", confirmStepGuard)
-  .addDeactivateGuard("checkout", orderGuard);
 ```
 
 ## 3. Parameters
@@ -82,29 +84,28 @@ router
 - **On error**:
   - `TypeError` for non-strings (`null`, `undefined`, numbers, objects)
   - `TypeError` for invalid names (spaces, `/`, Unicode, `.route`, `route.`, `route..name`)
-  - `TypeError` for names with null-bytes
+  - `TypeError` for names with null-bytes (injection protection)
 
 ### `canDeactivateHandler` (required)
 
-- **Type**: `ActivationFnFactory<Dependencies> | boolean`
-- **Purpose**: Guard logic — factory function or boolean shorthand
+- **Type**: `GuardFnFactory<Dependencies> | boolean`
+- **Purpose**: Guard logic -- factory function or boolean shorthand
 - **Allowed values**:
-  - `true` — always allow deactivation
-  - `false` — always block deactivation
-  - Factory function `(router, getDependency) => ActivationFn` — guards return `boolean | Promise<boolean | State | void> | State | void` (no done callback)
+  - `true` -- always allow deactivation
+  - `false` -- always block deactivation
+  - Factory function `(router, getDependency) => GuardFn` -- guards return `boolean | Promise<boolean>` (no redirect, no done callback)
 - **On error**:
   - `TypeError` for `null`, `undefined`, numbers, strings, objects
-  - `TypeError` if factory returns non-function
+  - Error message: `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}`
 
 ## 4. Return Value
 
-- **Type**: `Router<Dependencies>`
-- **Purpose**: Returns router instance for chaining (fluent interface)
+- **Type**: `void`
 
 ## 5. Side Effects
 
 - **Guard registration**: Handler is saved in Map and immediately compiled
-- **Warning on overwrite**: If guard for route already exists, warning is logged
+- **Warning on overwrite**: If guard for route already exists, warning is logged to console
 - **Warning/Error on limit reached**:
   - 50 handlers: `console.warn`
   - 100 handlers: `console.error`
@@ -112,79 +113,72 @@ router
 
 ## 6. Possible Errors
 
-| Condition                    | Error Type  | Message                                                     |
-| ---------------------------- | ----------- | ----------------------------------------------------------- |
-| `name` not a string          | `TypeError` | `Route name must be a string, got {type}`                   |
-| Invalid route name           | `TypeError` | `Invalid route name: ...`                                   |
-| Name > 10,000 characters     | `TypeError` | `Route name exceeds maximum length`                         |
-| Handler not boolean/function | `TypeError` | `Handler must be a boolean or factory function, got {type}` |
-| Factory returns non-function | `TypeError` | `Factory must return a function, got {type}`                |
-| Factory throws error         | `Error`     | Original factory error                                      |
-| Self-modification attempt    | `Error`     | `Cannot modify route "{name}" during its own registration`  |
-| Limit exceeded (200)         | `Error`     | `Lifecycle handler limit exceeded (200)`                    |
+| Condition                    | Error Type    | Message                                                                        |
+| ---------------------------- | ------------- | ------------------------------------------------------------------------------ |
+| Router disposed              | `RouterError` | `ROUTER_DISPOSED`                                                              |
+| `name` not a string          | `TypeError`   | `Route name must be a string, got {type}`                                      |
+| Invalid route name           | `TypeError`   | `Invalid route name: ...`                                                      |
+| Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                            |
+| Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
+| Factory returns non-function | `TypeError`   | `Factory must return a function, got {type}`                                   |
+| Factory throws error         | `Error`       | Original factory error                                                         |
+| Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                     |
+| Limit exceeded (200)         | `Error`       | `Lifecycle handler limit exceeded (200)`                                       |
 
 ## 7. Related Methods
 
-| Method                    | When to use                                     |
-| ------------------------- | ----------------------------------------------- |
-| `addActivateGuard()`      | Protection when entering route                  |
-| `removeDeactivateGuard()` | Remove a previously registered guard            |
-| `canNavigateTo()`         | Check if navigation would be allowed            |
-| `navigate()`              | Calls guards during navigation                  |
-| `addRoute()`              | Declarative guard via `canDeactivate` in config |
-| `updateRoute()`           | Dynamic guard via `canDeactivate` in config     |
-| `canDeactivate()`         | Deprecated — use `addDeactivateGuard()` instead |
+| Method                                         | When to use                          |
+| ---------------------------------------------- | ------------------------------------ |
+| `getLifecycleApi().addActivateGuard()`         | Protection when entering route       |
+| `getLifecycleApi().removeDeactivateGuard()`    | Remove a previously registered guard |
+| `router.canNavigateTo()`                       | Check if navigation would be allowed |
+| `router.navigate()`                            | Calls guards during navigation       |
 
-> **Tip**: Deactivation guards can also be set declaratively via route config:
->
-> ```typescript
-> // Declarative — at route definition
-> router.addRoute({ name: "editor", path: "/editor", canDeactivate: guardFactory });
->
-> // Dynamic — via updateRoute
-> router.updateRoute("editor", { canDeactivate: guardFactory });
-> router.updateRoute("editor", { canDeactivate: null }); // remove
->
-> // Imperative — via addDeactivateGuard (this method)
-> router.addDeactivateGuard("editor", guardFactory);
-> ```
->
-> All three approaches use the same `ActivationFnFactory` type and produce equivalent behavior.
+> **Important**: Registering a deactivate guard on a route does NOT block navigating TO that route -- it only blocks navigating FROM it. To block entering a route, use `addActivateGuard()`.
 
 ## 8. Behavior
 
 ### Main Scenarios
 
-- **Blocking navigation**: If guard returns `false`, Promise.reject(), or Error, navigation is cancelled with `CANNOT_DEACTIVATE` code
-- **Allowing navigation**: If guard returns `true`, a resolved Promise, or void, navigation continues
+- **Blocking navigation**: If guard returns `false`, navigation FROM the route is cancelled with `CANNOT_DEACTIVATE` error code
+- **Allowing navigation**: If guard returns `true` or a resolved Promise, navigation continues
 - **Overwriting**: New guard replaces previous one (with warning)
-- **Fluent interface**: Method returns `router` for chaining
+- **Guards return boolean only**: No redirect support -- guards can only allow (`true`) or block (`false`)
 
 ### Test Examples
 
 ```typescript
-// Blocking with Promise.reject
-router.addDeactivateGuard("users.list", () => () => Promise.reject());
-await router.navigate("users.list");
-await expect(router.navigate("users")).rejects.toMatchObject({
-  code: errorCodes.CANNOT_DEACTIVATE,
-  segment: "users.list",
-});
+import { getLifecycleApi, errorCodes } from "@real-router/core";
 
-// Blocking with throw Error
-router.addDeactivateGuard("users.list", () => () => {
-  throw new Error("blocked");
-});
-await router.navigate("users.list");
-await expect(router.navigate("users")).rejects.toMatchObject({
-  code: errorCodes.CANNOT_DEACTIVATE,
-});
+const lifecycle = getLifecycleApi(router);
 
-// Overwriting guard
-router.addDeactivateGuard("users.list", false); // Blocks
-router.addDeactivateGuard("users.list", true); // Warning + allows
-await router.navigate("users.list");
-await router.navigate("users"); // Passes
+// Blocking navigation FROM a route
+await router.start("/home");
+await router.navigate("admin");
+
+lifecycle.addDeactivateGuard("admin", false);
+
+let err: any;
+try {
+  await router.navigate("home");
+} catch (error) {
+  err = error;
+}
+expect(err?.code).toBe(errorCodes.CANNOT_DEACTIVATE);
+
+// Boolean false does NOT block navigating TO the route
+lifecycle.addDeactivateGuard("admin", false);
+expect(router.canNavigateTo("admin")).toBe(true); // Still navigable!
+
+// After removeDeactivateGuard, navigation is allowed again
+await router.start("/home");
+await router.navigate("admin");
+
+lifecycle.addDeactivateGuard("admin", false);
+lifecycle.removeDeactivateGuard("admin");
+
+const state = await router.navigate("home");
+expect(state.name).toBe("home"); // Passes
 ```
 
 ### Edge Cases
@@ -192,25 +186,24 @@ await router.navigate("users"); // Passes
 - **Empty string**: Valid name for root route
 - **Non-existent route**: Guard is registered without error (just not called)
 - **Boolean shorthand**: `true`/`false` are converted to functions
-- **Guards cannot redirect**: Returning State object causes `CANNOT_DEACTIVATE` with `attemptedRedirect`
+- **Guards cannot redirect**: Returning a State object causes `CANNOT_DEACTIVATE`
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
+- **noValidate mode**: Skips route name and handler validation
 
 ### Route Name Validation
 
 ```typescript
 // Valid
-router.addDeactivateGuard("", true); // Root route
-router.addDeactivateGuard("users", true); // Simple name
-router.addDeactivateGuard("users.list", true); // Nested route
-router.addDeactivateGuard("@@notFound", true); // System route
+lifecycle.addDeactivateGuard("", true);             // Root route
+lifecycle.addDeactivateGuard("users", true);         // Simple name
+lifecycle.addDeactivateGuard("users.list", true);    // Nested route
+lifecycle.addDeactivateGuard("@@notFound", true);    // System route
 
 // Invalid
-router.addDeactivateGuard("   ", true); // TypeError: whitespace only
-router.addDeactivateGuard("route name", true); // TypeError: space in name
-router.addDeactivateGuard("1route", true); // TypeError: starts with digit
-router.addDeactivateGuard("route#name", true); // TypeError: special character
-router.addDeactivateGuard("route.", true); // TypeError: ends with dot
-router.addDeactivateGuard("route..name", true); // TypeError: double dot
+lifecycle.addDeactivateGuard("   ", true);           // TypeError: whitespace only
+lifecycle.addDeactivateGuard("route name", true);    // TypeError: space in name
+lifecycle.addDeactivateGuard("route.", true);         // TypeError: ends with dot
+lifecycle.addDeactivateGuard("route..name", true);   // TypeError: double dot
 ```
 
 ### Atomicity and Consistency
@@ -218,35 +211,46 @@ router.addDeactivateGuard("route..name", true); // TypeError: double dot
 ```typescript
 // Rollback on factory error
 expect(() => {
-  router.addDeactivateGuard("route", () => null); // Factory returns null
+  lifecycle.addDeactivateGuard("route", () => null); // Factory returns null
 }).toThrowError(TypeError);
 
-// Guard is NOT registered - navigation will proceed without blocking
+// Guard is NOT registered -- navigation will proceed without blocking
 await router.start("/route");
 const state = await router.navigate("other");
-// No CANNOT_DEACTIVATE error - guard wasn't registered
+// No CANNOT_DEACTIVATE error -- guard wasn't registered
 expect(state.name).toBe("other");
 
 // Invalid handler types are rejected
-expect(() => router.addDeactivateGuard("bad", "string")).toThrowError(
-  TypeError,
-);
+expect(() => lifecycle.addDeactivateGuard("bad", "string")).toThrowError(TypeError);
+```
+
+### Disposed Router
+
+```typescript
+const freshRouter = createRouter(routes);
+const freshLifecycle = getLifecycleApi(freshRouter);
+
+freshRouter.dispose();
+
+expect(() => {
+  freshLifecycle.addDeactivateGuard("home", true);
+}).toThrowError(errorCodes.ROUTER_DISPOSED);
 ```
 
 ### Limits
 
 ```typescript
-// 50 handlers → console.warn
-// 100 handlers → console.error
-// 200 handlers → throw Error
+// 50 handlers -> console.warn
+// 100 handlers -> console.error
+// 200 handlers -> throw Error
 
 for (let i = 0; i < 200; i++) {
-  router.addDeactivateGuard(`route${i}`, true); // Error on 200th
+  lifecycle.addDeactivateGuard(`route${i}`, true); // Error on 200th
 }
 // Error: Lifecycle handler limit exceeded (200)
 
 // Overwriting doesn't increase counter
-router.addDeactivateGuard("route1", false); // Overwrite — OK
+lifecycle.addDeactivateGuard("route1", false); // Overwrite -- OK
 
 // Limits are separate for addActivateGuard and addDeactivateGuard
 // Can have 199 addActivateGuard + 199 addDeactivateGuard
@@ -259,22 +263,4 @@ router.addDeactivateGuard("route1", false); // Overwrite — OK
 - Self-modification is blocked to prevent desync
 - Limits are separate for addActivateGuard and addDeactivateGuard (200 each)
 - Boolean shorthand is compiled to function
-- Method always returns `router` (even on warning)
-
-## Migration
-
-This method replaces the deprecated `canDeactivate()` method. The functionality is identical.
-
-**Before:**
-
-```typescript
-router.canDeactivate("editor", unsavedChangesGuard);
-```
-
-**After:**
-
-```typescript
-router.addDeactivateGuard("editor", unsavedChangesGuard);
-```
-
-The new name better reflects the method's purpose (adding a guard) and avoids confusion with the `canNavigateTo()` method which checks if navigation is allowed.
+- Throws `RouterError(ROUTER_DISPOSED)` if the router has been disposed

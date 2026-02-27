@@ -143,17 +143,20 @@ await router.start(); // Plugin injects browser URL
 
 ### CRITICAL: ActivationFn Simplified — No done Callback
 
-Guards and middleware no longer receive a `done` callback. Return values directly instead.
+Guards no longer receive a `done` callback. Return values directly instead.
 
 ```typescript
 // ❌ Old
-router.addActivateGuard("admin", () => (toState, fromState, done) => {
+router.canActivate("admin", () => (toState, fromState, done) => {
   if (isAuthed()) done();
   else done(new Error("Not authenticated"));
 });
 
 // ✅ New
-router.addActivateGuard("admin", () => (toState, fromState) => {
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("admin", () => (toState, fromState) => {
   return isAuthed(); // true = allow, false = block
 });
 ```
@@ -179,31 +182,36 @@ router.stop();    // cancels active transition, router can be restarted
 router.dispose(); // cancels active transition, router is permanently terminated
 ```
 
-### MEDIUM: addRoute() Return Type
+### MEDIUM: addRoute() Extracted to Standalone API
 
-`addRoute()` now returns `void` instead of `Router`.
+`router.addRoute()` has been removed from the Router instance. Use the standalone `getRoutesApi()` function instead.
 
 ```typescript
 // ❌ Old - chaining worked
 router.addRoute(route1).addRoute(route2);
 
-// ✅ New - call separately
-router.addRoute(route1);
-router.addRoute(route2);
+// ✅ New - use standalone API
+import { getRoutesApi } from "@real-router/core";
+
+const routes = getRoutesApi(router);
+routes.add(route1);
+routes.add(route2);
 ```
 
-### MEDIUM: addEventListener Duplicate Prohibition
+### MEDIUM: addEventListener Extracted to Standalone API
 
-Adding the same listener twice now throws an error.
+`router.addEventListener()` has been removed from the Router instance. Use `getPluginApi()` instead. Adding the same listener twice still throws an error.
 
 ```typescript
-// ❌ Old - duplicates silently ignored
+// ❌ Old
 router.addEventListener("TRANSITION_SUCCESS", handler);
-router.addEventListener("TRANSITION_SUCCESS", handler); // OK
+router.addEventListener("TRANSITION_SUCCESS", handler); // duplicates threw
 
-// ✅ New - throws Error
-router.addEventListener("TRANSITION_SUCCESS", handler);
-router.addEventListener("TRANSITION_SUCCESS", handler); // Error!
+// ✅ New
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+pluginApi.addEventListener("TRANSITION_SUCCESS", handler);
 ```
 
 ### HIGH: setOption() Removed — Options Immutable
@@ -257,9 +265,9 @@ npx jscodeshift -t packages/core/codemods/get-navigator-standalone.ts \
   --extensions=ts,tsx src/
 ```
 
-### HIGH: Guard Registration API Renamed
+### HIGH: Guard Registration Extracted to Standalone API
 
-`canActivate()` and `canDeactivate()` have been renamed to `addActivateGuard()` and `addDeactivateGuard()` for clearer intent (registering a guard, not checking a condition).
+`canActivate()` and `canDeactivate()` have been removed from the Router instance. Guard registration is now via `getLifecycleApi()`. The methods are also renamed for clearer intent (registering a guard, not checking a condition).
 
 ```typescript
 // ❌ Old
@@ -267,18 +275,24 @@ router.canActivate("admin", () => () => { ... });
 router.canDeactivate("form", () => () => { ... });
 
 // ✅ New
-router.addActivateGuard("admin", () => () => { ... });
-router.addDeactivateGuard("form", () => () => { ... });
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("admin", () => () => { ... });
+lifecycle.addDeactivateGuard("form", () => () => { ... });
 ```
 
-**New guard removal methods:**
+**Guard removal:**
 
 ```typescript
-router.removeActivateGuard("admin");
-router.removeDeactivateGuard("form");
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.removeActivateGuard("admin");
+lifecycle.removeDeactivateGuard("form");
 ```
 
-**New synchronous accessibility check:**
+**Synchronous accessibility check (still on Router instance):**
 
 ```typescript
 // Check if navigation is allowed without performing it
@@ -304,7 +318,10 @@ router.navigate("route", params, { skipTransition: true }, (err, state) => {
 });
 
 // ✅ New
-const state = router.buildNavigationState("route", params);
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+const state = pluginApi.buildNavigationState("route", params);
 console.log(state);
 ```
 
@@ -313,7 +330,7 @@ Key differences:
 | Aspect | `skipTransition` | `buildNavigationState` |
 | --- | --- | --- |
 | API style | Callback | Synchronous return |
-| Guards/middleware | Skipped but code path complex | Not involved at all |
+| Guards | Skipped but code path complex | Not involved at all |
 | Return type | `State` via callback | `State \| undefined` |
 | Side effects | Minimal but non-zero | Zero |
 
@@ -329,20 +346,69 @@ if (router.isStarted()) { ... }
 if (router.isActive()) { ... }
 ```
 
+### HIGH: Middleware Removed
+
+The middleware system (`useMiddleware()`, `clearMiddleware()`, `MiddlewareFn`) has been removed entirely. Use guards for blocking navigation logic, or plugins for observation.
+
+```typescript
+// ❌ Old — middleware
+router.useMiddleware((router) => (toState, fromState, done) => {
+  if (isAllowed(toState)) done();
+  else done(new Error("Blocked"));
+});
+
+// ✅ New — use guards for blocking logic
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("routeName", () => (toState, fromState) => {
+  return isAllowed(toState); // true = allow, false = block
+});
+
+// ✅ New — use plugins for observation
+router.usePlugin((router) => ({
+  onTransitionSuccess(toState, fromState) { ... },
+  onTransitionError(toState, fromState, err) { ... },
+}));
+```
+
 ### MEDIUM: Legacy Methods Removed
 
-The following methods have been removed from the public API:
+The following methods have been removed from the Router instance:
 
 | Removed Method | Replacement |
 | --- | --- |
+| `addEventListener()` | `getPluginApi(router).addEventListener()` |
 | `removeEventListener()` | Use unsubscribe function from `addEventListener()` |
+| `addRoute()` | `getRoutesApi(router).add()` |
+| `removeRoute()` | `getRoutesApi(router).remove()` |
+| `clearRoutes()` | `getRoutesApi(router).clear()` |
+| `hasRoute()` | `getRoutesApi(router).has()` |
+| `getRoute()` | `getRoutesApi(router).get()` |
+| `getDependency()` | `getDependenciesApi(router).get()` |
+| `setDependency()` | `getDependenciesApi(router).set()` |
+| `setDependencies()` | `getDependenciesApi(router).setAll()` |
+| `getDependencies()` | `getDependenciesApi(router).getAll()` |
+| `hasDependency()` | `getDependenciesApi(router).has()` |
+| `removeDependency()` | `getDependenciesApi(router).remove()` |
+| `resetDependencies()` | `getDependenciesApi(router).reset()` |
+| `canActivate()` | `getLifecycleApi(router).addActivateGuard()` |
+| `canDeactivate()` | `getLifecycleApi(router).addDeactivateGuard()` |
+| `clearCanActivate()` | `getLifecycleApi(router).removeActivateGuard()` |
+| `clearCanDeactivate()` | `getLifecycleApi(router).removeDeactivateGuard()` |
+| `addActivateGuard()` | `getLifecycleApi(router).addActivateGuard()` |
+| `addDeactivateGuard()` | `getLifecycleApi(router).addDeactivateGuard()` |
+| `removeActivateGuard()` | `getLifecycleApi(router).removeActivateGuard()` |
+| `removeDeactivateGuard()` | `getLifecycleApi(router).removeDeactivateGuard()` |
+| `useMiddleware()` | Removed. Use guards or plugins |
+| `clearMiddleware()` | Removed. Use guards or plugins |
 | `forward()` | Use `forwardTo` in route config or `updateRoute()` |
-| `isNavigating()` | Track via middleware/events |
-| `clearCanActivate()` | `removeActivateGuard()` |
-| `clearCanDeactivate()` | `removeDeactivateGuard()` |
-| `makeNotFoundState()` | `navigateToDefault()` or middleware |
+| `isNavigating()` | Track via plugins/events |
+| `makeNotFoundState()` | `navigateToDefault()` or handle in plugin |
 | `areStatesDescendants()` | `state2.name.startsWith(state1.name + ".")` |
 | `getPlugins()` | Track in application code |
+| `getNavigator()` | `getNavigator(router)` standalone function |
+| `setOption()` | Pass options to `createRouter()` |
 
 Internal methods also removed: `invokeEventListeners`, `setState`, `hasListeners`, `getLifecycleFactories`, `getLifecycleFunctions`, `getMiddlewareFactories`, `getMiddlewareFunctions`.
 
@@ -628,7 +694,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 | Package                                 | Maximum Severity | Main Changes                                   |
 | --------------------------------------- | ---------------- | ---------------------------------------------- |
-| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API, start() path required |
+| `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API, start() path required, standalone API |
 | `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation, Promise API |
 | `@real-router/browser-plugin`           | CRITICAL         | Export type, options types, Promise API         |
 | `@real-router/logger-plugin`            | CRITICAL         | Export type, log format, new features          |

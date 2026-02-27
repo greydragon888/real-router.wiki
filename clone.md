@@ -1,383 +1,226 @@
-# router.clone
+# cloneRouter
 
-## 1. Overview
+## Overview
 
-- **What it does**: Creates an independent copy of the router with the same configuration. The clone inherits routes, options, middleware, plugins, lifecycle handlers and config, but does NOT inherit current state, subscribers, or dependencies.
-- **When to use**:
-  - SSR: isolated router for each request
-  - Testing: fresh router with mock dependencies
-  - Microfrontends: multiple isolated router instances
+`cloneRouter()` creates an independent copy of a router with the same route tree, configuration, lifecycle guards, and plugins. The primary use case is **server-side rendering (SSR)**, where each incoming request needs its own router instance with request-specific dependencies (e.g., auth tokens, request context).
 
-## 2. Signature
+It is also useful for:
+- **Testing** -- fresh router with mock dependencies
+- **Microfrontends** -- multiple isolated router instances
+
+## Signature
 
 ```typescript
-router.clone<Dependencies>(dependencies?: Dependencies): Router<Dependencies>
+import { cloneRouter, createRouter } from "@real-router/core";
+
+const router = createRouter<Dependencies>(routes, options, dependencies);
+const clonedRouter = cloneRouter(router, newDependencies?);
 ```
 
 ### Usage Examples
 
 ```typescript
-// SSR: isolated router for each request
-const requestRouter = baseRouter.clone();
-requestRouter.start(req.url);
+// SSR: isolated router per request
+function handleRequest(req: Request) {
+  const requestRouter = cloneRouter(router, { token: req.headers.authorization });
+  await requestRouter.start(req.url);
+  // render...
+}
 
 // Testing: fresh router with mock dependencies
-const testRouter = router.clone({ api: mockApi });
+const testRouter = cloneRouter(router, { api: mockApi });
 
-// Clone preserving dependencies
-const clonedRouter = router.clone(router.getDependencies());
-
-// Chain of clones
-const clone1 = router.clone();
-const clone2 = clone1.clone();
+// Clone without new dependencies (inherits original's dependencies)
+const clonedRouter = cloneRouter(router);
 ```
 
-## 3. Parameters
+## Parameters
+
+### `router`
+
+- **Type**: `Router<Dependencies>`
+- **Required**: Yes
+- **Purpose**: The source router to clone
 
 ### `dependencies` (optional)
 
-- **Type**: `Dependencies` (generic, defaults to `{}`)
-- **Purpose**: Dependencies for the new router
-- **Default value**: `{}` (empty object)
-- **Important**: Original router's dependencies are NOT copied automatically
+- **Type**: `Dependencies`
+- **Default**: `undefined` (original router's dependencies are preserved as-is)
+- **Purpose**: Additional dependencies to merge into the clone. Clone dependencies override originals.
+- **Validation**: Must be a plain object (no arrays, class instances, Maps). Getters are not allowed.
 
-| Value                      | Result                                     |
-| -------------------------- | ------------------------------------------ |
-| `undefined` / not provided | Clone without dependencies                 |
-| `{}`                       | Clone without dependencies                 |
-| `{ api: mockApi }`         | Clone with new dependencies                |
-| `router.getDependencies()` | Clone with copy of original's dependencies |
+| Value                    | Result                                                    |
+| ------------------------ | --------------------------------------------------------- |
+| `undefined` / not passed | Clone inherits original's dependencies (shallow copy)     |
+| `{ token: "abc" }`      | Merged on top of original's dependencies (clone overrides)|
 
-## 4. Return Value
+## Return Value
 
-- **Type**: `Router<Dependencies>`
-- **New instance**: Completely independent router
+- **Type**: `Router<Dependencies>` -- a new, independent router instance
 - **State**: Not active (`isActive() === false`), no active state (`getState() === undefined`)
 
-### What Gets Copied
+### What Gets Cloned
 
-| Component     | Copied | Copy Type                     |
-| ------------- | ------ | ----------------------------- |
-| Routes        | ✅     | Converted from tree           |
-| Options       | ✅     | By value                      |
-| Middleware    | ✅     | Factory references            |
-| Plugins       | ✅     | Factory references            |
-| Activate guards   | ✅     | Factory references            |
-| Deactivate guards | ✅     | Factory references            |
-| decoders      | ✅     | Shallow copy                  |
-| encoders      | ✅     | Shallow copy                  |
-| defaultParams | ✅     | Deep copy (`structuredClone`) |
-| forwardMap    | ✅     | Shallow copy                  |
-| forwardFnMap  | ✅     | Shallow copy (function refs)  |
+| Component              | Cloned | How                                              |
+| ---------------------- | ------ | ------------------------------------------------ |
+| Route tree             | Yes    | Shared (immutable, frozen) -- not rebuilt         |
+| Options                | Yes    | Deep copy                                        |
+| Dependencies           | Yes    | Shallow copy, merged with provided `dependencies`|
+| decoders               | Yes    | Shallow copy (function references)               |
+| encoders               | Yes    | Shallow copy (function references)               |
+| defaultParams          | Yes    | Deep copy (`structuredClone`)                    |
+| forwardMap             | Yes    | Shallow copy                                     |
+| forwardFnMap           | Yes    | Shallow copy (function references)               |
+| Resolved forward map   | Yes    | Shallow copy                                     |
+| Route custom fields    | Yes    | Shallow copy                                     |
+| canActivate guards     | Yes    | Re-registered via `getLifecycleApi`              |
+| canDeactivate guards   | Yes    | Re-registered via `getLifecycleApi`              |
+| Plugin factories       | Yes    | Re-registered via `usePlugin`                    |
 
-### What Does NOT Get Copied
+### What Does NOT Get Cloned
 
-| Component             | Reason                          |
-| --------------------- | ------------------------------- |
-| Current state         | Clone should be "clean"         |
-| Subscribers/listeners | Event isolation                 |
-| Dependencies          | Passed explicitly via parameter |
-| `isActive` status     | Clone starts as not active      |
+| Component             | Reason                     |
+| --------------------- | -------------------------- |
+| Current state         | Clone starts "clean"       |
+| `isActive` status     | Clone starts as not active |
+| Subscribers/listeners | Event isolation            |
 
-## 5. Side Effects
+## Possible Errors
 
-Method has no side effects on the original router — it's a pure operation creating a new instance.
-
-## 6. Possible Errors
-
-| Condition                    | Error            | Description                              |
-| ---------------------------- | ---------------- | ---------------------------------------- |
-| Functions in `defaultParams` | `DataCloneError` | `structuredClone` cannot clone functions |
+| Condition                        | Error                  | Description                                                 |
+| -------------------------------- | ---------------------- | ----------------------------------------------------------- |
+| Source router is disposed        | `RouterError(DISPOSED)`| Cannot clone a disposed router                              |
+| `dependencies` is not plain obj  | `TypeError`            | Arrays, class instances, Maps, etc. are rejected            |
+| Getter in `dependencies`         | `TypeError`            | Getters are not allowed in dependencies                     |
+| Functions in `defaultParams`     | `DataCloneError`       | `structuredClone` cannot clone functions                    |
 
 ```typescript
-// ❌ Will cause error (if bypassing TypeScript)
-getConfig(router).defaultParams.route = { fn: () => {} } as any;
-router.clone(); // DataCloneError: functions cannot be cloned
+// Disposed router
+router.dispose();
+cloneRouter(router); // RouterError: DISPOSED
+
+// Invalid dependencies
+cloneRouter(router, [1, 2, 3]);          // TypeError: expected plain object
+cloneRouter(router, new Map());          // TypeError: expected plain object
+
+// Getter in dependencies
+const deps = {};
+Object.defineProperty(deps, "token", { get: () => "secret" });
+cloneRouter(router, deps);              // TypeError: Getters not allowed
 ```
 
-## 7. Related Methods
+## Related
 
-| Method            | When to use                       |
-| ----------------- | --------------------------------- |
-| `getDependencies()` | Get dependencies to pass to clone |
-| `getOptions()`      | View router options               |
+| Function                       | Relationship                                      |
+| ------------------------------ | ------------------------------------------------- |
+| [`createRouter`](createRouter) | Creates the source router to clone                |
+| [`getDependenciesApi`](deps)   | Access dependencies on the cloned router          |
+| [`getLifecycleApi`](lifecycle) | Manage guards on the cloned router                |
 
-## 8. Behavior
+## Behavior
 
-### Main Scenarios
+### Route Tree is Shared
 
-- **Routes**: Clone recognizes the same routes, `buildPath` returns identical paths
-- **Options**: Copied by value (different objects, same content)
-- **Config**: Copied independently (changes in clone don't affect original)
-
-### Test Examples
+The route tree is immutable (deeply frozen), so it is shared between original and clone rather than rebuilt. This makes cloning fast.
 
 ```typescript
-// Routes work identically
+import { cloneRouter, createRouter } from "@real-router/core";
+
 const router = createRouter(routes, options);
-const clonedRouter = router.clone();
+const clone = cloneRouter(router);
 
-expect(router.buildPath("home")).toBe(clonedRouter.buildPath("home"));
-expect(router.buildPath("users.view", { id: "1" })).toBe(
-  clonedRouter.buildPath("users.view", { id: "1" }),
-);
-
-// State is not transferred
-await router.start("/");
-const clonedRouter = router.clone();
-
-expect(router.isActive()).toBe(true);
-expect(clonedRouter.isActive()).toBe(false);
-expect(clonedRouter.getState()).toBeUndefined();
-
-// Subscribers are isolated
-const listener = vi.fn();
-router.subscribe(listener);
-const clonedRouter = router.clone();
-await clonedRouter.start("/");
-expect(listener).not.toHaveBeenCalled(); // Original listener not called
+// Routes work identically
+router.buildPath("home") === clone.buildPath("home"); // true
+router.buildPath("users.view", { id: "1" }) === clone.buildPath("users.view", { id: "1" }); // true
 ```
 
 ### Clone Independence
 
-```typescript
-// Plugins are independent
-const clonedRouter = router.clone();
-const newPlugin = () => ({});
-clonedRouter.usePlugin(newPlugin);
-
-// Plugin added to clone doesn't affect original
-
-// Middleware is independent
-const newMiddleware = () => () => true;
-clonedRouter.useMiddleware(newMiddleware);
-
-// Middleware added to clone doesn't affect original
-
-// Config is independent (deep copy for defaultParams)
-getConfig(router).defaultParams.users = { page: 1, sort: "name" };
-const clonedRouter = router.clone();
-
-// Mutation in clone doesn't affect original
-getConfig(clonedRouter).defaultParams.users.page = 2;
-
-expect(getConfig(router).defaultParams.users.page).toBe(1); // Original unchanged
-expect(getConfig(clonedRouter).defaultParams.users.page).toBe(2);
-```
-
-### Order is Preserved
+Each clone is independent -- navigation on one does not affect the other.
 
 ```typescript
-// Middleware preserves order
-router.useMiddleware(middleware1, middleware2, middleware3);
-const clonedRouter = router.clone();
+import { cloneRouter, createRouter, getDependenciesApi } from "@real-router/core";
 
-// Middleware order in clone matches original order
+// Returns new instance
+const router = createRouter(routes, options);
+const clone = cloneRouter(router);
+clone !== router; // true
 
-// Plugins preserve order
-router.usePlugin(plugin1, plugin2);
-const clonedRouter = router.clone();
-
-// Plugin order in clone matches original order
+// Dependencies are merged (clone overrides originals)
+const router = createRouter(routes, {}, { token: "original", baseUrl: "/api" });
+const clone = cloneRouter(router, { token: "cloned" });
+const deps = getDependenciesApi(clone);
+deps.get("token");   // "cloned"   -- overridden
+deps.get("baseUrl"); // "/api"     -- inherited from original
 ```
 
-### Chain of Clones
+### Works Without Dependencies
 
 ```typescript
-const router = createRouter(routes);
-router.useMiddleware(middleware1);
+import { cloneRouter, createRouter, getRoutesApi } from "@real-router/core";
 
-// First clone
-const clone1 = router.clone();
-clone1.useMiddleware(middleware2);
-clone1.usePlugin(plugin1);
+const router = createRouter([{ name: "home", path: "/home" }]);
+const clone = cloneRouter(router);
 
-// Second clone (from clone1)
-const clone2 = clone1.clone();
-clone2.useMiddleware(middleware3);
-clone2.usePlugin(plugin2);
-
-// Isolation maintained at all levels
-// router has 1 middleware, clone1 has 2, clone2 has 3
-
-// Routes shared for all
-expect(router.buildPath("home")).toBe(clone1.buildPath("home"));
-expect(clone1.buildPath("home")).toBe(clone2.buildPath("home"));
+getRoutesApi(clone).has("home"); // true
 ```
 
-### Lifecycle Handlers
+### Lifecycle Guards are Re-registered
+
+Guards registered on the source router are re-registered on the clone. Adding guards to the clone does not affect the original.
 
 ```typescript
-// Activate and deactivate guards are copied
-router.addActivateGuard("home", canActivateHome);
-router.addDeactivateGuard("home", canDeactivateHome);
+import { cloneRouter, getLifecycleApi } from "@real-router/core";
 
-const clonedRouter = router.clone();
+// Guards from source are re-registered on clone
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("admin", guardFactory);
 
-// Guards are copied to clone, so "home" navigation will trigger the same guards
+const clone = cloneRouter(router);
+// clone has the "admin" activate guard
 
-// But adding to clone doesn't affect original
-clonedRouter.addActivateGuard("users", newHandler);
-
-// Now "users" guard exists only in clone, not in original router
+// Adding to clone doesn't affect original
+getLifecycleApi(clone).addActivateGuard("users", newGuardFactory);
+// "users" guard only exists on clone
 ```
 
-### Edge Cases
-
-- **Empty dependencies**: Works correctly (defaults to `{}`)
-- **Router without middleware**: Clone gets empty middleware array
-- **Router without plugins**: Clone gets empty plugins array
-- **Complex config**: decoders/encoders copied by reference (functions), defaultParams — deep copy
-
-### Limitations
-
-1. **Symbol keys in dependencies are not copied**
-
-   ```typescript
-   const sym = Symbol("secret");
-   router.clone({ [sym]: value }); // sym will be ignored
-   ```
-
-2. **Functions in defaultParams will cause error**
-
-   ```typescript
-   // TypeScript forbids this, but if bypassing:
-   getConfig(router).defaultParams.x = { fn: () => {} } as any;
-   router.clone(); // DataCloneError
-   ```
-
-3. **State of middleware/plugin factories may be shared**
-   ```typescript
-   // State inside (router) => { ... } is isolated
-   // State in external closures — shared
-   ```
-
-### Guarantees
-
-- Clone is completely independent from original
-- Changes in clone don't affect original
-- Changes in original don't affect clone
-- Routes work identically
-- Order of middleware and plugins is preserved
-- Clone chains are supported (clone from clone)
-
----
-
-## Migration from router5
-
-### Version Comparison
-
-|                          | Master                                                   | Current                                                     |
-| ------------------------ | -------------------------------------------------------- | ----------------------------------------------------------- |
-| **Location**             | Standalone function `cloneRouter(router, deps)`          | Router method `router.clone(deps)`                          |
-| **File**                 | `packages/router/modules/clone.ts`                       | `packages/core/modules/core/routes/routeQuery.ts`           |
-| **Routes**               | Passing `router.rootNode` directly                       | Conversion via `routeTreeToDefinitions()`                   |
-| **Config**               | `clonedRouter.config = router.config` (reference)        | Copying by parts (deep/shallow)                             |
-| **Resolved forward map** | ❌ Not copied                                            | ✅ Copied via Symbol                                        |
-| **TypeScript**           | Basic typing                                             | ✅ Full typing                                              |
-
-### Breaking Changes
-
-| Severity    | What Changed   | Was                                              | Now                          | Impact           |
-| ----------- | -------------- | ------------------------------------------------ | ---------------------------- | ---------------- |
-| 🔴 CRITICAL | API            | `cloneRouter(router, deps)`                      | `router.clone(deps)`         | Change all calls |
-| 🔴 CRITICAL | Import         | `import cloneRouter from '@real-router/core/clone'` | Method available on instance | Remove import    |
-| 🟠 HIGH     | Config copying | By reference (shared object)                     | By value (independent)       | Behavior change  |
-
-### Examples
+### Plugin Factories are Re-registered
 
 ```typescript
-// ❌ Code that will break (import and call)
-import cloneRouter from "@real-router/core/clone";
-const clonedRouter = cloneRouter(router, { api: mockApi });
-
-// ✅ Code after migration
-const clonedRouter = router.clone({ api: mockApi });
-
-// ❌ Code that will change behavior (config was shared)
-// Master: changing config in clone AFFECTED original
-const clonedRouter = cloneRouter(router, {});
-clonedRouter.config.decoders.userId = newDecoder;
-// In master: router.config.decoders.userId === newDecoder (shared reference!)
-
-// ✅ Current version: config is independent
-const clonedRouter = router.clone({});
-getConfig(clonedRouter).decoders.userId = newDecoder;
-// router config NOT changed — it's an independent copy
+const clone = cloneRouter(router);
+// All plugin factories from original are re-registered on clone
+// Adding plugins to clone doesn't affect original
+clone.usePlugin(newPlugin);
 ```
 
-### Implementation Changes
+## Migration
 
-#### Architectural Changes
+The API has changed from a router method to a standalone function:
 
-| Aspect     | Master                     | Current                    | Description                 |
-| ---------- | -------------------------- | -------------------------- | --------------------------- |
-| **API**    | Standalone function        | Router method              | Integration into router API |
-| **Routes** | `router.rootNode` directly | `routeTreeToDefinitions()` | Safe conversion             |
-| **Config** | Reference assignment       | Copying by parts           | Data isolation              |
+| Aspect       | Old (router5 / early versions)                        | New                                                 |
+| ------------ | ----------------------------------------------------- | --------------------------------------------------- |
+| **Call**     | `router.clone(deps?)`                                 | `cloneRouter(router, deps?)`                        |
+| **Import**   | Method on router instance                              | `import { cloneRouter } from "@real-router/core"`   |
+| **Deps**     | Original deps NOT copied automatically                 | Original deps shallow-copied, merged with new       |
+| **Config**   | Some versions shared config by reference               | Config copied independently (isolated)              |
 
-#### Fixed Bugs
-
-- **Config sharing**: In master version `config` was copied by reference, leading to unexpected behavior — changes in clone affected original
-- **Forward map**: In master version resolved forward map was not copied, which could lead to incorrect redirect behavior
-
-### Migration Guide
-
-#### Checklist
-
-- [ ] Remove `import cloneRouter from '@real-router/core/clone'`
-- [ ] Replace `cloneRouter(router, deps)` with `router.clone(deps)`
-- [ ] **IMPORTANT**: Check code that relied on shared config between original and clone
-- [ ] Ensure there was no dependency on config sharing behavior
-
-#### Migration Examples
+### Migration Examples
 
 ```typescript
-// ❌ Was (master) — standalone function
-import cloneRouter from "@real-router/core/clone";
-import { createRouter } from "@real-router/core";
+// Old
+const clone = router.clone({ api: mockApi });
 
-const router = createRouter(routes, options, dependencies);
-const clonedRouter = cloneRouter(router, newDependencies);
-
-// ✅ Now — router method
-import { createRouter } from "@real-router/core";
-
-const router = createRouter(routes, options, dependencies);
-const clonedRouter = router.clone(newDependencies);
-
-// ❌ Was (master) — config sharing (antipattern, but worked)
-const clone = cloneRouter(router, {});
-clone.config.defaultParams.home = { page: 1 };
-// router.config.defaultParams.home === { page: 1 } — shared object!
-
-// ✅ Now — config is isolated
-const clone = router.clone({});
-getConfig(clone).defaultParams.home = { page: 1 };
-// getConfig(router).defaultParams.home — NOT changed
+// New
+import { cloneRouter } from "@real-router/core";
+const clone = cloneRouter(router, { api: mockApi });
 ```
 
-### Summary
+```typescript
+// Old -- dependencies not copied automatically
+const clone = router.clone(router.getDependencies());
 
-| Category         | Status                                   |
-| ---------------- | ---------------------------------------- |
-| Breaking Changes | 🔴 CRITICAL (API change)                 |
-| Config isolation | ✅ Fixed sharing bug                     |
-| Forward map      | ✅ Now copied                            |
-| TypeScript       | ✅ Full typing                           |
-| API consistency  | ✅ Method instead of standalone function |
-
-> **Maximum severity**: 🔴 CRITICAL
->
-> **Main change**: Function `cloneRouter(router, deps)` replaced with method `router.clone(deps)`.
->
-> **Required**:
->
-> 1. Remove `cloneRouter` import
-> 2. Replace calls with router method
->
-> **Important bug fixed**: Config is now copied by value, not by reference.
-> In master version, config changes in clone affected the original — this was a non-obvious source of bugs.
->
-> **WARNING**: If your code relied on shared config between original and clone (antipattern),
-> you will need to change the logic.
+// New -- original dependencies are always inherited; pass overrides only
+import { cloneRouter } from "@real-router/core";
+const clone = cloneRouter(router); // inherits all original deps
+const clone2 = cloneRouter(router, { token: "override" }); // merges
+```

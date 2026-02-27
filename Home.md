@@ -4,7 +4,7 @@
 
 ## About
 
-Real Router is an independent project inspired by the ideas of [router5](https://router5.js.org/), but **not a fork**. 
+Real Router is an independent project inspired by the ideas of [router5](https://router5.js.org/), but **not a fork**.
 It is a ground-up rewrite with a different architecture and ambitious goals for the future.
 
 ### Vision
@@ -19,7 +19,8 @@ The ultimate goal of Real Router is to build a **simple and performant ecosystem
 ### Philosophy
 
 - **View-agnostic** — works with React, Vue, Svelte, vanilla JS, or any framework
-- **Modular** — use only what you need via plugins
+- **Modular** — use only what you need via plugins and standalone API
+- **Tree-shakeable** — standalone API functions are only bundled when imported
 - **Type-safe** — full TypeScript support with generics
 - **Testable** — designed for easy unit and integration testing
 - **Performant** — optimized for minimal overhead
@@ -85,7 +86,7 @@ const router = createRouter(routes, {
 // Add browser plugin for URL synchronization
 router.usePlugin(browserPluginFactory());
 
-// Start the router
+// Start the router (browser-plugin injects current URL)
 const state = await router.start();
 console.log("Router started at:", state.name);
 ```
@@ -93,7 +94,7 @@ console.log("Router started at:", state.name);
 ### React Integration
 
 ```tsx
-import { RouterProvider, Link, useRoute } from "@real-router/react";
+import { RouterProvider, Link, useRouteNode } from "@real-router/react";
 
 function App() {
   return (
@@ -114,7 +115,7 @@ function Navigation() {
 }
 
 function Content() {
-  const { route } = useRoute();
+  const { route } = useRouteNode(""); // root — re-renders on any route change
 
   switch (route?.name) {
     case "home":
@@ -141,85 +142,88 @@ function Content() {
 | [`@real-router/rx`](./rx-package)                                        | Reactive extensions — Observable API, `state$()`, operators                                     |
 | `@real-router/helpers`                                                   | Helper utilities                                                                                |
 
-## Documentation Structure
+## API Overview
 
-### Core Router
+The router has two layers: **Router methods** (directly on the router instance) and **Standalone API** (tree-shakeable functions imported separately).
 
-#### Factory
+### Router Methods
 
-- **[createRouter](./createRouter)** - Creating a router instance
+Methods on the router instance — always available.
 
-#### Router Lifecycle
+#### Lifecycle
 
-- [start](./start) - Starting the router
-- [stop](./stop) - Stopping the router
+- [start](./start) - Start the router with a path
+- [stop](./stop) - Stop the router
+- dispose - Permanently terminate the router
 - [isActive](./isActive) - Check if router is active
 
 #### Navigation
 
-- [navigate](./navigate) - Programmatic navigation
+- [navigate](./navigate) - Programmatic navigation (`Promise<State>`)
 - [navigateToDefault](./navigateToDefault) - Navigate to default route
+- [canNavigateTo](./canNavigateTo) - Check if navigation is allowed (sync)
 
-#### State Management
+#### State
 
 - [getState](./getState) - Get current state
 - [getPreviousState](./getPreviousState) - Get previous state
 - [areStatesEqual](./areStatesEqual) - Compare two states
 
-#### Routes
-
-- [addRoute](./addRoute) - Add route(s) dynamically
-- [removeRoute](./removeRoute) - Remove a route
-- [clearRoutes](./clearRoutes) - Remove all routes
-- [getRoute](./getRoute) - Get route definition
-- [hasRoute](./hasRoute) - Check if route exists
-- [updateRoute](./updateRoute) - Update route configuration
-- [clone](./clone) - Clone router with routes
-
-#### URL Utilities
+#### URL & Path
 
 - [buildPath](./buildPath) - Build URL path from route name
 - [isActiveRoute](./isActiveRoute) - Check if route is active
 - [shouldUpdateNode](./shouldUpdateNode) - Check if route node needs update
 
-#### Route Lifecycle (Guards)
+#### Events
+
+- [subscribe](./subscribe) - Subscribe to state changes
+- [usePlugin](./usePlugin) - Register plugins
+
+---
+
+### Standalone API
+
+Tree-shakeable functions — import only what you need. Each function takes a `router` instance and returns a domain-specific API object.
+
+```typescript
+import { getRoutesApi, getDependenciesApi, getLifecycleApi } from "@real-router/core";
+
+const routes = getRoutesApi(router);
+const deps = getDependenciesApi(router);
+const lifecycle = getLifecycleApi(router);
+```
+
+#### Routes — `getRoutesApi(router)`
+
+- [add (addRoute)](./addRoute) - Add route(s) dynamically
+- [remove (removeRoute)](./removeRoute) - Remove a route
+- [clear (clearRoutes)](./clearRoutes) - Remove all routes
+- [get (getRoute)](./getRoute) - Get route definition
+- [has (hasRoute)](./hasRoute) - Check if route exists
+- [update (updateRoute)](./updateRoute) - Update route configuration
+- getConfig - Get route config object
+
+#### Dependencies — `getDependenciesApi(router)`
+
+- [get (getDependency)](./getDependency) - Get single dependency
+- [getAll (getDependencies)](./getDependencies) - Get all dependencies
+- [set (setDependency)](./setDependency) - Set single dependency
+- [setAll (setDependencies)](./setDependencies) - Set multiple dependencies
+- [has (hasDependency)](./hasDependency) - Check if dependency exists
+- [remove (removeDependency)](./removeDependency) - Remove a dependency
+- [reset (resetDependencies)](./resetDependencies) - Reset all dependencies
+
+#### Guards — `getLifecycleApi(router)`
 
 - [addActivateGuard](./addActivateGuard) - Register activation guard
 - [addDeactivateGuard](./addDeactivateGuard) - Register deactivation guard
 - [removeActivateGuard](./removeActivateGuard) - Remove activation guard
 - [removeDeactivateGuard](./removeDeactivateGuard) - Remove deactivation guard
-- [canNavigateTo](./canNavigateTo) - Check if navigation is allowed
 
-#### Options
+#### Plugin Infrastructure — `getPluginApi(router)`
 
-- [getOptions](./getOptions) - Get router options
-
-#### Dependencies
-
-- [getDependency](./getDependency) - Get single dependency
-- [getDependencies](./getDependencies) - Get all dependencies
-- [setDependency](./setDependency) - Set single dependency
-- [setDependencies](./setDependencies) - Set multiple dependencies
-- [hasDependency](./hasDependency) - Check if dependency exists
-- [removeDependency](./removeDependency) - Remove a dependency
-- [resetDependencies](./resetDependencies) - Reset all dependencies
-
-#### Middleware
-
-- [useMiddleware](./useMiddleware) - Add middleware
-
-#### Plugins
-
-- [usePlugin](./usePlugin) - Add plugin
-
-#### Events & Observable
-
-- [subscribe](./subscribe) - Subscribe to state changes
-- [addEventListener](./addEventListener) - Add event listener
-
-#### Plugin Development API
-
-> Methods for plugin authors, not for general use.
+> For plugin authors, not for general use.
 
 - [makeState](./makeState) - Create state object
 - [buildState](./buildState) - Build state from route name and params
@@ -229,6 +233,12 @@ function Content() {
 - [setRootPath](./setRootPath) - Set base path for all routes
 - [getRootPath](./getRootPath) - Get current root path
 - [navigateToState](./navigateToState) - Internal navigation method
+- [addEventListener](./addEventListener) - Add event listener
+- [getOptions](./getOptions) - Get router options
+
+#### SSR — `cloneRouter(router, deps?)`
+
+- [cloneRouter (clone)](./clone) - Clone router for server-side rendering
 
 ---
 
@@ -238,8 +248,8 @@ function Content() {
 
 #### Hooks
 
-- [useRouter](./useRouter) - Access router instance
-- [useRoute](./useRoute) - Subscribe to route changes
+- [useRouter](./useRouter) - Access router instance (no re-renders)
+- [useRoute](./useRoute) - Subscribe to all route changes
 - [useRouteNode](./useRouteNode) - Optimized re-renders for route segments
 
 #### Components

@@ -1,46 +1,55 @@
-# router.hasRoute
+# getRoutesApi().has
 
 ## 1. Overview
 
-- **What it does**: Checks route existence by name. Returns `true` if route exists, `false` otherwise.
+- **What it does**: Checks route existence by name. Returns `true` if the route exists, `false` otherwise.
 - **When to use**:
   - Quick route existence check
   - Conditional logic based on route presence
   - Preventing errors during route operations
-  - More efficient alternative to `getRoute() !== undefined`
+  - More efficient alternative to `getRoutesApi(router).get(name) !== undefined`
 
 ## 2. Signature
 
 ```typescript
-router.hasRoute(name: string): boolean
+import { getRoutesApi } from "@real-router/core";
+
+const routesApi = getRoutesApi(router);
+
+routesApi.has(name: string): boolean
 ```
 
 ### Usage Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Simple check
-if (router.hasRoute("admin")) {
+if (routesApi.has("admin")) {
   router.navigate("admin");
 }
 
 // Check nested route
-if (router.hasRoute("users.profile")) {
+if (routesApi.has("users.profile")) {
   console.log("Profile route exists");
 }
 
 // Conditional route addition
-if (!router.hasRoute("dashboard")) {
-  router.addRoute({ name: "dashboard", path: "/dashboard" });
+if (!routesApi.has("dashboard")) {
+  routesApi.add({ name: "dashboard", path: "/dashboard" });
 }
 
 // Check before removal
-if (router.hasRoute("temp")) {
-  router.removeRoute("temp");
+if (routesApi.has("temp")) {
+  routesApi.remove("temp");
 }
 
 // Dynamic navigation
 const targetRoute = "users.edit";
-if (router.hasRoute(targetRoute)) {
+if (routesApi.has(targetRoute)) {
   router.navigate(targetRoute, { id: userId });
 } else {
   router.navigate("notFound");
@@ -68,11 +77,9 @@ if (router.hasRoute(targetRoute)) {
 - **`true`**: Route exists
 - **`false`**: Route doesn't exist
 
-## 5. Side Effects
+## 5. Possible Errors
 
-Method has no side effects — it's a pure function (predicate).
-
-## 6. Possible Errors
+Route name validation is performed when `noValidate` is `false` (the default). When `noValidate` is `true`, validation is skipped entirely.
 
 | Condition                | Error       | Message                         |
 | ------------------------ | ----------- | ------------------------------- |
@@ -87,38 +94,44 @@ Method has no side effects — it's a pure function (predicate).
 | Special characters       | `TypeError` | does not match pattern          |
 
 ```typescript
+import { getRoutesApi } from "@real-router/core";
+
+const routesApi = getRoutesApi(router);
+
 // Validation errors
-router.hasRoute(123); // TypeError: not a string
-router.hasRoute(null); // TypeError: not a string
-router.hasRoute("   "); // TypeError: whitespace-only
-router.hasRoute(".users"); // TypeError: leading dot
-router.hasRoute("users."); // TypeError: trailing dot
-router.hasRoute("users..id"); // TypeError: consecutive dots
-router.hasRoute("123users"); // TypeError: starts with digit
-router.hasRoute("маршрут"); // TypeError: Unicode
-router.hasRoute("user@home"); // TypeError: special character
-router.hasRoute("user profile"); // TypeError: space
+routesApi.has(123);          // TypeError: not a string
+routesApi.has(null);         // TypeError: not a string
+routesApi.has("   ");        // TypeError: whitespace-only
+routesApi.has(".users");     // TypeError: leading dot
+routesApi.has("users.");     // TypeError: trailing dot
+routesApi.has("users..id");  // TypeError: consecutive dots
+routesApi.has("123users");   // TypeError: starts with digit
+routesApi.has("user@home");  // TypeError: special character
+routesApi.has("user profile"); // TypeError: space
 ```
 
-## 7. Related Methods
+> **Note:** `has` does NOT check disposed state. It is a read-only method that works even after `router.dispose()`.
 
-| Method          | When to use                                 |
-| --------------- | ------------------------------------------- |
-| `getRoute()`    | Get route configuration (if details needed) |
-| `addRoute()`    | Add route                                   |
-| `removeRoute()` | Remove route                                |
-| `matchPath()`   | Check if URL matches route                  |
+## 6. Related Methods
 
-### Comparison with getRoute
+| Method                                       | When to use                                 |
+| -------------------------------------------- | ------------------------------------------- |
+| [`getRoutesApi().get`](getRoute)             | Get route configuration (if details needed) |
+| [`getRoutesApi().add`](addRoute)             | Add route                                   |
+| [`getRoutesApi().remove`](removeRoute)       | Remove route                                |
+| [`getRoutesApi().clear`](clearRoutes)        | Clear all routes                            |
+| [`matchPath`](matchPath)                     | Check if URL matches route                  |
 
-| Aspect        | `hasRoute()`         | `getRoute() !== undefined` |
-| ------------- | -------------------- | -------------------------- |
-| Return value  | `boolean`            | `boolean`                  |
-| Performance   | Faster (O(1) lookup) | Creates object             |
-| Route details | No                   | Available                  |
-| Use case      | Check only           | Check + data               |
+### Comparison with get
 
-## 8. Behavior
+| Aspect        | `has(name)`          | `get(name) !== undefined` |
+| ------------- | -------------------- | ------------------------- |
+| Return value  | `boolean`            | `boolean`                 |
+| Performance   | Faster (O(1) lookup) | Creates object            |
+| Route details | No                   | Available                 |
+| Use case      | Check only           | Check + data              |
+
+## 7. Behavior
 
 ### Main Scenarios
 
@@ -130,102 +143,106 @@ router.hasRoute("user profile"); // TypeError: space
 ### Test Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter([{ name: "home", path: "/home" }]);
+const routesApi = getRoutesApi(router);
+
 // Non-existent route
-expect(router.hasRoute("nonexistent")).toBe(false);
+expect(routesApi.has("nonexistent")).toBe(false);
 
 // Existing route
-router.addRoute({ name: "members", path: "/members" });
-expect(router.hasRoute("members")).toBe(true);
+routesApi.add({ name: "members", path: "/members" });
+expect(routesApi.has("members")).toBe(true);
 
 // Nested route
-router.addRoute({
+routesApi.add({
   name: "team",
   path: "/team",
   children: [{ name: "profile", path: "/:id" }],
 });
-expect(router.hasRoute("team")).toBe(true);
-expect(router.hasRoute("team.profile")).toBe(true);
+expect(routesApi.has("team")).toBe(true);
+expect(routesApi.has("team.profile")).toBe(true);
 
 // Non-existent nested
-router.addRoute({ name: "solo", path: "/solo" });
-expect(router.hasRoute("solo.missing")).toBe(false);
-
-// Empty string (root node)
-expect(router.hasRoute("")).toBe(false);
+routesApi.add({ name: "solo", path: "/solo" });
+expect(routesApi.has("solo.missing")).toBe(false);
 ```
 
 ### After Route Modifications
 
 ```typescript
-// After addRoute
-expect(router.hasRoute("dynamic")).toBe(false);
-router.addRoute({ name: "dynamic", path: "/dynamic" });
-expect(router.hasRoute("dynamic")).toBe(true);
+const routesApi = getRoutesApi(router);
 
-// After removeRoute
-router.addRoute({ name: "removable", path: "/removable" });
-expect(router.hasRoute("removable")).toBe(true);
-router.removeRoute("removable");
-expect(router.hasRoute("removable")).toBe(false);
+// After add
+expect(routesApi.has("dynamic")).toBe(false);
+routesApi.add({ name: "dynamic", path: "/dynamic" });
+expect(routesApi.has("dynamic")).toBe(true);
 
-// After clearRoutes
-router.addRoute({ name: "clearable", path: "/clearable" });
-expect(router.hasRoute("clearable")).toBe(true);
-router.clearRoutes();
-expect(router.hasRoute("clearable")).toBe(false);
+// After remove
+routesApi.add({ name: "removable", path: "/removable" });
+expect(routesApi.has("removable")).toBe(true);
+routesApi.remove("removable");
+expect(routesApi.has("removable")).toBe(false);
+
+// After clear
+routesApi.add({ name: "clearable", path: "/clearable" });
+expect(routesApi.has("clearable")).toBe(true);
+routesApi.clear();
+expect(routesApi.has("clearable")).toBe(false);
 ```
 
-### Consistency with getRoute
+### Consistency with get
 
 ```typescript
+const routesApi = getRoutesApi(router);
+
 // Existing route
-router.addRoute({ name: "exists", path: "/exists" });
-expect(router.hasRoute("exists")).toBe(true);
-expect(router.getRoute("exists")).toBeDefined();
+routesApi.add({ name: "exists", path: "/exists" });
+expect(routesApi.has("exists")).toBe(true);
+expect(routesApi.get("exists")).toBeDefined();
 
 // Non-existent route
-expect(router.hasRoute("missing")).toBe(false);
-expect(router.getRoute("missing")).toBeUndefined();
+expect(routesApi.has("missing")).toBe(false);
+expect(routesApi.get("missing")).toBeUndefined();
 ```
 
 ### Case Sensitivity
 
 ```typescript
-router.addRoute({ name: "CaseSensitive", path: "/case-sensitive" });
-expect(router.hasRoute("CaseSensitive")).toBe(true);
-expect(router.hasRoute("casesensitive")).toBe(false);
-expect(router.hasRoute("CASESENSITIVE")).toBe(false);
+routesApi.add({ name: "CaseSensitive", path: "/case-sensitive" });
+expect(routesApi.has("CaseSensitive")).toBe(true);
+expect(routesApi.has("casesensitive")).toBe(false);
+expect(routesApi.has("CASESENSITIVE")).toBe(false);
 ```
 
 ### Allowed Characters
 
 ```typescript
 // Underscore and hyphen are allowed
-router.addRoute({ name: "user_name", path: "/user-underscore" });
-router.addRoute({ name: "user-name", path: "/user-hyphen" });
-expect(router.hasRoute("user_name")).toBe(true);
-expect(router.hasRoute("user-name")).toBe(true);
+routesApi.add({ name: "user_name", path: "/user-underscore" });
+routesApi.add({ name: "user-name", path: "/user-hyphen" });
+expect(routesApi.has("user_name")).toBe(true);
+expect(routesApi.has("user-name")).toBe(true);
 
 // Digits in middle are allowed
-router.addRoute({ name: "user123", path: "/user123" });
-router.addRoute({ name: "routeV2", path: "/routeV2" });
-expect(router.hasRoute("user123")).toBe(true);
-expect(router.hasRoute("routeV2")).toBe(true);
+routesApi.add({ name: "user123", path: "/user123" });
+routesApi.add({ name: "routeV2", path: "/routeV2" });
+expect(routesApi.has("user123")).toBe(true);
+expect(routesApi.has("routeV2")).toBe(true);
 ```
 
-### Router State Independence
+### noValidate Mode
 
 ```typescript
-// Works before router.start()
-const freshRouter = createTestRouter();
-freshRouter.addRoute({ name: "prestart", path: "/prestart" });
-expect(freshRouter.hasRoute("prestart")).toBe(true);
-expect(freshRouter.hasRoute("nonexistent")).toBe(false);
+import { createRouter, getRoutesApi } from "@real-router/core";
 
-// Works after router.stop()
-router.addRoute({ name: "stopped", path: "/stopped" });
-router.stop();
-expect(router.hasRoute("stopped")).toBe(true);
+// With noValidate: true, name validation is skipped
+const router = createRouter(routes, { noValidate: true });
+const routesApi = getRoutesApi(router);
+
+expect(routesApi.has("home")).toBe(true);
+expect(routesApi.has("nonexistent")).toBe(false);
 ```
 
 ### Edge Cases
@@ -241,9 +258,9 @@ expect(router.hasRoute("stopped")).toBe(true);
 
 - Doesn't modify router state
 - Returns only `true` or `false`
-- Consistent with `getRoute()` (`hasRoute(x) === (getRoute(x) !== undefined)`)
+- Consistent with `get()` (`has(x) === (get(x) !== undefined)`)
 - Case-sensitive check
-- Works regardless of router state (started/stopped)
+- Works regardless of router state (started/stopped/disposed)
 
 ---
 
@@ -279,14 +296,14 @@ try {
 
 ### Advantages of New Method
 
-| Aspect            | Master (no method)        | Current (`hasRoute()`) |
-| ----------------- | ------------------------- | ---------------------- |
-| **API**           | Internal access           | Explicit public method |
-| **Return value**  | `RouteNode \| undefined`  | `boolean`              |
-| **Validation**    | No                        | Full input validation  |
-| **TypeScript**    | No                        | Full typing            |
-| **Performance**   | Depends on implementation | O(1) lookup            |
-| **Documentation** | No                        | Public API             |
+| Aspect            | Master (no method)        | Current (`getRoutesApi().has()`) |
+| ----------------- | ------------------------- | -------------------------------- |
+| **API**           | Internal access           | Explicit public method           |
+| **Return value**  | `RouteNode \| undefined`  | `boolean`                        |
+| **Validation**    | No                        | Full input validation            |
+| **TypeScript**    | No                        | Full typing                      |
+| **Performance**   | Depends on implementation | O(1) lookup                      |
+| **Documentation** | No                        | Public API                       |
 
 ### Summary
 
@@ -307,4 +324,4 @@ try {
 > - Simple public API for checking route existence
 > - Boolean result (instead of `RouteNode | undefined`)
 > - Input data validation
-> - More efficient alternative to `getRoute() !== undefined`
+> - More efficient alternative to `getRoutesApi().get() !== undefined`

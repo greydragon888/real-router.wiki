@@ -228,7 +228,9 @@ try {
 ### Event Listeners
 
 ```typescript
-router.addEventListener("TRANSITION_ERROR", ({ error }) => {
+import { getPluginApi } from "@real-router/core";
+
+getPluginApi(router).addEventListener("TRANSITION_ERROR", ({ error }) => {
   // Log error for monitoring
   logError({
     code: error.code,
@@ -253,7 +255,7 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 | `SAME_STATES`            | Navigating to current state |
 | `CANNOT_DEACTIVATE`      | Deactivation guard rejected |
 | `CANNOT_ACTIVATE`        | Activation guard rejected   |
-| `TRANSITION_ERR`         | Transition/middleware error |
+| `TRANSITION_ERR`         | Transition error            |
 | `CANCELLED`              | Navigation cancelled        |
 
 ## Important Notes

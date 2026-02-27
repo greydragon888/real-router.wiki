@@ -1,4 +1,4 @@
-# buildNavigationState
+# getPluginApi().buildNavigationState
 
 ## 1. Overview
 
@@ -12,7 +12,10 @@
 ## 2. Signature
 
 ```typescript
-router.buildNavigationState(name: string, params?: Params): State | undefined
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+pluginApi.buildNavigationState(name: string, params?: Params): State | undefined
 ```
 
 ### Parameters
@@ -24,38 +27,10 @@ router.buildNavigationState(name: string, params?: Params): State | undefined
 
 ### Return Value
 
-- **`State`** — Frozen state object if route exists
-- **`undefined`** — If route does not exist
+- **`State`** -- Frozen state object if route exists
+- **`undefined`** -- If route does not exist (when `buildStateResolved` returns `undefined`)
 
-### Usage Examples
-
-```typescript
-// Basic usage
-const state = router.buildNavigationState('users.view', { id: 123 });
-if (state) {
-  console.log(state.name);   // 'users.view'
-  console.log(state.path);   // '/users/view/123'
-  console.log(state.params); // { id: '123' }
-}
-
-// Route not found
-const missing = router.buildNavigationState('nonexistent');
-console.log(missing); // undefined
-
-// Destructured usage
-const { buildNavigationState } = router;
-const state = buildNavigationState('home');
-```
-
-## 3. Side Effects
-
-- **No state change**: Does not modify `router.getState()` or `router.getPreviousState()`
-- **No events**: Does not emit `TRANSITION_START`, `TRANSITION_SUCCESS`, or `TRANSITION_ERROR`
-- **No guards**: Does not run `canActivate` / `canDeactivate` guards
-- **No middleware**: Does not execute middleware chain
-- **Pure**: Safe to call at any time, including before `start()`
-
-## 4. Possible Errors
+## 3. Possible Errors
 
 | Error | Condition | Example |
 | ----- | --------- | ------- |
@@ -63,21 +38,48 @@ const state = buildNavigationState('home');
 | `TypeError` | `name` is `null` or `undefined` | `buildNavigationState(null)` |
 | `TypeError` | `params` is not a plain object | `buildNavigationState('r', 'bad')` |
 
-Error messages include `"buildNavigationState"` for easy identification.
+Error messages include `"buildNavigationState"` for easy identification:
 
-With `noValidate: true`, validation is skipped and invalid input returns `undefined` instead of throwing.
+```
+[router.buildNavigationState] Invalid routeName: number. Expected string.
+[router.buildNavigationState] Invalid routeParams: string. Expected plain object.
+```
+
+With `noValidate: true`, validation is skipped and invalid input may return `undefined` instead of throwing.
+
+## 4. Related Methods
+
+| Method | Difference |
+| --- | --- |
+| [makeState](./makeState) | Low-level State factory with custom `meta.id` -- for plugin authors |
+| [buildState](./buildState) | Returns route info (name, params, meta) -- no path, no frozen State |
+| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }` |
+| [matchPath](./matchPath) | Matches a URL path to a route -- reverse direction |
 
 ## 5. Behavior
+
+### Implementation Flow
+
+`buildNavigationState` combines three internal steps into one convenience method:
+
+1. **Forward state** -- resolves `forwardTo` chains and merges default params
+2. **Build state resolved** -- looks up the route in the tree and produces route info (name, params, segment metadata). If the route is not found, returns `undefined`
+3. **Build path + make state** -- constructs the URL path and creates a frozen `State` with all info
 
 ### Route Forwarding
 
 Forwarded routes are resolved automatically:
 
 ```typescript
-router.addRoute({ name: 'old', path: '/old', forwardTo: 'new' });
-router.addRoute({ name: 'new', path: '/new' });
+import { createRouter, getPluginApi } from "@real-router/core";
 
-const state = router.buildNavigationState('old');
+const router = createRouter([
+  { name: "old", path: "/old", forwardTo: "new" },
+  { name: "new", path: "/new" },
+]);
+
+const pluginApi = getPluginApi(router);
+const state = pluginApi.buildNavigationState("old");
 console.log(state.name); // 'new' (resolved)
 ```
 
@@ -86,9 +88,12 @@ console.log(state.name); // 'new' (resolved)
 Route default params are applied:
 
 ```typescript
-router.addRoute({ name: 'page', path: '/page', defaultParams: { tab: 'overview' } });
+const router = createRouter([
+  { name: "page", path: "/page", defaultParams: { tab: "overview" } },
+]);
 
-const state = router.buildNavigationState('page');
+const pluginApi = getPluginApi(router);
+const state = pluginApi.buildNavigationState("page");
 console.log(state.params); // { tab: 'overview' }
 ```
 
@@ -114,50 +119,70 @@ The returned state contains:
 
 The returned state is deeply frozen (`Object.isFrozen(state) === true`).
 
+### No Disposed Check
+
+Unlike some other plugin API methods (e.g. `setRootPath`, `navigateToState`, `addEventListener`), `buildNavigationState` does **not** check whether the router is disposed. It is a pure read operation.
+
+### Side Effects
+
+- **No state change**: Does not modify `router.getState()` or `router.getPreviousState()`
+- **No events**: Does not emit `TRANSITION_START`, `TRANSITION_SUCCESS`, or `TRANSITION_ERROR`
+- **No guards**: Does not run `canActivate` / `canDeactivate` guards
+- **Pure**: Safe to call at any time, including before `start()`
+
 ### Works Before start()
 
 ```typescript
+import { createRouter, getPluginApi } from "@real-router/core";
+
 const router = createRouter(routes);
+const pluginApi = getPluginApi(router);
 // Router not started
-const state = router.buildNavigationState('home');
-// Works — returns valid State
+const state = pluginApi.buildNavigationState("home");
+// Works -- returns valid State
 ```
 
-## 6. Migration from skipTransition
+## 6. Migration
+
+The method moved from the router facade to the plugin API:
+
+```typescript
+// Before
+const state = router.buildNavigationState("route", params);
+
+// After
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+const state = pluginApi.buildNavigationState("route", params);
+```
+
+### Migration from skipTransition
 
 `buildNavigationState` replaces the removed `skipTransition` navigation option:
 
 ```typescript
 // Before (removed)
-router.navigate('route', params, { skipTransition: true }, (err, state) => {
+router.navigate("route", params, { skipTransition: true }, (err, state) => {
   console.log(state);
 });
 
 // After
-const state = router.buildNavigationState('route', params);
+const pluginApi = getPluginApi(router);
+const state = pluginApi.buildNavigationState("route", params);
 console.log(state);
 ```
 
-### Key differences
+#### Key differences
 
 | Aspect | `skipTransition` | `buildNavigationState` |
 | --- | --- | --- |
 | API style | Callback | Synchronous return |
-| Guards/middleware | Skipped but code path complex | Not involved at all |
+| Guards | Skipped but code path complex | Not involved at all |
 | Return type | `State` via callback | `State \| undefined` |
 | Side effects | Minimal but non-zero | Zero |
 
-## 7. Related Methods
-
-| Method | Difference |
-| --- | --- |
-| [buildState](./buildState) | Returns route info (name, params, meta) — no path, no frozen State |
-| [makeState](./makeState) | Low-level State factory with custom meta.id — for plugin authors |
-| [navigate](./navigate) | Full navigation with guards, middleware, events, state change |
-| [buildPath](./buildPath) | Returns only the URL path string |
-
 ## See Also
 
-- [NavigationOptions](./NavigationOptions) — Navigation options reference
-- [State](./State) — State object structure
-- [navigate](./navigate) — Full navigation method
+- [State](./State) -- State object structure
+- [navigate](./navigate) -- Full navigation method

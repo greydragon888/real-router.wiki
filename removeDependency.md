@@ -1,99 +1,142 @@
-# router.removeDependency
+# getDependenciesApi().remove
 
 ## 1. Overview
 
-- **What it does**: Removes a dependency by name. When attempting to remove a non-existent dependency, outputs a warning but doesn't throw an error (idempotency).
+- **What it does**: Removes a dependency by name. When attempting to remove a non-existent dependency, logs a warning but does not throw (idempotent behavior).
 - **When to use**:
   - For removing unnecessary dependencies
   - During resource cleanup
-  - For safe removal without checking existence
+  - For safe removal without checking existence first
 
 ## 2. Signature
 
 ```typescript
-router.removeDependency(dependencyName: keyof Dependencies): Router<Dependencies>
+import { createRouter, getDependenciesApi } from "@real-router/core";
+
+const router = createRouter<Dependencies>(routes, options, dependencies);
+const depsApi = getDependenciesApi(router);
+
+depsApi.remove(name: keyof Dependencies): void
 ```
 
 ### Usage Examples
 
 ```typescript
-// Remove dependency
-router.removeDependency("tempService");
+import { createRouter, getDependenciesApi } from "@real-router/core";
 
-// Fluent interface
-router
-  .setDependency("temp", service)
-  .removeDependency("oldService")
-  .setDependency("newService", newService);
+interface AppDependencies {
+  apiClient: ApiClient;
+  tempService: TempService;
+  cache: CacheService;
+}
+
+const router = createRouter<AppDependencies>(routes, {}, {
+  apiClient: new ApiClient(),
+  tempService: new TempService(),
+  cache: new CacheService(),
+});
+
+const depsApi = getDependenciesApi(router);
+
+// Remove dependency
+depsApi.remove("tempService");
 
 // Safe cleanup (without existence check)
-const cleanupDeps = ["cache", "tempLogger", "devTools"];
-cleanupDeps.forEach((dep) => router.removeDependency(dep));
+const cleanupDeps = ["cache", "tempService"] as const;
+cleanupDeps.forEach((dep) => depsApi.remove(dep));
 
 // After removal
-router.hasDependency("tempService"); // false
-router.getDependency("tempService"); // ReferenceError
+depsApi.has("tempService"); // false
+depsApi.get("tempService"); // ReferenceError
 ```
 
 ## 3. Parameters
 
-### `dependencyName` (required)
+### `name` (required)
 
 - **Type**: `keyof Dependencies`
 - **Purpose**: Name of dependency to remove
-- **Allowed values**: Any string (including empty)
-- **Behavior on non-existent**: Console warning, no error
+- **Constraint**: Must be a string -- `TypeError` if not
 
 ### Behavior for Different Values
 
-| Value               | Behavior                  |
-| ------------------- | ------------------------- |
-| Existing key        | ✅ Removed                |
-| Non-existing key    | ⚠️ console.warn, no error |
-| `""` (empty string) | ✅ Valid key              |
-| `123` (number)      | ⚠️ Warning (coercion)     |
-| `null`              | ⚠️ Warning (coercion)     |
-| `undefined`         | ⚠️ Warning (coercion)     |
+| Value            | Behavior                    |
+| ---------------- | --------------------------- |
+| Existing key     | Removed via `delete`        |
+| Non-existing key | `console.warn`, no error    |
+| Non-string       | `TypeError` thrown           |
 
 ## 4. Return Value
 
-- **Type**: `Router<Dependencies>`
-- **Description**: Router instance for fluent interface
+- **Type**: `void`
 
 ## 5. Side Effects
 
-- **Dependency removal**: Dependency is removed from internal storage
+- **Dependency removal**: Dependency is removed from internal storage via `delete`
 - **Warning**: `console.warn` when attempting to remove non-existent dependency
   - Format: `[router.removeDependency] Attempted to remove non-existent dependency: "{type}"`
 
 ## 6. Possible Errors
 
-Method **does not throw errors** — this is part of the design for idempotency.
+| Condition        | Error Type    | Message                                                                    |
+| ---------------- | ------------- | -------------------------------------------------------------------------- |
+| Router disposed  | `RouterError` | `DISPOSED`                                                                 |
+| `name` not string| `TypeError`   | `[router.removeDependency]: dependency name must be a string, got {type}`  |
 
-| Condition               | Behavior                       |
-| ----------------------- | ------------------------------ |
-| Non-existent dependency | `console.warn`, no error       |
-| Invalid name type       | `console.warn` (type coercion) |
+Non-existent dependency does **not** throw -- it logs a warning instead. This is intentional for idempotent cleanup.
+
+### Error Examples
+
+```typescript
+const depsApi = getDependenciesApi(router);
+
+// TypeError: not a string
+// @ts-expect-error
+depsApi.remove(123);
+// TypeError: [router.removeDependency]: dependency name must be a string, got number
+
+// RouterError: disposed router
+router.dispose();
+const depsAfterDispose = getDependenciesApi(router);
+depsAfterDispose.remove("foo");
+// RouterError: DISPOSED
+```
 
 ## 7. Related Methods
 
-| Method                | When to use                             |
-| --------------------- | --------------------------------------- |
-| `hasDependency()`     | Check before removal (to avoid warning) |
-| `setDependency()`     | Set dependency                          |
-| `getDependency()`     | Get dependency                          |
-| `resetDependencies()` | Remove all dependencies                 |
+| Method                                                   | When to use                             |
+| -------------------------------------------------------- | --------------------------------------- |
+| [getDependenciesApi().has](hasDependency)                 | Check before removal (to avoid warning) |
+| [getDependenciesApi().set](setDependency)                 | Set a dependency                        |
+| [getDependenciesApi().get](getDependency)                 | Get a dependency                        |
+| [getDependenciesApi().getAll](getDependencies)            | Get all dependencies (shallow copy)     |
+| [getDependenciesApi().reset](resetDependencies)           | Remove all dependencies                 |
 
-### Idempotency vs hasDependency
+### Comparison with reset
 
 ```typescript
-// Option 1: Safe removal (idempotency)
+const depsApi = getDependenciesApi(router);
+
+// remove -- removes one dependency at a time
+depsApi.remove("service1");
+depsApi.remove("service2");
+
+// reset -- removes all at once
+depsApi.reset();
+```
+
+### Idempotency vs has
+
+```typescript
+const depsApi = getDependenciesApi(router);
+
+// Option 1: Safe removal (idempotent)
 // Warning if doesn't exist, but no error
-router.removeDependency("maybeNotExist");
+depsApi.remove("maybeNotExist");
 
 // Option 2: Check before removal (no warning)
-if (router.hasDependency("maybeNotExist")) {
-  router.removeDependency("maybeNotExist");
+if (depsApi.has("maybeNotExist")) {
+  depsApi.remove("maybeNotExist");
 }
 ```
 
@@ -101,126 +144,84 @@ if (router.hasDependency("maybeNotExist")) {
 
 ### Main Scenarios
 
-- **Removes existing dependency**: `hasDependency()` returns `false` after removal
-- **Fluent interface**: Returns `router` for chaining
-- **Idempotency**: Safe to call multiple times
+- **Removes existing dependency**: `has()` returns `false` after removal
+- **Idempotent**: Safe to call multiple times; subsequent calls log a warning
+- **Disposed router**: Throws `RouterError(DISPOSED)` on any mutating call
 
-### Test Examples
+### From Tests
 
 ```typescript
-// Remove existing dependency
-router.removeDependency("foo");
-expect(router.hasDependency("foo")).toBe(false);
-expect(() => router.getDependency("foo")).toThrowError(ReferenceError);
+import { createRouter, getDependenciesApi } from "@real-router/core";
 
-// Fluent interface
-const result = router.removeDependency("foo");
-expect(result).toBe(router);
+interface Deps {
+  foo?: number;
+}
 
-// Warning for non-existent
+const router = createRouter<Deps>([], {}, { foo: 1 });
+const depsApi = getDependenciesApi(router);
+
+// Removes existing dependency
+depsApi.remove("foo");
+expect(depsApi.has("foo")).toBe(false);
+```
+
+### Warning for Non-Existent
+
+```typescript
+const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
-router.removeDependency("nonexistent");
+
+depsApi.remove("nonexistent");
 expect(warnSpy).toHaveBeenCalledWith(
   expect.stringContaining("[router.removeDependency]"),
-);
-expect(warnSpy).toHaveBeenCalledWith(
   expect.stringContaining(
     'Attempted to remove non-existent dependency: "string"',
   ),
 );
 ```
 
-### Idempotency
+### Idempotent Removal
 
 ```typescript
+const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
 
-// First removal — success
-router.removeDependency("foo");
-expect(router.hasDependency("foo")).toBe(false);
+// First removal -- success
+depsApi.remove("foo");
+expect(depsApi.has("foo")).toBe(false);
 
-// Second removal — warning, but no error
-router.removeDependency("foo");
+// Second removal -- warning, but no error
+depsApi.remove("foo");
 expect(warnSpy).toHaveBeenCalled();
-
-// Third removal — still safe
-router.removeDependency("foo");
-
-// Two warnings (second and third removal)
-expect(warnSpy).toHaveBeenCalledTimes(2);
 ```
 
-### Multiple Removals
+### Disposed Router
 
 ```typescript
-router.setDependency("bar", "value");
-router.removeDependency("foo");
-router.removeDependency("bar");
+const depsApi = getDependenciesApi(router);
 
-const deps = router.getDependencies();
-expect(deps).toStrictEqual({});
-```
+router.dispose();
 
-### Type Coercion for Non-Strings
-
-```typescript
-const warnSpy = vi.spyOn(console, "warn");
-
-// Number — warning
-router.removeDependency(123);
-expect(warnSpy).toHaveBeenCalledWith(
-  expect.stringContaining("Attempted to remove non-existent dependency"),
-);
-
-// null — warning
-router.removeDependency(null);
-// ...
-
-// undefined — warning
-router.removeDependency(undefined);
-// ...
-```
-
-### Empty String as Valid Key
-
-```typescript
-router.setDependency("", "empty-key-value");
-expect(router.hasDependency("")).toBe(true);
-
-router.removeDependency("");
-expect(router.hasDependency("")).toBe(false);
-```
-
-### Fluent Chaining
-
-```typescript
-const result = router
-  .setDependency("temp1", "value1")
-  .setDependency("temp2", "value2")
-  .removeDependency("temp1")
-  .setDependency("temp3", "value3")
-  .removeDependency("temp2");
-
-expect(result).toBe(router);
-expect(router.hasDependency("temp1")).toBe(false);
-expect(router.hasDependency("temp2")).toBe(false);
-expect(router.hasDependency("temp3")).toBe(true);
+expect(() => {
+  depsApi.remove("foo");
+}).toThrowError("DISPOSED");
 ```
 
 ### Safe Cleanup Pattern
 
 ```typescript
+const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
 
 // Cleanup without existence check
 const cleanupDeps = ["dep1", "dep2", "dep3"];
 
-router.setDependency("dep1", 1);
+depsApi.set("dep1", 1);
 // dep2 and dep3 don't exist
 
 // Doesn't throw error
 expect(() => {
-  cleanupDeps.forEach((dep) => router.removeDependency(dep));
+  cleanupDeps.forEach((dep) => depsApi.remove(dep));
 }).not.toThrowError();
 
 // Warnings for non-existent (dep2 and dep3)
@@ -229,106 +230,44 @@ expect(warnSpy).toHaveBeenCalledTimes(2);
 
 ### Edge Cases
 
-- **Empty string `""`**: Valid key
 - **Repeated removal**: Idempotent (warning, not error)
-- **Type coercion**: Non-strings converted, warning output
-- **Integration with getDependencies**: Removed keys don't appear in result
+- **Integration with getAll**: Removed keys do not appear in result
+- **After removal**: `get()` throws `ReferenceError` for the removed key
 
 ### Guarantees
 
-- Fluent interface (returns router)
-- Idempotency — safe to call multiple times
+- Returns `void` (no chaining)
+- Throws `RouterError(DISPOSED)` if router is disposed
+- Throws `TypeError` if name is not a string
+- Idempotent -- safe to call multiple times
 - Warning for non-existent (informative without breaking)
-- Type coercion with warning (not error)
-- Empty string as key support
-- Integration with hasDependency, getDependency, getDependencies
+- Uses `Object.hasOwn()` for prototype pollution protection
 
 ---
 
-## Migration from router5
+## 8. Migration from router5
 
-✨ **New method.** Not present in master branch.
-
-### Equivalent in master
-
-In master version, dependency removal was done through mutating the `getDependencies()` object:
+| Before (router5)                       | After (real-router)                        |
+| -------------------------------------- | ------------------------------------------ |
+| `router.removeDependency(name)`        | `getDependenciesApi(router).remove(name)`  |
 
 ```typescript
-// Master: removal via mutation
-const deps = router.getDependencies();
-delete deps.myService; // Direct mutation of internal object
-```
-
-**Problems with master approach:**
-
-| Problem                      | Description                                   |
-| ---------------------------- | --------------------------------------------- |
-| **No removal API**           | Required mutation via `delete`                |
-| **No validation**            | Silent removal of non-existent keys           |
-| **No fluent interface**      | Cannot use in chain                           |
-| **No warnings**              | No notification on erroneous removal          |
-| **Prototype pollution risk** | `delete deps.__proto__` potentially dangerous |
-
-### New Method Advantages
-
-| Aspect               | Master (`delete getDependencies()[key]`) | Current (`removeDependency(key)`)    |
-| -------------------- | ---------------------------------------- | ------------------------------------ |
-| **API**              | Object mutation                          | Explicit method                      |
-| **Fluent interface** | ❌ No                                    | ✅ Yes                               |
-| **Idempotency**      | ❌ Silent                                | ✅ With warning                      |
-| **TypeScript**       | `any`                                    | `keyof Dependencies`                 |
-| **Security**         | Prototype pollution risk                 | ✅ Object.hasOwn protection          |
-| **Integration**      | Manual                                   | ✅ With hasDependency, getDependency |
-
-### Migration from master
-
-```typescript
-// ❌ Was (master) — object mutation
-const deps = router.getDependencies();
-delete deps.tempService;
-
-// ✅ Now — explicit API
+// Before (router5)
 router.removeDependency("tempService");
 
-// ❌ Was (master) — no call chaining
-const deps = router.getDependencies();
-delete deps.service1;
-delete deps.service2;
-router.setDependency("newService", service);
+// After (real-router)
+import { getDependenciesApi } from "@real-router/core";
 
-// ✅ Now — fluent interface
-router
-  .removeDependency("service1")
-  .removeDependency("service2")
-  .setDependency("newService", service);
-
-// ❌ Was (master) — no existence check
-// Silently does nothing
-delete deps.nonexistent;
-
-// ✅ Now — warning
-router.removeDependency("nonexistent");
-// console.warn: [router.removeDependency] Attempted to remove...
+const depsApi = getDependenciesApi(router);
+depsApi.remove("tempService");
 ```
 
-### Summary
+### Key Differences
 
-| Category         | Status                                  |
-| ---------------- | --------------------------------------- |
-| Breaking Changes | ✅ None (new method)                    |
-| Fluent interface | ✅ Returns router                       |
-| Idempotency      | ✅ With warning                         |
-| TypeScript       | ✅ `keyof Dependencies`                 |
-| Security         | ✅ Object.hasOwn + prototype protection |
-
-> **Maximum severity**: ✅ No breaking changes
->
-> This is a **new method** replacing the pattern `delete getDependencies()[key]`.
->
-> Advantages:
->
-> - Explicit API instead of mutation
-> - Fluent interface for call chaining
-> - Warnings when removing non-existent dependencies
-> - Type safety through TypeScript
-> - Prototype pollution protection
+| Aspect               | router5 (`router.removeDependency`)  | real-router (`depsApi.remove`)         |
+| -------------------- | ------------------------------------ | -------------------------------------- |
+| **API style**        | Facade method on router              | Standalone tree-shakeable function     |
+| **Return type**      | `Router` (fluent chaining)           | `void`                                 |
+| **Disposed check**   | None                                 | `RouterError(DISPOSED)`               |
+| **Name validation**  | Type coercion (non-strings coerced)  | `TypeError` for non-strings           |
+| **Non-existent key** | Warning (same)                       | Warning (same)                         |

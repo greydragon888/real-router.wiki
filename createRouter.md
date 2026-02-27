@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Factory function for creating a new router instance. Assembles the router from modules (routes, options, dependencies, middleware, plugins, observability) through function-enhancer composition.
+- **What it does**: Factory function for creating a new router instance. Assembles the router from modules (routes, options, dependencies, plugins, observability).
 - **When to use**:
   - When initializing the application to create a single router instance
   - When creating isolated routers in tests
@@ -27,7 +27,7 @@ interface Route<Dependencies> {
   name: string; // Route name (dot-separated for nested routes)
   path: string; // URL path pattern
   children?: Route<Dependencies>[]; // Nested routes
-  canActivate?: ActivationFnFactory; // Activation guard
+  canActivate?: GuardFnFactory<Dependencies>; // Activation guard
   forwardTo?: string | ForwardToCallback<Dependencies>; // Redirect to another route (static or dynamic)
   encodeParams?: (params: Params) => Params;
   decodeParams?: (params: Params) => Params;
@@ -137,8 +137,8 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 
 - **Type**: `Dependencies` (generic)
 - **Default**: `{}`
-- **Purpose**: Dependencies object available in guards and middleware
-- **Usage**: Via `getDependency()` in `canActivate` and middleware
+- **Purpose**: Dependencies object available in guards and plugins
+- **Usage**: Via `getDependency()` callback in `canActivate` guards and plugin factories
 
 ## 4. Logger Configuration
 
@@ -201,14 +201,19 @@ const router = createRouter(routes, {
 
 - **Type**: `Router<Dependencies>`
 - **Description**: Fully configured router instance
-- **Router methods**:
-  - Lifecycle: `start()`, `stop()`, `isActive()`
-  - Navigation: `navigate()`, `navigateToDefault()`
-  - State: `getState()`, `makeState()`
-  - Routes: `addRoute()`, `buildPath()`, `matchPath()`, `isActiveRoute()`
-  - Events: `addEventListener()`, `subscribe()`
-  - Plugins: `usePlugin()`, `useMiddleware()`
-  - Config: `getOptions()`, `getDependencies()`, `setDependency()`
+- **Router methods** (15 public methods on the instance):
+  - Lifecycle: `start()`, `stop()`, `dispose()`, `isActive()`
+  - Navigation: `navigate()`, `navigateToDefault()`, `canNavigateTo()`
+  - State: `getState()`, `getPreviousState()`, `areStatesEqual()`
+  - Routes: `buildPath()`, `isActiveRoute()`, `shouldUpdateNode()`
+  - Subscription: `subscribe()`
+  - Plugins: `usePlugin()`
+- **Standalone API functions** (tree-shakeable, not on the router instance):
+  - `getRoutesApi(router)` — route CRUD: `add()`, `remove()`, `get()`, `has()`, `clear()`, `update()`
+  - `getDependenciesApi(router)` — dependency CRUD: `get()`, `set()`, `getAll()`
+  - `getLifecycleApi(router)` — guard management: `addActivateGuard()`, `addDeactivateGuard()`
+  - `getPluginApi(router)` — plugin internals: `matchPath()`, `forwardState()`, `addEventListener()`, `getOptions()`, etc.
+  - `cloneRouter(router)` — SSR cloning
 
 ## 6. Side Effects
 
@@ -224,12 +229,12 @@ const router = createRouter(routes, {
 
 ## 8. Related Methods
 
-| Method                   | When to use                 |
-| ------------------------ | --------------------------- |
-| `router.start()`         | Start router after creation |
-| `router.addRoute()`      | Add routes after creation   |
-| `router.usePlugin()`     | Connect plugins             |
-| `router.useMiddleware()` | Add middleware              |
+| Method / Function                    | When to use                 |
+| ------------------------------------ | --------------------------- |
+| `router.start()`                     | Start router after creation |
+| `getRoutesApi(router).add()`         | Add routes after creation   |
+| `router.usePlugin()`                 | Connect plugins             |
+| `getLifecycleApi(router).addActivateGuard()` | Add activation guards |
 
 ## 9. Behavior
 
@@ -266,8 +271,9 @@ const router = createRouter([
 expect(router.buildPath("home.dashboard")).toBe("/home/dashboard");
 
 // Options override
+import { getPluginApi } from "@real-router/core";
 const router = createRouter([], { defaultRoute: "home" });
-expect(router.getOptions().defaultRoute).toBe("home");
+expect(getPluginApi(router).getOptions().defaultRoute).toBe("home");
 ```
 
 ### Route Validation
@@ -297,14 +303,17 @@ expect(() => router.buildPath("not-found")).toThrowError();
 ### Options Inheritance
 
 ```typescript
+import { createRouter, getPluginApi } from "@real-router/core";
+
 // Options are merged with defaults
 const router = createRouter([], {
   defaultRoute: "home",
   trailingSlash: "never",
 });
-expect(router.getOptions().defaultRoute).toBe("home");
-expect(router.getOptions().trailingSlash).toBe("never");
-expect(router.getOptions().allowNotFound).toBe(true); // Default value
+const options = getPluginApi(router).getOptions();
+expect(options.defaultRoute).toBe("home");
+expect(options.trailingSlash).toBe("never");
+expect(options.allowNotFound).toBe(true); // Default value
 ```
 
 ### Edge Cases

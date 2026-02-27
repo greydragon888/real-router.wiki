@@ -1,4 +1,4 @@
-# router.removeActivateGuard
+# getLifecycleApi().removeActivateGuard
 
 ## 1. Overview
 
@@ -11,27 +11,34 @@
 ## 2. Signature
 
 ```typescript
-router.removeActivateGuard(name: string): void
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.removeActivateGuard(name: string): void
 ```
 
 ### Usage Examples
 
 ```typescript
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+
 // Register a guard
-router.addActivateGuard("admin", authGuardFactory);
+lifecycle.addActivateGuard("admin", authGuardFactory);
 
 // Later, remove it
-router.removeActivateGuard("admin");
+lifecycle.removeActivateGuard("admin");
 
 // Now navigation to "admin" will proceed without guard check
 router.navigate("admin"); // No guard executed
 
 // Remove non-existent guard (no error)
-router.removeActivateGuard("nonexistent"); // Silent - no error
+lifecycle.removeActivateGuard("nonexistent"); // Silent - no error
 
 // Remove then re-add guard
-router.removeActivateGuard("premium");
-router.addActivateGuard("premium", newGuardFactory);
+lifecycle.removeActivateGuard("premium");
+lifecycle.addActivateGuard("premium", newGuardFactory);
 ```
 
 ## 3. Parameters
@@ -54,60 +61,67 @@ router.addActivateGuard("premium", newGuardFactory);
 ## 4. Return Value
 
 - **Type**: `void`
-- **Purpose**: No return value (method does not support chaining)
+- **Purpose**: No return value
 
-## 5. Side Effects
+## 5. Possible Errors
 
-- **Guard removal**: Handler is removed from internal Map storage
-- **Silent operation**: No warning if guard doesn't exist
-- **Subsequent navigations**: Route will be accessible without guard check after removal
+| Condition                | Error Type    | Message                                   |
+| ------------------------ | ------------- | ----------------------------------------- |
+| `name` not a string      | `TypeError`   | `Route name must be a string, got {type}` |
+| Invalid route name       | `TypeError`   | `Invalid route name: ...`                 |
+| Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
+| Router is disposed       | `RouterError` | `ROUTER_DISPOSED`                         |
 
-## 6. Possible Errors
+## 6. Related Methods
 
-| Condition                | Error Type  | Message                                   |
-| ------------------------ | ----------- | ----------------------------------------- |
-| `name` not a string      | `TypeError` | `Route name must be a string, got {type}` |
-| Invalid route name       | `TypeError` | `Invalid route name: ...`                 |
-| Name > 10,000 characters | `TypeError` | `Route name exceeds maximum length`       |
+| Method                                          | When to use                                    |
+| ----------------------------------------------- | ---------------------------------------------- |
+| [`addActivateGuard()`](addActivateGuard)        | Register a new activation guard                |
+| [`removeDeactivateGuard()`](removeDeactivateGuard) | Remove deactivation guard                   |
+| [`addDeactivateGuard()`](addDeactivateGuard)    | Register a new deactivation guard              |
+| `canNavigateTo()`                               | Check if navigation would be allowed           |
+| `navigate()`                                    | Navigate to route (guards executed if present) |
 
-## 7. Related Methods
-
-| Method                    | When to use                                    |
-| ------------------------- | ---------------------------------------------- |
-| `addActivateGuard()`      | Register a new activation guard                |
-| `removeDeactivateGuard()` | Remove deactivation guard                      |
-| `canNavigateTo()`         | Check if navigation would be allowed           |
-| `navigate()`              | Navigate to route (guards executed if present) |
-
-## 8. Behavior
+## 7. Behavior
 
 ### Main Scenarios
 
 - **Removing existing guard**: Guard is removed from storage, subsequent navigations proceed without check
-- **Removing non-existent guard**: Silent operation, no error thrown
+- **Removing non-existent guard**: Silent operation, no error thrown (safe to call even if no guard was registered)
 - **Re-adding after removal**: Can add a new guard with same route name after removal
+- **noValidate mode**: When router is created with `{ noValidate: true }`, route name validation is skipped
 
 ### Test Examples
 
 ```typescript
-// Remove guard then navigate
-router.addActivateGuard("admin", false); // Block
-await expect(router.navigate("admin")).rejects.toMatchObject({
-  code: errorCodes.CANNOT_ACTIVATE,
-});
+import { getLifecycleApi } from "@real-router/core";
 
-router.removeActivateGuard("admin"); // Remove guard
-await router.navigate("admin"); // Now passes
-expect(router.getState()?.name).toBe("admin");
+const lifecycle = getLifecycleApi(router);
 
-// Remove non-existent guard (no error)
-router.removeActivateGuard("nonexistent"); // Silent - no error
+// Remove registered guard without error
+lifecycle.addActivateGuard("home", true);
+lifecycle.removeActivateGuard("home"); // No error
 
-// Remove then re-add guard
-router.addActivateGuard("premium", false);
-router.removeActivateGuard("premium");
-router.addActivateGuard("premium", true); // New guard
-await router.navigate("premium"); // Passes with new guard
+// After removing blocking guard, navigation is allowed again
+lifecycle.addActivateGuard("admin", false);
+lifecycle.removeActivateGuard("admin");
+expect(router.canNavigateTo("admin")).toBe(true);
+
+// TypeError for null route name
+expect(() => {
+  lifecycle.removeActivateGuard(null); // TypeError
+}).toThrowError(TypeError);
+
+// ROUTER_DISPOSED after dispose
+router.dispose();
+expect(() => {
+  lifecycle.removeActivateGuard("home");
+}).toThrowError("ROUTER_DISPOSED");
+
+// noValidate skips validation
+const noValidateRouter = createRouter(routes, { noValidate: true });
+const nvLifecycle = getLifecycleApi(noValidateRouter);
+nvLifecycle.removeActivateGuard("route/name"); // No error despite invalid name
 ```
 
 ### Edge Cases
@@ -117,37 +131,21 @@ await router.navigate("premium"); // Passes with new guard
 - **Non-existent guard**: No error thrown, operation is silent
 - **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe (Map-based storage)
 
-### Route Name Validation
-
-```typescript
-// Valid
-router.removeActivateGuard(""); // Root route
-router.removeActivateGuard("users"); // Simple name
-router.removeActivateGuard("users.profile"); // Nested route
-router.removeActivateGuard("@@router/UNKNOWN_ROUTE"); // System route
-
-// Invalid
-router.removeActivateGuard("   "); // TypeError: whitespace only
-router.removeActivateGuard("route/name"); // TypeError: slash
-router.removeActivateGuard(".route"); // TypeError: starts with dot
-router.removeActivateGuard("route."); // TypeError: ends with dot
-router.removeActivateGuard("route..name"); // TypeError: double dot
-router.removeActivateGuard("route\0"); // TypeError: null byte
-router.removeActivateGuard("route🚀"); // TypeError: emoji
-```
-
 ### Atomicity and Consistency
 
 ```typescript
-// Removal is immediate
-router.addActivateGuard("route", false);
-router.removeActivateGuard("route");
-await router.navigate("route"); // Guard removed immediately
+const lifecycle = getLifecycleApi(router);
 
-// Multiple removals are safe
-router.removeActivateGuard("route");
-router.removeActivateGuard("route"); // No error
-router.removeActivateGuard("route"); // Still no error
+// Removal is immediate
+lifecycle.addActivateGuard("route", false);
+lifecycle.removeActivateGuard("route");
+// Guard removed immediately, navigation proceeds
+expect(router.canNavigateTo("route")).toBe(true);
+
+// Multiple removals are safe (idempotent)
+lifecycle.removeActivateGuard("route");
+lifecycle.removeActivateGuard("route"); // No error
+lifecycle.removeActivateGuard("route"); // Still no error
 ```
 
 ### Guarantees
@@ -157,55 +155,25 @@ router.removeActivateGuard("route"); // Still no error
 - Guard is completely removed from internal storage (not just disabled)
 - Subsequent navigations will not execute the removed guard
 - Method is idempotent (can be called multiple times safely)
+- Internally calls `lifecycleNamespace.clearCanActivate(name)`
 
-## Use Cases
+## 8. Migration
 
-### Dynamic Permission Changes
+The lifecycle API has moved from facade methods on the router instance to standalone functions for better tree-shaking.
 
-```typescript
-// User logs out - remove admin guard
-function onLogout() {
-  router.removeActivateGuard("admin");
-  router.removeActivateGuard("settings");
-  router.navigate("home");
-}
-
-// User logs in - add admin guard
-function onLogin(user) {
-  if (user.role === "admin") {
-    router.addActivateGuard("admin", () => () => true);
-  }
-}
-```
-
-### Feature Flags
+**Before:**
 
 ```typescript
-// Feature disabled - remove guard
-if (!featureFlags.premiumContent) {
-  router.removeActivateGuard("premium");
-}
-
-// Feature enabled - add guard
-if (featureFlags.premiumContent) {
-  router.addActivateGuard("premium", premiumGuardFactory);
-}
+router.removeActivateGuard("admin");
 ```
 
-### Testing
+**After:**
 
 ```typescript
-// Clean up guards between tests
-afterEach(() => {
-  router.removeActivateGuard("admin");
-  router.removeActivateGuard("users");
-  router.removeActivateGuard("settings");
-});
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.removeActivateGuard("admin");
 ```
 
-## Notes
-
-- This method does **not** return `this` for chaining (unlike `addActivateGuard`)
-- Removal is permanent until a new guard is added with `addActivateGuard()`
-- To temporarily disable a guard, consider using `addActivateGuard(name, true)` instead of removing it
-- Guard removal does not affect other lifecycle hooks (middleware, plugins, deactivation guards)
+The behavior is identical. The new API is accessed via `getLifecycleApi(router)` which returns a `LifecycleApi` object with all guard management methods.

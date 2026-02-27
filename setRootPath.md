@@ -1,85 +1,28 @@
-# router.setRootPath
+# getPluginApi().setRootPath
 
-> Method for plugin authors
+## 1. Overview
 
-## 1. Plugin Use Case
-
-**Primary scenario**: Dynamically modifying the router's base path to include plugin-specific URL components.
-
-### Why This Method Exists for Plugins
-
-Some plugins need to modify the URL structure globally:
-
-- **persistent-params-plugin**: Adds query parameter declarations to the root path
-- **Custom base path plugins**: Dynamically change base path based on environment
-
-**Why direct configuration doesn't work**: The root path may need to change at runtime based on plugin configuration, not just at router creation.
-
-### Real Usage: persistent-params-plugin
-
-```typescript
-// packages/persistent-params-plugin/src/plugin.ts:129-149
-return (router): Plugin => {
-  // Store original for restoration
-  const originalRootPath = router.getRootPath();
-
-  // Modify root path to include persistent param declarations
-  try {
-    const { basePath, queryString } = parseQueryString(originalRootPath);
-    const newQueryString = buildQueryString(queryString, [...paramNamesSet]);
-
-    // Set new root path with query params
-    router.setRootPath(`${basePath}?${newQueryString}`);
-    // Result: "" → "?mode&lang" (for params ['mode', 'lang'])
-  } catch (error) {
-    // Rollback on error
-    delete (router)[PLUGIN_MARKER];
-    throw new Error(`Failed to update root path: ${error.message}`);
-  }
-
-  return {
-    teardown() {
-      // Restore original root path
-      router.setRootPath(originalRootPath);
-    },
-  };
-};
-```
-
-### How Root Path Affects URL Building
-
-```typescript
-router.setRootPath("");
-router.buildPath("users", { id: 1 }); // "/users/1"
-
-router.setRootPath("/app");
-router.buildPath("users", { id: 1 }); // "/app/users/1"
-
-router.setRootPath("?mode&lang");
-router.buildPath("users", { id: 1 }); // "/users/1?mode&lang"
-// persistent-params-plugin fills in the values
-```
-
-### When to Use
-
-| Scenario | Use setRootPath? |
-| --- | --- |
-| Adding global query params | Yes |
-| Dynamic base path per environment | Yes |
-| Microfrontend path prefixes | Yes |
-| Static base path | No — use `createRouter` options |
+- **What it does**: Sets the root path prefix used for URL matching and building. Triggers a route tree rebuild so all subsequent `buildPath` / `matchPath` operations use the new prefix.
+- **When to use**:
+  - In plugins that need to modify the router's base URL at runtime
+  - Adding global query parameter declarations (e.g. persistent-params-plugin)
+  - Dynamic base path per environment or microfrontend prefix
 
 ## 2. Signature
 
 ```typescript
-router.setRootPath(newRootPath: string): void
+import { getPluginApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+api.setRootPath(rootPath: string): void
 ```
 
-### Parameters
+## 3. Parameters
 
-| Parameter | Type | Purpose |
-| --- | --- | --- |
-| `newRootPath` | `string` | New root path for the router |
+### `rootPath` (required)
+
+- **Type**: `string`
+- **Purpose**: New root path for the router
 
 ### Common Values
 
@@ -91,14 +34,34 @@ router.setRootPath(newRootPath: string): void
 | `"?lang"` | `/users/1?lang` |
 | `"/app?lang"` | `/app/users/1?lang` |
 
-## 3. Key Behaviors
+## 4. Return Value
+
+- **Type**: `void`
+
+## 5. Possible Errors
+
+| Condition | Error Type | Message |
+| --- | --- | --- |
+| Router is disposed | `RouterError` | `ROUTER_DISPOSED` |
+| `rootPath` is not a string | `TypeError` | `[router.setRootPath] rootPath must be a string, got <type>` |
+
+With `noValidate: true`, the `TypeError` validation is skipped. The disposed check always runs.
+
+## 6. Related Methods
+
+| Method | When to Use |
+| --- | --- |
+| [getPluginApi().getRootPath](./getRootPath) | Read the current root path |
+| [buildPath](./buildPath) | Build URL using current root path |
+
+## 7. Behavior
 
 ### Route Tree Rebuild
 
 Setting root path triggers a route tree rebuild:
 
 ```typescript
-router.setRootPath("/new-base");
+api.setRootPath("/new-base");
 // Route tree is reconstructed with new root
 // All subsequent buildPath/matchPath use new base
 ```
@@ -108,110 +71,38 @@ router.setRootPath("/new-base");
 Change takes effect immediately for all URL operations:
 
 ```typescript
-router.setRootPath("/app");
+api.setRootPath("/app");
 console.log(router.buildPath("home")); // "/app/home"
 
-router.setRootPath("/admin");
+api.setRootPath("/admin");
 console.log(router.buildPath("home")); // "/admin/home"
 ```
 
 ### Empty String Resets
 
 ```typescript
-router.setRootPath(""); // Reset to default (no prefix)
+api.setRootPath(""); // Reset to default (no prefix)
 ```
 
-## 4. Plugin Implementation Examples
-
-```typescript
-// Plugin that sets base path from environment
-export function envBasePathPlugin(router: Router): Plugin {
-  const originalRootPath = router.getRootPath();
-  const envBasePath = process.env.BASE_PATH || "";
-
-  router.setRootPath(envBasePath);
-
-  return {
-    teardown() {
-      router.setRootPath(originalRootPath);
-    },
-  };
-}
-```
-
-```typescript
-// Plugin that adds version prefix
-export function versionedPathPlugin(version: string): PluginFactory {
-  return (router): Plugin => {
-    const originalRootPath = router.getRootPath();
-
-    router.setRootPath(`/v${version}${originalRootPath}`);
-
-    return {
-      teardown() {
-        router.setRootPath(originalRootPath);
-      },
-    };
-  };
-}
-```
-
-```typescript
-// Plugin that combines base path with query params
-export function dynamicBasePlugin(config: { base: string; params: string[] }): PluginFactory {
-  return (router): Plugin => {
-    const originalRootPath = router.getRootPath();
-    const queryPart = config.params.length ? `?${config.params.join("&")}` : "";
-
-    router.setRootPath(`${config.base}${queryPart}`);
-
-    return {
-      teardown() {
-        router.setRootPath(originalRootPath);
-      },
-    };
-  };
-}
-```
-
-## 5. Important: Always Restore in Teardown
+### Plugin Implementation Pattern
 
 Plugins that modify root path **must** restore it in `teardown()`:
 
 ```typescript
-// CORRECT
-return (router): Plugin => {
-  const originalRootPath = router.getRootPath();
-  router.setRootPath("/modified");
+import { getPluginApi } from "@real-router/core";
+
+const myPlugin = (router) => {
+  const api = getPluginApi(router);
+  const originalRootPath = api.getRootPath();
+
+  api.setRootPath("/modified");
 
   return {
     teardown() {
-      router.setRootPath(originalRootPath); // Restore
+      api.setRootPath(originalRootPath);
     },
   };
 };
-
-// WRONG - leaves router in modified state after unsubscribe
-return (router): Plugin => {
-  router.setRootPath("/modified");
-  return {};
-};
-```
-
-## 6. Related Methods
-
-| Method | When to Use |
-| --- | --- |
-| `buildPath()` | Build URL using current root path |
-
-## 7. Validation
-
-The method doesn't throw errors for string values. Invalid types may cause issues:
-
-```typescript
-router.setRootPath("/valid");     // OK
-router.setRootPath("");           // OK - resets
-router.setRootPath(null as any);  // May cause issues
 ```
 
 ---
@@ -226,16 +117,17 @@ Method maintains the same public API. Internal implementation changed:
 | --- | --- | --- |
 | Storage | In `rootNode` | In Symbol (encapsulated) |
 | Update | Mutation | Tree rebuild (immutable) |
-| Get value | `rootNode.path` | `getRootPath()` (new method) |
+| Get value | `rootNode.path` | `getPluginApi(router).getRootPath()` |
 
 ### New Companion Method
 
-`getRootPath()` is new — allows reading current value without internal access:
+`getRootPath()` is new -- allows reading current value without internal access:
 
 ```typescript
 // router5
 const path = router.rootNode.path; // Internal access
 
 // Real Router
-const path = router.getRootPath(); // Public API
+const api = getPluginApi(router);
+const path = api.getRootPath(); // Public API
 ```

@@ -52,6 +52,8 @@ await router.start("");
 ```
 
 ```typescript
+import { createRouter, getDependenciesApi } from "@real-router/core";
+
 // Dynamic callback — resolved at point of use (start, navigateToDefault)
 const router = createRouter<MyDependencies>(routes, {
   defaultRoute: (getDependency) => {
@@ -60,7 +62,7 @@ const router = createRouter<MyDependencies>(routes, {
   },
 });
 
-router.setDependency("userRole", "admin");
+getDependenciesApi(router).set("userRole", "admin");
 await router.start(""); // navigates to "admin.dashboard"
 ```
 
@@ -91,7 +93,7 @@ const router = createRouter<MyDependencies>(routes, {
   }),
 });
 
-router.setDependency("currentUserId", "42");
+getDependenciesApi(router).set("currentUserId", "42");
 await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 ```
 
@@ -324,7 +326,6 @@ const router = createRouter(routes, {
 | Property | Type | Default | Max | Description |
 | --- | --- | --- | --- | --- |
 | `maxPlugins` | `number` | `50` | `1000` | Maximum registered plugins |
-| `maxMiddleware` | `number` | `50` | `1000` | Maximum middleware functions |
 | `maxDependencies` | `number` | `100` | `10000` | Maximum injected dependencies |
 | `maxListeners` | `number` | `10000` | `100000` | Maximum event listeners per event type |
 | `maxEventDepth` | `number` | `5` | `100` | Maximum recursive event propagation depth |
@@ -362,7 +363,7 @@ const router = createRouter(routes, {
 
 ### What is skipped
 
-- Type checks on method arguments (`navigate`, `addRoute`, `buildPath`, etc.)
+- Type checks on method arguments (`navigate`, `buildPath`, route API methods, etc.)
 - Range/format validation on params, options, route names
 - ~10-30% improvement on hot navigation paths
 
@@ -387,8 +388,10 @@ const router = createRouter(routes, {
 ### Reading Options
 
 ```typescript
+import { getPluginApi } from "@real-router/core";
+
 // Get all options (returns a copy)
-const options = router.getOptions();
+const options = getPluginApi(router).getOptions();
 ```
 
 > **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time. For `defaultRoute` and `defaultParams`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.

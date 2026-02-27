@@ -1,4 +1,4 @@
-# router.updateRoute
+# getRoutesApi().update
 
 ## 1. Overview
 
@@ -13,85 +13,83 @@
 ## 2. Signature
 
 ```typescript
-router.updateRoute(name: string, updates: RouteUpdates<Dependencies>): Router<Dependencies>
+import { getRoutesApi } from "@real-router/core";
+
+const routesApi = getRoutesApi(router);
+
+routesApi.update(name: string, updates: RouteConfigUpdate<Dependencies>): void
 ```
 
-### RouteUpdates
+### RouteConfigUpdate
 
 ```typescript
-interface RouteUpdates<Dependencies> {
+import type { RouteConfigUpdate } from "@real-router/types";
+
+interface RouteConfigUpdate<Dependencies> {
   forwardTo?: string | ForwardToCallback<Dependencies> | null;
   defaultParams?: Params | null;
   decodeParams?: ((params: Params) => Params) | null;
   encodeParams?: ((params: Params) => Params) | null;
-  canActivate?: ActivationFnFactory<Dependencies> | null;
-  canDeactivate?: ActivationFnFactory<Dependencies> | null;
+  canActivate?: GuardFnFactory<Dependencies> | null;
+  canDeactivate?: GuardFnFactory<Dependencies> | null;
 }
 ```
 
 ### Usage Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Adding static forwardTo
-router.updateRoute("old-page", { forwardTo: "new-page" });
+routesApi.update("old-page", { forwardTo: "new-page" });
 
 // Adding dynamic forwardTo
-router.updateRoute("landing", {
+routesApi.update("landing", {
   forwardTo: (getDependency) =>
     getDependency("auth").isAdmin ? "admin" : "user",
 });
 
 // Removing forwardTo
-router.updateRoute("old-page", { forwardTo: null });
+routesApi.update("old-page", { forwardTo: null });
 
 // Updating defaultParams
-router.updateRoute("users", { defaultParams: { page: 1, limit: 10 } });
+routesApi.update("users", { defaultParams: { page: 1, limit: 10 } });
 
 // Adding decoder for parameters
-router.updateRoute("users.profile", {
+routesApi.update("users.profile", {
   decodeParams: (params) => ({ ...params, id: Number(params.id) }),
 });
 
 // Adding encoder for buildPath
-router.updateRoute("products", {
+routesApi.update("products", {
   encodeParams: (params) => ({ ...params, id: `product-${params.id}` }),
 });
 
 // Updating activation guard
-router.updateRoute("admin", {
-  canActivate: (router, deps) => (toState, fromState) => {
-    if (deps.auth.isAdmin()) {
-      return true;
-    } else {
-      return router.makeState("login", {}, "/login");
-    }
+routesApi.update("admin", {
+  canActivate: (router, getDependency) => (toState, fromState) => {
+    return getDependency("auth").isAdmin();
   },
 });
 
 // Adding deactivation guard
-router.updateRoute("editor", {
-  canDeactivate: (router) => (toState, fromState) => {
-    if (router.getDependency("formState").isDirty()) {
-      return false;
-    } else {
-      return true;
-    }
+routesApi.update("editor", {
+  canDeactivate: (router, getDependency) => (toState, fromState) => {
+    return !getDependency("formState").isDirty();
   },
 });
 
 // Removing deactivation guard
-router.updateRoute("editor", { canDeactivate: null });
+routesApi.update("editor", { canDeactivate: null });
 
-// Multiple updates
-router.updateRoute("dashboard", {
+// Multiple updates at once
+routesApi.update("dashboard", {
   defaultParams: { tab: "overview" },
   canActivate: authGuardFactory,
 });
-
-// Method chaining
-router
-  .updateRoute("route1", { defaultParams: { a: 1 } })
-  .updateRoute("route2", { defaultParams: { b: 2 } });
 ```
 
 ## 3. Parameters
@@ -113,72 +111,71 @@ router
 
 ### `updates` (required)
 
-- **Type**: `RouteUpdates<Dependencies>`
+- **Type**: `RouteConfigUpdate<Dependencies>`
 - **Purpose**: Object with configuration updates
 - **Allowed values**: Plain object (not `null`, not array, not primitive)
 
 #### Updates Fields
 
-| Field           | Type                                        | Description                 |
-| --------------- | ------------------------------------------- | --------------------------- |
-| `forwardTo`     | `string \| ForwardToCallback \| null`       | Route name or callback for redirect |
-| `defaultParams` | `Params \| null`                            | Default parameters          |
-| `decodeParams`  | `((params: Params) => Params) \| null`      | Parameter decoding function |
-| `encodeParams`  | `((params: Params) => Params) \| null`      | Parameter encoding function |
-| `canActivate`   | `ActivationFnFactory<Dependencies> \| null` | Activation guard factory    |
-| `canDeactivate` | `ActivationFnFactory<Dependencies> \| null` | Deactivation guard factory  |
+| Field           | Type                                        | Description                          |
+| --------------- | ------------------------------------------- | ------------------------------------ |
+| `forwardTo`     | `string \| ForwardToCallback \| null`       | Route name or callback for redirect  |
+| `defaultParams` | `Params \| null`                            | Default parameters                   |
+| `decodeParams`  | `((params: Params) => Params) \| null`      | Parameter decoding function          |
+| `encodeParams`  | `((params: Params) => Params) \| null`      | Parameter encoding function          |
+| `canActivate`   | `GuardFnFactory<Dependencies> \| null`      | Activation guard factory             |
+| `canDeactivate` | `GuardFnFactory<Dependencies> \| null`      | Deactivation guard factory           |
 
 #### Semantics of `null`
 
 - Passing `null` for any field **removes** the corresponding configuration
-- Absent field (or `undefined`) — **no-op**, existing value is preserved
+- Absent field (or `undefined`) -- **no-op**, existing value is preserved
 
 ## 4. Return Value
 
-- **Type**: `Router<Dependencies>`
-- Returns router instance for method chaining
-- Returns router even on error (after throw)
+- **Type**: `void`
 
 ## 5. Side Effects
 
 - **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
 - **Lifecycle update**: Registers/removes `canActivate` and `canDeactivate` handlers
-- **Forward cache**: On `forwardTo` change — revalidation and chain caching
+- **Forward cache**: On `forwardTo` change -- revalidation and chain caching
 - **matchPath/buildPath**: Changes apply immediately
 
 ### What is NOT changed
 
 | Component  | Reason                                      |
 | ---------- | ------------------------------------------- |
-| Route tree | Route structure is not rebuilt              |
+| Route tree | Route structure is not rebuilt               |
 | `name`     | Route name cannot be changed                |
 | `path`     | Route path cannot be changed                |
-| `children` | Children cannot be modified via updateRoute |
+| `children` | Children cannot be modified via update      |
 
 ## 6. Possible Errors
 
-| Condition                                      | Error            | Message                                      |
-| ---------------------------------------------- | ---------------- | -------------------------------------------- |
-| `name` not string                              | `TypeError`      | Route name must be a string                  |
-| `name` whitespace-only                         | `TypeError`      | must not be whitespace-only                  |
-| `name` doesn't match pattern                   | `TypeError`      | does not match pattern                       |
-| `name` > 10000 characters                      | `TypeError`      | exceeds maximum length                       |
-| Route doesn't exist                            | `ReferenceError` | route "X" does not exist                     |
-| `updates` is `null`                            | `TypeError`      | updates must be an object, got null          |
-| `updates` is primitive                         | `TypeError`      | updates must be an object, got string/number |
-| `updates` is array                             | `TypeError`      | updates must be an object, got array         |
-| `defaultParams` not object                     | `TypeError`      | defaultParams must be an object or null      |
-| `decodeParams` not function                    | `TypeError`      | decodeParams must be a function or null      |
-| `encodeParams` not function                    | `TypeError`      | encodeParams must be a function or null      |
-| `decodeParams` is async                        | `TypeError`      | decodeParams cannot be an async function     |
-| `encodeParams` is async                        | `TypeError`      | encodeParams cannot be an async function     |
-| `forwardTo` target doesn't exist               | `Error`          | forwardTo target "X" does not exist          |
-| `forwardTo` direct cycle                       | `Error`          | Circular forwardTo detected                  |
-| `forwardTo` indirect cycle                     | `Error`          | Circular forwardTo detected                  |
-| `forwardTo` chain > 100                        | `Error`          | exceeds maximum depth                        |
-| `forwardTo` target requires unavailable params | `Error`          | requires params [X] that are not available   |
-| `forwardTo` is async function                  | `TypeError`      | forwardTo callback cannot be async           |
-| `forwardTo` is async (transpiled)              | `TypeError`      | forwardTo callback cannot be async           |
+| Condition                                      | Error            | Message                                                                                       |
+| ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
+| Router disposed                                | `RouterError`    | `ROUTER_DISPOSED`                                                                             |
+| `name` not string                              | `TypeError`      | `Route name must be a string`                                                                 |
+| `name` whitespace-only                         | `TypeError`      | `must not be whitespace-only`                                                                 |
+| `name` doesn't match pattern                   | `TypeError`      | `does not match pattern`                                                                      |
+| `name` > 10000 characters                      | `TypeError`      | `exceeds maximum length`                                                                      |
+| `name` is empty string                         | `ReferenceError`  | `[router.updateRoute] Invalid name: empty string. Cannot update root node.`                  |
+| Route doesn't exist                            | `ReferenceError`  | `[real-router] updateRoute: route "X" does not exist`                                        |
+| `updates` is `null`                            | `TypeError`      | `[real-router] updateRoute: updates must be an object, got null`                              |
+| `updates` is primitive                         | `TypeError`      | `[real-router] updateRoute: updates must be an object, got {type}`                            |
+| `updates` is array                             | `TypeError`      | `[real-router] updateRoute: updates must be an object, got array`                             |
+| `forwardTo` wrong type                         | `TypeError`      | `[real-router] updateRoute: forwardTo must be a string, function, or null, got {type}`        |
+| `defaultParams` not object                     | `TypeError`      | `[real-router] updateRoute: defaultParams must be an object or null, got {type}`              |
+| `decodeParams` not function                    | `TypeError`      | `[real-router] updateRoute: decodeParams must be a function or null, got {type}`              |
+| `encodeParams` not function                    | `TypeError`      | `[real-router] updateRoute: encodeParams must be a function or null, got {type}`              |
+| `decodeParams` is async                        | `TypeError`      | `[real-router] updateRoute: decodeParams cannot be an async function`                         |
+| `encodeParams` is async                        | `TypeError`      | `[real-router] updateRoute: encodeParams cannot be an async function`                         |
+| `forwardTo` callback is async                  | `TypeError`      | `[real-router] updateRoute: forwardTo callback cannot be an async function`                   |
+| `forwardTo` target doesn't exist               | `Error`          | `[real-router] updateRoute: forwardTo target "X" does not exist`                              |
+| `forwardTo` creates cycle                      | `Error`          | `Circular forwardTo: A -> B -> A`                                                        |
+| `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
+| `forwardTo` target requires unavailable params | `Error`          | `[real-router] forwardTo target "X" requires params [Y] that are not available in source "Z"` |
 
 ### Warning (non-blocking)
 
@@ -186,76 +183,93 @@ router
 | ---------------------- | ----------------------------------- |
 | Navigation in progress | `console.error()`, update continues |
 
+### Error Examples
+
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Validation errors
-router.updateRoute(123, {}); // TypeError: not a string
-router.updateRoute("nonexistent", {}); // ReferenceError: does not exist
-router.updateRoute("route", null); // TypeError: must be an object
-router.updateRoute("route", []); // TypeError: got array
+routesApi.update(123 as any, {}); // TypeError: not a string
+routesApi.update("nonexistent", {}); // ReferenceError: does not exist
+routesApi.update("route", null as any); // TypeError: must be an object
+routesApi.update("route", [] as any); // TypeError: got array
 
 // forwardTo errors
-router.updateRoute("a", { forwardTo: "nonexistent" }); // Error: target does not exist
-router.updateRoute("a", { forwardTo: "a" }); // Error: Circular forwardTo
+routesApi.update("a", { forwardTo: "nonexistent" }); // Error: target does not exist
+routesApi.update("a", { forwardTo: "a" }); // Error: Circular forwardTo
 
 // Transformer function errors
-router.updateRoute("r", { decodeParams: "string" }); // TypeError: must be a function
-router.updateRoute("r", { decodeParams: async (p) => p }); // TypeError: cannot be async
+routesApi.update("r", { decodeParams: "string" as any }); // TypeError: must be a function
+routesApi.update("r", { decodeParams: async (p) => p }); // TypeError: cannot be async
+
+// Router disposed
+router.dispose();
+routesApi.update("home", {}); // RouterError: ROUTER_DISPOSED
 ```
 
 ## 7. Related Methods
 
-| Method          | When to use                             |
-| --------------- | --------------------------------------- |
-| `addRoute()`    | Adding new route                        |
-| `removeRoute()` | Removing route                          |
-| `getRoute()`    | Getting current configuration           |
-| `hasRoute()`    | Checking route existence                |
-| `canActivate()` | Direct canActivate handler registration |
+| Method                                                                   | When to use                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------- |
+| [`getRoutesApi().add`](addRoute)                                         | Adding new routes                           |
+| [`getRoutesApi().remove`](removeRoute)                                   | Removing a route                            |
+| [`getRoutesApi().clear`](clearRoutes)                                    | Removing all routes                         |
+| [`getRoutesApi().get`](getRoute)                                         | Getting current route definition            |
+| [`getRoutesApi().has`](hasRoute)                                         | Checking route existence                    |
+| [`getLifecycleApi().addActivateGuard`](addActivateGuard)                 | Direct canActivate handler registration     |
+| [`getLifecycleApi().addDeactivateGuard`](addDeactivateGuard)             | Direct canDeactivate handler registration   |
 
 ## 8. Behavior
 
 ### forwardTo
 
 ```typescript
+import { createRouter, getRoutesApi, getPluginApi } from "@real-router/core";
+
+const router = createRouter([
+  { name: "source", path: "/source" },
+  { name: "target", path: "/target" },
+  { name: "target2", path: "/target2" },
+]);
+const routesApi = getRoutesApi(router);
+const pluginApi = getPluginApi(router);
+
 // Adding forwardTo
-router.addRoute({ name: "source", path: "/source" });
-router.addRoute({ name: "target", path: "/target" });
-router.updateRoute("source", { forwardTo: "target" });
-expect(getConfig(router).forwardMap["source"]).toBe("target");
+routesApi.update("source", { forwardTo: "target" });
 
 // Updating existing forwardTo
-router.updateRoute("source", { forwardTo: "target2" });
-expect(getConfig(router).forwardMap["source"]).toBe("target2");
+routesApi.update("source", { forwardTo: "target2" });
 
 // Removing forwardTo via null
-router.updateRoute("source", { forwardTo: null });
-expect(getConfig(router).forwardMap["source"]).toBeUndefined();
+routesApi.update("source", { forwardTo: null });
 
 // Works with matchPath after update
-router.updateRoute("alias", { forwardTo: "real" });
-const state = router.matchPath("/alias/123");
-expect(state?.name).toBe("real"); // Redirect applied
-expect(state?.params.id).toBe("123");
+routesApi.update("source", { forwardTo: "target" });
+const state = pluginApi.matchPath("/source");
+expect(state?.name).toBe("target"); // Redirect applied
 ```
 
 ### Dynamic forwardTo
 
 ```typescript
 // Switching from static to dynamic
-router.updateRoute("landing", {
+routesApi.update("landing", {
   forwardTo: (getDependency) =>
     getDependency("config").target,
 });
 
 // Switching from dynamic to static
-router.updateRoute("landing", { forwardTo: "dashboard" });
+routesApi.update("landing", { forwardTo: "dashboard" });
 
 // Switching to null clears both static and dynamic
-router.updateRoute("landing", { forwardTo: null });
+routesApi.update("landing", { forwardTo: null });
 
 // Dynamic forwardTo skips target/cycle validation at update time
 // (validated at navigation time instead)
-router.updateRoute("landing", {
+routesApi.update("landing", {
   forwardTo: (getDep) => getDep("config").target,
 });
 // No error even if "config" dependency target doesn't exist yet
@@ -264,40 +278,31 @@ router.updateRoute("landing", {
 ### Cycle Detection
 
 ```typescript
-// Direct cycle (A → A)
-expect(() => router.updateRoute("a", { forwardTo: "a" })).toThrowError(
+// Direct cycle (A -> A)
+expect(() => routesApi.update("a", { forwardTo: "a" })).toThrowError(
   /Circular forwardTo/,
 );
 
-// Indirect cycle (A → B → C → A)
-router.updateRoute("a", { forwardTo: "b" });
-router.updateRoute("b", { forwardTo: "c" });
-expect(() => router.updateRoute("c", { forwardTo: "a" })).toThrowError(
+// Indirect cycle (A -> B -> C -> A)
+routesApi.update("a", { forwardTo: "b" });
+routesApi.update("b", { forwardTo: "c" });
+expect(() => routesApi.update("c", { forwardTo: "a" })).toThrowError(
   /Circular forwardTo/,
 );
-
-// forwardMap is not corrupted on cycle error
-expect(getConfig(router).forwardMap["c"]).toBeUndefined(); // Not added
 ```
 
 ### defaultParams
 
 ```typescript
 // Adding
-router.updateRoute("users", { defaultParams: { page: 1, limit: 10 } });
-expect(getConfig(router).defaultParams["users"]).toStrictEqual({
-  page: 1,
-  limit: 10,
-});
+routesApi.update("users", { defaultParams: { page: 1, limit: 10 } });
 
 // Updating (full replacement, not merge)
-router.updateRoute("users", { defaultParams: { page: 2 } });
-expect(getConfig(router).defaultParams["users"]).toStrictEqual({ page: 2 });
+routesApi.update("users", { defaultParams: { page: 2 } });
 // limit is NOT preserved!
 
 // Removing via null
-router.updateRoute("users", { defaultParams: null });
-expect(getConfig(router).defaultParams["users"]).toBeUndefined();
+routesApi.update("users", { defaultParams: null });
 ```
 
 ### decodeParams
@@ -305,17 +310,15 @@ expect(getConfig(router).defaultParams["users"]).toBeUndefined();
 ```typescript
 // Adding decoder
 const decoder = (params) => ({ ...params, id: Number(params.id) });
-router.updateRoute("items", { decodeParams: decoder });
-expect(getConfig(router).decoders["items"]).toBe(decoder);
+routesApi.update("items", { decodeParams: decoder });
 
 // Usage in matchPath
-const state = router.matchPath("/items/123");
+const state = pluginApi.matchPath("/items/123");
 expect(state?.params.id).toBe(123); // number, not string
 expect(typeof state?.params.id).toBe("number");
 
 // Removing via null
-router.updateRoute("items", { decodeParams: null });
-expect(getConfig(router).decoders["items"]).toBeUndefined();
+routesApi.update("items", { decodeParams: null });
 ```
 
 ### encodeParams
@@ -323,15 +326,14 @@ expect(getConfig(router).decoders["items"]).toBeUndefined();
 ```typescript
 // Adding encoder
 const encoder = (params) => ({ ...params, id: `user-${params.id}` });
-router.updateRoute("users", { encodeParams: encoder });
+routesApi.update("users", { encodeParams: encoder });
 
 // Usage in buildPath
 const path = router.buildPath("users", { id: "123" });
 expect(path).toBe("/users/user-123");
 
 // Removing via null
-router.updateRoute("users", { encodeParams: null });
-expect(getConfig(router).encoders["users"]).toBeUndefined();
+routesApi.update("users", { encodeParams: null });
 ```
 
 ### canActivate
@@ -339,12 +341,12 @@ expect(getConfig(router).encoders["users"]).toBeUndefined();
 ```typescript
 // Adding guard
 const guardFactory = () => () => true;
-router.updateRoute("secure", { canActivate: guardFactory });
+routesApi.update("secure", { canActivate: guardFactory });
 // Guard will be checked during navigation
 
 // Updating guard (blocks navigation)
 const blockingGuard = () => () => false;
-router.updateRoute("secure", { canActivate: blockingGuard });
+routesApi.update("secure", { canActivate: blockingGuard });
 
 // Navigation to 'secure' will now be blocked
 try {
@@ -354,7 +356,7 @@ try {
 }
 
 // Removing via null
-router.updateRoute("secure", { canActivate: null });
+routesApi.update("secure", { canActivate: null });
 // Navigation now allowed
 ```
 
@@ -363,7 +365,7 @@ router.updateRoute("secure", { canActivate: null });
 ```typescript
 // Adding guard
 const guardFactory = () => () => false;
-router.updateRoute("editor", { canDeactivate: guardFactory });
+routesApi.update("editor", { canDeactivate: guardFactory });
 
 // Navigation away from 'editor' will now be blocked
 await router.navigate("editor");
@@ -375,61 +377,52 @@ try {
 
 // Replacing guard
 const newGuard = () => () => true;
-router.updateRoute("editor", { canDeactivate: newGuard });
+routesApi.update("editor", { canDeactivate: newGuard });
 // Navigation now allowed
 
 // Removing via null
-router.updateRoute("editor", { canDeactivate: null });
+routesApi.update("editor", { canDeactivate: null });
 // Guard cleared, navigation allowed
 ```
 
 ### Atomicity
 
 ```typescript
-// If validation fails — nothing is applied
+// If validation fails -- nothing is applied
 expect(() =>
-  router.updateRoute("route", {
+  routesApi.update("route", {
     forwardTo: "target",
-    defaultParams: "invalid", // TypeError
+    defaultParams: "invalid" as any, // TypeError
   }),
 ).toThrowError(/defaultParams must be an object/);
 
 // forwardTo was NOT applied
-expect(getConfig(router).forwardMap["route"]).toBeUndefined();
 ```
 
 ### Edge Cases
 
 ```typescript
-// Empty object — no-op
-expect(() => router.updateRoute("route", {})).not.toThrowError();
+// Empty object -- no-op
+expect(() => routesApi.update("route", {})).not.toThrowError();
 
-// Missing fields — no-op
-router.addRoute({
-  name: "preserve",
-  path: "/p",
-  defaultParams: { existing: 1 },
-});
-router.updateRoute("preserve", {});
-expect(getConfig(router).defaultParams["preserve"]).toStrictEqual({
-  existing: 1,
-});
+// Missing fields -- existing values preserved
+routesApi.update("preserve", {});
+// defaultParams, decoders, encoders etc. remain unchanged
 
 // Replacement, not merge
-router.updateRoute("seq", { defaultParams: { a: 1, b: 2 } });
-router.updateRoute("seq", { defaultParams: { c: 3 } });
-expect(getConfig(router).defaultParams["seq"]).toStrictEqual({ c: 3 }); // a, b lost
+routesApi.update("seq", { defaultParams: { a: 1, b: 2 } });
+routesApi.update("seq", { defaultParams: { c: 3 } });
+// Result: { c: 3 } -- a, b are lost
 ```
 
 ### Guarantees
 
 - Changes are applied atomically (all or nothing)
-- On validation error — config is not changed
-- `null` removes property, `undefined` — no-op
+- On validation error -- config is not changed
+- `null` removes property, `undefined` -- no-op
 - Updates apply immediately (affect matchPath/buildPath)
 - `forwardTo` chains are validated for cycles and depth
-- Async functions for decoder/encoder are forbidden
-- Returns router for chaining
+- Async functions for decoder/encoder/forwardTo callback are forbidden
 - Route structure (name, path, children) is immutable
 
 ---
@@ -449,10 +442,10 @@ router.config.decoders["users"] = (p) => ({ ...p, id: Number(p.id) });
 router.config.encoders["users"] = (p) => ({ ...p, slug: encode(p.slug) });
 router.config.forwardMap["old"] = "new";
 
-// Master: for canActivate — separate method
+// Master: for canActivate -- separate method
 router.canActivate("users", guardFactory);
 
-// Master: removal — setting undefined or delete
+// Master: removal -- setting undefined or delete
 delete router.config.defaultParams["users"];
 router.config.forwardMap["old"] = undefined;
 ```
@@ -461,29 +454,36 @@ router.config.forwardMap["old"] = undefined;
 
 | Problem                         | Description                                                  |
 | ------------------------------- | ------------------------------------------------------------ |
-| **No public API**               | Direct access to `router.config` — internal structure        |
+| **No public API**               | Direct access to `router.config` -- internal structure       |
 | **No validation**               | forwardTo could reference non-existent route                 |
-| **No cycle check**              | Could create A → B → A cycle                                 |
+| **No cycle check**              | Could create A -> B -> A cycle                               |
 | **No params check**             | forwardTo could require unavailable parameters               |
-| **Scattered operations**        | Each property — separate operation                           |
+| **Scattered operations**        | Each property -- separate operation                          |
 | **No atomicity**                | Partial updates on error                                     |
 | **No forwardMap cache cleanup** | After forwardMap change cache wasn't updated                 |
 | **Async functions**             | Could set async decoder/encoder (breaks matchPath/buildPath) |
 
 ### Advantages of New Method
 
-| Aspect                   | Master (no method)       | Current (`updateRoute()`)                   |
-| ------------------------ | ------------------------ | ------------------------------------------- |
-| **API**                  | Internal `config` access | Explicit public method                      |
-| **Route validation**     | No                       | Existence check                             |
-| **forwardTo validation** | No                       | Target exists, no cycles, params compatible |
-| **Type validation**      | No                       | Full type validation                        |
-| **Async detection**      | No                       | Async decoder/encoder forbidden             |
-| **Atomicity**            | No                       | All or nothing                              |
-| **Property removal**     | `delete` / `undefined`   | `null` semantics                            |
-| **Cache invalidation**   | Manual                   | Automatic                                   |
-| **TypeScript**           | No                       | Full typing                                 |
-| **Chaining**             | No                       | Returns router                              |
+| Aspect                   | Master (no method)       | Current (`getRoutesApi().update`)            |
+| ------------------------ | ------------------------ | -------------------------------------------- |
+| **API**                  | Internal `config` access | Explicit standalone function                 |
+| **Route validation**     | No                       | Existence check                              |
+| **forwardTo validation** | No                       | Target exists, no cycles, params compatible  |
+| **Type validation**      | No                       | Full type validation                         |
+| **Async detection**      | No                       | Async decoder/encoder/forwardTo forbidden    |
+| **Atomicity**            | No                       | All or nothing                               |
+| **Property removal**     | `delete` / `undefined`   | `null` semantics                             |
+| **Cache invalidation**   | Manual                   | Automatic                                    |
+| **TypeScript**           | No                       | Full typing                                  |
+
+### Breaking Changes
+
+| Severity | What Changed  | Was                   | Now                                  | Impact                |
+| -------- | ------------- | --------------------- | ------------------------------------ | --------------------- |
+| CRITICAL | API access    | `router.config.*`     | `getRoutesApi(router).update()`      | Change all call sites |
+| HIGH     | Return value  | None (direct assign)  | `void`                               | No chaining           |
+| HIGH     | Validation    | None                  | Full validation                      | Invalid data breaks   |
 
 ### Summary
 
@@ -495,16 +495,3 @@ router.config.forwardMap["old"] = undefined;
 | Atomicity        | All or nothing    |
 | TypeScript       | Full typing       |
 | Cache management | Automatic update  |
-
-> **Maximum severity**: No breaking changes
->
-> This is a **new method** that wasn't in master.
->
-> Advantages:
->
-> - Unified public API for updating route configuration
-> - Full validation (existence, cycles, types, async)
-> - Atomicity — on error config is not changed
-> - Null semantics for property removal
-> - Automatic forwardMap cache update
-> - TypeScript typing

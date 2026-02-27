@@ -1,4 +1,4 @@
-# router.hasDependency
+# getDependenciesApi().has
 
 ## 1. Overview
 
@@ -6,63 +6,67 @@
 - **When to use**:
   - For checking dependency existence before use
   - For conditional logic based on dependency availability
-  - For avoiding `ReferenceError` from `getDependency()`
+  - For avoiding `ReferenceError` from `getDependenciesApi().get()`
 
 ## 2. Signature
 
 ```typescript
-router.hasDependency(dependencyName: keyof Dependencies): boolean
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+depsApi.has(name: keyof Dependencies): boolean
 ```
 
 ### Usage Examples
 
 ```typescript
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+
 // Basic check
-if (router.hasDependency("analytics")) {
-  const analytics = router.getDependency("analytics");
+if (depsApi.has("analytics")) {
+  const analytics = depsApi.get("analytics");
   analytics.trackEvent("Router started");
 }
 
 // Conditional initialization
-if (!router.hasDependency("cache")) {
-  router.setDependency("cache", new CacheService());
-}
-
-// Check before removal (to avoid warning)
-if (router.hasDependency("tempService")) {
-  router.removeDependency("tempService");
+if (!depsApi.has("cache")) {
+  depsApi.set("cache", new CacheService());
 }
 
 // Feature detection
 const features = {
-  hasAnalytics: router.hasDependency("analytics"),
-  hasDevTools: router.hasDependency("devTools"),
-  hasCache: router.hasDependency("cache"),
+  hasAnalytics: depsApi.has("analytics"),
+  hasDevTools: depsApi.has("devTools"),
+  hasCache: depsApi.has("cache"),
 };
 ```
 
 ## 3. Parameters
 
-### `dependencyName` (required)
+### `name` (required)
 
 - **Type**: `keyof Dependencies`
 - **Purpose**: Name of dependency to check
 - **Allowed values**: Any string (including empty, Unicode, emoji)
-- **Type coercion**: Non-strings are converted to strings (`123` → `"123"`, `null` → `"null"`)
+- **On error**: `TypeError` if not a string
 
 ### Behavior for Different Values
 
-| Value                  | Result             |
-| ---------------------- | ------------------ |
-| Existing key           | `true`             |
-| Non-existing key       | `false`            |
-| Key with value `0`     | `true`             |
-| Key with value `null`  | `true`             |
-| Key with value `false` | `true`             |
-| `""` (empty string)    | ✅ Valid key       |
-| `"用户"` (Unicode)     | ✅ Valid key       |
-| `"🚀"` (emoji)         | ✅ Valid key       |
-| `123` (number)         | Coercion → `"123"` |
+| Value                  | Result       |
+| ---------------------- | ------------ |
+| Existing key           | `true`       |
+| Non-existing key       | `false`      |
+| Key with value `0`     | `true`       |
+| Key with value `null`  | `true`       |
+| Key with value `false` | `true`       |
+| `""` (empty string)    | Valid key    |
+| `"用户"` (Unicode)     | Valid key    |
+| `"🚀"` (emoji)         | Valid key    |
+| `123` (number)         | `TypeError`  |
+| `null`                 | `TypeError`  |
+| `undefined`            | `TypeError`  |
 
 ## 4. Return Value
 
@@ -72,273 +76,258 @@ const features = {
 
 ### Important: Falsy Values
 
-`hasDependency` returns `true` for **any** registered value, including falsy:
+`has()` returns `true` for **any** registered value, including falsy:
 
 ```typescript
-router.setDependency("count", 0);
-router.setDependency("disabled", false);
-router.setDependency("empty", null);
+const depsApi = getDependenciesApi(router);
 
-router.hasDependency("count"); // true (value is 0)
-router.hasDependency("disabled"); // true (value is false)
-router.hasDependency("empty"); // true (value is null)
+depsApi.set("count", 0);
+depsApi.set("disabled", false);
+depsApi.set("empty", null);
+
+depsApi.has("count");    // true (value is 0)
+depsApi.has("disabled"); // true (value is false)
+depsApi.has("empty");    // true (value is null)
 ```
 
-## 5. Side Effects
+## 5. Possible Errors
 
-Method has no side effects — it's a pure function (predicate).
+| Condition       | Error Type  | Message                                                             |
+| --------------- | ----------- | ------------------------------------------------------------------- |
+| `name` not string | `TypeError` | `[router.hasDependency]: dependency name must be a string, got {type}` |
 
-## 6. Possible Errors
-
-Method **does not throw errors**. Always returns `boolean`.
-
-## 7. Related Methods
-
-| Method               | When to use                                       |
-| -------------------- | ------------------------------------------------- |
-| `getDependency()`    | Get dependency (with ReferenceError if not found) |
-| `setDependency()`    | Set dependency                                    |
-| `removeDependency()` | Remove dependency                                 |
-| `getDependencies()`  | Get all dependencies                              |
-
-### Comparison with getDependency
+### Error Examples
 
 ```typescript
-// getDependency — throws ReferenceError
+const depsApi = getDependenciesApi(router);
+
+// TypeError: not a string
+depsApi.has(123);
+// TypeError: [router.hasDependency]: dependency name must be a string, got number
+
+depsApi.has(null);
+// TypeError: [router.hasDependency]: dependency name must be a string, got object
+
+depsApi.has(undefined);
+// TypeError: [router.hasDependency]: dependency name must be a string, got undefined
+```
+
+## 6. Related Methods
+
+| Method                                                    | When to use                       |
+| --------------------------------------------------------- | --------------------------------- |
+| [`getDependenciesApi().get`](getDependency)               | Get dependency (throws `ReferenceError` if not found) |
+| [`getDependenciesApi().set`](setDependency)               | Set dependency                    |
+| [`getDependenciesApi().remove`](removeDependency)         | Remove dependency                 |
+| [`getDependenciesApi().getAll`](getDependencies)          | Get all dependencies              |
+| [`getDependenciesApi().reset`](resetDependencies)         | Clear all dependencies            |
+
+### Comparison with get
+
+```typescript
+const depsApi = getDependenciesApi(router);
+
+// get — throws ReferenceError
 try {
-  const service = router.getDependency("maybeNotExist");
+  const service = depsApi.get("maybeNotExist");
 } catch (e) {
   // Handle error
 }
 
-// hasDependency — safe check
-if (router.hasDependency("maybeNotExist")) {
-  const service = router.getDependency("maybeNotExist");
+// has — safe check
+if (depsApi.has("maybeNotExist")) {
+  const service = depsApi.get("maybeNotExist");
   // Guaranteed no error
 }
 ```
 
-## 8. Behavior
+## 7. Behavior
 
 ### Main Scenarios
 
 - **true for existing**: Dependency is registered
 - **false for non-existing**: Dependency not found
-- **true for falsy values**: 0, null, false — still exist
+- **true for falsy values**: 0, null, false -- still exist
+- **Read-only**: Does not check disposed state
+- **Works after dispose**: Returns `false` since deps were cleared
 
 ### Test Examples
 
 ```typescript
+const depsApi = getDependenciesApi(router);
+
 // true if exists
-expect(router.hasDependency("foo")).toBe(true);
+expect(depsApi.has("foo")).toBe(true);
 
 // false if doesn't exist
-expect(router.hasDependency("nonexistent")).toBe(false);
+expect(depsApi.has("nonexistent")).toBe(false);
 
 // false after removal
-router.removeDependency("foo");
-expect(router.hasDependency("foo")).toBe(false);
+depsApi.remove("foo");
+expect(depsApi.has("foo")).toBe(false);
 ```
 
 ### Falsy Values
 
 ```typescript
-// 0 — exists
-router.setDependency("foo", 0);
-expect(router.hasDependency("foo")).toBe(true);
+const depsApi = getDependenciesApi(router);
 
-// null — exists
-router.setDependency("bar", null);
-expect(router.hasDependency("bar")).toBe(true);
+// 0 -- exists
+depsApi.set("foo", 0);
+expect(depsApi.has("foo")).toBe(true);
 
-// false — exists
-router.setDependency("foo", false);
-expect(router.hasDependency("foo")).toBe(true);
+// null -- exists
+depsApi.set("bar", null);
+expect(depsApi.has("bar")).toBe(true);
+
+// false -- exists
+depsApi.set("foo", false);
+expect(depsApi.has("foo")).toBe(true);
 ```
 
-### Type Coercion
+### Non-String Parameters
 
 ```typescript
-// Numbers coerced to strings
-expect(router.hasDependency(123)).toBe(false);
+const depsApi = getDependenciesApi(router);
 
-router.setDependency("123", "value");
-expect(router.hasDependency(123)).toBe(true); // 123 → "123"
+// Numbers throw TypeError
+expect(() => depsApi.has(123)).toThrowError(TypeError);
 
-// null coerced to "null"
-expect(router.hasDependency(null)).toBe(false);
+// null throws TypeError
+expect(() => depsApi.has(null)).toThrowError(TypeError);
 
-router.setDependency("null", "value");
-expect(router.hasDependency(null)).toBe(true); // null → "null"
-
-// undefined coerced to "undefined"
-expect(router.hasDependency(undefined)).toBe(false);
-
-router.setDependency("undefined", "value");
-expect(router.hasDependency(undefined)).toBe(true); // undefined → "undefined"
+// undefined throws TypeError
+expect(() => depsApi.has(undefined)).toThrowError(TypeError);
 ```
 
 ### Case Sensitivity
 
 ```typescript
-router.setDependency("API", api1);
-router.setDependency("api", api2);
+const depsApi = getDependenciesApi(router);
 
-expect(router.hasDependency("API")).toBe(true);
-expect(router.hasDependency("api")).toBe(true);
-expect(router.hasDependency("Api")).toBe(false); // Case-sensitive
+depsApi.set("API", api1);
+depsApi.set("api", api2);
+
+expect(depsApi.has("API")).toBe(true);
+expect(depsApi.has("api")).toBe(true);
+expect(depsApi.has("Api")).toBe(false); // Case-sensitive
 ```
 
 ### Empty String
 
 ```typescript
-expect(router.hasDependency("")).toBe(false);
+const depsApi = getDependenciesApi(router);
 
-router.setDependency("", "empty-key-value");
-expect(router.hasDependency("")).toBe(true);
+expect(depsApi.has("")).toBe(false);
+
+depsApi.set("", "empty-key-value");
+expect(depsApi.has("")).toBe(true);
 ```
 
 ### Integration with Other Methods
 
 ```typescript
-// With setDependency
-expect(router.hasDependency("bar")).toBe(false);
-router.setDependency("bar", "new value");
-expect(router.hasDependency("bar")).toBe(true);
+const depsApi = getDependenciesApi(router);
 
-// With resetDependencies
-router.setDependencies({ foo: 1, bar: "value" });
-expect(router.hasDependency("foo")).toBe(true);
-expect(router.hasDependency("bar")).toBe(true);
+// With set
+expect(depsApi.has("bar")).toBe(false);
+depsApi.set("bar", "new value");
+expect(depsApi.has("bar")).toBe(true);
 
-router.resetDependencies();
-expect(router.hasDependency("foo")).toBe(false);
-expect(router.hasDependency("bar")).toBe(false);
+// With reset
+depsApi.setAll({ foo: 1, bar: "value" });
+expect(depsApi.has("foo")).toBe(true);
+expect(depsApi.has("bar")).toBe(true);
+
+depsApi.reset();
+expect(depsApi.has("foo")).toBe(false);
+expect(depsApi.has("bar")).toBe(false);
+```
+
+### After Dispose
+
+```typescript
+router.dispose();
+const depsApi = getDependenciesApi(router);
+
+// Read-only methods still work after dispose
+expect(depsApi.has("foo")).toBe(false); // false since deps were cleared
+expect(depsApi.getAll()).toStrictEqual({});
 ```
 
 ### Unicode and Special Characters
 
 ```typescript
-router.setDependency("api:v2", "value");
-expect(router.hasDependency("api:v2")).toBe(true);
+const depsApi = getDependenciesApi(router);
 
-router.setDependency("用户", "user");
-expect(router.hasDependency("用户")).toBe(true);
+depsApi.set("api:v2", "value");
+expect(depsApi.has("api:v2")).toBe(true);
 
-router.setDependency("🚀", "rocket");
-expect(router.hasDependency("🚀")).toBe(true);
+depsApi.set("用户", "user");
+expect(depsApi.has("用户")).toBe(true);
+
+depsApi.set("🚀", "rocket");
+expect(depsApi.has("🚀")).toBe(true);
 ```
 
 ### Edge Cases
 
 - **Empty string `""`**: Valid key
 - **Unicode and emoji**: Supported
-- **Special characters**: `"api:v2"`, `"key.with.dots"` — work fine
-- **Case-sensitive**: `"API"` ≠ `"api"`
-- **Type coercion**: Non-strings are converted
-- **Falsy values**: `0`, `null`, `false` — return `true`
+- **Special characters**: `"api:v2"`, `"key.with.dots"` -- work fine
+- **Case-sensitive**: `"API"` != `"api"`
+- **Non-strings**: `TypeError` (no type coercion)
+- **Falsy values**: `0`, `null`, `false` -- return `true`
 
 ### Guarantees
 
-- Always returns `boolean` (never throws)
+- Always returns `boolean`
+- Throws `TypeError` for non-string names
 - Works with falsy values (0, null, false)
 - Case-sensitive checking
 - Unicode, emoji, special characters support
-- Type coercion for non-strings
 - Uses `Object.hasOwn()` for prototype pollution protection
+- Works after dispose (returns false)
 
 ---
 
-## Migration from router5
+## 8. Migration
 
-✨ **New method.** Not present in master branch.
-
-### Equivalent in master
-
-In master version, checking dependency existence was done through:
+### Old API (removed)
 
 ```typescript
-// Master: check via object access
-const deps = router.getDependencies();
-const exists = deps.myService !== undefined;
-
-// Or via in operator
-const exists = "myService" in router.getDependencies();
+router.hasDependency(name)
 ```
 
-**Problems with master approach:**
-
-| Problem                 | Description                                                          |
-| ----------------------- | -------------------------------------------------------------------- |
-| **Falsy values**        | `deps.myService !== undefined` is incorrect for `0`, `null`, `false` |
-| **No explicit API**     | Requires knowledge of implementation                                 |
-| **Prototype pollution** | `"toString" in deps` returns `true` (inheritance)                    |
-| **Verbosity**           | Manual check every time                                              |
-
-### New Method Advantages
-
-| Aspect                  | Master (`key in getDependencies()`)   | Current (`hasDependency(key)`)      |
-| ----------------------- | ------------------------------------- | ----------------------------------- |
-| **API**                 | Manual check                          | Explicit method                     |
-| **Falsy values**        | ❌ Problems with `0`, `null`, `false` | ✅ Works correctly                  |
-| **Prototype pollution** | ❌ Vulnerable                         | ✅ Object.hasOwn protection         |
-| **TypeScript**          | `any`                                 | `keyof Dependencies`                |
-| **Semantics**           | Non-obvious                           | ✅ Clear — "does dependency exist?" |
-
-### Migration from master
+### New API
 
 ```typescript
-// ❌ Was (master) — check via access
-const deps = router.getDependencies();
-if (deps.myService !== undefined) {
-  // Problem: false negative for values 0, null, false
+import { getDependenciesApi } from "@real-router/core";
+
+const depsApi = getDependenciesApi(router);
+depsApi.has(name)
+```
+
+### Migration Examples
+
+```typescript
+// Old
+if (router.hasDependency("analytics")) {
+  const analytics = router.getDependency("analytics");
+  analytics.trackEvent("started");
 }
 
-// ❌ Was (master) — check via in
-if ("myService" in router.getDependencies()) {
-  // Problem: prototype pollution (toString, constructor, etc.)
-}
-
-// ✅ Now — explicit API
-if (router.hasDependency("myService")) {
-  // Works correctly for all values, including falsy
-}
-
-// ❌ Was (master) — check before use
-const deps = router.getDependencies();
-const service = deps.myService;
-if (service) {
-  // Problem: false for 0, null, false
-  service.doSomething();
-}
-
-// ✅ Now — safe check
-if (router.hasDependency("myService")) {
-  const service = router.getDependency("myService");
-  service.doSomething(); // Guaranteed to exist
+// New
+const depsApi = getDependenciesApi(router);
+if (depsApi.has("analytics")) {
+  const analytics = depsApi.get("analytics");
+  analytics.trackEvent("started");
 }
 ```
 
-### Summary
-
-| Category            | Status                      |
-| ------------------- | --------------------------- |
-| Breaking Changes    | ✅ None (new method)        |
-| Falsy values        | ✅ Correct handling         |
-| Prototype pollution | ✅ Object.hasOwn protection |
-| TypeScript          | ✅ `keyof Dependencies`     |
-| Semantics           | ✅ Explicit predicate       |
-
-> **Maximum severity**: ✅ No breaking changes
->
-> This is a **new method** replacing patterns:
->
-> - `"key" in getDependencies()` — vulnerable to prototype pollution
-> - `getDependencies()[key] !== undefined` — problems with falsy values
->
-> Advantages:
->
-> - Explicit semantic API
-> - Correct handling of falsy values (0, null, false)
-> - Prototype pollution protection via Object.hasOwn()
-> - Type safety through TypeScript
+| Aspect           | Old (`router.hasDependency`)          | New (`getDependenciesApi(router).has`) |
+| ---------------- | ------------------------------------- | -------------------------------------- |
+| **Import**       | None (method on router)               | `import { getDependenciesApi }`        |
+| **Tree-shaking** | Always included                       | Tree-shakeable                         |
+| **API style**    | Facade method                         | Standalone function                    |
+| **Behavior**     | Identical                             | Identical                              |

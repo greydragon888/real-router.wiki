@@ -1,67 +1,31 @@
-# router.matchPath
+# getPluginApi().matchPath
 
-> Method for plugin authors
+## 1. Overview
 
-## 1. Plugin Use Case
-
-**Primary scenario**: Matching URL paths from external sources to determine corresponding route states.
-
-### Why This Method Exists for Plugins
-
-When a browser fires a `popstate` event (back/forward button), the URL has already changed. The plugin needs to:
-
-1. Parse the URL to determine which route it matches
-2. Create a State object for navigation
-
-**Why `navigate()` doesn't work**: It takes a route name, not a URL path. The plugin has a URL and needs to find which route it corresponds to.
-
-### Real Usage: browser-plugin
-
-```typescript
-// packages/browser-plugin/src/utils.ts:109-111
-function createStateFromEvent(evt, router, browser, options) {
-  const isNewState = !isState(evt.state);
-
-  if (isNewState) {
-    // URL changed but no history.state — match URL to find route
-    return router.matchPath(browser.getLocation(options));
-  }
-
-  // ... reconstruct from history.state
-}
-```
-
-```typescript
-// packages/browser-plugin/src/plugin.ts:243-247
-router.matchUrl = (url) => {
-  const path = urlToPath(url);
-
-  return path ? router.matchPath(path) : undefined;
-};
-```
-
-### When to Use
-
-| Scenario                             | Use matchPath?        |
-| ------------------------------------ | --------------------- |
-| Popstate event with no history.state | Yes                   |
-| Deep link handling                   | Yes                   |
-| SSR initial state                    | Yes                   |
-| User navigates via UI                | No — use `navigate()` |
+- **What it does**: Matches a URL path against the route tree and returns a `State` object
+- **When to use**:
+  - Popstate event with no `history.state` — plugin needs to determine the route from the URL
+  - Deep link handling — resolve a URL to a route state
+  - SSR initial state — match the incoming request URL to a route
+- **Access**: `getPluginApi(router).matchPath(path)` — this is a plugin API method, not a router method
 
 ## 2. Signature
 
 ```typescript
-router.matchPath<P extends Params = Params, MP extends Params = Params>(
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+
+pluginApi.matchPath<P extends Params = Params, MP extends Params = Params>(
   path: string
 ): State<P, MP> | undefined
 ```
 
 ### Parameters
 
-| Parameter | Type     | Purpose                                            |
-| --------- | -------- | -------------------------------------------------- |
-| `path`    | `string` | URL path to match (e.g., `/users/123?tab=profile`) |
+| Parameter | Type     | Required | Description                                            |
+| --------- | -------- | -------- | ------------------------------------------------------ |
+| `path`    | `string` | Yes      | URL path to match (e.g., `/users/123?tab=profile`)     |
 
 ### Return Value
 
@@ -73,81 +37,141 @@ router.matchPath<P extends Params = Params, MP extends Params = Params>(
 {
   name: "users.profile",        // Route name
   params: { id: "123" },        // Decoded parameters
-  path: "/users/123",           // URL path
+  path: "/users/123",           // URL path (possibly rewritten)
   meta: {
     id: 1,                      // Auto-generated unique ID
     params: { id: "123" },      // Parameter metadata
-    options: {}                 // Navigation options
+    options: {}                 // Navigation options (empty object)
   }
 }
 ```
 
-## 3. Behavior Details
+## 3. Possible Errors
+
+| Condition           | Error                                                                   |
+| ------------------- | ----------------------------------------------------------------------- |
+| `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
+| Decoder throws      | Error propagated (not suppressed)                                       |
+
+Validation is skipped when the router is created with `{ noValidate: true }`.
+
+`matchPath` does **not** check disposed state — it works even after `router.dispose()`.
+
+## 4. Related Methods
+
+| Method                              | Description                             |
+| ----------------------------------- | --------------------------------------- |
+| [`buildState`](buildState)          | Validate route and get segment metadata |
+| [`forwardState`](forwardState)      | Resolve forwarding and merge params     |
+| [`buildPath`](buildPath)            | Reverse operation — route name to URL   |
+| [`buildNavigationState`](buildNavigationState) | Build full State without navigation |
+
+## 5. Behavior
+
+### Route Decoders
+
+If the matched route has `decodeParams`, it is applied to the matched parameters:
+
+```typescript
+import { getPluginApi, getRoutesApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+const routesApi = getRoutesApi(router);
+
+routesApi.add({
+  name: "user",
+  path: "/user/:id",
+  decodeParams: (p) => ({ id: Number.parseInt(p.id, 10) }),
+});
+
+const state = api.matchPath("/user/123");
+// state.params.id === 123 (number, not string)
+```
 
 ### URL Decoding
 
 Parameters are automatically URL-decoded:
 
 ```typescript
-router.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
+const api = getPluginApi(router);
+
+api.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
 // state.params.name === "日本語"
-```
-
-### Route Decoders
-
-If route has `decodeParams`, it's applied to the matched parameters:
-
-```typescript
-router.addRoute({
-  name: "user",
-  path: "/user/:id",
-  decodeParams: (p) => ({ id: Number.parseInt(p.id, 10) }),
-});
-
-const state = router.matchPath("/user/123");
-// state.params.id === 123 (number, not string)
 ```
 
 ### Forwarding
 
-If matched route has `forwardTo`, returns the target route state. `matchPath` calls `forwardState` through the facade, so plugins that override `forwardState` (e.g., `persistent-params-plugin`) can intercept during path matching.
+If the matched route has `forwardTo`, the returned state reflects the target route. Forwarding is resolved through the `forwardState` function on the router internals, so plugins that override `forwardState` (e.g., `persistent-params-plugin`) can intercept during path matching.
 
 ```typescript
-router.updateRoute("old-users", { forwardTo: "users" });
-const state = router.matchPath("/old-users/123");
+import { getPluginApi, getRoutesApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+const routesApi = getRoutesApi(router);
+
+routesApi.update("old-users", { forwardTo: "users" });
+const state = api.matchPath("/old-users/123");
 // state.name === "users" (forwarded)
-// state.meta.options.redirected === true
 ```
 
 ### Path Normalization
 
-When `rewritePathOnMatch: true` (default), path is normalized via `buildPath`:
+When `rewritePathOnMatch: true` (default), the returned `state.path` is rebuilt via `buildPath`, applying trailing slash and query params normalization:
 
 ```typescript
-const state = router.matchPath("/user/123/");
-// state.path === "/user/123" (trailing slash removed)
+const api = getPluginApi(router);
+
+const state = api.matchPath("/user/123/");
+// state.path === "/user/123" (trailing slash removed, if trailingSlash !== "always")
 ```
 
-## 4. Plugin Implementation Example
+### Router Options That Affect Matching
+
+| Option              | Effect                                                   |
+| ------------------- | -------------------------------------------------------- |
+| `caseSensitive`     | Whether `/Users` matches route `/users`                  |
+| `trailingSlash`     | How trailing slashes are handled                         |
+| `queryParamsMode`   | `"default"` accepts any params, `"strict"` only declared |
+| `rewritePathOnMatch`| Whether `state.path` is rebuilt from the matched route   |
+
+## 6. Migration
+
+The `matchPath` method moved from the router instance to the plugin API:
 
 ```typescript
-// Custom plugin that handles popstate-like events
-export function myBrowserPlugin(router: Router): Plugin {
+// Before
+const state = router.matchPath(path);
+
+// After
+import { getPluginApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+const state = api.matchPath(path);
+```
+
+### Plugin Example
+
+```typescript
+import { getPluginApi } from "@real-router/core";
+
+import type { PluginFactory } from "@real-router/core";
+
+const myBrowserPlugin: PluginFactory = (router) => {
+  const api = getPluginApi(router);
+
   async function onExternalUrlChange(url: string) {
     const path = extractPath(url);
-    const state = router.matchPath(path);
+    const state = api.matchPath(path);
 
     if (!state) {
-      // No matching route — handle 404
       router.navigateToDefault({ replace: true });
       return;
     }
 
-    // State found — navigate to it
     try {
-      await router.navigateToState(state, router.getState(), { replace: true });
-    } catch (err) {
-      console.error("Navigation failed:", err);
+      await api.navigateToState(state, router.getState(), { replace: true });
+    } catch {
+      // Handle navigation error
     }
   }
 
@@ -159,56 +183,5 @@ export function myBrowserPlugin(router: Router): Plugin {
       window.removeEventListener("customnavigation", onExternalUrlChange);
     },
   };
-}
-```
-
-## 5. Validation and Errors
-
-| Condition           | Error                                                                   |
-| ------------------- | ----------------------------------------------------------------------- |
-| `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
-| Decoder throws      | Error propagated (not suppressed)                                       |
-
-## 6. Options That Affect Matching
-
-| Option            | Effect                                                   |
-| ----------------- | -------------------------------------------------------- |
-| `caseSensitive`   | Whether `/Users` matches route `/users`                  |
-| `trailingSlash`   | How trailing slashes are handled                         |
-| `queryParamsMode` | `"default"` accepts any params, `"strict"` only declared |
-
-## 7. Related Methods
-
-| Method        | When to Use                                |
-| ------------- | ------------------------------------------ |
-| `buildPath()` | Reverse operation — route name to URL      |
-| `navigate()`  | Full navigation with route name and params |
-| `hasRoute()`  | Check if route exists                      |
-
----
-
-## Migration from router5
-
-### Breaking Changes
-
-| Change             | Was                 | Now             |
-| ------------------ | ------------------- | --------------- |
-| Return on no match | `null`              | `undefined`     |
-| State mutability   | Mutable             | Frozen          |
-| Option name        | `trailingSlashMode` | `trailingSlash` |
-
-### Bug Fix: Plugin Interception
-
-`matchPath` now calls `forwardState` through the facade instead of at the namespace level. This means plugins that override `forwardState` (like `persistent-params-plugin`) now correctly intercept during `matchPath()` — including during `router.start()`.
-
-### Migration Example
-
-```typescript
-// Before
-const state = router.matchPath(path);
-if (state === null) handleNotFound();
-
-// After
-const state = router.matchPath(path);
-if (!state) handleNotFound(); // Works with both null and undefined
+};
 ```

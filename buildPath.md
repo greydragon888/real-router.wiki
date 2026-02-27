@@ -28,7 +28,7 @@ router.buildPath("user", { id: "42" }); // "/user/42"
 router.buildPath("search", { q: "hello", page: "1" }); // "/search?q=hello&page=1"
 
 // With rootPath
-router.setRootPath("/base");
+getPluginApi(router).setRootPath("/base");
 router.buildPath("home"); // "/base/home"
 
 // For UNKNOWN_ROUTE
@@ -121,10 +121,10 @@ router.buildPath("user", { id: "abc" }); // "invalid format for id"
 
 | Method          | When to use                            |
 | --------------- | -------------------------------------- |
-| `matchPath()`   | Reverse operation — URL → state        |
-| `navigate()`    | Navigation (uses buildPath internally) |
-| `setRootPath()` | Set base path                          |
-| `getRootPath()` | Get current base path                  |
+| `getPluginApi(router).matchPath()` | Reverse operation — URL → state        |
+| `navigate()`                       | Navigation (uses buildPath internally) |
+| `getPluginApi(router).setRootPath()` | Set base path                        |
+| `getPluginApi(router).getRootPath()` | Get current base path                |
 
 ## 8. Behavior
 
@@ -135,15 +135,15 @@ router.buildPath("user", { id: "abc" }); // "invalid format for id"
 router.buildPath("home"); // "/home"
 
 // Path with parameters
-router.addRoute({ name: "user", path: "/user/:id" });
+getRoutesApi(router).add({ name: "user", path: "/user/:id" });
 router.buildPath("user", { id: "42" }); // "/user/42"
 
 // Query parameters
-router.addRoute({ name: "search", path: "/search?q" });
+getRoutesApi(router).add({ name: "search", path: "/search?q" });
 router.buildPath("search", { q: "test" }); // "/search?q=test"
 
 // Multiple query params
-router.addRoute({ name: "search", path: "/search?q&page" });
+getRoutesApi(router).add({ name: "search", path: "/search?q&page" });
 router.buildPath("search", { q: "test", page: "1" }); // "/search?q=test&page=1"
 ```
 
@@ -160,10 +160,10 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: 404 }); // ""
 ### setRootPath / getRootPath
 
 ```typescript
-expect(router.getRootPath()).toBe("");
+expect(getPluginApi(router).getRootPath()).toBe("");
 
-router.setRootPath("/base");
-expect(router.getRootPath()).toBe("/base");
+getPluginApi(router).setRootPath("/base");
+expect(getPluginApi(router).getRootPath()).toBe("/base");
 expect(router.buildPath("home")).toBe("/base/home");
 ```
 
@@ -171,7 +171,7 @@ expect(router.buildPath("home")).toBe("/base/home");
 
 ```typescript
 // Encoder is applied to params
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: (params) => ({
@@ -182,7 +182,7 @@ router.addRoute({
 router.buildPath("user", { id: "42" }); // "/user/encoded-42"
 
 // Params are passed frozen
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: (params) => {
@@ -192,7 +192,7 @@ router.addRoute({
 });
 
 // Mutation throws TypeError
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: (params) => {
@@ -227,7 +227,7 @@ router2.buildPath("home"); // "/home/"
 ### Numeric Values
 
 ```typescript
-router.addRoute({ name: "user", path: "/user/:id" });
+getRoutesApi(router).add({ name: "user", path: "/user/:id" });
 
 router.buildPath("user", { id: 0 }); // "/user/0"
 router.buildPath("user", { id: -1 }); // "/user/-1"
@@ -240,7 +240,7 @@ router.buildPath("user", { id: -0 }); // "/user/0" (JS behavior)
 ### Boolean Values
 
 ```typescript
-router.addRoute({ name: "filter", path: "/filter/:active" });
+getRoutesApi(router).add({ name: "filter", path: "/filter/:active" });
 
 router.buildPath("filter", { active: true }); // "/filter/true"
 router.buildPath("filter", { active: false }); // "/filter/false"
@@ -250,11 +250,11 @@ router.buildPath("filter", { active: false }); // "/filter/false"
 
 ```typescript
 // By default — error (comma not in pattern)
-router.addRoute({ name: "user", path: "/user/:ids" });
+getRoutesApi(router).add({ name: "user", path: "/user/:ids" });
 router.buildPath("user", { ids: ["1", "2", "3"] }); // Error: invalid format
 
 // With custom constraint
-router.addRoute({ name: "user", path: "/user/:ids<.*>" });
+getRoutesApi(router).add({ name: "user", path: "/user/:ids<.*>" });
 router.buildPath("user", { ids: ["1", "2", "3"] }); // "/user/1,2,3"
 
 // Empty array — error (empty string)
@@ -265,7 +265,7 @@ router.buildPath("user", { id: [] }); // Error: invalid format
 
 ```typescript
 // Query params
-router.addRoute({ name: "search", path: "/search?q" });
+getRoutesApi(router).add({ name: "search", path: "/search?q" });
 
 router.buildPath("search", { q: "hello world" }); // "/search?q=hello%20world"
 router.buildPath("search", { q: "a&b=c" }); // "/search?q=a%26b%3Dc"
@@ -273,7 +273,7 @@ router.buildPath("search", { q: "привет" }); // URL-encoded Cyrillic
 router.buildPath("search", { q: "🎉" }); // URL-encoded emoji
 
 // Path params
-router.addRoute({ name: "user", path: "/user/:name<.*>" });
+getRoutesApi(router).add({ name: "user", path: "/user/:name<.*>" });
 
 router.buildPath("user", { name: "John Doe" }); // "/user/John%20Doe"
 router.buildPath("user", { name: "Иван" }); // URL-encoded Cyrillic
@@ -282,7 +282,7 @@ router.buildPath("user", { name: "Иван" }); // URL-encoded Cyrillic
 ### defaultParams + Encoder
 
 ```typescript
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   defaultParams: { id: "0" },
@@ -379,7 +379,7 @@ router.buildPath("user", params); // "/user/42" (not "inherited")
 
 ```typescript
 // Code that will break (encoder with mutation)
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: (params) => {
@@ -389,7 +389,7 @@ router.addRoute({
 });
 
 // Code after migration
-router.addRoute({
+getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: (params) => ({

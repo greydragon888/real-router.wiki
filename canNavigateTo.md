@@ -47,16 +47,17 @@ function navigateToAdmin() {
 }
 
 // Nested route hierarchy (checks parent guards too)
-router.addActivateGuard('admin', () => () => ability.can('access', 'Admin'));
-router.addActivateGuard('admin.users', () => () => ability.can('read', 'User'));
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard('admin', () => () => ability.can('access', 'Admin'));
+lifecycle.addActivateGuard('admin.users', () => () => ability.can('read', 'User'));
 
 router.canNavigateTo('admin.users');
 // Checks: admin guard → admin.users guard
 // Returns false if ANY guard fails
 
 // Forwarded routes (resolves forwarding first)
-router.addRoute({ name: 'old-url', path: '/old', forwardTo: 'new-url' });
-router.addActivateGuard('new-url', false);
+getRoutesApi(router).add({ name: 'old-url', path: '/old', forwardTo: 'new-url' });
+lifecycle.addActivateGuard('new-url', false);
 
 router.canNavigateTo('old-url'); // false (checks new-url guard)
 
@@ -118,13 +119,13 @@ This method does **not** throw errors. All error conditions return `false`:
 
 ## 7. Related Methods
 
-| Method                  | When to use                                   |
-| ----------------------- | --------------------------------------------- |
-| `addActivateGuard()`    | Register activation guard                     |
-| `addDeactivateGuard()`  | Register deactivation guard                   |
-| `removeActivateGuard()` | Remove activation guard                       |
-| `navigate()`            | Perform actual navigation (executes guards)   |
-| `getNavigator(router)`  | Get safe Navigator interface with this method |
+| Method                                          | When to use                                   |
+| ----------------------------------------------- | --------------------------------------------- |
+| `getLifecycleApi(router).addActivateGuard()`    | Register activation guard                     |
+| `getLifecycleApi(router).addDeactivateGuard()`  | Register deactivation guard                   |
+| `getLifecycleApi(router).removeActivateGuard()` | Remove activation guard                       |
+| `router.navigate()`                             | Perform actual navigation (executes guards)   |
+| `getNavigator(router)`                          | Get safe Navigator interface with this method |
 
 ## 8. Behavior
 
@@ -153,22 +154,24 @@ If **any** guard returns `false`, the method immediately returns `false` without
 ### Test Examples
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Basic access check
-router.addActivateGuard("admin", false);
+lifecycle.addActivateGuard("admin", false);
 expect(router.canNavigateTo("admin")).toBe(false);
 
-router.addActivateGuard("admin", true);
+lifecycle.addActivateGuard("admin", true);
 expect(router.canNavigateTo("admin")).toBe(true);
 
 // Nested route hierarchy
-router.addActivateGuard("admin", () => () => true);
-router.addActivateGuard("admin.users", () => () => false);
+lifecycle.addActivateGuard("admin", () => () => true);
+lifecycle.addActivateGuard("admin.users", () => () => false);
 
 expect(router.canNavigateTo("admin")).toBe(true);
 expect(router.canNavigateTo("admin.users")).toBe(false); // Child guard blocks
 
 // With parameters
-router.addActivateGuard("users.profile", (router) => {
+lifecycle.addActivateGuard("users.profile", (router) => {
   return (toState) => toState.params.id === "123";
 });
 
@@ -192,7 +195,9 @@ expect(router.canNavigateTo("admin")).toBe(true);
 #### Async Guards
 
 ```typescript
-router.addActivateGuard("premium", async () => {
+const lifecycle = getLifecycleApi(router);
+
+lifecycle.addActivateGuard("premium", async () => {
   const hasAccess = await checkPremiumAccess();
   return hasAccess;
 });
@@ -206,15 +211,15 @@ expect(router.canNavigateTo("premium")).toBe(false);
 
 ```typescript
 // Before - async guard
-router.addActivateGuard("premium", async () => {
+lifecycle.addActivateGuard("premium", async () => {
   const user = await fetchUser();
   return user.isPremium;
 });
 
 // After - sync guard with pre-loaded data
-router.setDependency("currentUser", await fetchUser());
+getDependenciesApi(router).set("currentUser", await fetchUser());
 
-router.addActivateGuard("premium", (router, getDep) => {
+lifecycle.addActivateGuard("premium", (router, getDep) => {
   return () => getDep("currentUser").isPremium;
 });
 ```
@@ -222,8 +227,8 @@ router.addActivateGuard("premium", (router, getDep) => {
 #### Forwarded Routes
 
 ```typescript
-router.addRoute({ name: "old-url", path: "/old", forwardTo: "new-url" });
-router.addActivateGuard("new-url", false);
+getRoutesApi(router).add({ name: "old-url", path: "/old", forwardTo: "new-url" });
+getLifecycleApi(router).addActivateGuard("new-url", false);
 
 // Resolves forwarding first, then checks new-url guard
 expect(router.canNavigateTo("old-url")).toBe(false);
@@ -233,7 +238,7 @@ expect(router.canNavigateTo("old-url")).toBe(false);
 
 ```typescript
 await router.start("/editor");
-router.addDeactivateGuard("editor", false); // Block leaving
+getLifecycleApi(router).addDeactivateGuard("editor", false); // Block leaving
 
 // Checks deactivation guard for current route
 expect(router.canNavigateTo("home")).toBe(false);
@@ -249,7 +254,7 @@ expect(router.canNavigateTo("nonexistent")).toBe(false);
 
 ```typescript
 const router = createRouter(routes);
-router.addActivateGuard("admin", false);
+getLifecycleApi(router).addActivateGuard("admin", false);
 
 // Before start(), no current state to deactivate from
 expect(router.canNavigateTo("admin")).toBe(true); // ⚠️ Returns true!
@@ -272,12 +277,14 @@ expect(router.canNavigateTo("admin")).toBe(false); // Now checks guard
 
 ```typescript
 // With CASL.js
-router.addActivateGuard("admin", (router, getDep) => {
+const lifecycle = getLifecycleApi(router);
+
+lifecycle.addActivateGuard("admin", (router, getDep) => {
   const ability = getDep("ability");
   return () => ability.can("access", "AdminPanel");
 });
 
-router.addActivateGuard("users", (router, getDep) => {
+lifecycle.addActivateGuard("users", (router, getDep) => {
   const ability = getDep("ability");
   return () => ability.can("read", "User");
 });

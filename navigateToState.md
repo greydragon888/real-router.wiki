@@ -1,65 +1,23 @@
-# router.navigateToState
+# getPluginApi().navigateToState
 
-> Method for plugin authors
+## 1. Overview
 
-## 1. Plugin Use Case
-
-**Primary scenario**: Navigating to a pre-built State object without rebuilding it.
-
-### Why This Method Exists for Plugins
-
-When a browser fires a `popstate` event, the plugin has a complete State from `history.state`. It needs to:
-
-1. Trigger the navigation transition (guards, middleware)
-2. Update router state
-3. Emit success/error events
-
-**Why `navigate()` doesn't work**: It takes a route name and params, then builds a new State internally. The plugin already has the State and needs to use it directly — including its `meta.id` for history tracking.
-
-### Real Usage: browser-plugin
-
-```typescript
-// packages/browser-plugin/src/plugin.ts
-async function onPopState(evt: PopStateEvent) {
-  const routerState = router.getState();
-  const state = createStateFromEvent(evt, router, browser, options, source);
-
-  if (shouldSkipTransition(state, routerState, router)) {
-    return;
-  }
-
-  isTransitioning = true;
-
-  try {
-    const toState = await router.navigateToState(
-      state!,
-      routerState,
-      transitionOptions,
-    );
-    handleTransitionResult(undefined, toState, routerState, isNewState, router, browser, options);
-  } catch (err) {
-    handleTransitionResult(err, undefined, routerState, isNewState, router, browser, options);
-  } finally {
-    isTransitioning = false;
-    processDeferredEvent();
-  }
-}
-```
-
-### When to Use
-
-| Scenario | Use navigateToState? |
-| --- | --- |
-| Popstate with State from history | Yes |
-| SSR hydration with pre-built State | Yes |
-| Restoring state from storage | Yes |
-| User navigates via UI | No — use `navigate()` |
-| Need to build State first | No — use `navigate()` or `buildState()` + `navigateToState()` |
+- **What it does**: Navigates the router to a pre-built `State` object, running the full transition pipeline (guards, events, state update)
+- **When to use**:
+  - Popstate handling with a `State` object restored from `history.state`
+  - SSR hydration with a pre-built `State`
+  - Restoring state from external storage (session, localStorage, etc.)
+  - Any plugin scenario where the `State` is already constructed and should not be rebuilt
+- **Who should use it**: Plugin authors. Application code should use [`navigate()`](./navigate) instead
 
 ## 2. Signature
 
 ```typescript
-router.navigateToState(
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+
+pluginApi.navigateToState(
   toState: State,
   fromState: State | undefined,
   opts: NavigationOptions,
@@ -68,222 +26,211 @@ router.navigateToState(
 
 ### Parameters
 
-| Parameter | Type | Purpose |
-| --- | --- | --- |
-| `toState` | `State` | Target state to navigate to |
-| `fromState` | `State \| undefined` | Current state (or `undefined` if first navigation) |
-| `opts` | `NavigationOptions` | Navigation options (`replace`, `reload`, etc.) |
+| Parameter   | Type                    | Required | Description                                              |
+| ----------- | ----------------------- | -------- | -------------------------------------------------------- |
+| `toState`   | `State`                 | Yes      | Target state to navigate to (must have `name` and `path`) |
+| `fromState` | `State \| undefined`    | Yes      | Current state, or `undefined` for initial navigation      |
+| `opts`      | `NavigationOptions`     | Yes      | Navigation options (can be `{}`)                          |
 
 ### NavigationOptions
 
+| Option           | Type      | Default | Description                                      |
+| ---------------- | --------- | ------- | ------------------------------------------------ |
+| `replace`        | `boolean` | `false` | Replace history entry instead of pushing          |
+| `reload`         | `boolean` | `false` | Force reload even if states are equal             |
+| `force`          | `boolean` | `false` | Bypass same-state equality check                  |
+| `forceDeactivate`| `boolean` | `false` | Skip `canDeactivate` guards                       |
+| `[key: string]`  | mixed     | --      | Custom options passed through to events/plugins   |
+
+See [NavigationOptions](./NavigationOptions) for full reference.
+
+## 3. Return Value
+
+- **On success**: `Promise` resolves with the final `State` after navigation
+- **On error**: `Promise` rejects with `RouterError`
+
+## 4. Side Effects
+
+- Updates `router.getState()` and `router.getPreviousState()`
+- Emits `TRANSITION_START` and `TRANSITION_SUCCESS` events (or `TRANSITION_ERROR` on failure)
+- Runs `canDeactivate` and `canActivate` guards (unless bypassed via options)
+- The `opts` object is stored in `state.meta.options` and passed to event listeners
+
+## 5. Possible Errors
+
+### Synchronous Errors (thrown immediately)
+
+| Error | Condition |
+| ----- | --------- |
+| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()` |
+| `TypeError` | `toState` is not a valid State object (missing `name` or `path`) |
+| `TypeError` | `fromState` is neither a valid State object nor `undefined` |
+| `TypeError` | `opts` is not a plain object (e.g. `null`, `string`, `number`) |
+
+The `ROUTER_DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
+
 ```typescript
-interface NavigationOptions {
-  replace?: boolean;    // Replace history entry instead of push
-  reload?: boolean;     // Force reload even if same state
-  source?: string;      // Navigation source identifier
-  forceDeactivate?: boolean; // Skip canDeactivate guards
-  // ...custom options passed to plugins via event
+router.dispose();
+const api = getPluginApi(router);
+
+// Throws synchronously --- not a rejected Promise
+try {
+  void api.navigateToState(state, undefined, {});
+} catch (err) {
+  // RouterError with code ROUTER_DISPOSED
 }
 ```
 
-### Return Value
+With `noValidate: true`, `TypeError` validation is skipped.
 
-- On success: Promise resolves with `toState`
-- On error: Promise rejects with `RouterError`
+### Async Errors (Promise rejection)
 
-## 3. Key Behaviors
+| Code | When |
+| ---- | ---- |
+| `CANNOT_ACTIVATE` | A `canActivate` guard returned `false` |
+| `CANNOT_DEACTIVATE` | A `canDeactivate` guard returned `false` |
+| `TRANSITION_CANCELLED` | Another navigation started before this one completed |
+| `TRANSITION_ERR` | A guard threw an error |
+
+## 6. Related Methods
+
+| Method | Difference |
+| --- | --- |
+| [navigate](./navigate) | Takes route name + params, builds State internally. For application code |
+| [navigateToDefault](./navigateToDefault) | Navigates to the configured default route |
+| [makeState](./makeState) | Creates a `State` object for use with `navigateToState` |
+| [buildState](./buildState) | Returns route info (name, params, meta) without creating a full `State` |
+| [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation |
+
+## 7. Behavior
 
 ### Transition Pipeline
 
-Navigation goes through the full pipeline:
+`navigateToState` runs the full transition pipeline:
 
-1. Emit `TRANSITION_START` to plugins
-2. Run `canDeactivate` guards (unless `forceDeactivate: true`)
-3. Run `canActivate` guards
-4. Run middleware chain
-5. Set new state
-6. Emit `TRANSITION_SUCCESS` via FSM `COMPLETE` event
-7. Promise resolves with `toState`
+```
+pluginApi.navigateToState(toState, fromState, opts)
+       |
+   FSM send(NAVIGATE) --> emitTransitionStart()
+       |
+   canDeactivate guards (innermost first, skipped if forceDeactivate)
+       |
+   canActivate guards (outermost first)
+       |
+   setState() + FSM send(COMPLETE) --> emitTransitionSuccess()
+       |
+   Promise resolves with final State
+```
 
-### Error Handling
-
-On any error:
-
-1. Emit `TRANSITION_ERROR` to plugins
-2. Promise rejects with `RouterError`
+On error at any step: FSM send(`FAIL`) --> `emitTransitionError()` --> Promise rejects with `RouterError`.
 
 ### Options Passed to Events
 
-The `opts` object is passed to `TRANSITION_SUCCESS` event:
+The `opts` object is available to plugins via the `TRANSITION_SUCCESS` event:
 
 ```typescript
-await router.navigateToState(state, fromState, { replace: true, source: "popstate" });
+await pluginApi.navigateToState(state, fromState, { replace: true, source: "popstate" });
 // TRANSITION_SUCCESS event receives opts: { replace: true, source: "popstate" }
 ```
 
-This allows other plugins to react to navigation options.
+### fromState Should Match Current State
 
-## 4. Plugin Implementation Example
+For correct transition handling (guard execution order, segment diff), `fromState` should be the current router state:
 
 ```typescript
-// Plugin that restores state from external storage
-export function stateRestorePlugin(router: Router): Plugin {
-  return {
-    async onStart() {
-      const stored = externalStorage.load();
-      if (stored) {
-        const state = router.makeState(stored.name, stored.params, stored.path, stored.meta, stored.meta?.id);
-        try {
-          await router.navigateToState(state, undefined, { replace: true, source: "restore" });
-        } catch (err) {
-          console.error("Failed to restore state:", err);
-          await router.navigateToDefault();
-        }
-      }
-    },
-  };
-}
+const fromState = router.getState(); // Current state
+await pluginApi.navigateToState(newState, fromState, {});
 ```
 
+Pass `undefined` for the initial navigation (no previous state).
+
+### State Must Be Valid
+
+The `toState` must have at least `name` (string) and `path` (string). Use [`makeState()`](./makeState) to create valid State objects:
+
 ```typescript
-// Plugin that handles external navigation events
-export function externalNavigationPlugin(router: Router): Plugin {
-  async function handleExternalNavigation(event: CustomEvent) {
-    const { name, params } = event.detail;
+const api = getPluginApi(router);
+const state = api.makeState("users", {}, "/users");
+await api.navigateToState(state, router.getState(), {});
+```
 
-    // Build and validate state
-    const treeState = router.buildState(name, params);
-    if (!treeState) {
-      console.error("Unknown route:", name);
-      return;
-    }
+## 8. Plugin Usage Example
 
-    // Create full State
-    const state = router.makeState(
-      treeState.name,
-      treeState.params,
-      router.buildPath(treeState.name, treeState.params),
-      {
-        params: treeState.meta,
-        options: {},
-        redirected: false,
-        source: "external",
-      },
-    );
+```typescript
+// Browser plugin handling popstate
+import { getPluginApi } from "@real-router/core";
 
-    // Navigate
+import type { PluginFactory } from "@real-router/core";
+
+const browserPlugin: PluginFactory = (router) => {
+  const pluginApi = getPluginApi(router);
+
+  async function onPopState(evt: PopStateEvent) {
+    const fromState = router.getState();
+    const toState = buildStateFromHistoryEvent(evt, pluginApi);
+
     try {
-      await router.navigateToState(state, router.getState(), { source: "external" });
-      event.detail.onSuccess?.();
+      await pluginApi.navigateToState(toState, fromState, {
+        replace: true,
+        source: "popstate",
+      });
     } catch (err) {
-      event.detail.onError?.(err);
+      handleNavigationError(err);
     }
   }
 
   return {
     onStart() {
-      window.addEventListener("router-navigate", handleExternalNavigation);
+      window.addEventListener("popstate", onPopState);
     },
     teardown() {
-      window.removeEventListener("router-navigate", handleExternalNavigation);
+      window.removeEventListener("popstate", onPopState);
     },
   };
-}
+};
 ```
 
-## 5. Validation and Errors
+### When to Use
 
-| Condition | Error |
+| Scenario | Use `navigateToState`? |
 | --- | --- |
-| `toState` not valid State | `TypeError: [router.navigateToState] toState must be a valid State object` |
-| `fromState` invalid (not State or undefined) | `TypeError: [router.navigateToState] fromState must be State or undefined` |
-| `opts` not plain object | `TypeError: [router.navigateToState] opts must be a plain object` |
+| Popstate with State from history | Yes |
+| SSR hydration with pre-built State | Yes |
+| Restoring state from storage | Yes |
+| User navigates via UI | No -- use [`navigate()`](./navigate) |
+| Need to build State first | Use [`makeState()`](./makeState) or [`buildNavigationState()`](./buildNavigationState) + `navigateToState()` |
 
-### Transition Errors (via Promise rejection)
-
-| Code | When |
-| --- | --- |
-| `CANNOT_ACTIVATE` | Guard blocked activation |
-| `CANNOT_DEACTIVATE` | Guard blocked deactivation |
-| `TRANSITION_CANCELLED` | Another navigation started |
-| `TRANSITION_ERR` | Middleware or guard threw |
-
-## 6. Related Methods
-
-| Method | When to Use |
-| --- | --- |
-| `navigate()` | User-initiated navigation (builds State internally) |
-| `navigateToDefault()` | Navigate to default route |
-| `stop()` | Stop router (cancels in-flight navigation) |
-| `dispose()` | Permanently terminate router |
-| `getState()` | Get current state for `fromState` parameter |
-
-## 7. Comparison: navigate vs navigateToState
+### navigate vs navigateToState
 
 | Aspect | `navigate()` | `navigateToState()` |
 | --- | --- | --- |
-| Input | Route name + params | Pre-built State |
-| Return type | `Promise<State>` | `Promise<State>` |
-| State building | Automatic | Manual (you provide) |
-| Forwarding | Resolved | Already resolved in State |
-| Events | Always emitted | Always emitted |
+| Access | `router.navigate(...)` | `getPluginApi(router).navigateToState(...)` |
+| Input | Route name + params | Pre-built `State` |
+| State building | Automatic (internal) | Manual (caller provides) |
+| Forwarding | Resolved automatically | Already resolved in the provided State |
 | Typical caller | Application code | Plugins |
+| Return type | `Promise<State>` | `Promise<State>` |
 
-**Use `navigate()` when:** You have route name and params, want automatic state building.
+## 9. Migration
 
-**Use `navigateToState()` when:** You already have a State object (from history, storage, etc.).
-
-## 8. Important Notes
-
-### State Must Be Valid
-
-The `toState` must be a properly structured State object:
+The method moved from the router instance to the plugin API:
 
 ```typescript
-// Minimum required structure
-{
-  name: string;
-  params: object;
-  path: string;
-  meta?: {
-    id: number;
-    params: object;
-    options: object;
-    redirected: boolean;
-    source?: string;
-  };
-}
+// Before (removed)
+router.navigateToState(toState, fromState, opts);
+
+// After
+import { getPluginApi } from "@real-router/core";
+
+const pluginApi = getPluginApi(router);
+pluginApi.navigateToState(toState, fromState, opts);
 ```
 
-Use `makeState()` to create valid States.
+The signature and behavior are unchanged. Only the access path changed.
 
-### fromState Should Match Current State
+## See Also
 
-For proper transition handling, `fromState` should typically be `router.getState()`:
-
-```typescript
-await router.navigateToState(
-  newState,
-  router.getState(), // Current state
-  { replace: true },
-);
-```
-
----
-
-## Migration from router5
-
-### New Method
-
-This method provides explicit control over state navigation that was previously achieved through internal router5 APIs. It's designed specifically for plugin authors who need to:
-
-1. Navigate with pre-built States
-2. Handle external state sources (history, storage, etc.)
-
-### Comparison with router5 Internals
-
-| Aspect | router5 (internal) | Real Router (`navigateToState`) |
-| --- | --- | --- |
-| Validation | Minimal | Full type checking |
-| Event control | Limited | FSM-driven events |
-| TypeScript | No | Full typing |
+- [NavigationOptions](./NavigationOptions) -- Navigation options reference
+- [State](./State) -- State object structure
+- [error-codes](./error-codes) -- Router error codes
+- [browser-plugin](./browser-plugin) -- Primary consumer of this method

@@ -124,7 +124,7 @@ All 5 Navigator methods are documented separately:
 - **Each call**: Creates a new Navigator object and freezes it
 - **Frozen object**: Cannot be modified (`Object.freeze()`)
 - **Method binding**: All methods are bound to the router instance (can be destructured safely)
-- **Works with cloned routers**: `getNavigator(router.clone())` works correctly
+- **Works with cloned routers**: `getNavigator(cloneRouter(router))` works correctly
 
 ### Test Examples
 
@@ -173,14 +173,14 @@ Extracting `getNavigator` from the Router class provides:
 
 ### Why Only 5 Methods?
 
-The full Router interface has 50+ methods, most of which are not needed (and potentially dangerous) for UI components:
+The Router interface has 15 methods, plus standalone API functions (`getRoutesApi`, `getDependenciesApi`, `getLifecycleApi`, `getPluginApi`, `cloneRouter`). Most are not needed (and potentially dangerous) for UI components:
 
 ```typescript
-// Full Router interface (50+ methods)
-router.setDependency(); // Why does UI need this?
-router.resetDependencies(); // Catastrophe with one call
-router.setOption(); // Change global settings from a component?
-// ... 40+ more methods
+// Router interface + standalone APIs
+router.start("/");                            // Why does UI need this?
+router.dispose();                             // Catastrophe with one call
+getDependenciesApi(router).set("key", value); // Configuration, not UI
+getRoutesApi(router).add([...]);              // Never needed in UI
 ```
 
 Navigator provides **only** what UI needs:
@@ -322,24 +322,25 @@ function Navigation() {
 
 ## What's NOT Included
 
-The following methods are **intentionally excluded** from Navigator:
+The following Router methods and standalone APIs are **intentionally excluded** from Navigator:
 
-| Method                   | Reason                                                  |
-| ------------------------ | ------------------------------------------------------- |
-| `navigateToDefault`      | Rare use case. Use `navigate('home')` explicitly.       |
-| `getPreviousState`       | Rare use case. Track in `subscribe()` if needed.        |
-| `buildPath` / `buildUrl` | Rare use case. Use `navigate()` for navigation.         |
-| `matchPath`              | For SSR/plugins, not UI components                      |
-| `getDependency`          | Dependencies are internal (middleware, guards, plugins) |
-| `isStarted`              | UI renders after router start, check not needed         |
-| `cancel`                 | Advanced use case, not needed in typical UI             |
-| `addEventListener`       | Use `subscribe()` instead                               |
-| Configuration methods    | Never needed in UI (addRoute, setOption, etc.)          |
+| Method / API                     | Reason                                                |
+| -------------------------------- | ----------------------------------------------------- |
+| `navigateToDefault`              | Rare use case. Use `navigate('home')` explicitly.     |
+| `getPreviousState`               | Rare use case. Track in `subscribe()` if needed.      |
+| `buildPath`                      | Rare use case. Use `navigate()` for navigation.       |
+| `isActive`                       | UI renders after router start, check not needed       |
+| `start` / `stop` / `dispose`    | Lifecycle management, not UI concern                  |
+| `usePlugin`                      | Plugin registration, not UI concern                   |
+| `getRoutesApi(router)`           | Route CRUD, never needed in UI                        |
+| `getDependenciesApi(router)`     | Dependency management, not UI concern                 |
+| `getLifecycleApi(router)`        | Guard management, not UI concern                      |
+| `getPluginApi(router)`           | Plugin API (addEventListener, etc.), not UI concern   |
 
 ## Benefits
 
 1. **Safety** — UI cannot break router configuration
-2. **Simplicity** — 5 methods instead of 50+
+2. **Simplicity** — 5 methods instead of 15+ (Router) plus standalone APIs
 3. **Clarity** — Immediately clear what UI can do
 4. **Better TypeScript DX** — Clean autocomplete
 5. **Easier testing** — Simple interface to mock
@@ -368,13 +369,6 @@ const navigator = getNavigator(router);
 | Caching | Cached on router instance | New instance each call |
 | Tree-shaking | Always in bundle | Only if imported |
 | React usage | Could skip `useMemo` (cached) | Must use `useMemo` |
-
-### Automated migration:
-
-```bash
-npx jscodeshift -t packages/core/codemods/get-navigator-standalone.ts \
-  --extensions=ts,tsx src/
-```
 
 ## Notes
 

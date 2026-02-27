@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Starts the router and performs initial navigation to the specified state. This is the entry point for activating the router in an application. The method validates input data, performs transition to the initial state through guards and middleware, and marks the router as started only after a successful transition.
+- **What it does**: Starts the router and performs initial navigation to the specified state. This is the entry point for activating the router in an application. The method validates input data, performs transition to the initial state through guards, and marks the router as started only after a successful transition.
 - **When to use**:
   - When initializing the application to activate routing
   - After `stop()` to restart the router
@@ -71,7 +71,6 @@ try {
 | Empty path and no `defaultRoute`   | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects          |
 | Path doesn't match any route       | `ROUTE_NOT_FOUND`                       | Route not found (if `allowNotFound: false`); Promise rejects |
 | Guard blocked transition           | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                  |
-| Middleware blocked transition      | `TRANSITION_ERR`                        | Middleware returned `false` or threw error; Promise rejects |
 | Transition cancelled               | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects |
 
 ## 7. Related Methods
@@ -116,7 +115,7 @@ try {
 - `TRANSITION_ERROR` is emitted for ALL error types
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
-- Guards and middleware execute in normal order
+- Guards execute in normal order
 
 ### Event Lifecycle
 
@@ -128,8 +127,6 @@ start() called
   TRANSITION_START
        |
  guards execute
-       |
- middleware executes
        |
 +-----------------------------------+
 |  Success                          |
@@ -225,13 +222,14 @@ router.canActivate("protected", () => () => ({
 
 ```typescript
 // Guards return only true/false/Promise<boolean>
-// Redirect is performed via middleware
-router.useMiddleware(() => (toState, fromState) => {
-  if (toState.name === "protected" && !isAuthenticated()) {
-    return router.makeState("login"); // Redirect
+// Handle redirect at the application level after guard rejection
+try {
+  await router.start("/protected");
+} catch (err) {
+  if (err.code === "CANNOT_ACTIVATE") {
+    await router.navigate("login");
   }
-  return true; // Allow
-});
+}
 ```
 
 #### State Object Parameter Removed
@@ -277,7 +275,7 @@ await router.start(); // OK with @real-router/browser-plugin
 - [ ] **Always provide path to `start()`**: `start()` without arguments no longer works in core (use `@real-router/browser-plugin` if path should come from browser URL)
 - [ ] **Use `isActive()` instead of `isStarted()`**: Router state is now FSM-driven
 - [ ] **Add error handling to `start()`**: Use `try/catch` with `await` — no more silent fallback
-- [ ] **Move redirect logic from guards to middleware**
+- [ ] **Handle redirect logic at the application level** (guards return `boolean` only; catch guard errors and navigate explicitly)
 - [ ] **Update tests**: Account for Promise-based API and new event order
 
 ### Migration Examples

@@ -600,7 +600,7 @@ for (let i = 0; i < 51; i++) {
 
 #### Architectural Changes
 
-- **Direct factory call**: Instead of `router.executeFactory(plugin)`, factory called directly with `(router, router.getDependency)`
+- **Direct factory call**: Instead of `router.executeFactory(plugin)`, factory called directly with `(router, getDependency)`
 - **Structured cleanup**: `initializedPlugins` array tracks successfully initialized plugins for rollback
 
 ### 3. Migration Guide

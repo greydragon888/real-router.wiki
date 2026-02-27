@@ -138,17 +138,22 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method              | Purpose                             |
-| ------------------- | ----------------------------------- |
-| `buildPath`         | Building path from route name       |
-| `buildState`        | Building state from name and params |
-| `makeState`         | Creating full state object          |
-| `matchPath`         | Matching path to route              |
-| `navigateToState`   | Internal navigation to state        |
-| `navigateToDefault` | Navigation to default route         |
-| `areStatesEqual`    | State comparison                    |
-| `getState`          | Getting current state               |
-| `getOptions`        | Getting router options              |
+| Method              | Purpose                       |
+| ------------------- | ----------------------------- |
+| `buildPath`         | Building path from route name |
+| `navigateToDefault` | Navigation to default route   |
+| `areStatesEqual`    | State comparison              |
+| `getState`          | Getting current state         |
+
+### Used Plugin API Methods (`getPluginApi(router)`)
+
+| Method            | Purpose                             |
+| ----------------- | ----------------------------------- |
+| `buildState`      | Building state from name and params |
+| `makeState`       | Creating full state object          |
+| `matchPath`       | Matching path to route              |
+| `navigateToState` | Internal navigation to state        |
+| `getOptions`      | Getting router options              |
 
 ## 6. Side Effects
 

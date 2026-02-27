@@ -1,29 +1,48 @@
-# router.getRoute
+# getRoutesApi().get
 
 ## 1. Overview
 
-- **What it does**: Returns route configuration by name. Includes all properties: name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate, canDeactivate.
+- **What it does**: Retrieves route configuration by name. Two complementary methods:
+  - `.get(name)` -- returns the full enriched `Route` object (name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate, canDeactivate)
+  - `.getConfig(name)` -- returns only the custom (non-standard) fields attached to a route
 - **When to use**:
-  - Inspecting route configuration
-  - Debugging routing
-  - Checking route existence with details
+  - Inspecting full route configuration at runtime
+  - Debugging routing setup
+  - Checking route existence with details (prefer [`.has`](hasRoute) for existence-only checks)
   - Getting children information
+  - Reading custom metadata attached to routes (`.getConfig`)
+  - Accessing route config from plugins (e.g. in `onTransitionSuccess`)
 
 ## 2. Signature
 
 ```typescript
-router.getRoute(name: string): Route<Dependencies> | undefined
+import { getRoutesApi } from "@real-router/core";
+
+import type { Router, RoutesApi, Route } from "@real-router/core";
+
+const routesApi: RoutesApi = getRoutesApi(router);
+
+// Full route object
+routesApi.get(name: string): Route<Dependencies> | undefined
+
+// Custom config fields only
+routesApi.getConfig(name: string): Record<string, unknown> | undefined
 ```
 
 ### Usage Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter(routes);
+const routesApi = getRoutesApi(router);
+
 // Getting a simple route
-const homeRoute = router.getRoute("home");
+const homeRoute = routesApi.get("home");
 // { name: "home", path: "/" }
 
 // Getting a route with configuration
-const usersRoute = router.getRoute("users");
+const usersRoute = routesApi.get("users");
 // {
 //   name: "users",
 //   path: "/users",
@@ -32,11 +51,11 @@ const usersRoute = router.getRoute("users");
 // }
 
 // Getting a nested route
-const profileRoute = router.getRoute("users.profile");
+const profileRoute = routesApi.get("users.profile");
 // { name: "profile", path: "/:id" }
 
 // Getting a route with children
-const sectionRoute = router.getRoute("section");
+const sectionRoute = routesApi.get("section");
 // {
 //   name: "section",
 //   path: "/section",
@@ -47,10 +66,14 @@ const sectionRoute = router.getRoute("section");
 // }
 
 // Checking existence with details
-const route = router.getRoute("maybeExists");
+const route = routesApi.get("maybeExists");
 if (route) {
   console.log(`Route exists: ${route.path}`);
 }
+
+// Getting custom config fields
+const config = routesApi.getConfig("dashboard");
+// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
 ```
 
 ## 3. Parameters
@@ -58,8 +81,8 @@ if (route) {
 ### `name` (required)
 
 - **Type**: `string`
-- **Purpose**: Route name to search for
-- **Allowed values**: Valid route name (regex `^[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$`)
+- **Purpose**: Route name to look up
+- **Allowed values**: Valid route name (regex `^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$`)
 - **Dot-notation**: Supported for nested routes
 
 | Value             | Behavior                            |
@@ -71,25 +94,27 @@ if (route) {
 
 ## 4. Return Value
 
+### `.get(name)`
+
 - **Type**: `Route<Dependencies> | undefined`
 - **`undefined`**: Route not found
-- **Route object**: Route configuration
+- **Route object**: Full enriched route configuration
 
-### Route Structure
+#### Route Structure
 
-| Field            | Type                  | Description                              |
-| ---------------- | --------------------- | ---------------------------------------- |
-| `name`           | `string`              | Route name (short, without dot-notation) |
-| `path`           | `string`              | URL path of the route                    |
-| `children?`      | `Route[]`             | Nested routes (if any)                   |
-| `forwardTo?`     | `string \| ForwardToCallback` | Route name or callback for redirect |
-| `defaultParams?` | `Params`              | Default parameters                       |
-| `decodeParams?`  | `Function`            | Parameter decoder                        |
-| `encodeParams?`  | `Function`            | Parameter encoder                        |
-| `canActivate?`   | `ActivationFnFactory` | Activation guard factory                 |
-| `canDeactivate?` | `ActivationFnFactory` | Deactivation guard factory               |
+| Field            | Type                                         | Description                              |
+| ---------------- | -------------------------------------------- | ---------------------------------------- |
+| `name`           | `string`                                     | Route name (short, without dot-notation) |
+| `path`           | `string`                                     | URL path of the route                    |
+| `children?`      | `Route[]`                                    | Nested routes (if any)                   |
+| `forwardTo?`     | `string \| ForwardToCallback<Dependencies>`  | Route name or callback for redirect      |
+| `defaultParams?` | `Params`                                     | Default parameters                       |
+| `decodeParams?`  | `(params: Params) => Params`                 | Parameter decoder                        |
+| `encodeParams?`  | `(params: Params) => Params`                 | Parameter encoder                        |
+| `canActivate?`   | `GuardFnFactory<Dependencies>`               | Activation guard factory                 |
+| `canDeactivate?` | `GuardFnFactory<Dependencies>`               | Deactivation guard factory               |
 
-### Return Value Examples
+#### Return Value Examples
 
 ```typescript
 // Simple route
@@ -118,11 +143,35 @@ if (route) {
 }
 ```
 
-## 5. Side Effects
+### `.getConfig(name)`
 
-Method has no side effects — it's a pure function (getter).
+- **Type**: `Record<string, unknown> | undefined`
+- **`undefined`**: Route not found, or route has no custom fields
+- **Object**: Only the non-standard fields (everything except `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`)
 
-## 6. Possible Errors
+```typescript
+// Route added with custom fields
+routesApi.add({
+  name: "dashboard",
+  path: "/dashboard",
+  title: "Dashboard",
+  abortRequest: [{ url: "api/**" }],
+} as never);
+
+routesApi.getConfig("dashboard");
+// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+
+// Route with only standard fields
+routesApi.add({ name: "basic", path: "/basic" });
+routesApi.getConfig("basic"); // undefined
+
+// Non-existent route
+routesApi.getConfig("nonexistent"); // undefined
+```
+
+## 5. Possible Errors
+
+### `.get(name)` -- validates route name format (when `noValidate` is `false`)
 
 | Condition                | Error       | Message                     |
 | ------------------------ | ----------- | --------------------------- |
@@ -130,65 +179,91 @@ Method has no side effects — it's a pure function (getter).
 | Whitespace-only          | `TypeError` | must not be whitespace-only |
 | Doesn't match pattern    | `TypeError` | does not match pattern      |
 | Exceeds 10000 characters | `TypeError` | exceeds maximum length      |
+| Segment starts with digit| `TypeError` | segment cannot start with digit |
 | Unicode characters       | `TypeError` | does not match pattern      |
 | Leading/trailing dot     | `TypeError` | does not match pattern      |
 | Consecutive dots         | `TypeError` | does not match pattern      |
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter([]);
+const routesApi = getRoutesApi(router);
+
 // Validation errors
-router.getRoute(123); // TypeError: not a string
-router.getRoute(null); // TypeError: not a string
-router.getRoute("   "); // TypeError: whitespace-only
-router.getRoute(".users"); // TypeError: leading dot
-router.getRoute("users."); // TypeError: trailing dot
-router.getRoute("users..id"); // TypeError: consecutive dots
-router.getRoute("маршрут"); // TypeError: Unicode
+routesApi.get(123 as any);    // TypeError: not a string
+routesApi.get(null as any);   // TypeError: not a string
+routesApi.get("   ");         // TypeError: whitespace-only
+routesApi.get(".users");      // TypeError: leading dot
+routesApi.get("users.");      // TypeError: trailing dot
+routesApi.get("users..id");   // TypeError: consecutive dots
+routesApi.get("123users");    // TypeError: starts with digit
+routesApi.get("маршрут");     // TypeError: Unicode
 ```
 
-## 7. Related Methods
+### `.getConfig(name)` -- no validation, no errors
 
-| Method          | When to use                             |
-| --------------- | --------------------------------------- |
-| `hasRoute()`    | Quick existence check (without details) |
-| `addRoute()`    | Adding routes                           |
-| `removeRoute()` | Removing routes                         |
-| `updateRoute()` | Updating route configuration            |
+`getConfig` does not validate the route name and never throws. It returns `undefined` for any name that does not correspond to an existing route with custom fields.
 
-## 8. Behavior
+## 6. Related Methods
+
+| Method                                               | When to use                             |
+| ---------------------------------------------------- | --------------------------------------- |
+| [`getRoutesApi().has`](hasRoute)                     | Quick existence check (without details) |
+| [`getRoutesApi().add`](addRoute)                     | Adding routes                           |
+| [`getRoutesApi().remove`](removeRoute)               | Removing routes                         |
+| [`getRoutesApi().update`](updateRoute)               | Updating route configuration            |
+| [`getRoutesApi().clear`](clearRoutes)                | Removing all routes                     |
+
+### Comparison: `.get()` vs `.has()` vs `.getConfig()`
+
+| Aspect         | `.get()`                 | `.has()`                | `.getConfig()`             |
+| -------------- | ------------------------ | ----------------------- | -------------------------- |
+| Return type    | `Route \| undefined`     | `boolean`               | `Record \| undefined`      |
+| Validates name | Yes                      | Yes                     | No                         |
+| Performance    | Creates new object       | O(1) lookup             | O(1) lookup                |
+| Use case       | Full config inspection   | Existence check         | Custom metadata access     |
+
+## 7. Behavior
 
 ### Main Scenarios
 
-- **Non-existent route**: Returns `undefined`
+- **Non-existent route**: Returns `undefined` (no throw)
 - **Basic route**: Returns `{ name, path }`
-- **Nested route**: Search by dot-notation
-- **Children**: Includes reconstructed children array
+- **Nested route**: Searched by dot-notation
+- **Children**: Includes recursively enriched children array
 
 ### Test Examples
 
 ```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter([]);
+const routesApi = getRoutesApi(router);
+
 // Non-existent route
-expect(router.getRoute("nonexistent")).toBeUndefined();
+expect(routesApi.get("nonexistent")).toBeUndefined();
 
 // Basic route
-router.addRoute({ name: "members", path: "/members" });
-expect(router.getRoute("members")).toStrictEqual({
+routesApi.add({ name: "members", path: "/members" });
+expect(routesApi.get("members")).toStrictEqual({
   name: "members",
   path: "/members",
 });
 
 // Nested route
-router.addRoute({
+routesApi.add({
   name: "team",
   path: "/team",
   children: [{ name: "profile", path: "/:id" }],
 });
-expect(router.getRoute("team.profile")).toStrictEqual({
+expect(routesApi.get("team.profile")).toStrictEqual({
   name: "profile",
   path: "/:id",
 });
 
 // With children
-router.addRoute({
+routesApi.add({
   name: "people",
   path: "/people",
   children: [
@@ -196,7 +271,7 @@ router.addRoute({
     { name: "view", path: "/:id" },
   ],
 });
-const route = router.getRoute("people");
+const route = routesApi.get("people");
 expect(route?.children).toHaveLength(2);
 expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ```
@@ -204,97 +279,199 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ### Configuration Properties
 
 ```typescript
-// forwardTo (static)
-router.addRoute({ name: "target", path: "/target" });
-router.addRoute({ name: "source", path: "/source", forwardTo: "target" });
-expect(router.getRoute("source")?.forwardTo).toBe("target");
+import { createRouter, getRoutesApi } from "@real-router/core";
 
-// forwardTo (dynamic) — returns the function reference
+const router = createRouter([]);
+const routesApi = getRoutesApi(router);
+
+// forwardTo (static)
+routesApi.add({ name: "target", path: "/target" });
+routesApi.add({ name: "source", path: "/source", forwardTo: "target" });
+expect(routesApi.get("source")?.forwardTo).toBe("target");
+
+// forwardTo (dynamic) -- returns the function reference
 const fn = (getDep) => getDep("config").target;
-router.addRoute({ name: "dynamic", path: "/dynamic", forwardTo: fn });
-expect(router.getRoute("dynamic")?.forwardTo).toBe(fn);
+routesApi.add({ name: "dynamic", path: "/dynamic", forwardTo: fn });
+expect(routesApi.get("dynamic")?.forwardTo).toBe(fn);
 
 // defaultParams
-router.addRoute({
+routesApi.add({
   name: "accounts",
   path: "/accounts",
   defaultParams: { page: 1, limit: 10 },
 });
-expect(router.getRoute("accounts")?.defaultParams).toStrictEqual({
+expect(routesApi.get("accounts")?.defaultParams).toStrictEqual({
   page: 1,
   limit: 10,
 });
 
 // decodeParams
 const decoder = (p) => ({ ...p, id: Number(p.id) });
-router.addRoute({ name: "items", path: "/items/:id", decodeParams: decoder });
-const route = router.getRoute("items");
-expect(route?.decodeParams?.({ id: "42" })).toStrictEqual({ id: 42 });
+routesApi.add({ name: "items", path: "/items/:id", decodeParams: decoder });
+expect(routesApi.get("items")?.decodeParams?.({ id: "42" })).toStrictEqual({
+  id: 42,
+});
 
 // encodeParams
 const encoder = (p) => ({ ...p, id: `encoded-${p.id}` });
-router.addRoute({
+routesApi.add({
   name: "products",
   path: "/products/:id",
   encodeParams: encoder,
 });
 expect(
-  router.getRoute("products")?.encodeParams?.({ id: "123" }),
+  routesApi.get("products")?.encodeParams?.({ id: "123" }),
 ).toStrictEqual({ id: "encoded-123" });
 
 // canActivate
 const guardFactory = () => () => true;
-router.addRoute({
+routesApi.add({
   name: "protected",
   path: "/protected",
   canActivate: guardFactory,
 });
-expect(router.getRoute("protected")?.canActivate).toBe(guardFactory);
+expect(routesApi.get("protected")?.canActivate).toBe(guardFactory);
 
 // canDeactivate
 const deactivateGuard = () => () => false;
-router.addRoute({
+routesApi.add({
   name: "editor",
   path: "/editor",
   canDeactivate: deactivateGuard,
 });
-expect(router.getRoute("editor")?.canDeactivate).toBe(deactivateGuard);
+expect(routesApi.get("editor")?.canDeactivate).toBe(deactivateGuard);
+```
+
+### Children Enrichment
+
+```typescript
+// Children are recursively enriched with their configuration
+const childGuard = () => () => true;
+
+routesApi.add({
+  name: "staff",
+  path: "/staff",
+  children: [
+    {
+      name: "profile",
+      path: "/:id",
+      defaultParams: { tab: "info" },
+      canActivate: childGuard,
+    },
+  ],
+});
+
+const route = routesApi.get("staff");
+expect(route?.children?.[0]?.defaultParams).toStrictEqual({ tab: "info" });
+expect(route?.children?.[0]?.canActivate).toBe(childGuard);
+
+// Deep nesting (10 levels) works correctly
+```
+
+### Custom Config (`getConfig`)
+
+```typescript
+import { createRouter, getRoutesApi } from "@real-router/core";
+
+const router = createRouter([
+  { name: "home", path: "/", title: "Home" } as never,
+]);
+const routesApi = getRoutesApi(router);
+
+// Custom fields from initial routes
+routesApi.getConfig("home");
+// { title: "Home" }
+
+// Custom fields from dynamically added routes
+routesApi.add({
+  name: "dashboard",
+  path: "/dashboard",
+  title: "Dashboard",
+  abortRequest: [{ url: "api/**" }],
+} as never);
+routesApi.getConfig("dashboard");
+// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+
+// Nested route custom fields use dot-notation
+routesApi.add({
+  name: "users",
+  path: "/users",
+  children: [
+    { name: "profile", path: "/:id", title: "Profile" } as never,
+  ],
+} as never);
+routesApi.getConfig("users.profile");
+// { title: "Profile" }
+
+// Preserved after updateRoute
+routesApi.update("dashboard", { defaultParams: { lang: "en" } });
+routesApi.getConfig("dashboard");
+// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+
+// Cleared after removeRoute
+routesApi.remove("dashboard");
+routesApi.getConfig("dashboard"); // undefined
+
+// Cleared after clearRoutes
+routesApi.clear();
+routesApi.getConfig("home"); // undefined
+
+// Accessing config from a plugin
+router.usePlugin(() => ({
+  onTransitionSuccess: (toState) => {
+    const config = routesApi.getConfig(toState.name);
+    if (config?.title) {
+      document.title = config.title as string;
+    }
+  },
+}));
 ```
 
 ### Isolation (Sanitization)
 
 ```typescript
-// Custom properties are NOT returned
-router.addRoute({
+// Custom properties are NOT returned by .get() — use .getConfig() for those
+routesApi.add({
   name: "custom",
   path: "/custom",
   customField: "value",
   meta: { auth: true },
-} as Route);
+} as never);
 
-const route = router.getRoute("custom");
+const route = routesApi.get("custom");
 expect(route).toStrictEqual({ name: "custom", path: "/custom" });
 expect((route as any).customField).toBeUndefined();
 expect((route as any).meta).toBeUndefined();
+
+// Custom fields are available via getConfig
+const config = routesApi.getConfig("custom");
+expect(config).toStrictEqual({ customField: "value", meta: { auth: true } });
 ```
 
 ### Immutability
 
 ```typescript
 // New object on each call (no caching)
-const route1 = router.getRoute("route");
-const route2 = router.getRoute("route");
+const route1 = routesApi.get("route");
+const route2 = routesApi.get("route");
 expect(route1).not.toBe(route2); // different references
 expect(route1).toStrictEqual(route2); // equal values
 
 // Mutating result doesn't affect router
-const route = router.getRoute("immutable");
+const route = routesApi.get("immutable");
 route.path = "/mutated";
 route.defaultParams = { mutated: true };
 
-const fresh = router.getRoute("immutable");
+const fresh = routesApi.get("immutable");
 expect(fresh?.path).toBe("/immutable"); // original unchanged
 expect(fresh?.defaultParams).toStrictEqual({ original: true });
+
+// Mutating children array doesn't affect router
+const parent = routesApi.get("parent");
+parent?.children?.push({ name: "fake", path: "/fake" });
+
+const freshParent = routesApi.get("parent");
+// Original children preserved
 ```
 
 ### Edge Cases
@@ -305,77 +482,57 @@ expect(fresh?.defaultParams).toStrictEqual({ original: true });
 - **10 levels nesting**: Works for deep nesting
 - **Absolute path marker `~`**: Reconstructed (`~/absolute-child`)
 - **During navigation**: Works correctly during active navigation
-- **After removeRoute**: Returns `undefined`
+- **After `routesApi.remove()`**: Returns `undefined`
+- **After `routesApi.clear()`**: Returns `undefined`
+- **After `router.dispose()`**: `getConfig` returns `undefined`; `get` returns `undefined`
 
 ### Guarantees
 
-- Doesn't modify router state
-- Returns new object on each call
-- Mutating result doesn't affect router
-- Includes all registered configurations
-- Children are recursively enriched with configurations
-- Custom properties are not returned (sanitization)
+- `.get()` does not modify router state
+- `.get()` returns new object on each call
+- Mutating the returned object does not affect router
+- Includes all registered configurations (defaultParams, decoders, encoders, guards, forwardTo)
+- Children are recursively enriched with their configurations
+- Custom properties are not returned by `.get()` (sanitization) -- use `.getConfig()` instead
+- `.getConfig()` does not throw on any input
 
 ---
 
 ## Migration from router5
 
-**New method.** Absent in master branch.
+### Version Comparison
 
-### Analog in master
+|                          | router5 (master)                          | Real Router (current)                     |
+| ------------------------ | ----------------------------------------- | ----------------------------------------- |
+| **Get route**            | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`    |
+| **Get custom config**    | Not available                             | `getRoutesApi(router).getConfig(name)`    |
+| **Return value**         | `RouteNode \| undefined`                  | `Route \| undefined`                      |
+| **Data completeness**    | Basic only (no decoders/encoders/guards)  | Full configuration                        |
+| **Children enrichment**  | No                                        | Recursive enrichment                      |
+| **Immutability**         | Returned reference                        | New object each time                      |
+| **Sanitization**         | No                                        | Official fields only                      |
+| **TypeScript**           | No                                        | Full typing                               |
 
-In master version there was no method to get route configuration. Had to use internal API:
+### Breaking Changes
+
+| Severity | What Changed       | Was                                     | Now                                 | Impact                   |
+| -------- | ------------------ | --------------------------------------- | ----------------------------------- | ------------------------ |
+| CRITICAL | API access         | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`  | Change all call sites    |
+| HIGH     | Return type        | `RouteNode \| undefined`                | `Route<Dependencies> \| undefined`  | Update type references   |
+| NEW      | Custom config      | Not available                           | `getRoutesApi(router).getConfig()`  | New capability           |
+
+### Migration Example
 
 ```typescript
-// Master: via internal rootNode API
-const routeNode = router.rootNode.getNodeByName(name);
-// routeNode is RouteNode, not Route configuration
+// Before (router5 internal API)
+const routeNode = router.rootNode.getNodeByName("users");
 
-// Problem: RouteNode doesn't contain decoder/encoder/canActivate
-// These data were stored separately in router.config
+// After
+import { getRoutesApi } from "@real-router/core";
+
+const routesApi = getRoutesApi(router);
+const route = routesApi.get("users");
+
+// For custom metadata
+const config = routesApi.getConfig("users");
 ```
-
-**Problems with master approach:**
-
-| Problem                    | Description                                                      |
-| -------------------------- | ---------------------------------------------------------------- |
-| **No public API**          | Had to use internal `rootNode`                                   |
-| **Scattered data**         | Route + config.decoders + config.encoders + canActivate handlers |
-| **No aggregation**         | No single way to get full configuration                          |
-| **RouteNode vs Route**     | Internal structure differs from Route definition                 |
-| **No children enrichment** | Children weren't enriched with their configurations              |
-
-### Advantages of New Method
-
-| Aspect                  | Master (no method)       | Current (`getRoute()`) |
-| ----------------------- | ------------------------ | ---------------------- |
-| **API**                 | Internal access          | Explicit public method |
-| **Return value**        | `RouteNode \| undefined` | `Route \| undefined`   |
-| **Data completeness**   | Basic only               | Full configuration     |
-| **Children enrichment** | No                       | Recursive enrichment   |
-| **Immutability**        | Returned reference       | New object each time   |
-| **Sanitization**        | No                       | Official fields only   |
-| **TypeScript**          | No                       | Full typing            |
-
-### Summary
-
-| Category            | Status               |
-| ------------------- | -------------------- |
-| Breaking Changes    | None (new method)    |
-| Public API          | Added                |
-| Data completeness   | Full configuration   |
-| Children enrichment | Recursive enrichment |
-| Immutability        | New object each time |
-| TypeScript          | Full typing          |
-
-> **Maximum severity**: No breaking changes
->
-> This is a **new method** that wasn't in master.
->
-> Advantages:
->
-> - Public API to get full route configuration
-> - Aggregation of all data (route + decoders + encoders + handlers)
-> - Children are recursively enriched with configurations
-> - Immutability — mutating result doesn't affect router
-> - Sanitization — custom properties don't leak

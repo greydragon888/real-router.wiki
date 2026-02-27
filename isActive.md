@@ -27,11 +27,12 @@ if (router.isActive()) {
 await router.start("/users");
 console.log(router.isActive()); // true
 
-// During async middleware
-router.useMiddleware(() => async (toState, fromState) => {
-  console.log(router.isActive()); // true — router is active
-  await someAsyncOperation();
-  return true;
+// During async plugin hook
+router.usePlugin({
+  async onTransitionStart(toState, fromState) {
+    console.log(router.isActive()); // true — router is active
+    await someAsyncOperation();
+  },
 });
 void router.start("/users");
 
@@ -115,7 +116,7 @@ Checking `isActive()` blocks second `start()` during async transition of first `
 
 - **Concurrent start() calls**: Second `start()` receives `ROUTER_ALREADY_STARTED` if first is still in progress
 - **stop() during async start()**: `isActive()` resets, transition is cancelled with `TRANSITION_CANCELLED`
-- **After middleware error**: `isActive()` resets to `false`
+- **After plugin/guard error**: `isActive()` resets to `false`
 
 ### Guarantees
 
@@ -135,7 +136,7 @@ router created
        ↓
    isActive() === true    ← FSM: IDLE → STARTING
        ↓
-   async transition (guards, middleware)
+   async transition (guards, plugins)
        ↓
 ┌───────────────────────────────────┐
 │  Success                          │

@@ -1,4 +1,4 @@
-# router.removeDeactivateGuard
+# getLifecycleApi().removeDeactivateGuard
 
 ## 1. Overview
 
@@ -11,27 +11,32 @@
 ## 2. Signature
 
 ```typescript
-router.removeDeactivateGuard(name: string): void
+import { getLifecycleApi } from "@real-router/core";
+
+const lifecycle = getLifecycleApi(router);
+lifecycle.removeDeactivateGuard(name: string): void
 ```
 
 ### Usage Examples
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Register a guard
-router.addDeactivateGuard("editor", unsavedChangesGuard);
+lifecycle.addDeactivateGuard("editor", unsavedChangesGuard);
 
 // Later, remove it
-router.removeDeactivateGuard("editor");
+lifecycle.removeDeactivateGuard("editor");
 
 // Now leaving "editor" will proceed without guard check
 router.navigate("home"); // No guard executed
 
 // Remove non-existent guard (no error)
-router.removeDeactivateGuard("nonexistent"); // Silent - no error
+lifecycle.removeDeactivateGuard("nonexistent"); // Silent - no error
 
 // Remove then re-add guard
-router.removeDeactivateGuard("form");
-router.addDeactivateGuard("form", newGuardFactory);
+lifecycle.removeDeactivateGuard("form");
+lifecycle.addDeactivateGuard("form", newGuardFactory);
 ```
 
 ## 3. Parameters
@@ -44,12 +49,12 @@ router.addDeactivateGuard("form", newGuardFactory);
   - Empty string `""` (root route)
   - Dot-separated names (`"users.profile"`)
   - ASCII letters, digits, `_`, `-`
-  - System routes with `@@` prefix (`"@@notFound"`)
+  - System routes with `@@` prefix (`"@@router/UNKNOWN_ROUTE"`)
   - Maximum 10,000 characters
 - **On error**:
   - `TypeError` for non-strings (`null`, `undefined`, numbers, objects)
   - `TypeError` for invalid names (spaces, `/`, Unicode, `.route`, `route.`, `route..name`)
-  - `TypeError` for names with null-bytes
+  - `TypeError` for names with null-bytes (injection protection)
 
 ## 4. Return Value
 
@@ -64,20 +69,21 @@ router.addDeactivateGuard("form", newGuardFactory);
 
 ## 6. Possible Errors
 
-| Condition                | Error Type  | Message                                   |
-| ------------------------ | ----------- | ----------------------------------------- |
-| `name` not a string      | `TypeError` | `Route name must be a string, got {type}` |
-| Invalid route name       | `TypeError` | `Invalid route name: ...`                 |
-| Name > 10,000 characters | `TypeError` | `Route name exceeds maximum length`       |
+| Condition                | Error Type    | Message                                   |
+| ------------------------ | ------------- | ----------------------------------------- |
+| `name` not a string      | `TypeError`   | `Route name must be a string, got {type}` |
+| Invalid route name       | `TypeError`   | `Invalid route name: ...`                 |
+| Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
+| Router is disposed       | `RouterError` | `ROUTER_DISPOSED`                         |
 
 ## 7. Related Methods
 
-| Method                  | When to use                                    |
-| ----------------------- | ---------------------------------------------- |
-| `addDeactivateGuard()`  | Register a new deactivation guard              |
-| `removeActivateGuard()` | Remove activation guard                        |
-| `canNavigateTo()`       | Check if navigation would be allowed           |
-| `navigate()`            | Navigate to route (guards executed if present) |
+| Method                                       | When to use                                    |
+| -------------------------------------------- | ---------------------------------------------- |
+| `getLifecycleApi().addDeactivateGuard()`     | Register a new deactivation guard              |
+| `getLifecycleApi().removeActivateGuard()`    | Remove activation guard                        |
+| `canNavigateTo()`                            | Check if navigation would be allowed           |
+| `navigate()`                                 | Navigate to route (guards executed if present) |
 
 ## 8. Behavior
 
@@ -90,24 +96,26 @@ router.addDeactivateGuard("form", newGuardFactory);
 ### Test Examples
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Remove guard then navigate away
-router.addDeactivateGuard("editor", false); // Block leaving
+lifecycle.addDeactivateGuard("editor", false); // Block leaving
 await router.navigate("editor");
 await expect(router.navigate("home")).rejects.toMatchObject({
   code: errorCodes.CANNOT_DEACTIVATE,
 });
 
-router.removeDeactivateGuard("editor"); // Remove guard
+lifecycle.removeDeactivateGuard("editor"); // Remove guard
 await router.navigate("home"); // Now passes
 expect(router.getState()?.name).toBe("home");
 
 // Remove non-existent guard (no error)
-router.removeDeactivateGuard("nonexistent"); // Silent - no error
+lifecycle.removeDeactivateGuard("nonexistent"); // Silent - no error
 
 // Remove then re-add guard
-router.addDeactivateGuard("form", false);
-router.removeDeactivateGuard("form");
-router.addDeactivateGuard("form", true); // New guard
+lifecycle.addDeactivateGuard("form", false);
+lifecycle.removeDeactivateGuard("form");
+lifecycle.addDeactivateGuard("form", true); // New guard
 await router.navigate("form");
 await router.navigate("home"); // Passes with new guard
 ```
@@ -118,38 +126,66 @@ await router.navigate("home"); // Passes with new guard
 - **Non-existent route**: No error thrown, operation is silent
 - **Non-existent guard**: No error thrown, operation is silent
 - **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe (Map-based storage)
+- **Does not affect activate guards**: Removing a deactivate guard has no effect on activate guards for the same route
 
 ### Route Name Validation
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Valid
-router.removeDeactivateGuard(""); // Root route
-router.removeDeactivateGuard("users"); // Simple name
-router.removeDeactivateGuard("users.list"); // Nested route
-router.removeDeactivateGuard("@@notFound"); // System route
+lifecycle.removeDeactivateGuard(""); // Root route
+lifecycle.removeDeactivateGuard("users"); // Simple name
+lifecycle.removeDeactivateGuard("users.list"); // Nested route
+lifecycle.removeDeactivateGuard("@@router/UNKNOWN_ROUTE"); // System route
 
 // Invalid
-router.removeDeactivateGuard("   "); // TypeError: whitespace only
-router.removeDeactivateGuard("route name"); // TypeError: space in name
-router.removeDeactivateGuard("1route"); // TypeError: starts with digit
-router.removeDeactivateGuard("route#name"); // TypeError: special character
-router.removeDeactivateGuard("route."); // TypeError: ends with dot
-router.removeDeactivateGuard("route..name"); // TypeError: double dot
+lifecycle.removeDeactivateGuard("   "); // TypeError: whitespace only
+lifecycle.removeDeactivateGuard("route/name"); // TypeError: slash
+lifecycle.removeDeactivateGuard(".route"); // TypeError: starts with dot
+lifecycle.removeDeactivateGuard("route."); // TypeError: ends with dot
+lifecycle.removeDeactivateGuard("route..name"); // TypeError: double dot
+lifecycle.removeDeactivateGuard("route\0"); // TypeError: null byte
+lifecycle.removeDeactivateGuard("route🚀"); // TypeError: emoji
+```
+
+### noValidate Mode
+
+When the router is created with `{ noValidate: true }`, route name validation is skipped:
+
+```typescript
+const router = createRouter(routes, { noValidate: true });
+const lifecycle = getLifecycleApi(router);
+
+// Normally invalid names are accepted without error
+lifecycle.removeDeactivateGuard("route/name"); // No error
 ```
 
 ### Atomicity and Consistency
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Removal is immediate
-router.addDeactivateGuard("route", false);
-router.removeDeactivateGuard("route");
+lifecycle.addDeactivateGuard("route", false);
+lifecycle.removeDeactivateGuard("route");
 await router.navigate("route");
 await router.navigate("other"); // Guard removed immediately
 
 // Multiple removals are safe
-router.removeDeactivateGuard("route");
-router.removeDeactivateGuard("route"); // No error
-router.removeDeactivateGuard("route"); // Still no error
+lifecycle.removeDeactivateGuard("route");
+lifecycle.removeDeactivateGuard("route"); // No error
+lifecycle.removeDeactivateGuard("route"); // Still no error
+```
+
+### Disposed Router
+
+```typescript
+const lifecycle = getLifecycleApi(router);
+
+router.dispose();
+
+lifecycle.removeDeactivateGuard("home"); // Throws RouterError(ROUTER_DISPOSED)
 ```
 
 ### Guarantees
@@ -159,21 +195,24 @@ router.removeDeactivateGuard("route"); // Still no error
 - Guard is completely removed from internal storage (not just disabled)
 - Subsequent navigations will not execute the removed guard
 - Method is idempotent (can be called multiple times safely)
+- Does not affect activate guards for the same route
 
-## Use Cases
+## 9. Use Cases
 
 ### Dynamic Form State
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Form saved - remove unsaved changes guard
 function onFormSave() {
-  router.removeDeactivateGuard("editor");
+  lifecycle.removeDeactivateGuard("editor");
   showNotification("Changes saved");
 }
 
 // Form modified - add unsaved changes guard
 function onFormModify() {
-  router.addDeactivateGuard("editor", () => () => {
+  lifecycle.addDeactivateGuard("editor", () => () => {
     return confirm("Discard unsaved changes?");
   });
 }
@@ -182,32 +221,35 @@ function onFormModify() {
 ### Feature Flags
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Feature disabled - remove guard
 if (!featureFlags.confirmNavigation) {
-  router.removeDeactivateGuard("wizard");
+  lifecycle.removeDeactivateGuard("wizard");
 }
 
 // Feature enabled - add guard
 if (featureFlags.confirmNavigation) {
-  router.addDeactivateGuard("wizard", confirmGuardFactory);
+  lifecycle.addDeactivateGuard("wizard", confirmGuardFactory);
 }
 ```
 
 ### Testing
 
 ```typescript
+const lifecycle = getLifecycleApi(router);
+
 // Clean up guards between tests
 afterEach(() => {
-  router.removeDeactivateGuard("editor");
-  router.removeDeactivateGuard("form");
-  router.removeDeactivateGuard("wizard");
+  lifecycle.removeDeactivateGuard("editor");
+  lifecycle.removeDeactivateGuard("form");
+  lifecycle.removeDeactivateGuard("wizard");
 });
 ```
 
 ## Notes
 
-- This method does **not** return `this` for chaining (unlike `addDeactivateGuard`)
-- Removal is permanent until a new guard is added with `addDeactivateGuard()`
+- Removal is permanent until a new guard is added with `getLifecycleApi().addDeactivateGuard()`
 - To temporarily disable a guard, consider using `addDeactivateGuard(name, true)` instead of removing it
-- Guard removal does not affect other lifecycle hooks (middleware, plugins, activation guards)
+- Guard removal does not affect activation guards or other lifecycle hooks (plugins)
 - Limits are separate for activation and deactivation guards (200 each)

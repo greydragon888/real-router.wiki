@@ -67,7 +67,7 @@ Metadata about the last transition, set after every successful navigation:
 
 ```typescript
 interface TransitionMeta {
-  phase: TransitionPhase; // "deactivating" | "activating" | "middleware"
+  phase: TransitionPhase; // "deactivating" | "activating"
   from?: string; // Previous route name (undefined on first navigation)
   reason: TransitionReason; // "success" | "blocked" | "cancelled" | "error"
   segments: {
@@ -84,7 +84,7 @@ The `transition` field and its nested objects are **deeply frozen**. Transition 
 const state = await router.navigate("users.profile", { id: "123" });
 console.log(state.transition);
 // {
-//   phase: "middleware",
+//   phase: "activating",
 //   from: "home",
 //   reason: "success",
 //   segments: {

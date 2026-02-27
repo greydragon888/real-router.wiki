@@ -14,8 +14,8 @@ interface Route<
 
   name: string;
   path: string;
-  canActivate?: ActivationFnFactory<Dependencies>;
-  canDeactivate?: ActivationFnFactory<Dependencies>;
+  canActivate?: GuardFnFactory<Dependencies>;
+  canDeactivate?: GuardFnFactory<Dependencies>;
   forwardTo?: string | ForwardToCallback<Dependencies>;
   children?: Route<Dependencies>[];
   encodeParams?: (stateParams: Params) => Params;
@@ -30,8 +30,8 @@ interface Route<
 | --------------- | --------------------- | -------- | -------------------------------------------- |
 | `name`          | `string`              | Yes      | Route name (dot-separated for nested routes) |
 | `path`          | `string`              | Yes      | URL path pattern for this route              |
-| `canActivate`   | `ActivationFnFactory` | No       | Factory function returning activation guard    |
-| `canDeactivate` | `ActivationFnFactory` | No       | Factory function returning deactivation guard  |
+| `canActivate`   | `GuardFnFactory` | No       | Factory function returning activation guard    |
+| `canDeactivate` | `GuardFnFactory` | No       | Factory function returning deactivation guard  |
 | `forwardTo`     | `string \| ForwardToCallback` | No | Redirect to another route (static or dynamic)  |
 | `children`      | `Route[]`             | No       | Nested child routes                          |
 | `encodeParams`  | `(params) => Params`  | No       | Encode state params to URL params            |
@@ -116,8 +116,8 @@ const routes = [
   {
     name: "dashboard",
     path: "/dashboard",
-    canActivate: (router) => (toState, fromState) => {
-      const isAuthenticated = router.getDependency("auth").isLoggedIn();
+    canActivate: (router, getDependency) => (toState, fromState) => {
+      const isAuthenticated = getDependency("auth").isLoggedIn();
       return isAuthenticated;
     },
   },
@@ -131,8 +131,8 @@ const routes = [
   {
     name: "editor",
     path: "/editor",
-    canDeactivate: (router) => (toState, fromState) => {
-      const hasUnsaved = router.getDependency("formState").isDirty();
+    canDeactivate: (router, getDependency) => (toState, fromState) => {
+      const hasUnsaved = getDependency("formState").isDirty();
       return !hasUnsaved;
     },
   },
@@ -211,20 +211,20 @@ const routes = [
 
 ## Related Types
 
-### ActivationFnFactory
+### GuardFnFactory
 
-Factory function that creates activation guards:
+Factory function that creates guards:
 
 ```typescript
-type ActivationFnFactory<Dependencies> = (
+type GuardFnFactory<Dependencies> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
-) => ActivationFn;
+) => GuardFn;
 
-type ActivationFn = (
+type GuardFn = (
   toState: State,
   fromState: State | undefined,
-) => boolean | Promise<boolean | State | void> | State | void;
+) => boolean | Promise<boolean>;
 ```
 
 ## Important Notes
@@ -241,11 +241,13 @@ type ActivationFn = (
 
 ## Related Methods
 
-| Method                         | Description             |
-| ------------------------------ | ----------------------- |
-| [`addRoute()`](addRoute)       | Add a route dynamically |
-| [`removeRoute()`](removeRoute) | Remove a route          |
-| [`getRoute()`](getRoute)       | Get route by name       |
-| [`hasRoute()`](hasRoute)       | Check if route exists   |
-| [`updateRoute()`](updateRoute) | Update route properties |
-| [`clearRoutes()`](clearRoutes) | Remove all routes       |
+Route management is available via [`getRoutesApi(router)`](getRoutesApi):
+
+| Method                                          | Description             |
+| ----------------------------------------------- | ----------------------- |
+| `getRoutesApi(router).add(routes)`              | Add routes dynamically  |
+| `getRoutesApi(router).remove(name)`             | Remove a route          |
+| `getRoutesApi(router).get(name)`                | Get route by name       |
+| `getRoutesApi(router).has(name)`                | Check if route exists   |
+| `getRoutesApi(router).update(name, config)`     | Update route properties |
+| `getRoutesApi(router).clear()`                  | Remove all routes       |

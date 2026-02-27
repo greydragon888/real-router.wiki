@@ -19,6 +19,7 @@ router.navigateToDefault(opts: NavigationOptions): Promise<State>;
 ### Usage Examples
 
 ```typescript
+import { getDependenciesApi } from "@real-router/core";
 // Basic example - just navigate to default route
 await router.navigateToDefault();
 
@@ -44,7 +45,7 @@ const router = createRouter<MyDependencies>(routes, {
     return role === "admin" ? "admin.dashboard" : "home";
   },
 });
-router.setDependency("userRole", "admin");
+getDependenciesApi(router).set("userRole", "admin");
 await router.start("/some-path");
 await router.navigateToDefault(); // navigates to "admin.dashboard"
 ```
@@ -75,7 +76,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | `reload`         | `boolean` | `false` | Reload route even if already on it                                                                               |
 | `force`          | `boolean` | `false` | Force navigation, ignoring same state check                                                                      |
 | `source`         | `string`  | —       | Arbitrary navigation source identifier for debugging                                                             |
-| `[key: string]`  | `any`     | —       | Arbitrary additional fields for use in middleware/guards                                                         |
+| `[key: string]`  | `any`     | —       | Arbitrary additional fields for use in guards                                                                    |
 
 ## 4. Return Value
 
@@ -100,11 +101,10 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 | Condition                                          | Behavior                                                         | How to Handle                                           |
 | -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
-| `defaultRoute` not set                             | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Check `router.getOptions().defaultRoute` before calling |
+| `defaultRoute` not set                             | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
 | `defaultRoute` route doesn't exist                 | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Ensure route is added to router                         |
 | Router not started                                 | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED`   | Call only after `router.start()`                        |
 | Guard returned `false`                             | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE`      | Check canActivate guards logic                          |
-| Middleware returned `false`                        | Promise rejects with `RouterError` with code `TRANSITION_ERR`       | Check middleware logic                                  |
 | Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
 | Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES`          | Use `{ force: true }` or `{ reload: true }`             |
 | Invalid options type                               | `TypeError` is thrown                                               | Pass only object                                        |
@@ -142,7 +142,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 - Promise resolves or rejects exactly once
 - Navigation options are preserved in `state.meta.options` of resulting state
-- Guards and middleware execute in normal order
+- Guards execute in normal order
 - Options validation happens before navigation starts with clear error message
 
 ---

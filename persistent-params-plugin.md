@@ -127,12 +127,14 @@ On plugin detachment:
 | `buildState` | Adds persistent parameters to created state                   |
 | `navigate`   | Merges persistent parameters with passed ones (all overloads) |
 
-### Used Router Methods
+### Used Plugin API Methods (`getPluginApi(router)`)
 
 | Method              | Purpose                                     |
 | ------------------- | ------------------------------------------- |
 | `getRootPath()`     | Getting current root path                   |
 | `setRootPath(path)` | Setting new root path with query parameters |
+| `getForwardState()` | Getting current forward state function      |
+| `setForwardState()` | Setting custom forward state function       |
 
 ### rootPath Modification
 
@@ -314,7 +316,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"])); // OK
 | -------- | --------------------- | ---------------------- | ---------------------- | -------------------------------------- |
 | CRITICAL | Export                | `export default`       | Named export           | All imports will break                 |
 | HIGH     | Parameter validation  | No validation          | Strict validation      | Invalid configs will throw `TypeError` |
-| HIGH     | rootNode access       | `router.rootNode.path` | `router.getRootPath()` | Requires compatible router             |
+| HIGH     | rootNode access       | `router.rootNode.path` | `getPluginApi(router).getRootPath()` | Requires compatible router             |
 | MEDIUM   | Double initialization | Allowed (bug)          | Forbidden (Error)      | Code with repeated init will break     |
 | MEDIUM   | null values           | Silently ignored       | TypeError              | Code with null parameters will break   |
 | LOW      | navigate override     | Not overridden         | Overridden             | Compatible, but changes behavior       |
