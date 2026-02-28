@@ -2,12 +2,11 @@
 
 ## 1. Overview
 
-- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`), and resets current state to `undefined`.
+- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards, and resets current state to `undefined`.
 - **When to use**:
-  - Complete replacement of route configuration (clear + add)
   - Resetting router to initial state
-  - Hot reload of route configuration
   - Testing: clean router between tests
+- **Prefer [`replace()`](replaceRoutes) instead** for route replacement scenarios (HMR, feature flags). `replace()` preserves state, external guards, and avoids double tree rebuild. See [comparison](replaceRoutes#comparison-with-clear--add).
 
 ## 2. Signature
 
@@ -124,13 +123,14 @@ routesApi.clear();
 
 ## 7. Related Methods
 
-| Method                                     | When to use                          |
-| ------------------------------------------ | ------------------------------------ |
-| [`getRoutesApi().add`](addRoute)           | Add routes after clearing            |
-| [`getRoutesApi().remove`](removeRoute)     | Remove a specific route              |
-| [`getRoutesApi().has`](hasRoute)           | Check if route exists                |
-| [`getRoutesApi().get`](getRoute)           | Get route information                |
-| [`getRoutesApi().update`](updateRoute)     | Update route configuration           |
+| Method                                         | When to use                                          |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| [`getRoutesApi().replace`](replaceRoutes)      | Atomic replacement (preserves state + external guards) |
+| [`getRoutesApi().add`](addRoute)               | Add routes after clearing                            |
+| [`getRoutesApi().remove`](removeRoute)         | Remove a specific route                              |
+| [`getRoutesApi().has`](hasRoute)               | Check if route exists                                |
+| [`getRoutesApi().get`](getRoute)               | Get route information                                |
+| [`getRoutesApi().update`](updateRoute)         | Update route configuration                           |
 
 ## 8. Behavior
 
@@ -311,12 +311,10 @@ const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
 
 // Hot module replacement (HMR)
+// Prefer replace() for HMR — see replaceRoutes wiki page
 if (module.hot) {
   module.hot.accept("./routes", () => {
-    router.stop();
-    routesApi.clear();
-    routesApi.add(require("./routes").default);
-    router.start("/");
+    getRoutesApi(router).replace(require("./routes").default);
   });
 }
 

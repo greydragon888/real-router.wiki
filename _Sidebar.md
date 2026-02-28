@@ -53,6 +53,7 @@
 
 - [add (addRoute)](./addRoute)
 - [remove (removeRoute)](./removeRoute)
+- [replace (replaceRoutes)](./replaceRoutes)
 - [clear (clearRoutes)](./clearRoutes)
 - [get (getRoute)](./getRoute)
 - [has (hasRoute)](./hasRoute)

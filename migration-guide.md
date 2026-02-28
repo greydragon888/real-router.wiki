@@ -327,16 +327,26 @@ routesApi.remove("users.profile");
 
 See [removeRoute documentation](removeRoute).
 
+#### replace() -- Replace All Routes
+
+Atomically replace all routes (preserves state and external guards):
+
+```typescript
+routesApi.replace(newRoutes);
+```
+
+See [replaceRoutes documentation](replaceRoutes).
+
 #### clear() -- Clear All Routes
 
-Remove all routes (useful for hot reload):
+Remove all routes and guards:
 
 ```typescript
 routesApi.clear();
 routesApi.add(newRoutes);
 ```
 
-See [clearRoutes documentation](clearRoutes).
+See [clearRoutes documentation](clearRoutes). Prefer `replace()` for route replacement scenarios.
 
 #### update() -- Update Route Configuration
 
@@ -618,6 +628,7 @@ import {
 const routesApi = getRoutesApi(router);
 routesApi.add(route);        // was: router.addRoute()
 routesApi.remove(name);      // was: router.removeRoute()
+routesApi.replace(routes);    // NEW: atomic route replacement (HMR, feature flags)
 routesApi.clear();            // was: router.clearRoutes()
 routesApi.get(name);          // was: router.getRoute()
 routesApi.has(name);          // was: router.hasRoute()
@@ -942,7 +953,8 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 - [ ] Configure logger in `createRouter()` options
 - [ ] Use `getRoutesApi(router).remove()` for dynamic route removal
-- [ ] Use `getRoutesApi(router).clear()` for hot reload
+- [ ] Use `getRoutesApi(router).replace()` for HMR and atomic route replacement
+- [ ] Use `getRoutesApi(router).clear()` for full reset (clears external guards too)
 - [ ] Use `getRoutesApi(router).update()` for runtime configuration
 - [ ] Use `cloneRouter(router)` for SSR
 - [ ] Use `getLifecycleApi(router).addActivateGuard()` / `.addDeactivateGuard()` for guard registration
