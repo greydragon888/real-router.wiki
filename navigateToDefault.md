@@ -72,11 +72,10 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 | Option           | Type      | Default | Description                                                                                                      |
 | ---------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| `replace`        | `boolean` | `false` | Replace current browser history entry instead of adding new one                                                  |
-| `reload`         | `boolean` | `false` | Reload route even if already on it                                                                               |
-| `force`          | `boolean` | `false` | Force navigation, ignoring same state check                                                                      |
-| `source`         | `string`  | —       | Arbitrary navigation source identifier for debugging                                                             |
-| `[key: string]`  | `any`     | —       | Arbitrary additional fields for use in guards                                                                    |
+| `replace`        | `boolean`     | `false`     | Replace current browser history entry instead of adding new one                                                  |
+| `reload`         | `boolean`     | `false`     | Reload route even if already on it                                                                               |
+| `force`          | `boolean`     | `false`     | Force navigation, ignoring same state check                                                                      |
+| `signal`         | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions))                              |
 
 ## 4. Return Value
 

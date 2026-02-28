@@ -64,7 +64,7 @@ The method takes no parameters.
   - `getState()` returns `undefined`
 - **Event triggers**:
   - `ROUTER_STOP` — emitted only if router was started
-- **Transition cancellation**: All active asynchronous transitions are cancelled with `TRANSITION_CANCELLED` error
+- **Transition cancellation**: All active asynchronous transitions are cancelled with `TRANSITION_CANCELLED` error. The internal `AbortController` for the current navigation is aborted, which also cancels any `fetch()` or other abortable operations using the signal in guards
 - **Configuration preservation**: Options, routes and plugins are preserved for next `start()`
 
 ## 6. Possible Errors

@@ -32,6 +32,7 @@ type GuardFnFactory<Dependencies> = (
 type GuardFn = (
   toState: State,
   fromState: State | undefined,
+  signal?: AbortSignal,
 ) => boolean | Promise<boolean>;
 ```
 

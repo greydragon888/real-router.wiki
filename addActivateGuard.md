@@ -29,6 +29,7 @@ import type { LifecycleApi, GuardFnFactory } from "@real-router/core";
 type GuardFn = (
   toState: State,
   fromState: State | undefined,
+  signal?: AbortSignal,
 ) => boolean | Promise<boolean>;
 
 type GuardFnFactory<Dependencies> = (
@@ -65,6 +66,14 @@ lifecycle.addActivateGuard("premium", (router, getDependency) => {
   return async (toState) => {
     const hasAccess = await checkPremiumAccess(toState.params.userId);
     return hasAccess;
+  };
+});
+
+// Guard with AbortSignal — cooperative cancellation
+lifecycle.addActivateGuard("dashboard", () => {
+  return async (toState, fromState, signal) => {
+    const res = await fetch("/api/auth", { signal }); // auto-cancelled on abort
+    return res.ok;
   };
 });
 ```
@@ -185,6 +194,23 @@ await router.start("/home");
 const state = await router.navigate("admin");
 state.name; // "admin"
 ```
+
+### Signal in Guards
+
+Guards receive an optional `AbortSignal` as the third parameter. Use it for cooperative cancellation with `fetch()` or other abortable APIs:
+
+```typescript
+lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal) => {
+  const [user, perms] = await Promise.all([
+    fetch("/api/user", { signal }).then((r) => r.json()),
+    fetch("/api/permissions", { signal }).then((r) => r.json()),
+  ]);
+  return perms.canAccess;
+});
+```
+
+- If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), `fetch()` throws `AbortError`, which the router auto-converts to `TRANSITION_CANCELLED`.
+- Guards that don't use the signal continue to work as before — the parameter is optional.
 
 ### Guards Return Boolean Only -- No Redirect
 

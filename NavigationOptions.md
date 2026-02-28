@@ -8,18 +8,12 @@ The `NavigationOptions` interface defines options that can be passed to navigati
 
 ```typescript
 interface NavigationOptions {
-  [key: string]:
-    | string
-    | number
-    | boolean
-    | Record<string, unknown>
-    | undefined;
-
   replace?: boolean | undefined;
   reload?: boolean | undefined;
   force?: boolean | undefined;
   forceDeactivate?: boolean | undefined;
   redirected?: boolean | undefined;
+  signal?: AbortSignal | undefined;
 }
 ```
 
@@ -103,6 +97,46 @@ if (state?.meta?.options?.redirected) {
 }
 ```
 
+### signal
+
+| Property | Type          | Default     | Description                                                |
+| -------- | ------------- | ----------- | ---------------------------------------------------------- |
+| `signal` | `AbortSignal` | `undefined` | External abort signal for cancelling the navigation        |
+
+Pass an `AbortSignal` to cancel a navigation from userland. Each navigation creates an internal `AbortController`; when you pass `signal`, it is linked to this internal controller. Aborting the signal cancels the navigation and rejects the Promise with `TRANSITION_CANCELLED`.
+
+```typescript
+// Cancel via AbortController
+const controller = new AbortController();
+router.navigate("route", {}, { signal: controller.signal });
+controller.abort(); // rejects with TRANSITION_CANCELLED
+
+// Timeout via AbortSignal.timeout()
+router.navigate("route", {}, { signal: AbortSignal.timeout(5000) });
+
+// Composition (Node.js 20+ / modern browsers)
+const combined = AbortSignal.any([
+  controller.signal,
+  AbortSignal.timeout(10000),
+]);
+router.navigate("route", {}, { signal: combined });
+```
+
+**Signal in guards**: Guards receive the signal as an optional third parameter for cooperative cancellation:
+
+```typescript
+lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal) => {
+  const res = await fetch("/api/auth", { signal }); // auto-cancelled on abort
+  return res.ok;
+});
+```
+
+**Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
+
+**AbortError auto-conversion**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is automatically converted to `TRANSITION_CANCELLED`.
+
+**Signal stripping**: The `signal` field is removed from `state.meta.options` because `AbortSignal` is not serializable.
+
 ## Usage Examples
 
 ### Basic Navigation with Options
@@ -176,31 +210,6 @@ router.navigate(
 );
 ```
 
-### Custom Options
-
-The interface allows custom options via index signature:
-
-```typescript
-// Pass custom options to plugins
-router.navigate(
-  "analytics",
-  { page: "home" },
-  {
-    trackEvent: true,
-    source: "sidebar",
-  },
-);
-
-// Access in a plugin
-const analyticsPlugin = (router) => ({
-  onTransitionSuccess(toState, fromState, opts) {
-    if (opts?.trackEvent) {
-      analytics.track("navigation", { source: opts.source });
-    }
-  },
-});
-```
-
 ## Options in State Metadata
 
 Navigation options are stored in the state's metadata and can be accessed after navigation:
@@ -214,9 +223,12 @@ console.log(state.meta.options);
 //   force: false,
 //   forceDeactivate: false,
 //   redirected: false,
-//   ...customOptions
 // }
 ```
+
+> **Note**: The `signal` field is stripped from `state.meta.options` because `AbortSignal` is not serializable.
+
+> **Breaking change**: The index signature (`[key: string]: ...`) has been removed from `NavigationOptions`. Only known fields listed above are accepted at the TypeScript level. This is enforced at the type level only; the runtime guard still allows extra keys for backward compatibility with plugins that pass custom options (e.g., `browser-plugin` passes `{ source: "popstate" }`).
 
 ## Related Methods
 

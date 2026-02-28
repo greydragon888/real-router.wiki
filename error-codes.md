@@ -286,6 +286,9 @@ const active = router.isActive(); // false
 
 - User initiated new navigation before current one completed
 - `stop()` or `dispose()` called during active transition
+- External `AbortSignal` was aborted (via `opts.signal`)
+- Pre-aborted signal passed to `navigate()` (immediate rejection)
+- `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
 - Route was removed during navigation
 
 **How to fix**: This is often intentional; handle gracefully.
@@ -297,6 +300,14 @@ router.navigate("slow-route").catch((error) => {
     console.log("Navigation cancelled");
   }
 });
+
+// Cancel via AbortController
+const controller = new AbortController();
+router.navigate("route", {}, { signal: controller.signal });
+controller.abort(); // rejects with CANCELLED
+
+// Timeout via AbortSignal.timeout()
+router.navigate("route", {}, { signal: AbortSignal.timeout(5000) });
 
 // Common pattern: ignore cancellation errors
 router.navigate("route").catch((error) => {

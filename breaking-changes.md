@@ -161,6 +161,20 @@ lifecycle.addActivateGuard("admin", () => (toState, fromState) => {
 });
 ```
 
+### MEDIUM: NavigationOptions Index Signature Removed
+
+The index signature (`[key: string]: ...`) has been removed from `NavigationOptions`. Only known fields (`replace`, `reload`, `force`, `forceDeactivate`, `redirected`, `signal`) are accepted.
+
+```typescript
+// ❌ Old — custom options via index signature
+router.navigate("route", {}, { trackEvent: true, source: "sidebar" });
+
+// ✅ New — only known fields are accepted at the TypeScript level
+router.navigate("route", {}, { replace: true, signal: controller.signal });
+```
+
+This is enforced at the TypeScript level only. The runtime guard (`isNavigationOptions`) still allows extra keys for backward compatibility with plugins (e.g., `browser-plugin` passes `{ source: "popstate" }`).
+
 ### HIGH: CancelFn and router.cancel() Removed
 
 Both the `CancelFn` return value from `navigate()` and the `router.cancel()` method have been removed. Cancellation now happens implicitly through concurrent navigation, or explicitly via `stop()` / `dispose()`.
@@ -176,6 +190,11 @@ router.cancel();
 // ✅ New — concurrent navigation (previous is cancelled automatically)
 router.navigate("slow-route");
 router.navigate("other-route"); // cancels "slow-route"
+
+// ✅ New — cancel via AbortController
+const controller = new AbortController();
+router.navigate("slow-route", {}, { signal: controller.signal });
+controller.abort(); // cancels this specific navigation
 
 // ✅ New — stop/dispose
 router.stop();    // cancels active transition, router can be restarted

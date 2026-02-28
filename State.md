@@ -187,6 +187,7 @@ if (state?.meta) {
 - The `path` property is the computed URL, not the route pattern
 - `meta.id` is auto-incremented for each navigation
 - `meta.options.redirected` is `true` when navigation resulted from a redirect
+- The `signal` field from `NavigationOptions` is stripped from `meta.options` (non-serializable)
 
 ## Related Methods
 

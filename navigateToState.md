@@ -36,11 +36,11 @@ pluginApi.navigateToState(
 
 | Option           | Type      | Default | Description                                      |
 | ---------------- | --------- | ------- | ------------------------------------------------ |
-| `replace`        | `boolean` | `false` | Replace history entry instead of pushing          |
-| `reload`         | `boolean` | `false` | Force reload even if states are equal             |
-| `force`          | `boolean` | `false` | Bypass same-state equality check                  |
-| `forceDeactivate`| `boolean` | `false` | Skip `canDeactivate` guards                       |
-| `[key: string]`  | mixed     | --      | Custom options passed through to events/plugins   |
+| `replace`        | `boolean`     | `false`     | Replace history entry instead of pushing          |
+| `reload`         | `boolean`     | `false`     | Force reload even if states are equal             |
+| `force`          | `boolean`     | `false`     | Bypass same-state equality check                  |
+| `forceDeactivate`| `boolean`     | `false`     | Skip `canDeactivate` guards                       |
+| `signal`         | `AbortSignal` | `undefined` | Abort signal for external cancellation            |
 
 See [NavigationOptions](./NavigationOptions) for full reference.
 
@@ -113,9 +113,11 @@ pluginApi.navigateToState(toState, fromState, opts)
        |
    FSM send(NAVIGATE) --> emitTransitionStart()
        |
-   canDeactivate guards (innermost first, skipped if forceDeactivate)
+   AbortController setup (internal controller, link external opts.signal)
        |
-   canActivate guards (outermost first)
+   canDeactivate guards (innermost first, signal as 3rd param)
+       |
+   canActivate guards (outermost first, signal as 3rd param)
        |
    setState() + FSM send(COMPLETE) --> emitTransitionSuccess()
        |

@@ -45,6 +45,14 @@ console.log("Arrived at:", state.path);
 // Concurrent navigation cancels previous
 router.navigate("slow-route", { id: 1 });
 router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCELLED
+
+// Cancel via AbortController
+const controller = new AbortController();
+router.navigate("route", {}, { signal: controller.signal });
+controller.abort(); // Promise rejects with TRANSITION_CANCELLED
+
+// Timeout via AbortSignal.timeout()
+await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 ```
 
 ## 3. Parameters
@@ -90,12 +98,12 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 
 | Option            | Type      | Default | Description                                                   |
 | ----------------- | --------- | ------- | ------------------------------------------------------------- |
-| `replace`         | `boolean` | `false` | Replace current history entry instead of adding new one       |
-| `reload`          | `boolean` | `false` | Reload route even if states are equal (triggers lifecycle)    |
-| `force`           | `boolean` | `false` | Force transition, ignoring state equality check               |
-| `forceDeactivate` | `boolean` | `false` | Skip `canDeactivate` guards (data loss risk!)                 |
-| `redirected`      | `boolean` | `false` | **Internal**: redirect flag (set automatically)               |
-| `[key: string]`   | `any`     | —       | Arbitrary custom fields are preserved in `state.meta.options` |
+| `replace`         | `boolean`     | `false`     | Replace current history entry instead of adding new one       |
+| `reload`          | `boolean`     | `false`     | Reload route even if states are equal (triggers lifecycle)    |
+| `force`           | `boolean`     | `false`     | Force transition, ignoring state equality check               |
+| `forceDeactivate` | `boolean`     | `false`     | Skip `canDeactivate` guards (data loss risk!)                 |
+| `redirected`      | `boolean`     | `false`     | **Internal**: redirect flag (set automatically)               |
+| `signal`          | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
 
 ## 4. Return Value
 
@@ -104,7 +112,7 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 - **Unsuccessful result**: Rejects with `RouterError`
 - **Special cases**:
   - For `ROUTER_NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — Promise rejects, no events emitted for `ROUTER_NOT_STARTED`
-  - For cancellation — starting a new navigation cancels the previous one; `stop()` or `dispose()` also cancel in-flight transitions. The Promise rejects with `TRANSITION_CANCELLED`
+  - For cancellation — starting a new navigation cancels the previous one; `stop()`, `dispose()`, or aborting an external `AbortSignal` also cancel in-flight transitions. The Promise rejects with `TRANSITION_CANCELLED`
 
 ## 5. Side Effects
 
@@ -125,7 +133,7 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 | Current and target states equal        | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event  | Use `reload: true` or `force: true` |
 | Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event  | Check guard logic                   |
 | Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`         |
-| Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation |
+| Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
 | Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**          | Validate input data                 |
 | Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                    |
 | Invalid params (NaN/Infinity)          | —                      | **Promise rejects with TypeError**          | Use finite numbers                  |
@@ -153,8 +161,10 @@ router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCE
 
 ### Edge Cases
 
-- **Parallel navigations**: When starting new navigation during async transition — previous transition is cancelled (`TRANSITION_CANCELLED`)
-- **Calling `router.stop()` during guard**: Transition is cancelled with `TRANSITION_CANCELLED`
+- **Parallel navigations**: When starting new navigation during async transition — previous transition is cancelled (`TRANSITION_CANCELLED`) and previous navigation's internal `AbortController` is aborted
+- **Calling `router.stop()` during guard**: Transition is cancelled with `TRANSITION_CANCELLED` and internal `AbortController` is aborted
+- **Pre-aborted signal**: If `opts.signal` is already aborted, navigation rejects immediately without starting a transition
+- **AbortError in guards**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is auto-converted to `TRANSITION_CANCELLED`
 - **Promise in guard resolves after cancellation**: Ignored (Promise not resolved/rejected again)
 - **Dot notation edge cases** (`.users`, `users.`, `users..view`) — `ROUTE_NOT_FOUND`
 - **Case-sensitive**: Routes are case-sensitive (`Users` != `users`)
@@ -231,11 +241,16 @@ cancel(); // CancelFn no longer returned!
 router.navigate("slow-page", { id: 1 });
 router.navigate("other-page"); // Previous promise rejects with TRANSITION_CANCELLED
 
-// Option 2: Stop the router (cancels in-flight transition)
+// Option 2: Cancel via AbortController
+const controller = new AbortController();
+router.navigate("slow-page", { id: 1 }, { signal: controller.signal });
+controller.abort(); // cancels this specific navigation
+
+// Option 3: Stop the router (cancels in-flight transition)
 router.navigate("slow-page", { id: 1 });
 router.stop();
 
-// Option 3: Permanently terminate (cancels + prevents restart)
+// Option 4: Permanently terminate (cancels + prevents restart)
 router.dispose();
 ```
 
