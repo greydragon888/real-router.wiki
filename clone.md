@@ -63,7 +63,7 @@ const clonedRouter = cloneRouter(router);
 
 | Component              | Cloned | How                                              |
 | ---------------------- | ------ | ------------------------------------------------ |
-| Route tree             | Yes    | Shared (immutable, frozen) -- not rebuilt         |
+| Route tree             | Yes    | Rebuilt from route definitions (not shared)      |
 | Options                | Yes    | Deep copy                                        |
 | Dependencies           | Yes    | Shallow copy, merged with provided `dependencies`|
 | decoders               | Yes    | Shallow copy (function references)               |

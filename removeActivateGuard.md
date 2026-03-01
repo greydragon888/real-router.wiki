@@ -155,7 +155,6 @@ lifecycle.removeActivateGuard("route"); // Still no error
 - Guard is completely removed from internal storage (not just disabled)
 - Subsequent navigations will not execute the removed guard
 - Method is idempotent (can be called multiple times safely)
-- Internally calls `lifecycleNamespace.clearCanActivate(name)`
 
 ## 8. Migration
 

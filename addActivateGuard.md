@@ -214,7 +214,7 @@ lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal)
 
 ### Guards Return Boolean Only -- No Redirect
 
-Unlike `canActivate` in route configuration (which uses `ActivationFn` and can return a `State` for redirect), guards registered via `addActivateGuard` use `GuardFn` which only returns `boolean | Promise<boolean>`:
+Both `canActivate` in route configuration and guards registered via `addActivateGuard` use `GuardFnFactory` producing a `GuardFn` that only returns `boolean | Promise<boolean>`. Neither can return a `State` for redirect:
 
 ```typescript
 // WRONG -- GuardFn cannot return State for redirect
