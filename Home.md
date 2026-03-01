@@ -154,7 +154,7 @@ Methods on the router instance — always available.
 
 - [start](./start) - Start the router with a path
 - [stop](./stop) - Stop the router
-- dispose - Permanently terminate the router
+- [dispose](./stop#dispose) - Permanently terminate the router
 - [isActive](./isActive) - Check if router is active
 
 #### Navigation
@@ -203,7 +203,7 @@ const lifecycle = getLifecycleApi(router);
 - [has (hasRoute)](./hasRoute) - Check if route exists
 - [update (updateRoute)](./updateRoute) - Update route configuration
 - [replace (replaceRoutes)](./replaceRoutes) - Atomically replace all routes
-- getConfig - Get route config object
+- [getConfig](./getRoute#getconfig) - Get route config object
 
 #### Dependencies — `getDependenciesApi(router)`
 
@@ -255,6 +255,7 @@ const lifecycle = getLifecycleApi(router);
 - [useRouter](./useRouter) - Access router instance (no re-renders)
 - [useRoute](./useRoute) - Subscribe to all route changes
 - [useRouteNode](./useRouteNode) - Optimized re-renders for route segments
+- [useNavigator](./useNavigator) - Access Navigator instance for programmatic navigation
 
 #### Components
 
