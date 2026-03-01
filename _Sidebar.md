@@ -91,6 +91,7 @@
 - [navigateToState](./navigateToState)
 - [addEventListener](./addEventListener)
 - [getOptions](./getOptions)
+- [getTree](./getTree)
 
 ### SSR — `cloneRouter(router, deps?)`
 
@@ -109,6 +110,7 @@
 - [useRouter](./useRouter)
 - [useRoute](./useRoute)
 - [useRouteNode](./useRouteNode)
+- [useNavigator](./useNavigator)
 
 ### Components
 
@@ -137,6 +139,10 @@
 ### Persistent Params
 
 - [@real-router/persistent-params-plugin](./persistent-params-plugin)
+
+### Utilities
+
+- [@real-router/helpers](./helpers)
 
 ---
 

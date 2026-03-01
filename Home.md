@@ -140,7 +140,7 @@ function Content() {
 | [`@real-router/logger-plugin`](./logger-plugin)                          | Logging plugin for debugging                                                                    |
 | [`@real-router/persistent-params-plugin`](./persistent-params-plugin)    | Persist parameters across navigations                                                           |
 | [`@real-router/rx`](./rx-package)                                        | Reactive extensions — Observable API, `state$()`, operators                                     |
-| `@real-router/helpers`                                                   | Helper utilities                                                                                |
+| [`@real-router/helpers`](./helpers)                                      | Helper utilities for route name comparison and segment checking                                 |
 
 ## API Overview
 
