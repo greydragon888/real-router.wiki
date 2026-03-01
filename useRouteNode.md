@@ -16,7 +16,7 @@ function useRouteNode(nodeName: string): RouteContext;
 
 ```tsx
 function UsersLayout() {
-  const { route, previousRoute, router } = useRouteNode("users");
+  const { route, previousRoute, navigator } = useRouteNode("users");
 
   // Component updates only on navigation within users.*
   return (
@@ -53,13 +53,13 @@ function UsersLayout() {
 ## 4. Return Value
 
 - **Type**: `RouteContext`
-- **Description**: Object with route state and router instance
+- **Description**: Object with route state and navigator instance
 
 ### Return Value Structure
 
 | Field           | Type                 | Description                                                      |
 | --------------- | -------------------- | ---------------------------------------------------------------- |
-| `router`        | `Router`             | Router instance                                                  |
+| `navigator`     | `Navigator`          | Navigator instance for navigation and state access               |
 | `route`         | `State \| undefined` | Current route if node is active; `undefined` if node is inactive |
 | `previousRoute` | `State \| undefined` | Previous route                                                   |
 
@@ -88,7 +88,7 @@ const { route } = useRouteNode("users");
 ### Used Hooks
 
 - `useRouter()` — getting router instance
-- `useRouterSubscription()` — optimized subscription via `useSyncExternalStore`
+- `useSyncExternalStore` — optimized subscription to router state
 - `useMemo`, `useCallback` — memoization for reference stability
 
 ## 6. Re-render Behavior
@@ -163,7 +163,7 @@ const { route } = useRouteNode("users");
 import { useRouteNode } from "@real-router/react";
 
 function UsersLayout() {
-  const { route, router } = useRouteNode("users");
+  const { route, navigator } = useRouteNode("users");
 
   if (!route) {
     // Node is inactive — can show placeholder or redirect
@@ -173,8 +173,8 @@ function UsersLayout() {
   return (
     <div className="users-layout">
       <nav>
-        <button onClick={() => router.navigate("users.list")}>List</button>
-        <button onClick={() => router.navigate("users.create")}>Create</button>
+        <button onClick={() => navigator.navigate("users.list")}>List</button>
+        <button onClick={() => navigator.navigate("users.create")}>Create</button>
       </nav>
       <main>{/* Content based on route.name */}</main>
     </div>
@@ -305,6 +305,7 @@ function Good() {
 | **`route` type**         | `State` (always defined)                       | `State \| undefined`                           |
 | **`previousRoute` type** | `State \| null`                                | `State \| undefined`                           |
 | **Subscription**         | `useState` + `useEffect`                       | `useSyncExternalStore`                         |
+| **Return field `router`**| `{ router: Router, ... }`                       | Replaced by `navigator: Navigator`             |
 
 ### 1. Breaking Changes
 
@@ -315,6 +316,7 @@ function Good() {
 | HIGH     | `route` behavior on inactive node | Always `State` (last route)               | `undefined` when node is inactive    | Activity check logic will change |
 | MEDIUM   | `previousRoute` type              | `State \| null`                           | `State \| undefined`                 | Need to replace `null` checks    |
 | LOW      | External dependency               | `router5-transition-path`                 | Built-in `router.shouldUpdateNode()` | No impact on user                |
+| HIGH     | Return field `router`             | `router: Router` in return value          | `navigator: Navigator`               | Update destructuring and method calls |
 
 #### Parameter Changes
 
@@ -326,6 +328,7 @@ Parameter `nodeName` unchanged.
 | --------------- | ---------------------------------------------------------- | ------------------------------------------- |
 | `route`         | On inactive node returns `undefined` instead of last route | Use `route` directly to check node activity |
 | `previousRoute` | Type `State \| null` → `State \| undefined`                | Replace `!== null` with truthiness check    |
+| `router`        | Field removed — replaced by `navigator: Navigator` | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
 
 #### Examples
 
@@ -392,7 +395,7 @@ if (route) {
 
 #### Optimizations
 
-- **shouldUpdate caching**: `shouldUpdateNode` function cached via `WeakMap`
+- **Selector caching**: shouldUpdate function cached per router and node name
 - **Stable references**: Result memoized via `useMemo`
 - **Fail-fast validation**: Clear error when provider is missing
 
@@ -402,7 +405,7 @@ if (route) {
 | ---------------- | ------------------------------------------ | ------------------------------------ |
 | Router package   | `router5`                                  | `@real-router/core`                  |
 | React bindings   | `react-router5`                            | `@real-router/react`                 |
-| External utility | `router5-transition-path.shouldUpdateNode` | Built-in `router.shouldUpdateNode()` |
+| External utility | `router5-transition-path.shouldUpdateNode` | Built-in `shouldUpdateNode()` from router |
 
 ### 4. Migration Guide
 

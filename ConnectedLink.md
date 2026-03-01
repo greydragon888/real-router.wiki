@@ -42,7 +42,7 @@ function Navigation() {
 
 | Aspect             | ConnectedLink             | Link                       | BaseLink            |
 | ------------------ | ------------------------- | -------------------------- | ------------------- |
-| `router`           | From context (`useRoute`) | From context (`useRouter`) | Required explicitly |
+| `router`           | From context (`useRouter`) | From context (`useRouter`) | Required explicitly |
 | `route`            | From context (`useRoute`) | Not passed                 | Optional            |
 | `routeOptions`     | Not supported             | Not supported              | Supported           |
 | Route subscription | Yes                       | No                         | No                  |
@@ -99,11 +99,12 @@ function Navigation() {
 
 | Provider         | Required | Description                                     |
 | ---------------- | -------- | ----------------------------------------------- |
-| `RouterProvider` | Yes      | For getting `router` and `route` via `useRoute` |
+| `RouterProvider` | Yes      | For getting `router` via `useRouter` and `route` via `useRoute` |
 
 ### Used Hooks
 
-- `useRoute` — getting `router` and `route` from context
+- `useRouter` — getting router instance from context
+- `useRoute` — getting current route state from context
 
 ### Internal Components
 
@@ -130,7 +131,7 @@ function Navigation() {
 
 ### Guarantees
 
-- Automatic retrieval of `router` and `route` from context
+- Automatic retrieval of `router` via `useRouter` and `route` via `useRoute` from context
 - Inherits all optimizations from `BaseLink`
 
 ## 11. Related Components
@@ -223,11 +224,11 @@ function Good() {
 ```
 
 ```tsx
-// Don't pass router/route — they are ignored
+// Don't manually pass router props — ConnectedLink gets them automatically
 function Bad() {
-  const { router, route } = useRoute();
+  const router = useRouter();
   return (
-    <ConnectedLink router={router} route={route} routeName="home">
+    <ConnectedLink router={router} routeName="home">
       Home
     </ConnectedLink>
   );

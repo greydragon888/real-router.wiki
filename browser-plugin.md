@@ -155,6 +155,30 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 | `navigateToState` | Internal navigation to state        |
 | `getOptions`      | Getting router options              |
 
+## 5a. Additional Exports
+
+### Type Guard Functions
+
+The package exports two type guard utilities for runtime state validation:
+
+| Function        | Signature                                   | Description                                    |
+| --------------- | ------------------------------------------- | ---------------------------------------------- |
+| `isState`       | `(value: unknown) => value is State`        | Returns `true` if value is a valid router `State` |
+| `isHistoryState`| `(value: unknown) => value is HistoryState` | Returns `true` if value is a valid `HistoryState` |
+
+```typescript
+import { isState, isHistoryState } from "@real-router/browser-plugin";
+
+// Check if browser history.state contains a valid router state
+if (isHistoryState(history.state)) {
+  console.log("Valid router state in history:", history.state.name);
+}
+
+// Validate an arbitrary value before treating it as State
+if (isState(someValue)) {
+  console.log("Route name:", someValue.name);
+}
+```
 ## 6. Side Effects
 
 ### Browser APIs

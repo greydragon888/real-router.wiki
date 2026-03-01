@@ -16,7 +16,7 @@ function useRoute(): RouteContext;
 
 ```tsx
 function MyComponent() {
-  const { route, previousRoute, router } = useRoute();
+  const { route, previousRoute, navigator } = useRoute();
 
   return <div>Current route: {route?.name}</div>;
 }
@@ -29,13 +29,13 @@ Hook accepts no parameters.
 ## 4. Return Value
 
 - **Type**: `RouteContext`
-- **Description**: Object with current router state and router instance
+- **Description**: Object with current navigator, route, and previous route
 
 ### Return Value Structure
 
 | Field           | Type                 | Description                                         |
 | --------------- | -------------------- | --------------------------------------------------- |
-| `router`        | `Router`             | Router instance for navigation and other operations |
+| `navigator`     | `Navigator`          | Navigator instance for navigation and state access  |
 | `route`         | `State \| undefined` | Current route state (name, params, path, meta)      |
 | `previousRoute` | `State \| undefined` | Previous route state                                |
 
@@ -64,7 +64,7 @@ interface State {
 
 ## 6. Re-render Behavior
 
-- **Reference stability**: `router` — stable reference. `route` and `previousRoute` — new objects on each navigation
+- **Reference stability**: `navigator` — stable reference. `route` and `previousRoute` — new objects on each navigation
 - **Update triggers**: Component re-renders on every successful router navigation
 - **Memoization**: Use `useMemo` for computations based on `route`
 
@@ -82,9 +82,9 @@ const userName = useMemo(() => route?.params?.name, [route?.params?.name]);
 
 ### Main Scenarios
 
-- Returns router instance via `result.current.router`
+- Returns navigator instance via `result.current.navigator`
 - Returns current route via `result.current.route`
-- Automatically updates on navigation (`router.navigate()`)
+- Automatically updates on navigation (`navigator.navigate()`)
 
 ### Edge Cases
 
@@ -131,10 +131,10 @@ function CurrentPage() {
 
 ```tsx
 function Navigation() {
-  const { router, route } = useRoute();
+  const { navigator, route } = useRoute();
 
   const goToProfile = () => {
-    router.navigate("users.profile", { id: "123" });
+    navigator.navigate("users.profile", { id: "123" });
   };
 
   return (
@@ -165,9 +165,9 @@ function ConditionalContent() {
 ```tsx
 // Don't create subscription manually
 function Bad() {
-  const { router } = useRoute();
+  const { navigator } = useRoute();
   useEffect(() => {
-    router.subscribe(() => {
+    navigator.subscribe(() => {
       /* ... */
     }); // Duplication!
   }, []);
@@ -183,8 +183,8 @@ function Good() {
 ```tsx
 // Don't extract router to pass to deep components
 function Bad() {
-  const { router } = useRoute();
-  return <DeepChild router={router} />; // Props drilling
+  const { navigator } = useRoute();
+  return <DeepChild navigator={navigator} />; // Props drilling
 }
 
 // Use useRoute/useRouter in child component
@@ -207,6 +207,7 @@ function Good() {
 | **Signature**                   | `useRoute(): RouteContext`           | `useRoute(): RouteContext`       |
 | **Return type `route`**         | `State`                              | `State \| undefined`             |
 | **Return type `previousRoute`** | `State \| null`                      | `State \| undefined`             |
+| **Return field `router`**       | `{ router: Router, ... }`            | Replaced by `navigator: Navigator`   |
 
 ### 1. Breaking Changes
 
@@ -216,6 +217,7 @@ function Good() {
 | HIGH     | Context validation   | Returns `undefined` if no provider | Throws `Error`         | Code without provider will crash               |
 | MEDIUM   | `route` type         | `State` (always defined)           | `State \| undefined`   | TypeScript will require `undefined` checks     |
 | MEDIUM   | `previousRoute` type | `State \| null`                    | `State \| undefined`   | Need to replace `null` checks with `undefined` |
+| HIGH     | Return field `router` | `router: Router` in return value   | `navigator: Navigator`     | Update destructuring and method calls         |
 
 #### Parameter Changes
 
@@ -227,6 +229,7 @@ Hook accepts no parameters — no changes.
 | --------------- | ------------------------------------------- | --------------------------------------------------------------- |
 | `route`         | Type `State` → `State \| undefined`         | Add `if (route)` check or use optional chaining                 |
 | `previousRoute` | Type `State \| null` → `State \| undefined` | Replace `!== null` with `!== undefined` or use truthiness check |
+| `router`        | Field removed — replaced by `navigator: Navigator` | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
 
 #### Examples
 

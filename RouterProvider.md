@@ -71,7 +71,7 @@ Entire component tree that will have access to router context.
 ## 4. Children
 
 - **Type**: `ReactNode`
-- **Description**: Any React elements. All child components get access to `RouterContext` and `RouteContext`
+- **Description**: Any React elements. All child components get access to `RouterContext`, `NavigatorContext`, and `RouteContext`
 
 ```tsx
 <RouterProvider router={router}>
@@ -85,15 +85,17 @@ Entire component tree that will have access to router context.
 ### What It Renders
 
 - **HTML element**: Does not render its own DOM element
-- **Structure**: Two nested Context.Providers
+- **Structure**: Three nested Context providers
 
 ```tsx
 // Internal structure (simplified)
-<RouterContext.Provider value={router}>
-  <RouteContext.Provider value={{ router, route, previousRoute }}>
-    {children}
-  </RouteContext.Provider>
-</RouterContext.Provider>
+<RouterContext value={router}>
+  <NavigatorContext value={navigator}>
+    <RouteContext value={{ navigator, route, previousRoute }}>
+      {children}
+    </RouteContext>
+  </NavigatorContext>
+</RouterContext>
 ```
 
 ### Provided Contexts
@@ -101,7 +103,8 @@ Entire component tree that will have access to router context.
 | Context         | Value                              | Used in                    |
 | --------------- | ---------------------------------- | -------------------------- |
 | `RouterContext` | `Router`                           | `useRouter`                |
-| `RouteContext`  | `{ router, route, previousRoute }` | `useRoute`, `useRouteNode` |
+| `NavigatorContext` | `Navigator`                             | `useNavigator`             |
+| `RouteContext`     | `{ navigator, route, previousRoute }`   | `useRoute`, `useRouteNode` |
 
 ## 6. Styling
 
@@ -129,7 +132,7 @@ Does not require other providers. Is itself the root provider for all router hoo
 | `useRouter`        | Getting router instance                 |
 | `useRoute`         | Getting current route with subscription |
 | `useRouteNode`     | Subscribing to specific route node      |
-| `useIsActiveRoute` | Checking route activity                 |
+| `useNavigator`     | Getting navigator instance              |
 | `Link`             | Navigation link component               |
 
 ## 9. Events
