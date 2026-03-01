@@ -52,8 +52,8 @@ The `getTree()` method does **not** throw errors. It always returns the current 
 
 | Method | Description |
 | --- | --- |
-| [`getRoutesApi().get()`](./getRoutesApi) | Get a single route definition by name |
-| [`getRoutesApi().has()`](./getRoutesApi) | Check if a route exists |
+| [`getRoutesApi().get()`](./getRoute) | Get a single route definition by name |
+| [`getRoutesApi().has()`](./hasRoute) | Check if a route exists |
 | [`buildState`](./buildState) | Validate route and get segment metadata |
 | [`matchPath`](./matchPath) | Match a URL path against the tree |
 
