@@ -3,7 +3,7 @@
 ## 1. Overview
 
 - **Name**: `useRoute`
-- **Purpose**: Get current router state (route, previousRoute) and router instance
+- **Purpose**: Get current route state (route, previousRoute) and navigator instance for navigation
 - **When to use**: When a component needs access to current route, parameters, or navigation
 
 ## 2. Signature
