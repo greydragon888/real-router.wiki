@@ -140,7 +140,6 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 ### Guarantees
 
 - Promise resolves or rejects exactly once
-- Navigation options are preserved in `state.meta.options` of resulting state
 - Guards execute in normal order
 - Options validation happens before navigation starts with clear error message
 

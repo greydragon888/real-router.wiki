@@ -92,7 +92,7 @@ router.navigate("home", {}, { forceDeactivate: true });
 // Automatically set by router during redirects
 // Check if current navigation was redirected:
 const state = router.getState();
-if (state?.meta?.options?.redirected) {
+if (state.transition?.redirected) {
   console.log("This navigation was a redirect");
 }
 ```
@@ -134,8 +134,6 @@ lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal)
 **Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
 
 **AbortError auto-conversion**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is automatically converted to `TRANSITION_CANCELLED`.
-
-**Signal stripping**: The `signal` field is removed from `state.meta.options` because `AbortSignal` is not serializable.
 
 ## Usage Examples
 
@@ -209,24 +207,6 @@ router.navigate(
   },
 );
 ```
-
-## Options in State Metadata
-
-Navigation options are stored in the state's metadata and can be accessed after navigation:
-
-```typescript
-const state = router.getState();
-console.log(state.meta.options);
-// {
-//   replace: false,
-//   reload: false,
-//   force: false,
-//   forceDeactivate: false,
-//   redirected: false,
-// }
-```
-
-> **Note**: The `signal` field is stripped from `state.meta.options` because `AbortSignal` is not serializable.
 
 > **Breaking change**: The index signature (`[key: string]: ...`) has been removed from `NavigationOptions`. Only known fields listed above are accepted at the TypeScript level. This is enforced at the type level only; the runtime guard still allows extra keys for backward compatibility with plugins that pass custom options (e.g., `browser-plugin` passes `{ source: "popstate" }`).
 

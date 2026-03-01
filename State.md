@@ -57,7 +57,6 @@ Metadata about the navigation state:
 interface StateMeta<P extends Params = Params> {
   id: number; // Auto-generated unique ID
   params: P; // Meta parameters
-  options: NavigationOptions; // Navigation options used
 }
 ```
 
@@ -166,8 +165,6 @@ const state = router.getState();
 
 if (state?.meta) {
   console.log("Navigation ID:", state.meta.id);
-  console.log("Was redirected:", state.meta.options.redirected);
-  console.log("Navigation options:", state.meta.options);
 }
 ```
 
@@ -186,8 +183,6 @@ if (state?.meta) {
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern
 - `meta.id` is auto-incremented for each navigation
-- `meta.options.redirected` is `true` when navigation resulted from a redirect
-- The `signal` field from `NavigationOptions` is stripped from `meta.options` (non-serializable)
 
 ## Related Methods
 

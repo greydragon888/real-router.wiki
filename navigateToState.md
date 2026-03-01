@@ -54,7 +54,6 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 - Updates `router.getState()` and `router.getPreviousState()`
 - Emits `TRANSITION_START` and `TRANSITION_SUCCESS` events (or `TRANSITION_ERROR` on failure)
 - Runs `canDeactivate` and `canActivate` guards (unless bypassed via options)
-- The `opts` object is stored in `state.meta.options` and passed to event listeners
 
 ## 5. Possible Errors
 

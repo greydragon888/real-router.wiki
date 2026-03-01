@@ -40,7 +40,6 @@ api.makeState<P extends Params = Params, MP extends Params = Params>(
 ```typescript
 interface StateMetaInput<P extends Params = Params> {
   params: P;                 // Parameter source info (which segment each param came from)
-  options: NavigationOptions; // Navigation options (reload, replace, etc.)
 }
 ```
 
@@ -59,7 +58,6 @@ interface StateMetaInput<P extends Params = Params> {
   meta: {                          // present only if `meta` argument was provided
     id: 5,                         // auto-incremented or `forceId`
     params: { "users.view": { id: "url" } },
-    options: {},
   },
 }
 ```
@@ -112,11 +110,11 @@ The `meta.id` field is only present when the `meta` argument is provided:
 
 ```typescript
 // Auto-increment (meta provided, no forceId)
-api.makeState("home", {}, "/", { params: {}, options: {} });
+api.makeState("home", {}, "/", { params: {} });
 // state.meta.id = 1 (increments on each call)
 
 // Forced ID (for history restoration)
-api.makeState("home", {}, "/", { params: {}, options: {} }, 999);
+api.makeState("home", {}, "/", { params: {} }, 999);
 // state.meta.id = 999
 
 // No meta = no ID
@@ -149,7 +147,6 @@ function createStateFromEvent(evt, api, browser, options) {
     {
       ...evt.state.meta,
       params: evt.state.meta?.params ?? {},
-      options: evt.state.meta?.options ?? {},
     },
     evt.state.meta?.id, // forceId: preserve original ID
   );
@@ -173,7 +170,6 @@ router.replaceHistoryState = (name, params = {}) => {
     router.buildPath(state.name, state.params),
     {
       params: state.meta,
-      options: {},
     },
     1, // forceId: constant ID for replace operations
   );

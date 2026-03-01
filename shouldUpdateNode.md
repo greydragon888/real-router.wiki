@@ -83,7 +83,7 @@ The predicate returns `true` if the node should update:
 
 | Situation                      | Result  | Description                             |
 | ------------------------------ | ------- | --------------------------------------- |
-| `reload: true` in options      | `true`  | All nodes update on reload              |
+| `state.transition.reload` is `true` | `true`  | All nodes update on reload              |
 | Root node + initial navigation | `true`  | Root always updates on first navigation |
 | Node = intersection            | `true`  | Node at change boundary                 |
 | Node in `toActivate`           | `true`  | Node is activating                      |

@@ -156,7 +156,6 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 - Navigation with parameters substitutes them in URL path: `navigate("users.view", { id: 123 })` -> `/users/view/123`
 - Navigation to nested routes invokes guards of all segments in chain
 - With `reload: true` or `force: true` — transition executes even to current state
-- Navigation options are preserved in `state.meta.options`
 - Route default params are extended with passed parameters
 
 ### Edge Cases
@@ -203,7 +202,7 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 | **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError                               | Code with NaN in params will break                   |
 | **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined rejected with TypeError                             | Early error detection                                |
 | **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel()                                                    | Event order changed                                  |
-| **LOW**      | meta.redirected            | Always false                                                      | Removed — use `meta.options.redirected` instead                    | Check redirect status via options field              |
+| **LOW**      | meta.redirected            | Always false                                                      | Removed — use `state.transition?.redirected` instead               | Check redirect status via transition field           |
 
 ### Migration Examples
 

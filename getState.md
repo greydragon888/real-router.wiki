@@ -100,7 +100,7 @@ The method takes no parameters.
 | `name`   | `string`         | Route name (dot-separated)     |
 | `params` | `P`              | Route parameters               |
 | `path`   | `string`         | URL path                       |
-| `meta`   | `StateMeta<MP>?` | Metadata (id, params, options) |
+| `meta`   | `StateMeta<MP>?` | Metadata (id, params)          |
 
 ### Characteristics
 
