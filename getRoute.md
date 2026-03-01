@@ -143,7 +143,7 @@ const config = routesApi.getConfig("dashboard");
 }
 ```
 
-### `.getConfig(name)`
+### getConfig
 
 - **Type**: `Record<string, unknown> | undefined`
 - **`undefined`**: Route not found, or route has no custom fields
