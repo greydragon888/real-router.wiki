@@ -230,3 +230,129 @@ if (!router.getState()) {
   console.log("Router stopped");
 }
 ```
+
+## dispose
+
+### Overview
+
+- **What it does**: Permanently destroys the router, clearing all state, routes, plugins, and event listeners. Unlike `stop()`, the router cannot be restarted after `dispose()` — all methods throw `ROUTER_DISPOSED` error.
+- **When to use**:
+  - When completely shutting down the application
+  - In cleanup handlers for long-lived applications
+  - When switching to a completely different router instance
+  - In testing to ensure complete isolation between test suites
+
+### Signature
+
+```typescript
+router.dispose(): void
+```
+
+### Usage Examples
+
+```typescript
+// Basic dispose
+router.dispose();
+
+// Dispose on application shutdown
+window.addEventListener('beforeunload', () => {
+  router.dispose();
+});
+
+// Dispose in cleanup (React)
+useEffect(() => {
+  void router.start("/");
+
+  return () => {
+    router.dispose(); // Permanent cleanup
+  };
+}, []);
+
+// After dispose, all methods throw
+router.dispose();
+router.navigate("home"); // Throws RouterError(ROUTER_DISPOSED)
+```
+
+### Parameters
+
+The method takes no parameters.
+
+### Return Value
+
+- **Type**: `void`
+- **Successful result**: Router is permanently destroyed
+- **Special cases**:
+  - Safe to call on a non-started router — nothing happens
+  - Safe for multiple calls — idempotent (second call is a no-op)
+  - Always succeeds, never throws
+
+### Side Effects
+
+- **State changes**:
+  - All state is cleared
+  - `getState()` returns `undefined`
+  - `isActive()` returns `false`
+- **Event triggers**:
+  - `ROUTER_STOP` — emitted only if router was started (before disposal)
+  - `ROUTER_DISPOSE` — emitted after all cleanup
+- **Cleanup order**:
+  1. Abort any in-flight navigation
+  2. Cancel active transitions
+  3. Stop router if running (emit `ROUTER_STOP`)
+  4. Emit `ROUTER_DISPOSE` event
+  5. Clear all event listeners
+  6. Dispose all plugins
+  7. Clear all routes
+  8. Clear all guards
+  9. Reset state
+  10. Clear dependencies
+- **Configuration destruction**: Options, routes, plugins, and event listeners are all permanently removed
+
+### Possible Errors
+
+The method does not throw exceptions. It is always safe to call.
+
+### Related Methods
+
+| Method       | When to use                                        |
+| ------------ | -------------------------------------------------- |
+| `stop()`     | To temporarily stop the router (can restart)      |
+| `start()`    | To start the router (not available after dispose) |
+| `isActive()` | To check if router is active (false after dispose) |
+
+### Behavior
+
+#### Main Scenarios
+
+- **Disposing a started router**: Stops router, clears all state and configuration
+- **Calling on non-started router**: Safe, nothing happens
+- **Multiple calls**: Idempotent — second call is a no-op
+- **After dispose**: All mutating methods throw `ROUTER_DISPOSED` error
+
+#### Difference from stop()
+
+| Aspect                | `stop()`                      | `dispose()`                    |
+| --------------------- | ----------------------------- | ------------------------------ |
+| **Reversible**        | Yes — can call `start()` again | No — permanent termination     |
+| **Configuration**     | Preserved                     | Destroyed                      |
+| **Routes**            | Preserved                     | Cleared                        |
+| **Plugins**           | Preserved                     | Disposed                       |
+| **Event listeners**   | Preserved                     | Cleared                        |
+| **Dependencies**      | Preserved                     | Cleared                        |
+| **After call**        | Can navigate (returns error)  | All methods throw              |
+| **Use case**          | Temporary pause               | Complete shutdown              |
+
+#### Idempotency
+
+```typescript
+router.dispose();
+router.dispose(); // Safe — no-op, no error
+```
+
+#### Guarantees
+
+- Method is always safe to call
+- `ROUTER_DISPOSE` event is emitted exactly once per router instance
+- All cleanup happens synchronously
+- Multiple calls are idempotent
+- After dispose, the router instance is unusable
