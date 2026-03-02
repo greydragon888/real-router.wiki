@@ -10,6 +10,7 @@
 - [Navigation Lifecycle](./navigation-lifecycle)
 - [Guards](./guards)
 - [Plugin Architecture](./plugin-architecture)
+- [Glossary](./glossary)
 
 ---
 

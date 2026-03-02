@@ -19,6 +19,8 @@ This guide explains the mental model behind Real Router. Read it before diving i
 | **Plugin** | An observer that reacts to router lifecycle events (start, stop, transition success/error). Plugins cannot block transitions. |
 | **FSM** | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITIONING`, `DISPOSED`. |
 
+For the complete list of terms, see the **[Glossary](./glossary)**.
+
 ---
 
 ## Route Tree
