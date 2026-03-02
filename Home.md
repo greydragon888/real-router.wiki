@@ -130,6 +130,17 @@ function Content() {
 }
 ```
 
+## Concepts
+
+New to Real Router? Start with the conceptual guides:
+
+- **[Core Concepts](./core-concepts)** — Route tree, state, transitions, and the router lifecycle
+- **[Navigation Lifecycle](./navigation-lifecycle)** — What happens step-by-step when you call `navigate()`
+- **[Guards](./guards)** — How activation and deactivation guards control navigation flow
+- **[Plugin Architecture](./plugin-architecture)** — Plugin hooks, the factory pattern, and writing custom plugins
+
+---
+
 ## Packages
 
 | Package                                                                  | Description                                                                                     |
