@@ -28,6 +28,12 @@ try {
 }
 ```
 
+```typescript
+// Fire-and-forget — safe, expected errors are suppressed
+void router.start('/home');
+router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled rejection
+```
+
 > **Note:** `path` is required in core. When using `@real-router/browser-plugin`, the plugin overrides `start(path?)` to make path optional — it injects the current browser URL when no path is given.
 
 ## 3. Parameters
@@ -38,7 +44,7 @@ try {
 
 - **Purpose**: Initial path for the router
 - **Allowed values**: `string` — URL path (e.g., `/users/list`)
-- **Error behavior**: Promise rejects with `RouterError`
+- **Validation**: Type-enforced at compile time; validated at runtime in development mode
 
 ## 4. Return Value
 
@@ -116,6 +122,7 @@ try {
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
+- Fire-and-forget usage is safe: expected errors (`TRANSITION_CANCELLED`, `ROUTE_NOT_FOUND`) are suppressed, matching `navigate()` behavior
 
 ### Event Lifecycle
 
