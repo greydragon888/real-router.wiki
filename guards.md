@@ -298,14 +298,14 @@ Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would 
 ```typescript
 const routes = [
   { name: "login", path: "/login" },
-  { name: "dashboard", path: "/dashboard" },
+  { name: "admin.dashboard", path: "/admin/dashboard" },
   {
     name: "admin",
     path: "/admin",
     // forwardTo runs before guards -- if the user isn't an admin, redirect to login
     forwardTo: (getDependency) => {
       const auth = getDependency("auth");
-      return auth.isAdmin() ? null : "login";
+      return auth.isAdmin() ? "admin.dashboard" : "login";
     },
   },
 ];
