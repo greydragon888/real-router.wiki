@@ -161,12 +161,11 @@ stateDiagram-v2
     STARTING --> READY : initialization complete
     STARTING --> IDLE : initialization failed
     READY --> TRANSITIONING : navigate()
-    READY --> IDLE : stop()
+    READY --> IDLE : stop() / dispose()
     TRANSITIONING --> READY : complete / cancel / fail
     TRANSITIONING --> TRANSITIONING : new navigate() (cancels previous)
+    TRANSITIONING --> IDLE : stop() / dispose()
     IDLE --> DISPOSED : dispose()
-    READY --> DISPOSED : dispose()
-    TRANSITIONING --> DISPOSED : dispose()
     DISPOSED --> [*]
 ```
 
