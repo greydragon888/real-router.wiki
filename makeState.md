@@ -27,19 +27,19 @@ api.makeState<P extends Params = Params, MP extends Params = Params>(
 
 ### Parameters
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `name` | `string` | Yes | Route name (e.g. `"users.view"`) |
-| `params` | `P` | No | Route parameters (merged with route's `defaultParams`) |
-| `path` | `string` | No | URL path. Auto-generated via `buildPath` if omitted |
-| `meta` | `StateMetaInput<MP>` | No | State metadata (without `id` -- added automatically) |
-| `forceId` | `number` | No | Force a specific `meta.id` instead of auto-increment |
+| Parameter | Type                 | Required | Description                                            |
+| --------- | -------------------- | -------- | ------------------------------------------------------ |
+| `name`    | `string`             | Yes      | Route name (e.g. `"users.view"`)                       |
+| `params`  | `P`                  | No       | Route parameters (merged with route's `defaultParams`) |
+| `path`    | `string`             | No       | URL path. Auto-generated via `buildPath` if omitted    |
+| `meta`    | `StateMetaInput<MP>` | No       | State metadata (without `id` -- added automatically)   |
+| `forceId` | `number`             | No       | Force a specific `meta.id` instead of auto-increment   |
 
 ### StateMetaInput Structure
 
 ```typescript
 interface StateMetaInput<P extends Params = Params> {
-  params: P;                 // Parameter source info (which segment each param came from)
+  params: P; // Parameter source info (which segment each param came from)
 }
 ```
 
@@ -64,22 +64,22 @@ interface StateMetaInput<P extends Params = Params> {
 
 ## 4. Possible Errors
 
-| Condition | Error |
-| --------- | ----- |
-| `name` is not a string | `TypeError: [router.makeState] Invalid name: {type}. Expected string.` |
+| Condition                                      | Error                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| `name` is not a string                         | `TypeError: [router.makeState] Invalid name: {type}. Expected string.`         |
 | `params` is not a plain object (when provided) | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
-| `path` is not a string (when provided) | `TypeError: [router.makeState] Invalid path: {type}. Expected string.` |
-| `forceId` is not a number (when provided) | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.` |
+| `path` is not a string (when provided)         | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
+| `forceId` is not a number (when provided)      | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.`      |
 
 Validation is skipped when the router is created with `noValidate: true`.
 
 ## 5. Related Methods
 
-| Method | Difference |
-| ------ | ---------- |
-| [buildState](./buildState) | Validates route existence, resolves forwarding, returns `RouteTreeState \| undefined` with segment metadata -- no path, no frozen State |
-| [forwardState](./forwardState) | Resolves route forwarding only -- returns `{ name, params }` |
-| [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined` |
+| Method                                         | Difference                                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [buildState](./buildState)                     | Validates route existence, resolves forwarding, returns `RouteTreeState \| undefined` with segment metadata -- no path, no frozen State |
+| [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                                                            |
+| [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined`                                  |
 
 **Typical plugin workflow**: `buildState()` to validate and get segment metadata, then `makeState()` to assemble the final frozen State with custom `meta.id`.
 
@@ -180,12 +180,12 @@ router.replaceHistoryState = (name, params = {}) => {
 
 ### When to Use
 
-| Scenario | Use makeState? |
-| -------- | -------------- |
-| Reconstructing State from `history.state` | Yes -- need exact `meta.id` |
-| Creating State for history replacement | Yes -- need controlled `meta.id` |
-| Building State for navigation | No -- use `navigate()` or `buildNavigationState()` |
-| Checking route existence | No -- use `buildState()` |
+| Scenario                                  | Use makeState?                                     |
+| ----------------------------------------- | -------------------------------------------------- |
+| Reconstructing State from `history.state` | Yes -- need exact `meta.id`                        |
+| Creating State for history replacement    | Yes -- need controlled `meta.id`                   |
+| Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
+| Checking route existence                  | No -- use `buildState()`                           |
 
 ## 7. Migration
 

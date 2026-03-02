@@ -26,15 +26,15 @@ Creates a reactive stream of router state changes.
 ```typescript
 function state$(
   router: Router,
-  options?: { replay?: boolean }
-): RxObservable<SubscribeState>
+  options?: { replay?: boolean },
+): RxObservable<SubscribeState>;
 ```
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `router` | `Router` | Router instance |
+| Parameter        | Type      | Description                                              |
+| ---------------- | --------- | -------------------------------------------------------- |
+| `router`         | `Router`  | Router instance                                          |
 | `options.replay` | `boolean` | Replay current state to new subscriber (default: `true`) |
 
 **Returns:** `RxObservable<SubscribeState>`
@@ -73,10 +73,9 @@ state$(router, { replay: false }).subscribe((state) => {
 ```typescript
 const controller = new AbortController();
 
-state$(router).subscribe(
-  (state) => console.log("Route:", state.route.name),
-  { signal: controller.signal },
-);
+state$(router).subscribe((state) => console.log("Route:", state.route.name), {
+  signal: controller.signal,
+});
 
 // Later: unsubscribe
 controller.abort();
@@ -91,14 +90,14 @@ Creates a reactive stream of all router events.
 **Signature:**
 
 ```typescript
-function events$(router: Router): RxObservable<RouterEvent>
+function events$(router: Router): RxObservable<RouterEvent>;
 ```
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `router` | `Router` | Router instance |
+| Parameter | Type     | Description     |
+| --------- | -------- | --------------- |
+| `router`  | `Router` | Router instance |
 
 **Returns:** `RxObservable<RouterEvent>`
 
@@ -145,14 +144,14 @@ Creates a TC39 Observable-compliant wrapper for RxJS interop.
 **Signature:**
 
 ```typescript
-function observable(router: Router): RxObservable<SubscribeState>
+function observable(router: Router): RxObservable<SubscribeState>;
 ```
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `router` | `Router` | Router instance |
+| Parameter | Type     | Description     |
+| --------- | -------- | --------------- |
+| `router`  | `Router` | Router instance |
 
 **Returns:** `RxObservable<SubscribeState>`
 
@@ -178,7 +177,7 @@ Transforms emitted values using a projection function.
 **Signature:**
 
 ```typescript
-function map<T, R>(project: (value: T) => R): Operator<T, R>
+function map<T, R>(project: (value: T) => R): Operator<T, R>;
 ```
 
 **Example:**
@@ -200,7 +199,7 @@ Filters values based on a predicate function.
 **Signature:**
 
 ```typescript
-function filter<T>(predicate: (value: T) => boolean): Operator<T, T>
+function filter<T>(predicate: (value: T) => boolean): Operator<T, T>;
 ```
 
 **Example:**
@@ -222,7 +221,7 @@ Delays emissions by the specified duration (milliseconds), emitting only the las
 **Signature:**
 
 ```typescript
-function debounceTime<T>(duration: number): Operator<T, T>
+function debounceTime<T>(duration: number): Operator<T, T>;
 ```
 
 **Example:**
@@ -245,8 +244,8 @@ Filters consecutive duplicate values. Optional custom comparator.
 
 ```typescript
 function distinctUntilChanged<T>(
-  comparator?: (prev: T, curr: T) => boolean
-): Operator<T, T>
+  comparator?: (prev: T, curr: T) => boolean,
+): Operator<T, T>;
 ```
 
 **Example:**
@@ -271,7 +270,7 @@ Completes the stream when the notifier emits.
 **Signature:**
 
 ```typescript
-function takeUntil<T>(notifier: RxObservable<any>): Operator<T, T>
+function takeUntil<T>(notifier: RxObservable<any>): Operator<T, T>;
 ```
 
 **Example:**

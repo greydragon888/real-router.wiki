@@ -81,11 +81,11 @@ depsApi.set("version", "1.0.0"); // No warning
 
 ## 6. Possible Errors
 
-| Condition                              | Error Type    | Message                                                                   |
-| -------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| Router disposed                        | `RouterError` | Code: `DISPOSED`                                                          |
-| `name` is not a string                 | `TypeError`   | `[router.setDependency]: dependency name must be a string, got {type}`    |
-| Dependency limit exceeded (default 100)| `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
+| Condition                               | Error Type    | Message                                                                       |
+| --------------------------------------- | ------------- | ----------------------------------------------------------------------------- |
+| Router disposed                         | `RouterError` | Code: `DISPOSED`                                                              |
+| `name` is not a string                  | `TypeError`   | `[router.setDependency]: dependency name must be a string, got {type}`        |
+| Dependency limit exceeded (default 100) | `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
 
 ### Error Examples
 
@@ -273,10 +273,10 @@ depsApi.set("store", reduxStore);
 
 ### Key Differences
 
-| Aspect           | Old (`router.setDependency`)           | New (`getDependenciesApi(router).set`) |
-| ---------------- | -------------------------------------- | -------------------------------------- |
-| **Access**       | Method on router instance              | Standalone API function                |
-| **Return value** | `Router` (fluent interface)            | `void`                                 |
-| **Chaining**     | Supported                              | Not supported                          |
-| **Tree-shaking** | Always bundled                         | Tree-shakeable                         |
-| **Import**       | N/A (on router)                        | `import { getDependenciesApi }`        |
+| Aspect           | Old (`router.setDependency`) | New (`getDependenciesApi(router).set`) |
+| ---------------- | ---------------------------- | -------------------------------------- |
+| **Access**       | Method on router instance    | Standalone API function                |
+| **Return value** | `Router` (fluent interface)  | `void`                                 |
+| **Chaining**     | Supported                    | Not supported                          |
+| **Tree-shaking** | Always bundled               | Tree-shakeable                         |
+| **Import**       | N/A (on router)              | `import { getDependenciesApi }`        |

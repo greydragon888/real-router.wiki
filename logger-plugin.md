@@ -33,13 +33,13 @@ router.usePlugin(loggerPlugin);
 
 The plugin uses default configuration from `DEFAULT_CONFIG`. All logging is done via native `console` methods.
 
-| Option                | Type       | Default                      | Description                                                       |
-| --------------------- | ---------- | ---------------------------- | ----------------------------------------------------------------- |
-| `level`               | `LogLevel` | `"all"`                      | Logging level: `"all"`, `"transitions"`, `"errors"`, `"none"`     |
-| `usePerformanceMarks` | `boolean`  | `false`                      | Create Performance API marks/measures for DevTools                |
-| `showTiming`          | `boolean`  | `true`                       | Show transition execution time                                    |
-| `showParamsDiff`      | `boolean`  | `true`                       | Show diff of changed parameters when navigating within same route |
-| `context`             | `string`   | `"logger-plugin"`              | Context for console messages (useful with multiple routers)       |
+| Option                | Type       | Default           | Description                                                       |
+| --------------------- | ---------- | ----------------- | ----------------------------------------------------------------- |
+| `level`               | `LogLevel` | `"all"`           | Logging level: `"all"`, `"transitions"`, `"errors"`, `"none"`     |
+| `usePerformanceMarks` | `boolean`  | `false`           | Create Performance API marks/measures for DevTools                |
+| `showTiming`          | `boolean`  | `true`            | Show transition execution time                                    |
+| `showParamsDiff`      | `boolean`  | `true`            | Show diff of changed parameters when navigating within same route |
+| `context`             | `string`   | `"logger-plugin"` | Context for console messages (useful with multiple routers)       |
 
 ### Types
 
@@ -65,28 +65,36 @@ router.usePlugin(loggerPluginFactory());
 router.usePlugin(loggerPlugin);
 
 // With custom context for multiple routers
-router.usePlugin(loggerPluginFactory({
-  context: "main-router",
-}));
+router.usePlugin(
+  loggerPluginFactory({
+    context: "main-router",
+  }),
+);
 
 // Performance profiling enabled
-router.usePlugin(loggerPluginFactory({
-  usePerformanceMarks: true,
-  showTiming: true,
-}));
+router.usePlugin(
+  loggerPluginFactory({
+    usePerformanceMarks: true,
+    showTiming: true,
+  }),
+);
 
 // Errors only (for production-like environments)
-router.usePlugin(loggerPluginFactory({
-  level: "errors",
-  showTiming: false,
-}));
+router.usePlugin(
+  loggerPluginFactory({
+    level: "errors",
+    showTiming: false,
+  }),
+);
 
 // Minimal output
-router.usePlugin(loggerPluginFactory({
-  level: "transitions",
-  showParamsDiff: false,
-  showTiming: false,
-}));
+router.usePlugin(
+  loggerPluginFactory({
+    level: "transitions",
+    showParamsDiff: false,
+    showTiming: false,
+  }),
+);
 ```
 
 ## 4. Lifecycle Hooks
@@ -199,11 +207,11 @@ When `usePerformanceMarks` is enabled:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                              | Interaction                                              |
-| ----------------------------------- | -------------------------------------------------------- |
+| Plugin                                  | Interaction                                              |
+| --------------------------------------- | -------------------------------------------------------- |
 | `@real-router/browser-plugin`           | Works correctly, logs all transitions including popstate |
 | `@real-router/persistent-params-plugin` | Shows persistent params in diff                          |
-| Custom plugins                      | Logs all transitions regardless of source                |
+| Custom plugins                          | Logs all transitions regardless of source                |
 
 ### Execution Order
 
@@ -411,9 +419,9 @@ export type { LoggerPluginConfig, LogLevel } from "./types";
 
 #### Changes Table
 
-| Severity | What Changed   | Was                                                   | Now                                                              | Impact                     |
-| -------- | -------------- | ----------------------------------------------------- | ---------------------------------------------------------------- | -------------------------- |
-| CRITICAL | Export method  | `export default loggerPlugin`                         | `export { loggerPluginFactory, loggerPlugin }`                   | Import will break          |
+| Severity | What Changed   | Was                                                   | Now                                                | Impact                     |
+| -------- | -------------- | ----------------------------------------------------- | -------------------------------------------------- | -------------------------- |
+| CRITICAL | Export method  | `export default loggerPlugin`                         | `export { loggerPluginFactory, loggerPlugin }`     | Import will break          |
 | LOW      | Message format | `"Router started"`, `"Transition started from state"` | `"[logger-plugin] Router started"`, etc. (context) | Log appearance will change |
 
 #### Examples
@@ -445,15 +453,15 @@ router.usePlugin(loggerPluginFactory());
 
 #### Lifecycle Hook Changes
 
-| Hook                  | Master                                      | Current         | Change                                                     |
-| --------------------- | ------------------------------------------- | --------------- | ---------------------------------------------------------- |
-| `onStart`             | ❌ Not implemented (logging in constructor) | ✅ Implemented  | Added hook, Performance mark                               |
-| `onStop`              | ✅ `console.info("Router stopped")`         | ✅ Restructured | + Performance mark/measure, context prefix                 |
-| `onTransitionStart`   | ✅ Basic log                                | ✅ Extended     | + Timing, params diff, Performance marks, improved format  |
-| `onTransitionSuccess` | ✅ `console.log("Transition success")`      | ✅ Extended     | + Timing, Performance marks, states in object              |
-| `onTransitionCancel`  | ✅ `console.warn("Transition cancelled")`   | ✅ Extended     | + Timing, Performance marks, states                        |
-| `onTransitionError`   | ✅ `console.warn("...code")`                | ✅ Extended     | + Timing, Performance marks, stack trace, console.error    |
-| `teardown`            | ❌ Not implemented                          | ✅ Added        | Closing groups, resetting timing                           |
+| Hook                  | Master                                      | Current         | Change                                                    |
+| --------------------- | ------------------------------------------- | --------------- | --------------------------------------------------------- |
+| `onStart`             | ❌ Not implemented (logging in constructor) | ✅ Implemented  | Added hook, Performance mark                              |
+| `onStop`              | ✅ `console.info("Router stopped")`         | ✅ Restructured | + Performance mark/measure, context prefix                |
+| `onTransitionStart`   | ✅ Basic log                                | ✅ Extended     | + Timing, params diff, Performance marks, improved format |
+| `onTransitionSuccess` | ✅ `console.log("Transition success")`      | ✅ Extended     | + Timing, Performance marks, states in object             |
+| `onTransitionCancel`  | ✅ `console.warn("Transition cancelled")`   | ✅ Extended     | + Timing, Performance marks, states                       |
+| `onTransitionError`   | ✅ `console.warn("...code")`                | ✅ Extended     | + Timing, Performance marks, stack trace, console.error   |
+| `teardown`            | ❌ Not implemented                          | ✅ Added        | Closing groups, resetting timing                          |
 
 #### New Features
 
@@ -478,9 +486,9 @@ router.usePlugin(loggerPluginFactory());
 
 ### 3. Dependency Changes
 
-| Dependency | Was             | Now           |
-| ---------- | --------------- | ------------- |
-| `@real-router/core`  | peer dependency | `workspace:^` |
+| Dependency          | Was             | Now           |
+| ------------------- | --------------- | ------------- |
+| `@real-router/core` | peer dependency | `workspace:^` |
 
 ### 4. Migration Guide
 

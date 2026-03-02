@@ -56,12 +56,13 @@ startsWithSegment(route: State | string, segment: null): false;
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `route` | `State \| string` | Router state object or route name string |
-| `segment` | `string \| null` | Segment to test. If omitted, returns a curried tester function. |
+| Parameter | Type              | Description                                                     |
+| --------- | ----------------- | --------------------------------------------------------------- |
+| `route`   | `State \| string` | Router state object or route name string                        |
+| `segment` | `string \| null`  | Segment to test. If omitted, returns a curried tester function. |
 
 **Returns:**
+
 - `boolean` — when `segment` is provided: `true` if the route starts with the segment, `false` otherwise
 - `(segment: string) => boolean` — when `segment` is omitted: a reusable tester function bound to the route
 - `false` — when `segment` is `null` or empty string
@@ -71,9 +72,9 @@ startsWithSegment(route: State | string, segment: null): false;
 ```typescript
 import { startsWithSegment } from "@real-router/helpers";
 
-startsWithSegment("users.list", "users");       // true
-startsWithSegment("users.list", "admin");       // false
-startsWithSegment("users2.list", "users");      // false (boundary respected)
+startsWithSegment("users.list", "users"); // true
+startsWithSegment("users.list", "admin"); // false
+startsWithSegment("users2.list", "users"); // false (boundary respected)
 startsWithSegment("admin.users.list", "users"); // false (not a prefix)
 ```
 
@@ -82,9 +83,9 @@ startsWithSegment("admin.users.list", "users"); // false (not a prefix)
 ```typescript
 const startsWithUsers = startsWithSegment("users.list");
 
-startsWithUsers("users");       // true
-startsWithUsers("users.list");  // true
-startsWithUsers("admin");       // false
+startsWithUsers("users"); // true
+startsWithUsers("users.list"); // true
+startsWithUsers("admin"); // false
 ```
 
 **Example — with a State object:**
@@ -92,26 +93,35 @@ startsWithUsers("admin");       // false
 ```typescript
 import type { State } from "@real-router/core";
 
-const state: State = { name: "admin.users.profile.edit", params: { userId: "123" }, path: "/admin/users/123/profile/edit" };
+const state: State = {
+  name: "admin.users.profile.edit",
+  params: { userId: "123" },
+  path: "/admin/users/123/profile/edit",
+};
 
-startsWithSegment(state, "admin");        // true
-startsWithSegment(state, "admin.users");  // true
-startsWithSegment(state, "users");        // false
+startsWithSegment(state, "admin"); // true
+startsWithSegment(state, "admin.users"); // true
+startsWithSegment(state, "users"); // false
 ```
 
 **Example — navigation menu active state:**
 
 ```typescript
-const state: State = { name: "admin.users.profile.edit", params: {}, path: "..." };
+const state: State = {
+  name: "admin.users.profile.edit",
+  params: {},
+  path: "...",
+};
 
 const menuItems = [
-  { name: "admin",    active: startsWithSegment(state, "admin") },    // true
-  { name: "users",    active: startsWithSegment(state, "users") },    // false
+  { name: "admin", active: startsWithSegment(state, "admin") }, // true
+  { name: "users", active: startsWithSegment(state, "users") }, // false
   { name: "settings", active: startsWithSegment(state, "settings") }, // false
 ];
 ```
 
 **Throws:**
+
 - `TypeError` — if segment contains invalid characters (allowed: `a-z`, `A-Z`, `0-9`, `.`, `-`, `_`)
 - `TypeError` — if segment is not a string (runtime protection)
 - `RangeError` — if segment exceeds 10,000 characters
@@ -134,12 +144,13 @@ endsWithSegment(route: State | string, segment: null): false;
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `route` | `State \| string` | Router state object or route name string |
-| `segment` | `string \| null` | Segment to test. If omitted, returns a curried tester function. |
+| Parameter | Type              | Description                                                     |
+| --------- | ----------------- | --------------------------------------------------------------- |
+| `route`   | `State \| string` | Router state object or route name string                        |
+| `segment` | `string \| null`  | Segment to test. If omitted, returns a curried tester function. |
 
 **Returns:**
+
 - `boolean` — when `segment` is provided: `true` if the route ends with the segment, `false` otherwise
 - `(segment: string) => boolean` — when `segment` is omitted: a reusable tester function bound to the route
 - `false` — when `segment` is `null` or empty string
@@ -149,9 +160,9 @@ endsWithSegment(route: State | string, segment: null): false;
 ```typescript
 import { endsWithSegment } from "@real-router/helpers";
 
-endsWithSegment("users.list", "list");         // true
+endsWithSegment("users.list", "list"); // true
 endsWithSegment("users.profile.edit", "edit"); // true
-endsWithSegment("users.list", "users");        // false
+endsWithSegment("users.list", "users"); // false
 ```
 
 **Example — multi-segment suffix:**
@@ -159,7 +170,7 @@ endsWithSegment("users.list", "users");        // false
 ```typescript
 endsWithSegment("a.b.c.d", "c.d"); // true
 endsWithSegment("a.b.c.d", "b.c"); // false (not a suffix)
-endsWithSegment("a.b.c.d", "d");   // true
+endsWithSegment("a.b.c.d", "d"); // true
 ```
 
 **Example — curried form:**
@@ -167,21 +178,26 @@ endsWithSegment("a.b.c.d", "d");   // true
 ```typescript
 const endsWithEdit = endsWithSegment("users.profile.edit");
 
-endsWithEdit("edit");         // true
+endsWithEdit("edit"); // true
 endsWithEdit("profile.edit"); // true
-endsWithEdit("profile");      // false
+endsWithEdit("profile"); // false
 ```
 
 **Example — checking current page type:**
 
 ```typescript
-const state: State = { name: "admin.users.profile.edit", params: {}, path: "..." };
+const state: State = {
+  name: "admin.users.profile.edit",
+  params: {},
+  path: "...",
+};
 
-endsWithSegment(state, "edit");  // true — on an edit page
-endsWithSegment(state, "view");  // false
+endsWithSegment(state, "edit"); // true — on an edit page
+endsWithSegment(state, "view"); // false
 ```
 
 **Throws:**
+
 - `TypeError` — if segment contains invalid characters
 - `TypeError` — if segment is not a string
 - `RangeError` — if segment exceeds 10,000 characters
@@ -204,12 +220,13 @@ includesSegment(route: State | string, segment: null): false;
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `route` | `State \| string` | Router state object or route name string |
-| `segment` | `string \| null` | Segment to test. If omitted, returns a curried tester function. |
+| Parameter | Type              | Description                                                     |
+| --------- | ----------------- | --------------------------------------------------------------- |
+| `route`   | `State \| string` | Router state object or route name string                        |
+| `segment` | `string \| null`  | Segment to test. If omitted, returns a curried tester function. |
 
 **Returns:**
+
 - `boolean` — when `segment` is provided: `true` if the route contains the segment, `false` otherwise
 - `(segment: string) => boolean` — when `segment` is omitted: a reusable tester function bound to the route
 - `false` — when `segment` is `null` or empty string
@@ -220,9 +237,9 @@ includesSegment(route: State | string, segment: null): false;
 import { includesSegment } from "@real-router/helpers";
 
 includesSegment("users.profile.edit", "profile"); // true
-includesSegment("users.profile.edit", "users");   // true
-includesSegment("users.profile.edit", "edit");    // true
-includesSegment("users.profile.edit", "admin");   // false
+includesSegment("users.profile.edit", "users"); // true
+includesSegment("users.profile.edit", "edit"); // true
+includesSegment("users.profile.edit", "admin"); // false
 ```
 
 **Example — multi-segment inclusion (must be contiguous):**
@@ -239,23 +256,28 @@ includesSegment("a.b.c.d", "a.c"); // false (non-contiguous)
 ```typescript
 const inUsersSection = includesSegment("admin.users.profile.edit");
 
-inUsersSection("users");   // true
+inUsersSection("users"); // true
 inUsersSection("profile"); // true
-inUsersSection("roles");   // false
+inUsersSection("roles"); // false
 ```
 
 **Example — checking section membership:**
 
 ```typescript
-const state: State = { name: "admin.users.profile.edit", params: {}, path: "..." };
+const state: State = {
+  name: "admin.users.profile.edit",
+  params: {},
+  path: "...",
+};
 
 // Check if in the users section anywhere in the hierarchy
-includesSegment(state, "users");   // true
+includesSegment(state, "users"); // true
 includesSegment(state, "profile"); // true
-includesSegment(state, "roles");   // false
+includesSegment(state, "roles"); // false
 ```
 
 **Throws:**
+
 - `TypeError` — if segment contains invalid characters
 - `TypeError` — if segment is not a string
 - `RangeError` — if segment exceeds 10,000 characters
@@ -271,15 +293,15 @@ Two routes are considered related if they are the same route, or if one is a dir
 **Signature:**
 
 ```typescript
-function areRoutesRelated(route1: string, route2: string): boolean
+function areRoutesRelated(route1: string, route2: string): boolean;
 ```
 
 **Parameters:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `route1` | `string` | First route name |
-| `route2` | `string` | Second route name |
+| Parameter | Type     | Description       |
+| --------- | -------- | ----------------- |
+| `route1`  | `string` | First route name  |
+| `route2`  | `string` | Second route name |
 
 **Returns:** `boolean` — `true` if the routes are the same or one is a direct ancestor of the other.
 
@@ -288,15 +310,15 @@ function areRoutesRelated(route1: string, route2: string): boolean
 ```typescript
 import { areRoutesRelated } from "@real-router/helpers";
 
-areRoutesRelated("users", "users.list");       // true  (parent-child)
-areRoutesRelated("users.list", "users");       // true  (child-parent)
-areRoutesRelated("users", "users");            // true  (same route)
+areRoutesRelated("users", "users.list"); // true  (parent-child)
+areRoutesRelated("users.list", "users"); // true  (child-parent)
+areRoutesRelated("users", "users"); // true  (same route)
 areRoutesRelated("admin", "admin.dashboard.stats"); // true (ancestor)
 
-areRoutesRelated("users", "admin");            // false (different branches)
+areRoutesRelated("users", "admin"); // false (different branches)
 areRoutesRelated("users.list", "users.view"); // false (siblings)
-areRoutesRelated("user", "users");            // false (not a parent — different route names)
-areRoutesRelated("admin", "administrator");   // false (not a parent — different route names)
+areRoutesRelated("user", "users"); // false (not a parent — different route names)
+areRoutesRelated("admin", "administrator"); // false (not a parent — different route names)
 ```
 
 **Note:** Sibling routes (e.g., `"users.list"` and `"users.view"`) are **not** considered related — they share a parent but are not ancestor-descendant pairs.
@@ -327,7 +349,11 @@ Use this type when storing or passing any of the three segment test functions:
 import type { SegmentTestFunction } from "@real-router/helpers";
 import { startsWithSegment } from "@real-router/helpers";
 
-function checkRoute(tester: SegmentTestFunction, route: string, segment: string): boolean {
+function checkRoute(
+  tester: SegmentTestFunction,
+  route: string,
+  segment: string,
+): boolean {
   return tester(route, segment);
 }
 
@@ -340,30 +366,30 @@ checkRoute(startsWithSegment, "users.list", "users"); // true
 
 All three segment test functions (`startsWithSegment`, `endsWithSegment`, `includesSegment`) enforce the following validation rules on the `segment` argument:
 
-| Constraint | Detail |
-|-----------|--------|
+| Constraint             | Detail                                                       |
+| ---------------------- | ------------------------------------------------------------ |
 | **Allowed characters** | `a-z`, `A-Z`, `0-9`, `.` (dot), `-` (dash), `_` (underscore) |
-| **Maximum length** | 10,000 characters |
-| **Empty segment** | Returns `false` (no error thrown) |
-| **`null` segment** | Returns `false` (no error thrown) |
-| **Invalid characters** | Throws `TypeError` |
-| **Exceeds max length** | Throws `RangeError` |
-| **Non-string type** | Throws `TypeError` |
+| **Maximum length**     | 10,000 characters                                            |
+| **Empty segment**      | Returns `false` (no error thrown)                            |
+| **`null` segment**     | Returns `false` (no error thrown)                            |
+| **Invalid characters** | Throws `TypeError`                                           |
+| **Exceeds max length** | Throws `RangeError`                                          |
+| **Non-string type**    | Throws `TypeError`                                           |
 
 ```typescript
 // Valid segments
-startsWithSegment("route", "users");        // ok
+startsWithSegment("route", "users"); // ok
 startsWithSegment("route", "user-profile"); // ok
-startsWithSegment("route", "api.v2");       // ok
-startsWithSegment("route", "user_id");      // ok
+startsWithSegment("route", "api.v2"); // ok
+startsWithSegment("route", "user_id"); // ok
 
 // Silent false (no error)
-startsWithSegment("route", "");   // false
+startsWithSegment("route", ""); // false
 startsWithSegment("route", null); // false
 
 // Throws TypeError
-startsWithSegment("route", "seg!ment");  // invalid character '!'
-startsWithSegment("route", "тест");      // unicode not allowed
+startsWithSegment("route", "seg!ment"); // invalid character '!'
+startsWithSegment("route", "тест"); // unicode not allowed
 
 // Throws RangeError
 startsWithSegment("route", "a".repeat(10_001)); // exceeds max length
@@ -401,9 +427,9 @@ import type { State } from "@real-router/core";
 
 function buildMenu(state: State) {
   return [
-    { label: "Admin",    active: startsWithSegment(state, "admin") },
+    { label: "Admin", active: startsWithSegment(state, "admin") },
     { label: "Settings", active: startsWithSegment(state, "settings") },
-    { label: "Home",     active: startsWithSegment(state, "home") },
+    { label: "Home", active: startsWithSegment(state, "home") },
   ];
 }
 ```
@@ -411,14 +437,22 @@ function buildMenu(state: State) {
 ### Combining Checks
 
 ```typescript
-import { startsWithSegment, endsWithSegment, includesSegment } from "@real-router/helpers";
+import {
+  startsWithSegment,
+  endsWithSegment,
+  includesSegment,
+} from "@real-router/helpers";
 import type { State } from "@real-router/core";
 
-const state: State = { name: "admin.users.profile.edit", params: {}, path: "..." };
+const state: State = {
+  name: "admin.users.profile.edit",
+  params: {},
+  path: "...",
+};
 
-const isInAdmin     = startsWithSegment(state, "admin");    // true
-const isEditPage    = endsWithSegment(state, "edit");       // true
-const touchesUsers  = includesSegment(state, "users");      // true
+const isInAdmin = startsWithSegment(state, "admin"); // true
+const isEditPage = endsWithSegment(state, "edit"); // true
+const touchesUsers = includesSegment(state, "users"); // true
 ```
 
 ### Curried Testers
@@ -428,12 +462,12 @@ import { startsWithSegment, endsWithSegment } from "@real-router/helpers";
 
 // Create reusable testers for a specific route
 const routeName = "admin.users.profile.edit";
-const isAdmin    = startsWithSegment(routeName);
+const isAdmin = startsWithSegment(routeName);
 const isEditPage = endsWithSegment(routeName);
 
-isAdmin("admin");    // true
-isEditPage("edit");  // true
-isEditPage("view");  // false
+isAdmin("admin"); // true
+isEditPage("edit"); // true
+isEditPage("view"); // false
 ```
 
 ---

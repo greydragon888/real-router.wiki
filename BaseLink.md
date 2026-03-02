@@ -29,19 +29,19 @@ function Navigation() {
 
 ## 3. Props
 
-| Prop                | Type               | Required | Default    | Description                                |
-| ------------------- | ------------------ | -------- | ---------- | ------------------------------------------ |
-| `router`            | `Router`           | Yes      | —          | Router instance                            |
-| `routeName`         | `string`           | Yes      | —          | Target route name                          |
-| `routeParams`       | `Params`           | No       | `{}`       | Route parameters                           |
-| `routeOptions`      | `object`           | No       | `{}`       | Navigation options (`reload`, `replace`)   |
-| `className`         | `string`           | No       | —          | CSS class                                  |
-| `activeClassName`   | `string`           | No       | `"active"` | CSS class for active state                 |
-| `activeStrict`      | `boolean`          | No       | `false`    | Strict activity check                      |
-| `ignoreQueryParams` | `boolean`          | No       | `true`     | Ignore query params when checking activity |
-| `onClick`           | `(evt) => void`    | No       | —          | Custom click handler                       |
-| `target`            | `string`           | No       | —          | HTML target attribute                      |
-| `children`          | `ReactNode`        | No       | —          | Link content                               |
+| Prop                | Type            | Required | Default    | Description                                |
+| ------------------- | --------------- | -------- | ---------- | ------------------------------------------ |
+| `router`            | `Router`        | Yes      | —          | Router instance                            |
+| `routeName`         | `string`        | Yes      | —          | Target route name                          |
+| `routeParams`       | `Params`        | No       | `{}`       | Route parameters                           |
+| `routeOptions`      | `object`        | No       | `{}`       | Navigation options (`reload`, `replace`)   |
+| `className`         | `string`        | No       | —          | CSS class                                  |
+| `activeClassName`   | `string`        | No       | `"active"` | CSS class for active state                 |
+| `activeStrict`      | `boolean`       | No       | `false`    | Strict activity check                      |
+| `ignoreQueryParams` | `boolean`       | No       | `true`     | Ignore query params when checking activity |
+| `onClick`           | `(evt) => void` | No       | —          | Custom click handler                       |
+| `target`            | `string`        | No       | —          | HTML target attribute                      |
+| `children`          | `ReactNode`     | No       | —          | Link content                               |
 
 ### Props Details
 
@@ -260,9 +260,9 @@ a[data-active="true"] {
 
 ## 9. Events
 
-| Event             | Signature                                      | Description           |
-| ----------------- | ---------------------------------------------- | --------------------- |
-| `onClick`         | `(evt: MouseEvent<HTMLAnchorElement>) => void` | Link click            |
+| Event     | Signature                                      | Description |
+| --------- | ---------------------------------------------- | ----------- |
+| `onClick` | `(evt: MouseEvent<HTMLAnchorElement>) => void` | Link click  |
 
 ### Click Handling Logic
 
@@ -489,22 +489,22 @@ function Good() {
 
 ### Changes Table
 
-| Severity | What Changed           | Was                  | Now                         | Impact                                           |
-| -------- | ---------------------- | -------------------- | --------------------------- | ------------------------------------------------ |
-| HIGH     | CSS class order        | `"active className"` | `"className active"`        | CSS selectors with `:first-child` or class order |
-| CRITICAL | `successCallback`/`errorCallback` removed | Accepted props | Removed — use router.navigate() with try/catch | Code using navigation callbacks on links will break |
-| MEDIUM   | Prop `route` removed   | Accepted             | Ignored                     | Code passing `route`                             |
-| LOW      | Data attributes added  | Missing              | `data-route`, `data-active` | CSS/JS relying on DOM structure                  |
+| Severity | What Changed                              | Was                  | Now                                            | Impact                                              |
+| -------- | ----------------------------------------- | -------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| HIGH     | CSS class order                           | `"active className"` | `"className active"`                           | CSS selectors with `:first-child` or class order    |
+| CRITICAL | `successCallback`/`errorCallback` removed | Accepted props       | Removed — use router.navigate() with try/catch | Code using navigation callbacks on links will break |
+| MEDIUM   | Prop `route` removed                      | Accepted             | Ignored                                        | Code passing `route`                                |
+| LOW      | Data attributes added                     | Missing              | `data-route`, `data-active`                    | CSS/JS relying on DOM structure                     |
 
 ### Props Changes
 
-| Prop            | Change                                   | Migration                        |
-| --------------- | ---------------------------------------- | -------------------------------- |
-| `route`           | Removed                                  | Remove passing this prop                |
-| `onMouseOver`     | Moved to rest props                      | Works, but not in explicit types        |
-| `successCallback` | Removed                                  | Use router.navigate() with try/catch    |
-| `errorCallback`   | Removed                                  | Use router.navigate() with try/catch    |
-| `routeParams`     | Type `{ [key: string]: any }` → `Params` | Use types from `@real-router/core`     |
+| Prop              | Change                                   | Migration                            |
+| ----------------- | ---------------------------------------- | ------------------------------------ |
+| `route`           | Removed                                  | Remove passing this prop             |
+| `onMouseOver`     | Moved to rest props                      | Works, but not in explicit types     |
+| `successCallback` | Removed                                  | Use router.navigate() with try/catch |
+| `errorCallback`   | Removed                                  | Use router.navigate() with try/catch |
+| `routeParams`     | Type `{ [key: string]: any }` → `Params` | Use types from `@real-router/core`   |
 
 ### Rendering Changes
 
@@ -569,13 +569,13 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 ## 3. Dependency Changes
 
-| Dependency       | Was          | Now                              |
-| ---------------- | ------------ | -------------------------------- |
-| router5          | Yes          | No                               |
-| @real-router/core | No          | Yes                              |
-| React hooks      | Not used     | `useMemo`, `useCallback`, `memo` |
-| useIsActiveRoute | Didn't exist | Used for activity check          |
-| useStableValue   | Didn't exist | Used for object stabilization    |
+| Dependency        | Was          | Now                              |
+| ----------------- | ------------ | -------------------------------- |
+| router5           | Yes          | No                               |
+| @real-router/core | No           | Yes                              |
+| React hooks       | Not used     | `useMemo`, `useCallback`, `memo` |
+| useIsActiveRoute  | Didn't exist | Used for activity check          |
+| useStableValue    | Didn't exist | Used for object stabilization    |
 
 ## 4. Migration Guide
 
@@ -597,12 +597,12 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 ## 5. Summary
 
-| Category         | Status             |
-| ---------------- | ------------------ |
+| Category         | Status                                          |
+| ---------------- | ----------------------------------------------- |
 | Breaking Changes | CRITICAL (callback removal), HIGH (class order) |
-| New props        | None               |
-| Removed props    | `route`, `successCallback`, `errorCallback` |
-| DOM changes      | data attributes    |
-| Accessibility    | No changes         |
+| New props        | None                                            |
+| Removed props    | `route`, `successCallback`, `errorCallback`     |
+| DOM changes      | data attributes                                 |
+| Accessibility    | No changes                                      |
 
 > **Maximum severity**: CRITICAL — `successCallback`/`errorCallback` props removed; use `router.navigate()` with try/catch instead.

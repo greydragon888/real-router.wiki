@@ -248,9 +248,9 @@ router.navigate("users").catch((error) => {
 
 ### ROUTER_DISPOSED
 
-| Key                | Value        |
-| ------------------ | ------------ |
-| `ROUTER_DISPOSED`  | `"DISPOSED"` |
+| Key               | Value        |
+| ----------------- | ------------ |
+| `ROUTER_DISPOSED` | `"DISPOSED"` |
 
 **Description**: Router has been permanently terminated via `dispose()`.
 
@@ -347,21 +347,24 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 ```typescript
 import { getPluginApi } from "@real-router/core";
 
-getPluginApi(router).addEventListener("TRANSITION_ERROR", ({ error, toState, fromState }) => {
-  switch (error.code) {
-    case "CANNOT_ACTIVATE":
-      router.navigate("login");
-      break;
-    case "ROUTE_NOT_FOUND":
-      router.navigate("not-found");
-      break;
-    case "CANCELLED":
-      // Ignore - user initiated new navigation
-      break;
-    default:
-      console.error("Navigation error:", error);
-  }
-});
+getPluginApi(router).addEventListener(
+  "TRANSITION_ERROR",
+  ({ error, toState, fromState }) => {
+    switch (error.code) {
+      case "CANNOT_ACTIVATE":
+        router.navigate("login");
+        break;
+      case "ROUTE_NOT_FOUND":
+        router.navigate("not-found");
+        break;
+      case "CANCELLED":
+        // Ignore - user initiated new navigation
+        break;
+      default:
+        console.error("Navigation error:", error);
+    }
+  },
+);
 ```
 
 ### Try-Catch Pattern

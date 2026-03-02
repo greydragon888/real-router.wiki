@@ -78,12 +78,12 @@ lifecycle.addDeactivateGuard("form", newGuardFactory);
 
 ## 7. Related Methods
 
-| Method                                       | When to use                                    |
-| -------------------------------------------- | ---------------------------------------------- |
-| `getLifecycleApi().addDeactivateGuard()`     | Register a new deactivation guard              |
-| `getLifecycleApi().removeActivateGuard()`    | Remove activation guard                        |
-| `canNavigateTo()`                            | Check if navigation would be allowed           |
-| `navigate()`                                 | Navigate to route (guards executed if present) |
+| Method                                    | When to use                                    |
+| ----------------------------------------- | ---------------------------------------------- |
+| `getLifecycleApi().addDeactivateGuard()`  | Register a new deactivation guard              |
+| `getLifecycleApi().removeActivateGuard()` | Remove activation guard                        |
+| `canNavigateTo()`                         | Check if navigation would be allowed           |
+| `navigate()`                              | Navigate to route (guards executed if present) |
 
 ## 8. Behavior
 

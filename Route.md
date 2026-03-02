@@ -26,17 +26,17 @@ interface Route<
 
 ## Properties
 
-| Property        | Type                  | Required | Description                                  |
-| --------------- | --------------------- | -------- | -------------------------------------------- |
-| `name`          | `string`              | Yes      | Route name (dot-separated for nested routes) |
-| `path`          | `string`              | Yes      | URL path pattern for this route              |
-| `canActivate`   | `GuardFnFactory` | No       | Factory function returning activation guard    |
-| `canDeactivate` | `GuardFnFactory` | No       | Factory function returning deactivation guard  |
-| `forwardTo`     | `string \| ForwardToCallback` | No | Redirect to another route (static or dynamic)  |
-| `children`      | `Route[]`             | No       | Nested child routes                          |
-| `encodeParams`  | `(params) => Params`  | No       | Encode state params to URL params            |
-| `decodeParams`  | `(params) => Params`  | No       | Decode URL params to state params            |
-| `defaultParams` | `Params`              | No       | Default parameters for this route            |
+| Property        | Type                          | Required | Description                                   |
+| --------------- | ----------------------------- | -------- | --------------------------------------------- |
+| `name`          | `string`                      | Yes      | Route name (dot-separated for nested routes)  |
+| `path`          | `string`                      | Yes      | URL path pattern for this route               |
+| `canActivate`   | `GuardFnFactory`              | No       | Factory function returning activation guard   |
+| `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard |
+| `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic) |
+| `children`      | `Route[]`                     | No       | Nested child routes                           |
+| `encodeParams`  | `(params) => Params`          | No       | Encode state params to URL params             |
+| `decodeParams`  | `(params) => Params`          | No       | Decode URL params to state params             |
+| `defaultParams` | `Params`                      | No       | Default parameters for this route             |
 
 ## Path Pattern Syntax
 
@@ -243,11 +243,11 @@ type GuardFn = (
 
 Route management is available via [`getRoutesApi(router)`](getRoutesApi):
 
-| Method                                          | Description             |
-| ----------------------------------------------- | ----------------------- |
-| `getRoutesApi(router).add(routes)`              | Add routes dynamically  |
-| `getRoutesApi(router).remove(name)`             | Remove a route          |
-| `getRoutesApi(router).get(name)`                | Get route by name       |
-| `getRoutesApi(router).has(name)`                | Check if route exists   |
-| `getRoutesApi(router).update(name, config)`     | Update route properties |
-| `getRoutesApi(router).clear()`                  | Remove all routes       |
+| Method                                      | Description             |
+| ------------------------------------------- | ----------------------- |
+| `getRoutesApi(router).add(routes)`          | Add routes dynamically  |
+| `getRoutesApi(router).remove(name)`         | Remove a route          |
+| `getRoutesApi(router).get(name)`            | Get route by name       |
+| `getRoutesApi(router).has(name)`            | Check if route exists   |
+| `getRoutesApi(router).update(name, config)` | Update route properties |
+| `getRoutesApi(router).clear()`              | Remove all routes       |

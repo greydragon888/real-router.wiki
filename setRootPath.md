@@ -26,13 +26,13 @@ api.setRootPath(rootPath: string): void
 
 ### Common Values
 
-| Value | Effect on `buildPath("users", { id: 1 })` |
-| --- | --- |
-| `""` | `/users/1` |
-| `"/app"` | `/app/users/1` |
-| `"/api/v2"` | `/api/v2/users/1` |
-| `"?lang"` | `/users/1?lang` |
-| `"/app?lang"` | `/app/users/1?lang` |
+| Value         | Effect on `buildPath("users", { id: 1 })` |
+| ------------- | ----------------------------------------- |
+| `""`          | `/users/1`                                |
+| `"/app"`      | `/app/users/1`                            |
+| `"/api/v2"`   | `/api/v2/users/1`                         |
+| `"?lang"`     | `/users/1?lang`                           |
+| `"/app?lang"` | `/app/users/1?lang`                       |
 
 ## 4. Return Value
 
@@ -40,19 +40,19 @@ api.setRootPath(rootPath: string): void
 
 ## 5. Possible Errors
 
-| Condition | Error Type | Message |
-| --- | --- | --- |
-| Router is disposed | `RouterError` | `ROUTER_DISPOSED` |
-| `rootPath` is not a string | `TypeError` | `[router.setRootPath] rootPath must be a string, got <type>` |
+| Condition                  | Error Type    | Message                                                      |
+| -------------------------- | ------------- | ------------------------------------------------------------ |
+| Router is disposed         | `RouterError` | `ROUTER_DISPOSED`                                            |
+| `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
 
 With `noValidate: true`, the `TypeError` validation is skipped. The disposed check always runs.
 
 ## 6. Related Methods
 
-| Method | When to Use |
-| --- | --- |
-| [getPluginApi().getRootPath](./getRootPath) | Read the current root path |
-| [buildPath](./buildPath) | Build URL using current root path |
+| Method                                      | When to Use                       |
+| ------------------------------------------- | --------------------------------- |
+| [getPluginApi().getRootPath](./getRootPath) | Read the current root path        |
+| [buildPath](./buildPath)                    | Build URL using current root path |
 
 ## 7. Behavior
 
@@ -113,10 +113,10 @@ const myPlugin = (router) => {
 
 Method maintains the same public API. Internal implementation changed:
 
-| Aspect | router5 | Real Router |
-| --- | --- | --- |
-| Storage | In `rootNode` | In Symbol (encapsulated) |
-| Update | Mutation | Tree rebuild (immutable) |
+| Aspect    | router5         | Real Router                          |
+| --------- | --------------- | ------------------------------------ |
+| Storage   | In `rootNode`   | In Symbol (encapsulated)             |
+| Update    | Mutation        | Tree rebuild (immutable)             |
 | Get value | `rootNode.path` | `getPluginApi(router).getRootPath()` |
 
 ### New Companion Method

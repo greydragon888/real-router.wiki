@@ -56,25 +56,25 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 
 ### Object Validation
 
-| Value                   | Result       |
-| ----------------------- | ------------ |
-| `{}`                    | Accepted     |
-| `{ foo: 1, bar: "x" }` | Accepted     |
-| `null`                  | TypeError    |
-| `[]`                    | TypeError    |
-| `new Date()`            | TypeError    |
-| `new MyClass()`         | TypeError    |
-| `Object.create(null)`   | TypeError    |
-| `{ get x() {...} }`     | TypeError    |
+| Value                  | Result    |
+| ---------------------- | --------- |
+| `{}`                   | Accepted  |
+| `{ foo: 1, bar: "x" }` | Accepted  |
+| `null`                 | TypeError |
+| `[]`                   | TypeError |
+| `new Date()`           | TypeError |
+| `new MyClass()`        | TypeError |
+| `Object.create(null)`  | TypeError |
+| `{ get x() {...} }`    | TypeError |
 
 ### Special Value Behavior
 
-| Value              | Behavior                               |
-| ------------------ | -------------------------------------- |
-| `undefined`        | Ignored (dependency not set)           |
-| `null`             | Set as normal value                    |
-| `0`, `false`, `""` | Set normally                           |
-| Symbol keys        | Ignored (only string keys)             |
+| Value              | Behavior                                |
+| ------------------ | --------------------------------------- |
+| `undefined`        | Ignored (dependency not set)            |
+| `null`             | Set as normal value                     |
+| `0`, `false`, `""` | Set normally                            |
+| Symbol keys        | Ignored (only string keys)              |
 | Numeric keys       | Converted to strings (`123` -> `"123"`) |
 
 ## 4. Return Value
@@ -138,13 +138,13 @@ depsApi.setAll(hugeObjectWith101Keys);
 
 ## 7. Related Methods
 
-| Method                      | When to use            |
-| --------------------------- | ---------------------- |
-| `getDependenciesApi().set`  | Set one dependency     |
-| `getDependenciesApi().get`  | Get one dependency     |
-| `getDependenciesApi().getAll` | Get all dependencies |
-| `getDependenciesApi().has`  | Check existence        |
-| `getDependenciesApi().remove` | Remove dependency    |
+| Method                        | When to use            |
+| ----------------------------- | ---------------------- |
+| `getDependenciesApi().set`    | Set one dependency     |
+| `getDependenciesApi().get`    | Get one dependency     |
+| `getDependenciesApi().getAll` | Get all dependencies   |
+| `getDependenciesApi().has`    | Check existence        |
+| `getDependenciesApi().remove` | Remove dependency      |
 | `getDependenciesApi().reset`  | Clear all dependencies |
 
 ## 8. Behavior
@@ -230,9 +230,7 @@ depsApi.setAll({ baz: "new", qux: "another" });
 expect(() => depsApi.setAll(null)).toThrowError(TypeError);
 
 // Arrays rejected
-expect(() => depsApi.setAll([])).toThrowError(
-  /expected plain object.*array/i,
-);
+expect(() => depsApi.setAll([])).toThrowError(/expected plain object.*array/i);
 
 // Class instances rejected
 class MyClass {
@@ -297,9 +295,7 @@ const obj1 = { name: "obj1" };
 const obj2 = { name: "obj2", ref: obj1 };
 obj1.ref = obj2;
 depsApi.setAll({ circular: obj1 });
-expect(depsApi.get("circular").ref.ref).toBe(
-  depsApi.get("circular"),
-);
+expect(depsApi.get("circular").ref.ref).toBe(depsApi.get("circular"));
 ```
 
 ### Disposed Router

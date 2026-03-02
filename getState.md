@@ -95,12 +95,12 @@ The method takes no parameters.
 
 ### State Structure
 
-| Field    | Type             | Description                    |
-| -------- | ---------------- | ------------------------------ |
-| `name`   | `string`         | Route name (dot-separated)     |
-| `params` | `P`              | Route parameters               |
-| `path`   | `string`         | URL path                       |
-| `meta`   | `StateMeta<MP>?` | Metadata (id, params)          |
+| Field    | Type             | Description                |
+| -------- | ---------------- | -------------------------- |
+| `name`   | `string`         | Route name (dot-separated) |
+| `params` | `P`              | Route parameters           |
+| `path`   | `string`         | URL path                   |
+| `meta`   | `StateMeta<MP>?` | Metadata (id, params)      |
 
 ### Characteristics
 

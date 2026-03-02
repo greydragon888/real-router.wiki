@@ -99,14 +99,14 @@ import { getRoutesApi } from "@real-router/core";
 const routesApi = getRoutesApi(router);
 
 // Validation errors
-routesApi.has(123);          // TypeError: not a string
-routesApi.has(null);         // TypeError: not a string
-routesApi.has("   ");        // TypeError: whitespace-only
-routesApi.has(".users");     // TypeError: leading dot
-routesApi.has("users.");     // TypeError: trailing dot
-routesApi.has("users..id");  // TypeError: consecutive dots
-routesApi.has("123users");   // TypeError: starts with digit
-routesApi.has("user@home");  // TypeError: special character
+routesApi.has(123); // TypeError: not a string
+routesApi.has(null); // TypeError: not a string
+routesApi.has("   "); // TypeError: whitespace-only
+routesApi.has(".users"); // TypeError: leading dot
+routesApi.has("users."); // TypeError: trailing dot
+routesApi.has("users..id"); // TypeError: consecutive dots
+routesApi.has("123users"); // TypeError: starts with digit
+routesApi.has("user@home"); // TypeError: special character
 routesApi.has("user profile"); // TypeError: space
 ```
 
@@ -114,13 +114,13 @@ routesApi.has("user profile"); // TypeError: space
 
 ## 6. Related Methods
 
-| Method                                       | When to use                                 |
-| -------------------------------------------- | ------------------------------------------- |
-| [`getRoutesApi().get`](getRoute)             | Get route configuration (if details needed) |
-| [`getRoutesApi().add`](addRoute)             | Add route                                   |
-| [`getRoutesApi().remove`](removeRoute)       | Remove route                                |
-| [`getRoutesApi().clear`](clearRoutes)        | Clear all routes                            |
-| [`matchPath`](matchPath)                     | Check if URL matches route                  |
+| Method                                 | When to use                                 |
+| -------------------------------------- | ------------------------------------------- |
+| [`getRoutesApi().get`](getRoute)       | Get route configuration (if details needed) |
+| [`getRoutesApi().add`](addRoute)       | Add route                                   |
+| [`getRoutesApi().remove`](removeRoute) | Remove route                                |
+| [`getRoutesApi().clear`](clearRoutes)  | Clear all routes                            |
+| [`matchPath`](matchPath)               | Check if URL matches route                  |
 
 ### Comparison with get
 

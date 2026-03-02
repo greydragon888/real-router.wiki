@@ -32,14 +32,14 @@ addEventListener<E extends EventName>(
 
 ### Event Types and Their Callback Signatures
 
-| Event Constant               | Event Name     | Plugin Method            | Callback Signature                                                     |
-| ---------------------------- | -------------- | ------------------------ | ---------------------------------------------------------------------- |
-| `events.ROUTER_START`        | `"$start"`     | `onStart`                | `() => void`                                                           |
-| `events.ROUTER_STOP`         | `"$stop"`      | `onStop`                 | `() => void`                                                           |
-| `events.TRANSITION_START`    | `"$$start"`    | `onTransitionStart`      | `(toState: State, fromState?: State) => void`                          |
-| `events.TRANSITION_CANCEL`   | `"$$cancel"`   | `onTransitionCancel`     | `(toState: State, fromState?: State) => void`                          |
-| `events.TRANSITION_SUCCESS`  | `"$$success"`  | `onTransitionSuccess`    | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void` |
-| `events.TRANSITION_ERROR`    | `"$$error"`    | `onTransitionError`      | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
+| Event Constant              | Event Name    | Plugin Method         | Callback Signature                                                                       |
+| --------------------------- | ------------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| `events.ROUTER_START`       | `"$start"`    | `onStart`             | `() => void`                                                                             |
+| `events.ROUTER_STOP`        | `"$stop"`     | `onStop`              | `() => void`                                                                             |
+| `events.TRANSITION_START`   | `"$$start"`   | `onTransitionStart`   | `(toState: State, fromState?: State) => void`                                            |
+| `events.TRANSITION_CANCEL`  | `"$$cancel"`  | `onTransitionCancel`  | `(toState: State, fromState?: State) => void`                                            |
+| `events.TRANSITION_SUCCESS` | `"$$success"` | `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       |
+| `events.TRANSITION_ERROR`   | `"$$error"`   | `onTransitionError`   | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
 
 ### Usage Examples
 
@@ -125,10 +125,10 @@ Validation order: disposed check runs first, then event name, then callback type
 
 ## 6. Related Methods
 
-| Method                                       | When to use                                          |
-| -------------------------------------------- | ---------------------------------------------------- |
-| [`subscribe()`](subscribe)                   | Simplified subscription to `TRANSITION_SUCCESS` only |
-| [`usePlugin()`](usePlugin)                   | Register a plugin object with multiple event hooks   |
+| Method                     | When to use                                          |
+| -------------------------- | ---------------------------------------------------- |
+| [`subscribe()`](subscribe) | Simplified subscription to `TRANSITION_SUCCESS` only |
+| [`usePlugin()`](usePlugin) | Register a plugin object with multiple event hooks   |
 
 ## 7. Behavior
 

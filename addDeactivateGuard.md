@@ -114,26 +114,26 @@ lifecycle.addDeactivateGuard("document", (router) => {
 
 ## 6. Possible Errors
 
-| Condition                    | Error Type    | Message                                                                        |
-| ---------------------------- | ------------- | ------------------------------------------------------------------------------ |
-| Router disposed              | `RouterError` | `ROUTER_DISPOSED`                                                              |
-| `name` not a string          | `TypeError`   | `Route name must be a string, got {type}`                                      |
-| Invalid route name           | `TypeError`   | `Invalid route name: ...`                                                      |
-| Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                            |
+| Condition                    | Error Type    | Message                                                                                 |
+| ---------------------------- | ------------- | --------------------------------------------------------------------------------------- |
+| Router disposed              | `RouterError` | `ROUTER_DISPOSED`                                                                       |
+| `name` not a string          | `TypeError`   | `Route name must be a string, got {type}`                                               |
+| Invalid route name           | `TypeError`   | `Invalid route name: ...`                                                               |
+| Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
-| Factory returns non-function | `TypeError`   | `Factory must return a function, got {type}`                                   |
-| Factory throws error         | `Error`       | Original factory error                                                         |
-| Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                     |
-| Limit exceeded (200)         | `Error`       | `Lifecycle handler limit exceeded (200)`                                       |
+| Factory returns non-function | `TypeError`   | `Factory must return a function, got {type}`                                            |
+| Factory throws error         | `Error`       | Original factory error                                                                  |
+| Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                              |
+| Limit exceeded (200)         | `Error`       | `Lifecycle handler limit exceeded (200)`                                                |
 
 ## 7. Related Methods
 
-| Method                                         | When to use                          |
-| ---------------------------------------------- | ------------------------------------ |
-| `getLifecycleApi().addActivateGuard()`         | Protection when entering route       |
-| `getLifecycleApi().removeDeactivateGuard()`    | Remove a previously registered guard |
-| `router.canNavigateTo()`                       | Check if navigation would be allowed |
-| `router.navigate()`                            | Calls guards during navigation       |
+| Method                                      | When to use                          |
+| ------------------------------------------- | ------------------------------------ |
+| `getLifecycleApi().addActivateGuard()`      | Protection when entering route       |
+| `getLifecycleApi().removeDeactivateGuard()` | Remove a previously registered guard |
+| `router.canNavigateTo()`                    | Check if navigation would be allowed |
+| `router.navigate()`                         | Calls guards during navigation       |
 
 > **Important**: Registering a deactivate guard on a route does NOT block navigating TO that route -- it only blocks navigating FROM it. To block entering a route, use `addActivateGuard()`.
 
@@ -195,16 +195,16 @@ expect(state.name).toBe("home"); // Passes
 
 ```typescript
 // Valid
-lifecycle.addDeactivateGuard("", true);             // Root route
-lifecycle.addDeactivateGuard("users", true);         // Simple name
-lifecycle.addDeactivateGuard("users.list", true);    // Nested route
-lifecycle.addDeactivateGuard("@@notFound", true);    // System route
+lifecycle.addDeactivateGuard("", true); // Root route
+lifecycle.addDeactivateGuard("users", true); // Simple name
+lifecycle.addDeactivateGuard("users.list", true); // Nested route
+lifecycle.addDeactivateGuard("@@notFound", true); // System route
 
 // Invalid
-lifecycle.addDeactivateGuard("   ", true);           // TypeError: whitespace only
-lifecycle.addDeactivateGuard("route name", true);    // TypeError: space in name
-lifecycle.addDeactivateGuard("route.", true);         // TypeError: ends with dot
-lifecycle.addDeactivateGuard("route..name", true);   // TypeError: double dot
+lifecycle.addDeactivateGuard("   ", true); // TypeError: whitespace only
+lifecycle.addDeactivateGuard("route name", true); // TypeError: space in name
+lifecycle.addDeactivateGuard("route.", true); // TypeError: ends with dot
+lifecycle.addDeactivateGuard("route..name", true); // TypeError: double dot
 ```
 
 ### Atomicity and Consistency
@@ -222,7 +222,9 @@ const state = await router.navigate("other");
 expect(state.name).toBe("other");
 
 // Invalid handler types are rejected
-expect(() => lifecycle.addDeactivateGuard("bad", "string")).toThrowError(TypeError);
+expect(() => lifecycle.addDeactivateGuard("bad", "string")).toThrowError(
+  TypeError,
+);
 ```
 
 ### Disposed Router

@@ -102,17 +102,17 @@ const config = routesApi.getConfig("dashboard");
 
 #### Route Structure
 
-| Field            | Type                                         | Description                              |
-| ---------------- | -------------------------------------------- | ---------------------------------------- |
-| `name`           | `string`                                     | Route name (short, without dot-notation) |
-| `path`           | `string`                                     | URL path of the route                    |
-| `children?`      | `Route[]`                                    | Nested routes (if any)                   |
-| `forwardTo?`     | `string \| ForwardToCallback<Dependencies>`  | Route name or callback for redirect      |
-| `defaultParams?` | `Params`                                     | Default parameters                       |
-| `decodeParams?`  | `(params: Params) => Params`                 | Parameter decoder                        |
-| `encodeParams?`  | `(params: Params) => Params`                 | Parameter encoder                        |
-| `canActivate?`   | `GuardFnFactory<Dependencies>`               | Activation guard factory                 |
-| `canDeactivate?` | `GuardFnFactory<Dependencies>`               | Deactivation guard factory               |
+| Field            | Type                                        | Description                              |
+| ---------------- | ------------------------------------------- | ---------------------------------------- |
+| `name`           | `string`                                    | Route name (short, without dot-notation) |
+| `path`           | `string`                                    | URL path of the route                    |
+| `children?`      | `Route[]`                                   | Nested routes (if any)                   |
+| `forwardTo?`     | `string \| ForwardToCallback<Dependencies>` | Route name or callback for redirect      |
+| `defaultParams?` | `Params`                                    | Default parameters                       |
+| `decodeParams?`  | `(params: Params) => Params`                | Parameter decoder                        |
+| `encodeParams?`  | `(params: Params) => Params`                | Parameter encoder                        |
+| `canActivate?`   | `GuardFnFactory<Dependencies>`              | Activation guard factory                 |
+| `canDeactivate?` | `GuardFnFactory<Dependencies>`              | Deactivation guard factory               |
 
 #### Return Value Examples
 
@@ -173,16 +173,16 @@ routesApi.getConfig("nonexistent"); // undefined
 
 ### `.get(name)` -- validates route name format (when `noValidate` is `false`)
 
-| Condition                | Error       | Message                     |
-| ------------------------ | ----------- | --------------------------- |
-| `name` not string        | `TypeError` | Route name must be a string |
-| Whitespace-only          | `TypeError` | must not be whitespace-only |
-| Doesn't match pattern    | `TypeError` | does not match pattern      |
-| Exceeds 10000 characters | `TypeError` | exceeds maximum length      |
-| Segment starts with digit| `TypeError` | segment cannot start with digit |
-| Unicode characters       | `TypeError` | does not match pattern      |
-| Leading/trailing dot     | `TypeError` | does not match pattern      |
-| Consecutive dots         | `TypeError` | does not match pattern      |
+| Condition                 | Error       | Message                         |
+| ------------------------- | ----------- | ------------------------------- |
+| `name` not string         | `TypeError` | Route name must be a string     |
+| Whitespace-only           | `TypeError` | must not be whitespace-only     |
+| Doesn't match pattern     | `TypeError` | does not match pattern          |
+| Exceeds 10000 characters  | `TypeError` | exceeds maximum length          |
+| Segment starts with digit | `TypeError` | segment cannot start with digit |
+| Unicode characters        | `TypeError` | does not match pattern          |
+| Leading/trailing dot      | `TypeError` | does not match pattern          |
+| Consecutive dots          | `TypeError` | does not match pattern          |
 
 ```typescript
 import { createRouter, getRoutesApi } from "@real-router/core";
@@ -191,14 +191,14 @@ const router = createRouter([]);
 const routesApi = getRoutesApi(router);
 
 // Validation errors
-routesApi.get(123 as any);    // TypeError: not a string
-routesApi.get(null as any);   // TypeError: not a string
-routesApi.get("   ");         // TypeError: whitespace-only
-routesApi.get(".users");      // TypeError: leading dot
-routesApi.get("users.");      // TypeError: trailing dot
-routesApi.get("users..id");   // TypeError: consecutive dots
-routesApi.get("123users");    // TypeError: starts with digit
-routesApi.get("маршрут");     // TypeError: Unicode
+routesApi.get(123 as any); // TypeError: not a string
+routesApi.get(null as any); // TypeError: not a string
+routesApi.get("   "); // TypeError: whitespace-only
+routesApi.get(".users"); // TypeError: leading dot
+routesApi.get("users."); // TypeError: trailing dot
+routesApi.get("users..id"); // TypeError: consecutive dots
+routesApi.get("123users"); // TypeError: starts with digit
+routesApi.get("маршрут"); // TypeError: Unicode
 ```
 
 ### `.getConfig(name)` -- no validation, no errors
@@ -207,22 +207,22 @@ routesApi.get("маршрут");     // TypeError: Unicode
 
 ## 6. Related Methods
 
-| Method                                               | When to use                             |
-| ---------------------------------------------------- | --------------------------------------- |
-| [`getRoutesApi().has`](hasRoute)                     | Quick existence check (without details) |
-| [`getRoutesApi().add`](addRoute)                     | Adding routes                           |
-| [`getRoutesApi().remove`](removeRoute)               | Removing routes                         |
-| [`getRoutesApi().update`](updateRoute)               | Updating route configuration            |
-| [`getRoutesApi().clear`](clearRoutes)                | Removing all routes                     |
+| Method                                 | When to use                             |
+| -------------------------------------- | --------------------------------------- |
+| [`getRoutesApi().has`](hasRoute)       | Quick existence check (without details) |
+| [`getRoutesApi().add`](addRoute)       | Adding routes                           |
+| [`getRoutesApi().remove`](removeRoute) | Removing routes                         |
+| [`getRoutesApi().update`](updateRoute) | Updating route configuration            |
+| [`getRoutesApi().clear`](clearRoutes)  | Removing all routes                     |
 
 ### Comparison: `.get()` vs `.has()` vs `.getConfig()`
 
-| Aspect         | `.get()`                 | `.has()`                | `.getConfig()`             |
-| -------------- | ------------------------ | ----------------------- | -------------------------- |
-| Return type    | `Route \| undefined`     | `boolean`               | `Record \| undefined`      |
-| Validates name | Yes                      | Yes                     | No                         |
-| Performance    | Creates new object       | O(1) lookup             | O(1) lookup                |
-| Use case       | Full config inspection   | Existence check         | Custom metadata access     |
+| Aspect         | `.get()`               | `.has()`        | `.getConfig()`         |
+| -------------- | ---------------------- | --------------- | ---------------------- |
+| Return type    | `Route \| undefined`   | `boolean`       | `Record \| undefined`  |
+| Validates name | Yes                    | Yes             | No                     |
+| Performance    | Creates new object     | O(1) lookup     | O(1) lookup            |
+| Use case       | Full config inspection | Existence check | Custom metadata access |
 
 ## 7. Behavior
 
@@ -319,9 +319,9 @@ routesApi.add({
   path: "/products/:id",
   encodeParams: encoder,
 });
-expect(
-  routesApi.get("products")?.encodeParams?.({ id: "123" }),
-).toStrictEqual({ id: "encoded-123" });
+expect(routesApi.get("products")?.encodeParams?.({ id: "123" })).toStrictEqual({
+  id: "encoded-123",
+});
 
 // canActivate
 const guardFactory = () => () => true;
@@ -396,9 +396,7 @@ routesApi.getConfig("dashboard");
 routesApi.add({
   name: "users",
   path: "/users",
-  children: [
-    { name: "profile", path: "/:id", title: "Profile" } as never,
-  ],
+  children: [{ name: "profile", path: "/:id", title: "Profile" } as never],
 } as never);
 routesApi.getConfig("users.profile");
 // { title: "Profile" }
@@ -502,24 +500,24 @@ const freshParent = routesApi.get("parent");
 
 ### Version Comparison
 
-|                          | router5 (master)                          | Real Router (current)                     |
-| ------------------------ | ----------------------------------------- | ----------------------------------------- |
-| **Get route**            | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`    |
-| **Get custom config**    | Not available                             | `getRoutesApi(router).getConfig(name)`    |
-| **Return value**         | `RouteNode \| undefined`                  | `Route \| undefined`                      |
-| **Data completeness**    | Basic only (no decoders/encoders/guards)  | Full configuration                        |
-| **Children enrichment**  | No                                        | Recursive enrichment                      |
-| **Immutability**         | Returned reference                        | New object each time                      |
-| **Sanitization**         | No                                        | Official fields only                      |
-| **TypeScript**           | No                                        | Full typing                               |
+|                         | router5 (master)                                 | Real Router (current)                  |
+| ----------------------- | ------------------------------------------------ | -------------------------------------- |
+| **Get route**           | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`       |
+| **Get custom config**   | Not available                                    | `getRoutesApi(router).getConfig(name)` |
+| **Return value**        | `RouteNode \| undefined`                         | `Route \| undefined`                   |
+| **Data completeness**   | Basic only (no decoders/encoders/guards)         | Full configuration                     |
+| **Children enrichment** | No                                               | Recursive enrichment                   |
+| **Immutability**        | Returned reference                               | New object each time                   |
+| **Sanitization**        | No                                               | Official fields only                   |
+| **TypeScript**          | No                                               | Full typing                            |
 
 ### Breaking Changes
 
-| Severity | What Changed       | Was                                     | Now                                 | Impact                   |
-| -------- | ------------------ | --------------------------------------- | ----------------------------------- | ------------------------ |
-| CRITICAL | API access         | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`  | Change all call sites    |
-| HIGH     | Return type        | `RouteNode \| undefined`                | `Route<Dependencies> \| undefined`  | Update type references   |
-| NEW      | Custom config      | Not available                           | `getRoutesApi(router).getConfig()`  | New capability           |
+| Severity | What Changed  | Was                                          | Now                                | Impact                 |
+| -------- | ------------- | -------------------------------------------- | ---------------------------------- | ---------------------- |
+| CRITICAL | API access    | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`       | Change all call sites  |
+| HIGH     | Return type   | `RouteNode \| undefined`                     | `Route<Dependencies> \| undefined` | Update type references |
+| NEW      | Custom config | Not available                                | `getRoutesApi(router).getConfig()` | New capability         |
 
 ### Migration Example
 

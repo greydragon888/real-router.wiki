@@ -33,11 +33,11 @@ Hook accepts no parameters.
 
 ### Return Value Structure
 
-| Field           | Type                 | Description                                         |
-| --------------- | -------------------- | --------------------------------------------------- |
-| `navigator`     | `Navigator`          | Navigator instance for navigation and state access  |
-| `route`         | `State \| undefined` | Current route state (name, params, path, meta)      |
-| `previousRoute` | `State \| undefined` | Previous route state                                |
+| Field           | Type                 | Description                                        |
+| --------------- | -------------------- | -------------------------------------------------- |
+| `navigator`     | `Navigator`          | Navigator instance for navigation and state access |
+| `route`         | `State \| undefined` | Current route state (name, params, path, meta)     |
+| `previousRoute` | `State \| undefined` | Previous route state                               |
 
 ### `route` Structure
 
@@ -201,23 +201,23 @@ function Good() {
 
 ### Version Comparison
 
-|                                 | router5 (react-router5)              | Real Router (@real-router/react) |
-| ------------------------------- | ------------------------------------ | -------------------------------- |
-| **Export**                      | `export default function useRoute()` | `export const useRoute`          |
-| **Signature**                   | `useRoute(): RouteContext`           | `useRoute(): RouteContext`       |
-| **Return type `route`**         | `State`                              | `State \| undefined`             |
-| **Return type `previousRoute`** | `State \| null`                      | `State \| undefined`             |
-| **Return field `router`**       | `{ router: Router, ... }`            | Replaced by `navigator: Navigator`   |
+|                                 | router5 (react-router5)              | Real Router (@real-router/react)   |
+| ------------------------------- | ------------------------------------ | ---------------------------------- |
+| **Export**                      | `export default function useRoute()` | `export const useRoute`            |
+| **Signature**                   | `useRoute(): RouteContext`           | `useRoute(): RouteContext`         |
+| **Return type `route`**         | `State`                              | `State \| undefined`               |
+| **Return type `previousRoute`** | `State \| null`                      | `State \| undefined`               |
+| **Return field `router`**       | `{ router: Router, ... }`            | Replaced by `navigator: Navigator` |
 
 ### 1. Breaking Changes
 
-| Severity | What Changed         | Was                                | Now                    | Impact                                         |
-| -------- | -------------------- | ---------------------------------- | ---------------------- | ---------------------------------------------- |
-| CRITICAL | Export type          | `export default`                   | `export const` (named) | All imports will break                         |
-| HIGH     | Context validation   | Returns `undefined` if no provider | Throws `Error`         | Code without provider will crash               |
-| MEDIUM   | `route` type         | `State` (always defined)           | `State \| undefined`   | TypeScript will require `undefined` checks     |
-| MEDIUM   | `previousRoute` type | `State \| null`                    | `State \| undefined`   | Need to replace `null` checks with `undefined` |
-| HIGH     | Return field `router` | `router: Router` in return value   | `navigator: Navigator`     | Update destructuring and method calls         |
+| Severity | What Changed          | Was                                | Now                    | Impact                                         |
+| -------- | --------------------- | ---------------------------------- | ---------------------- | ---------------------------------------------- |
+| CRITICAL | Export type           | `export default`                   | `export const` (named) | All imports will break                         |
+| HIGH     | Context validation    | Returns `undefined` if no provider | Throws `Error`         | Code without provider will crash               |
+| MEDIUM   | `route` type          | `State` (always defined)           | `State \| undefined`   | TypeScript will require `undefined` checks     |
+| MEDIUM   | `previousRoute` type  | `State \| null`                    | `State \| undefined`   | Need to replace `null` checks with `undefined` |
+| HIGH     | Return field `router` | `router: Router` in return value   | `navigator: Navigator` | Update destructuring and method calls          |
 
 #### Parameter Changes
 
@@ -225,10 +225,10 @@ Hook accepts no parameters — no changes.
 
 #### Return Value Changes
 
-| Field           | Change                                      | Migration                                                       |
-| --------------- | ------------------------------------------- | --------------------------------------------------------------- |
-| `route`         | Type `State` → `State \| undefined`         | Add `if (route)` check or use optional chaining                 |
-| `previousRoute` | Type `State \| null` → `State \| undefined` | Replace `!== null` with `!== undefined` or use truthiness check |
+| Field           | Change                                             | Migration                                                                |
+| --------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
+| `route`         | Type `State` → `State \| undefined`                | Add `if (route)` check or use optional chaining                          |
+| `previousRoute` | Type `State \| null` → `State \| undefined`        | Replace `!== null` with `!== undefined` or use truthiness check          |
 | `router`        | Field removed — replaced by `navigator: Navigator` | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
 
 #### Examples
@@ -306,12 +306,12 @@ if (previousRoute) {
 
 ### 5. Summary
 
-| Category           | Status                  |
-| ------------------ | ----------------------- |
-| Breaking Changes   | CRITICAL (export)       |
-| New parameters     | None                    |
-| Removed parameters | None                    |
-| Behavior changes   | Fail-fast validation    |
-| Optimizations      | None                    |
+| Category           | Status               |
+| ------------------ | -------------------- |
+| Breaking Changes   | CRITICAL (export)    |
+| New parameters     | None                 |
+| Removed parameters | None                 |
+| Behavior changes   | Fail-fast validation |
+| Optimizations      | None                 |
 
 > **Maximum severity**: CRITICAL — all import changes required

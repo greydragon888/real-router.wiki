@@ -99,9 +99,9 @@ if (state.transition?.redirected) {
 
 ### signal
 
-| Property | Type          | Default     | Description                                                |
-| -------- | ------------- | ----------- | ---------------------------------------------------------- |
-| `signal` | `AbortSignal` | `undefined` | External abort signal for cancelling the navigation        |
+| Property | Type          | Default     | Description                                         |
+| -------- | ------------- | ----------- | --------------------------------------------------- |
+| `signal` | `AbortSignal` | `undefined` | External abort signal for cancelling the navigation |
 
 Pass an `AbortSignal` to cancel a navigation from userland. Each navigation creates an internal `AbortController`; when you pass `signal`, it is linked to this internal controller. Aborting the signal cancels the navigation and rejects the Promise with `TRANSITION_CANCELLED`.
 
@@ -125,10 +125,13 @@ router.navigate("route", {}, { signal: combined });
 **Signal in guards**: Guards receive the signal as an optional third parameter for cooperative cancellation:
 
 ```typescript
-lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal) => {
-  const res = await fetch("/api/auth", { signal }); // auto-cancelled on abort
-  return res.ok;
-});
+lifecycle.addActivateGuard(
+  "dashboard",
+  () => async (toState, fromState, signal) => {
+    const res = await fetch("/api/auth", { signal }); // auto-cancelled on abort
+    return res.ok;
+  },
+);
 ```
 
 **Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
@@ -212,9 +215,9 @@ router.navigate(
 
 ## Related Methods
 
-| Method                                     | Description                          |
-| ------------------------------------------ | ------------------------------------ |
-| [`navigate()`](navigate)                                 | Navigate to route with options                          |
-| [`navigateToDefault()`](navigateToDefault)               | Navigate to default route                               |
-| [`buildNavigationState()`](buildNavigationState)         | Build state without navigation (replaces skipTransition)|
-| [`start()`](start)                                       | Start router with initial navigation                    |
+| Method                                           | Description                                              |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| [`navigate()`](navigate)                         | Navigate to route with options                           |
+| [`navigateToDefault()`](navigateToDefault)       | Navigate to default route                                |
+| [`buildNavigationState()`](buildNavigationState) | Build state without navigation (replaces skipTransition) |
+| [`start()`](start)                               | Start router with initial navigation                     |

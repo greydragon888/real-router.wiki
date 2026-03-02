@@ -90,23 +90,23 @@ routesApi.add({
 
 ### `options` (optional)
 
-| Option   | Type     | Default     | Description                                                      |
-| -------- | -------- | ----------- | ---------------------------------------------------------------- |
+| Option   | Type     | Default     | Description                                                       |
+| -------- | -------- | ----------- | ----------------------------------------------------------------- |
 | `parent` | `string` | `undefined` | Full dotted name of parent route to add under (e.g. `"settings"`) |
 
 ### Route Structure
 
-| Field           | Type                                      | Required | Description                       |
-| --------------- | ----------------------------------------- | -------- | --------------------------------- |
-| `name`          | `string`                                  | Yes      | Unique route name (segment only)  |
-| `path`          | `string`                                  | Yes      | URL path (may contain parameters) |
-| `children`      | `Route[]`                                 | No       | Nested routes                     |
-| `canActivate`   | `GuardFnFactory<Dependencies>`            | No       | Activation guard factory          |
-| `canDeactivate` | `GuardFnFactory<Dependencies>`            | No       | Deactivation guard factory        |
-| `forwardTo`     | `string \| ForwardToCallback<Dependencies>` | No     | Route name or callback for redirect |
-| `defaultParams` | `Params`                                  | No       | Default parameters                |
-| `decodeParams`  | `(params: Params) => Params`              | No       | Parameter decoder for matchPath   |
-| `encodeParams`  | `(params: Params) => Params`              | No       | Parameter encoder for buildPath   |
+| Field           | Type                                        | Required | Description                         |
+| --------------- | ------------------------------------------- | -------- | ----------------------------------- |
+| `name`          | `string`                                    | Yes      | Unique route name (segment only)    |
+| `path`          | `string`                                    | Yes      | URL path (may contain parameters)   |
+| `children`      | `Route[]`                                   | No       | Nested routes                       |
+| `canActivate`   | `GuardFnFactory<Dependencies>`              | No       | Activation guard factory            |
+| `canDeactivate` | `GuardFnFactory<Dependencies>`              | No       | Deactivation guard factory          |
+| `forwardTo`     | `string \| ForwardToCallback<Dependencies>` | No       | Route name or callback for redirect |
+| `defaultParams` | `Params`                                    | No       | Default parameters                  |
+| `decodeParams`  | `(params: Params) => Params`                | No       | Parameter decoder for matchPath     |
+| `encodeParams`  | `(params: Params) => Params`                | No       | Parameter encoder for buildPath     |
 
 ### Validation
 
@@ -136,30 +136,30 @@ routesApi.add({
 
 ## 6. Possible Errors
 
-| Condition                        | Error            | Message                                                      |
-| -------------------------------- | ---------------- | ------------------------------------------------------------ |
-| Router disposed                  | `RouterError`    | `ROUTER_DISPOSED`                                            |
-| Route not object                 | `TypeError`      | `[router.addRoute] Route must be an object, got {type}`      |
-| Name not string                  | `TypeError`      | `[router.addRoute] Route name must be a string`              |
-| Path not string                  | `TypeError`      | `[router.addRoute] path must be a string`                    |
-| Whitespace in path               | `Error`          | `[router.addRoute] whitespace not allowed`                   |
-| Route already exists             | `Error`          | `[router.addRoute] Route "{name}" already exists`            |
-| Duplicate in batch               | `Error`          | `[router.addRoute] Duplicate route "{name}" in batch`        |
-| Duplicate path                   | `Error`          | `Path "{path}" is already defined`                           |
-| Parent doesn't exist             | `Error`          | `[router.addRoute] Parent route "{parentName}" does not exist` |
-| `parent` not string              | `TypeError`      | `[router.addRoute] parent option must be a non-empty string` |
-| `children` not array             | `TypeError`      | `[router.addRoute] Route "{name}" children must be an array` |
-| `canActivate` not function       | `TypeError`      | `canActivate must be a function`                             |
-| `canDeactivate` not function     | `TypeError`      | `canDeactivate must be a function`                           |
-| `defaultParams` not object       | `TypeError`      | `defaultParams must be an object`                            |
-| `decodeParams` not function      | `TypeError`      | `decodeParams must be a function`                            |
-| `encodeParams` not function      | `TypeError`      | `encodeParams must be a function`                            |
-| `forwardTo` target doesn't exist | `Error`          | `forwardTo target "{name}" does not exist`                   |
-| Circular redirect                | `Error`          | `Circular forwardTo: {chain}`                                |
-| Chain depth exceeded             | `Error`          | `forwardTo chain exceeds maximum depth`                      |
-| `forwardTo` is async function    | `TypeError`      | `forwardTo callback cannot be async`                         |
-| Route with getter/setter         | `TypeError`      | `must not have getters or setters`                           |
-| Route is class instance          | `TypeError`      | `must be a plain object`                                     |
+| Condition                        | Error         | Message                                                        |
+| -------------------------------- | ------------- | -------------------------------------------------------------- |
+| Router disposed                  | `RouterError` | `ROUTER_DISPOSED`                                              |
+| Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        |
+| Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                |
+| Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      |
+| Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     |
+| Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              |
+| Duplicate in batch               | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`          |
+| Duplicate path                   | `Error`       | `Path "{path}" is already defined`                             |
+| Parent doesn't exist             | `Error`       | `[router.addRoute] Parent route "{parentName}" does not exist` |
+| `parent` not string              | `TypeError`   | `[router.addRoute] parent option must be a non-empty string`   |
+| `children` not array             | `TypeError`   | `[router.addRoute] Route "{name}" children must be an array`   |
+| `canActivate` not function       | `TypeError`   | `canActivate must be a function`                               |
+| `canDeactivate` not function     | `TypeError`   | `canDeactivate must be a function`                             |
+| `defaultParams` not object       | `TypeError`   | `defaultParams must be an object`                              |
+| `decodeParams` not function      | `TypeError`   | `decodeParams must be a function`                              |
+| `encodeParams` not function      | `TypeError`   | `encodeParams must be a function`                              |
+| `forwardTo` target doesn't exist | `Error`       | `forwardTo target "{name}" does not exist`                     |
+| Circular redirect                | `Error`       | `Circular forwardTo: {chain}`                                  |
+| Chain depth exceeded             | `Error`       | `forwardTo chain exceeds maximum depth`                        |
+| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           |
+| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             |
+| Route is class instance          | `TypeError`   | `must be a plain object`                                       |
 
 ### Error Examples
 
@@ -207,13 +207,13 @@ routesApi.add({ name: "x", path: "/x" });
 
 ## 7. Related Methods
 
-| Method                                                                   | When to use                |
-| ------------------------------------------------------------------------ | -------------------------- |
-| [`getRoutesApi().remove`](removeRoute)                                   | Remove a route             |
-| [`getRoutesApi().clear`](clearRoutes)                                    | Remove all routes          |
-| [`getRoutesApi().get`](getRoute)                                         | Get route information      |
-| [`getRoutesApi().has`](hasRoute)                                         | Check if route exists      |
-| [`getRoutesApi().update`](updateRoute)                                   | Update route configuration |
+| Method                                 | When to use                |
+| -------------------------------------- | -------------------------- |
+| [`getRoutesApi().remove`](removeRoute) | Remove a route             |
+| [`getRoutesApi().clear`](clearRoutes)  | Remove all routes          |
+| [`getRoutesApi().get`](getRoute)       | Get route information      |
+| [`getRoutesApi().has`](hasRoute)       | Check if route exists      |
+| [`getRoutesApi().update`](updateRoute) | Update route configuration |
 
 ## 8. Behavior
 
@@ -398,7 +398,7 @@ routesApi.add({
 | **Method**               | `router.add(routes, finalSort?)` | `getRoutesApi(router).add(route, opts?)` |
 | **Batch support**        | Array only                       | Single route or array                    |
 | **Return value**         | `Router` (chaining)              | `void`                                   |
-| **Parent option**        | Not supported                    | `{ parent: "routeName" }`               |
+| **Parent option**        | Not supported                    | `{ parent: "routeName" }`                |
 | **finalSort parameter**  | Optional                         | Removed (automatic sorting)              |
 | **Pre-validation**       | No                               | Full validation BEFORE changes           |
 | **Atomicity**            | Partial addition on error        | All or nothing                           |
@@ -408,13 +408,13 @@ routesApi.add({
 
 ### Breaking Changes
 
-| Severity | What Changed        | Was                            | Now                                      | Impact                                 |
-| -------- | ------------------- | ------------------------------ | ---------------------------------------- | -------------------------------------- |
-| CRITICAL | API access          | `router.addRoute()`            | `getRoutesApi(router).add()`             | Change all call sites                  |
-| HIGH     | Return value        | `Router` (chaining)            | `void`                                   | Remove chained calls                   |
-| HIGH     | finalSort parameter | `add(routes, true)`            | Removed                                  | Remove second parameter                |
-| HIGH     | Atomicity           | Partial addition               | All or nothing                           | Behavior change on errors              |
-| HIGH     | Validation          | Minimal                        | Strict                                   | Code with invalid data will break      |
-| HIGH     | forwardTo target    | Silently accepted non-existent | `Error`                                  | Code with invalid forwardTo will break |
-| MEDIUM   | Sanitization        | All properties preserved       | Only name, path, children                | Custom properties not preserved        |
-| LOW      | Guard types         | `ActivationFnFactory`          | `GuardFnFactory<Dependencies>`           | Update type references                 |
+| Severity | What Changed        | Was                            | Now                            | Impact                                 |
+| -------- | ------------------- | ------------------------------ | ------------------------------ | -------------------------------------- |
+| CRITICAL | API access          | `router.addRoute()`            | `getRoutesApi(router).add()`   | Change all call sites                  |
+| HIGH     | Return value        | `Router` (chaining)            | `void`                         | Remove chained calls                   |
+| HIGH     | finalSort parameter | `add(routes, true)`            | Removed                        | Remove second parameter                |
+| HIGH     | Atomicity           | Partial addition               | All or nothing                 | Behavior change on errors              |
+| HIGH     | Validation          | Minimal                        | Strict                         | Code with invalid data will break      |
+| HIGH     | forwardTo target    | Silently accepted non-existent | `Error`                        | Code with invalid forwardTo will break |
+| MEDIUM   | Sanitization        | All properties preserved       | Only name, path, children      | Custom properties not preserved        |
+| LOW      | Guard types         | `ActivationFnFactory`          | `GuardFnFactory<Dependencies>` | Update type references                 |

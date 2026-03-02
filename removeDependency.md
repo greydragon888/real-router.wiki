@@ -30,11 +30,15 @@ interface AppDependencies {
   cache: CacheService;
 }
 
-const router = createRouter<AppDependencies>(routes, {}, {
-  apiClient: new ApiClient(),
-  tempService: new TempService(),
-  cache: new CacheService(),
-});
+const router = createRouter<AppDependencies>(
+  routes,
+  {},
+  {
+    apiClient: new ApiClient(),
+    tempService: new TempService(),
+    cache: new CacheService(),
+  },
+);
 
 const depsApi = getDependenciesApi(router);
 
@@ -60,11 +64,11 @@ depsApi.get("tempService"); // ReferenceError
 
 ### Behavior for Different Values
 
-| Value            | Behavior                    |
-| ---------------- | --------------------------- |
-| Existing key     | Removed via `delete`        |
-| Non-existing key | `console.warn`, no error    |
-| Non-string       | `TypeError` thrown           |
+| Value            | Behavior                 |
+| ---------------- | ------------------------ |
+| Existing key     | Removed via `delete`     |
+| Non-existing key | `console.warn`, no error |
+| Non-string       | `TypeError` thrown       |
 
 ## 4. Return Value
 
@@ -78,10 +82,10 @@ depsApi.get("tempService"); // ReferenceError
 
 ## 6. Possible Errors
 
-| Condition        | Error Type    | Message                                                                    |
-| ---------------- | ------------- | -------------------------------------------------------------------------- |
-| Router disposed  | `RouterError` | `DISPOSED`                                                                 |
-| `name` not string| `TypeError`   | `[router.removeDependency]: dependency name must be a string, got {type}`  |
+| Condition         | Error Type    | Message                                                                   |
+| ----------------- | ------------- | ------------------------------------------------------------------------- |
+| Router disposed   | `RouterError` | `DISPOSED`                                                                |
+| `name` not string | `TypeError`   | `[router.removeDependency]: dependency name must be a string, got {type}` |
 
 Non-existent dependency does **not** throw -- it logs a warning instead. This is intentional for idempotent cleanup.
 
@@ -104,13 +108,13 @@ depsAfterDispose.remove("foo");
 
 ## 7. Related Methods
 
-| Method                                                   | When to use                             |
-| -------------------------------------------------------- | --------------------------------------- |
-| [getDependenciesApi().has](hasDependency)                 | Check before removal (to avoid warning) |
-| [getDependenciesApi().set](setDependency)                 | Set a dependency                        |
-| [getDependenciesApi().get](getDependency)                 | Get a dependency                        |
-| [getDependenciesApi().getAll](getDependencies)            | Get all dependencies (shallow copy)     |
-| [getDependenciesApi().reset](resetDependencies)           | Remove all dependencies                 |
+| Method                                          | When to use                             |
+| ----------------------------------------------- | --------------------------------------- |
+| [getDependenciesApi().has](hasDependency)       | Check before removal (to avoid warning) |
+| [getDependenciesApi().set](setDependency)       | Set a dependency                        |
+| [getDependenciesApi().get](getDependency)       | Get a dependency                        |
+| [getDependenciesApi().getAll](getDependencies)  | Get all dependencies (shallow copy)     |
+| [getDependenciesApi().reset](resetDependencies) | Remove all dependencies                 |
 
 ### Comparison with reset
 
@@ -247,9 +251,9 @@ expect(warnSpy).toHaveBeenCalledTimes(2);
 
 ## 8. Migration from router5
 
-| Before (router5)                       | After (real-router)                        |
-| -------------------------------------- | ------------------------------------------ |
-| `router.removeDependency(name)`        | `getDependenciesApi(router).remove(name)`  |
+| Before (router5)                | After (real-router)                       |
+| ------------------------------- | ----------------------------------------- |
+| `router.removeDependency(name)` | `getDependenciesApi(router).remove(name)` |
 
 ```typescript
 // Before (router5)
@@ -264,10 +268,10 @@ depsApi.remove("tempService");
 
 ### Key Differences
 
-| Aspect               | router5 (`router.removeDependency`)  | real-router (`depsApi.remove`)         |
-| -------------------- | ------------------------------------ | -------------------------------------- |
-| **API style**        | Facade method on router              | Standalone tree-shakeable function     |
-| **Return type**      | `Router` (fluent chaining)           | `void`                                 |
-| **Disposed check**   | None                                 | `RouterError(DISPOSED)`               |
-| **Name validation**  | Type coercion (non-strings coerced)  | `TypeError` for non-strings           |
-| **Non-existent key** | Warning (same)                       | Warning (same)                         |
+| Aspect               | router5 (`router.removeDependency`) | real-router (`depsApi.remove`)     |
+| -------------------- | ----------------------------------- | ---------------------------------- |
+| **API style**        | Facade method on router             | Standalone tree-shakeable function |
+| **Return type**      | `Router` (fluent chaining)          | `void`                             |
+| **Disposed check**   | None                                | `RouterError(DISPOSED)`            |
+| **Name validation**  | Type coercion (non-strings coerced) | `TypeError` for non-strings        |
+| **Non-existent key** | Warning (same)                      | Warning (same)                     |

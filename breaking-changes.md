@@ -197,7 +197,7 @@ router.navigate("slow-route", {}, { signal: controller.signal });
 controller.abort(); // cancels this specific navigation
 
 // ✅ New — stop/dispose
-router.stop();    // cancels active transition, router can be restarted
+router.stop(); // cancels active transition, router can be restarted
 router.dispose(); // cancels active transition, router is permanently terminated
 ```
 
@@ -346,12 +346,12 @@ console.log(state);
 
 Key differences:
 
-| Aspect | `skipTransition` | `buildNavigationState` |
-| --- | --- | --- |
-| API style | Callback | Synchronous return |
-| Guards | Skipped but code path complex | Not involved at all |
-| Return type | `State` via callback | `State \| undefined` |
-| Side effects | Minimal but non-zero | Zero |
+| Aspect       | `skipTransition`              | `buildNavigationState` |
+| ------------ | ----------------------------- | ---------------------- |
+| API style    | Callback                      | Synchronous return     |
+| Guards       | Skipped but code path complex | Not involved at all    |
+| Return type  | `State` via callback          | `State \| undefined`   |
+| Side effects | Minimal but non-zero          | Zero                   |
 
 See [buildNavigationState](buildNavigationState) for full documentation.
 
@@ -395,39 +395,39 @@ router.usePlugin((router) => ({
 
 The following methods have been removed from the Router instance:
 
-| Removed Method | Replacement |
-| --- | --- |
-| `addEventListener()` | `getPluginApi(router).addEventListener()` |
-| `removeEventListener()` | Use unsubscribe function from `addEventListener()` |
-| `addRoute()` | `getRoutesApi(router).add()` |
-| `removeRoute()` | `getRoutesApi(router).remove()` |
-| `clearRoutes()` | `getRoutesApi(router).clear()` |
-| `hasRoute()` | `getRoutesApi(router).has()` |
-| `getRoute()` | `getRoutesApi(router).get()` |
-| `getDependency()` | `getDependenciesApi(router).get()` |
-| `setDependency()` | `getDependenciesApi(router).set()` |
-| `setDependencies()` | `getDependenciesApi(router).setAll()` |
-| `getDependencies()` | `getDependenciesApi(router).getAll()` |
-| `hasDependency()` | `getDependenciesApi(router).has()` |
-| `removeDependency()` | `getDependenciesApi(router).remove()` |
-| `resetDependencies()` | `getDependenciesApi(router).reset()` |
-| `canActivate()` | `getLifecycleApi(router).addActivateGuard()` |
-| `canDeactivate()` | `getLifecycleApi(router).addDeactivateGuard()` |
-| `clearCanActivate()` | `getLifecycleApi(router).removeActivateGuard()` |
-| `clearCanDeactivate()` | `getLifecycleApi(router).removeDeactivateGuard()` |
-| `addActivateGuard()` | `getLifecycleApi(router).addActivateGuard()` |
-| `addDeactivateGuard()` | `getLifecycleApi(router).addDeactivateGuard()` |
-| `removeActivateGuard()` | `getLifecycleApi(router).removeActivateGuard()` |
-| `removeDeactivateGuard()` | `getLifecycleApi(router).removeDeactivateGuard()` |
-| `useMiddleware()` | Removed. Use guards or plugins |
-| `clearMiddleware()` | Removed. Use guards or plugins |
-| `forward()` | Use `forwardTo` in route config or `updateRoute()` |
-| `isNavigating()` | Track via plugins/events |
-| `makeNotFoundState()` | `navigateToDefault()` or handle in plugin |
-| `areStatesDescendants()` | `state2.name.startsWith(state1.name + ".")` |
-| `getPlugins()` | Track in application code |
-| `getNavigator()` | `getNavigator(router)` standalone function |
-| `setOption()` | Pass options to `createRouter()` |
+| Removed Method            | Replacement                                        |
+| ------------------------- | -------------------------------------------------- |
+| `addEventListener()`      | `getPluginApi(router).addEventListener()`          |
+| `removeEventListener()`   | Use unsubscribe function from `addEventListener()` |
+| `addRoute()`              | `getRoutesApi(router).add()`                       |
+| `removeRoute()`           | `getRoutesApi(router).remove()`                    |
+| `clearRoutes()`           | `getRoutesApi(router).clear()`                     |
+| `hasRoute()`              | `getRoutesApi(router).has()`                       |
+| `getRoute()`              | `getRoutesApi(router).get()`                       |
+| `getDependency()`         | `getDependenciesApi(router).get()`                 |
+| `setDependency()`         | `getDependenciesApi(router).set()`                 |
+| `setDependencies()`       | `getDependenciesApi(router).setAll()`              |
+| `getDependencies()`       | `getDependenciesApi(router).getAll()`              |
+| `hasDependency()`         | `getDependenciesApi(router).has()`                 |
+| `removeDependency()`      | `getDependenciesApi(router).remove()`              |
+| `resetDependencies()`     | `getDependenciesApi(router).reset()`               |
+| `canActivate()`           | `getLifecycleApi(router).addActivateGuard()`       |
+| `canDeactivate()`         | `getLifecycleApi(router).addDeactivateGuard()`     |
+| `clearCanActivate()`      | `getLifecycleApi(router).removeActivateGuard()`    |
+| `clearCanDeactivate()`    | `getLifecycleApi(router).removeDeactivateGuard()`  |
+| `addActivateGuard()`      | `getLifecycleApi(router).addActivateGuard()`       |
+| `addDeactivateGuard()`    | `getLifecycleApi(router).addDeactivateGuard()`     |
+| `removeActivateGuard()`   | `getLifecycleApi(router).removeActivateGuard()`    |
+| `removeDeactivateGuard()` | `getLifecycleApi(router).removeDeactivateGuard()`  |
+| `useMiddleware()`         | Removed. Use guards or plugins                     |
+| `clearMiddleware()`       | Removed. Use guards or plugins                     |
+| `forward()`               | Use `forwardTo` in route config or `updateRoute()` |
+| `isNavigating()`          | Track via plugins/events                           |
+| `makeNotFoundState()`     | `navigateToDefault()` or handle in plugin          |
+| `areStatesDescendants()`  | `state2.name.startsWith(state1.name + ".")`        |
+| `getPlugins()`            | Track in application code                          |
+| `getNavigator()`          | `getNavigator(router)` standalone function         |
+| `setOption()`             | Pass options to `createRouter()`                   |
 
 Internal methods also removed: `invokeEventListeners`, `setState`, `hasListeners`, `getLifecycleFactories`, `getLifecycleFunctions`, `getMiddlewareFactories`, `getMiddlewareFunctions`.
 
@@ -700,24 +700,30 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 ```typescript
 // ❌ Old - silently converted
-{ key: null }
+{
+  key: null;
+}
 
 // ✅ New - throws TypeError
-{ key: undefined } // Use undefined to remove
-{ key: "value" }   // Or use actual value
+{
+  key: undefined;
+} // Use undefined to remove
+{
+  key: "value";
+} // Or use actual value
 ```
 
 ---
 
 ## Summary by Package
 
-| Package                                 | Maximum Severity | Main Changes                                   |
-| --------------------------------------- | ---------------- | ---------------------------------------------- |
+| Package                                 | Maximum Severity | Main Changes                                                                                |
+| --------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
 | `@real-router/core`                     | CRITICAL         | Export type, subscribe API, state types, Promise API, start() path required, standalone API |
-| `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation, Promise API |
-| `@real-router/browser-plugin`           | CRITICAL         | Export type, options types, Promise API         |
-| `@real-router/logger-plugin`            | CRITICAL         | Export type, log format, new features          |
-| `@real-router/persistent-params-plugin` | CRITICAL         | Export type, validation, double init           |
+| `@real-router/react`                    | CRITICAL         | Export type, useRouteNode behavior, validation, Promise API                                 |
+| `@real-router/browser-plugin`           | CRITICAL         | Export type, options types, Promise API                                                     |
+| `@real-router/logger-plugin`            | CRITICAL         | Export type, log format, new features                                                       |
+| `@real-router/persistent-params-plugin` | CRITICAL         | Export type, validation, double init                                                        |
 
 ## Related
 

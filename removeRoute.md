@@ -90,22 +90,22 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 
 ## 6. Possible Errors
 
-| Condition                        | Error          | Message                            |
-| -------------------------------- | -------------- | ---------------------------------- |
-| `name` is not a string           | `TypeError`    | Route name must be a string        |
-| `name` is whitespace-only        | `TypeError`    | must not be whitespace-only        |
-| `name` doesn't match pattern     | `TypeError`    | does not match pattern             |
-| `name` exceeds 10000 characters  | `TypeError`    | exceeds maximum length             |
-| Unicode characters               | `TypeError`    | does not match pattern             |
-| Router is disposed               | `RouterError`  | `ROUTER_DISPOSED`                  |
+| Condition                       | Error         | Message                     |
+| ------------------------------- | ------------- | --------------------------- |
+| `name` is not a string          | `TypeError`   | Route name must be a string |
+| `name` is whitespace-only       | `TypeError`   | must not be whitespace-only |
+| `name` doesn't match pattern    | `TypeError`   | does not match pattern      |
+| `name` exceeds 10000 characters | `TypeError`   | exceeds maximum length      |
+| Unicode characters              | `TypeError`   | does not match pattern      |
+| Router is disposed              | `RouterError` | `ROUTER_DISPOSED`           |
 
 ### Behavior WITHOUT error (warning + no-op)
 
-| Condition              | Action                           |
-| ---------------------- | -------------------------------- |
-| Route doesn't exist    | `console.warn()`, returns        |
-| Route is active        | `console.warn()`, skips removal  |
-| Parent of active route | `console.warn()`, skips removal  |
+| Condition              | Action                             |
+| ---------------------- | ---------------------------------- |
+| Route doesn't exist    | `console.warn()`, returns          |
+| Route is active        | `console.warn()`, skips removal    |
+| Parent of active route | `console.warn()`, skips removal    |
 | Navigation in progress | `console.warn()`, removal proceeds |
 
 ### Examples
@@ -116,8 +116,8 @@ import { getRoutesApi } from "@real-router/core";
 const routesApi = getRoutesApi(router);
 
 // Error: invalid type
-routesApi.remove(null);  // TypeError
-routesApi.remove(123);   // TypeError
+routesApi.remove(null); // TypeError
+routesApi.remove(123); // TypeError
 
 // Warning: route doesn't exist
 routesApi.remove("nonexistent");
@@ -140,14 +140,14 @@ routesApi.remove("home"); // throws RouterError(ROUTER_DISPOSED)
 
 ## 7. Related Methods
 
-| Method                                          | When to use                              |
-| ----------------------------------------------- | ---------------------------------------- |
-| [getRoutesApi().add](addRoute)                  | Adding routes                            |
-| [getRoutesApi().clear](clearRoutes)             | Removing ALL routes                      |
-| [getRoutesApi().has](hasRoute)                  | Check existence before removal           |
-| [getRoutesApi().get](getRoute)                  | Get route information                    |
-| [getRoutesApi().update](updateRoute)            | Update route config without removing     |
-| [navigate()](navigate)                          | Navigate to another route before removal |
+| Method                               | When to use                              |
+| ------------------------------------ | ---------------------------------------- |
+| [getRoutesApi().add](addRoute)       | Adding routes                            |
+| [getRoutesApi().clear](clearRoutes)  | Removing ALL routes                      |
+| [getRoutesApi().has](hasRoute)       | Check existence before removal           |
+| [getRoutesApi().get](getRoute)       | Get route information                    |
+| [getRoutesApi().update](updateRoute) | Update route config without removing     |
+| [navigate()](navigate)               | Navigate to another route before removal |
 
 ## 8. Behavior
 
@@ -212,9 +212,9 @@ routesApi.add({
 });
 
 routesApi.remove("category.remove");
-expect(pluginApi.matchPath("/category")?.name).toBe("category");       // remained
+expect(pluginApi.matchPath("/category")?.name).toBe("category"); // remained
 expect(pluginApi.matchPath("/category/keep")?.name).toBe("category.keep"); // remained
-expect(pluginApi.matchPath("/category/remove")).toBeUndefined();        // removed
+expect(pluginApi.matchPath("/category/remove")).toBeUndefined(); // removed
 ```
 
 ### Lifecycle Cleanup
@@ -359,14 +359,14 @@ const newRouter = createRouter(routesWithoutDeleted, options, dependencies);
 
 ### Advantages of `getRoutesApi().remove`
 
-| Aspect                      | router5 (no method)   | real-router (`getRoutesApi().remove`) |
-| --------------------------- | --------------------- | ------------------------------------- |
-| **API**                     | Absent                | Explicit public method                |
-| **State**                   | Lost on recreation    | Preserved                             |
-| **Subscribers**             | Lost on recreation    | Preserved                             |
-| **Plugins**                 | Lost on recreation    | Preserved                             |
-| **Cascade delete**          | Manual                | Automatic                             |
-| **Config cleanup**          | No                    | Full cleanup                          |
-| **Lifecycle cleanup**       | No                    | Full cleanup                          |
-| **Active route protection** | No                    | Warning + blocking                    |
-| **forwardTo cleanup**       | No                    | Reference cleanup                     |
+| Aspect                      | router5 (no method) | real-router (`getRoutesApi().remove`) |
+| --------------------------- | ------------------- | ------------------------------------- |
+| **API**                     | Absent              | Explicit public method                |
+| **State**                   | Lost on recreation  | Preserved                             |
+| **Subscribers**             | Lost on recreation  | Preserved                             |
+| **Plugins**                 | Lost on recreation  | Preserved                             |
+| **Cascade delete**          | Manual              | Automatic                             |
+| **Config cleanup**          | No                  | Full cleanup                          |
+| **Lifecycle cleanup**       | No                  | Full cleanup                          |
+| **Active route protection** | No                  | Warning + blocking                    |
+| **forwardTo cleanup**       | No                  | Reference cleanup                     |

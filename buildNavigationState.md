@@ -20,8 +20,8 @@ pluginApi.buildNavigationState(name: string, params?: Params): State | undefined
 
 ### Parameters
 
-| Parameter | Type     | Required | Description                  |
-| --------- | -------- | -------- | ---------------------------- |
+| Parameter | Type     | Required | Description                      |
+| --------- | -------- | -------- | -------------------------------- |
 | `name`    | `string` | Yes      | Route name (e.g. `'users.view'`) |
 | `params`  | `Params` | No       | Route parameters (default: `{}`) |
 
@@ -32,11 +32,11 @@ pluginApi.buildNavigationState(name: string, params?: Params): State | undefined
 
 ## 3. Possible Errors
 
-| Error | Condition | Example |
-| ----- | --------- | ------- |
-| `TypeError` | `name` is not a string | `buildNavigationState(123)` |
-| `TypeError` | `name` is `null` or `undefined` | `buildNavigationState(null)` |
-| `TypeError` | `params` is not a plain object | `buildNavigationState('r', 'bad')` |
+| Error       | Condition                       | Example                            |
+| ----------- | ------------------------------- | ---------------------------------- |
+| `TypeError` | `name` is not a string          | `buildNavigationState(123)`        |
+| `TypeError` | `name` is `null` or `undefined` | `buildNavigationState(null)`       |
+| `TypeError` | `params` is not a plain object  | `buildNavigationState('r', 'bad')` |
 
 Error messages include `"buildNavigationState"` for easy identification:
 
@@ -49,12 +49,12 @@ With `noValidate: true`, validation is skipped and invalid input may return `und
 
 ## 4. Related Methods
 
-| Method | Difference |
-| --- | --- |
-| [makeState](./makeState) | Low-level State factory with custom `meta.id` -- for plugin authors |
-| [buildState](./buildState) | Returns route info (name, params, meta) -- no path, no frozen State |
-| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }` |
-| [matchPath](./matchPath) | Matches a URL path to a route -- reverse direction |
+| Method                         | Difference                                                          |
+| ------------------------------ | ------------------------------------------------------------------- |
+| [makeState](./makeState)       | Low-level State factory with custom `meta.id` -- for plugin authors |
+| [buildState](./buildState)     | Returns route info (name, params, meta) -- no path, no frozen State |
+| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }`       |
+| [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                  |
 
 ## 5. Behavior
 
@@ -175,12 +175,12 @@ console.log(state);
 
 #### Key differences
 
-| Aspect | `skipTransition` | `buildNavigationState` |
-| --- | --- | --- |
-| API style | Callback | Synchronous return |
-| Guards | Skipped but code path complex | Not involved at all |
-| Return type | `State` via callback | `State \| undefined` |
-| Side effects | Minimal but non-zero | Zero |
+| Aspect       | `skipTransition`              | `buildNavigationState` |
+| ------------ | ----------------------------- | ---------------------- |
+| API style    | Callback                      | Synchronous return     |
+| Guards       | Skipped but code path complex | Not involved at all    |
+| Return type  | `State` via callback          | `State \| undefined`   |
+| Side effects | Minimal but non-zero          | Zero                   |
 
 ## See Also
 

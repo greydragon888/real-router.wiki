@@ -30,11 +30,15 @@ interface AppDependencies {
   store: Store;
 }
 
-const router = createRouter<AppDependencies>(routes, {}, {
-  api: new ApiClient(),
-  analytics: new Analytics(),
-  store: new Store(),
-});
+const router = createRouter<AppDependencies>(
+  routes,
+  {},
+  {
+    api: new ApiClient(),
+    analytics: new Analytics(),
+    store: new Store(),
+  },
+);
 
 const depsApi = getDependenciesApi(router);
 
@@ -72,9 +76,9 @@ Method takes no parameters.
 
 ## 6. Possible Errors
 
-| Condition        | Error Type    | Code             |
-| ---------------- | ------------- | ---------------- |
-| Router disposed  | `RouterError` | `ROUTER_DISPOSED`|
+| Condition       | Error Type    | Code              |
+| --------------- | ------------- | ----------------- |
+| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
 
 Idempotent -- does not throw when called on an already-empty container.
 
@@ -90,12 +94,12 @@ depsApi.reset();
 
 ## 7. Related Methods
 
-| Method                                           | When to use              |
-| ------------------------------------------------ | ------------------------ |
-| [getDependenciesApi().remove](removeDependency)   | Remove single dependency |
-| [getDependenciesApi().set](setDependency)         | Set after reset          |
-| [getDependenciesApi().setAll](setDependencies)    | Batch set after reset    |
-| [getDependenciesApi().getAll](getDependencies)    | Check reset result       |
+| Method                                          | When to use              |
+| ----------------------------------------------- | ------------------------ |
+| [getDependenciesApi().remove](removeDependency) | Remove single dependency |
+| [getDependenciesApi().set](setDependency)       | Set after reset          |
+| [getDependenciesApi().setAll](setDependencies)  | Batch set after reset    |
+| [getDependenciesApi().getAll](getDependencies)  | Check reset result       |
 
 ### Comparison with remove
 
@@ -285,9 +289,9 @@ expect(depsApi.has("testDep2")).toBe(false);
 
 ## 9. Migration from router5
 
-| Before (router5)                   | After (real-router)                         |
-| ---------------------------------- | ------------------------------------------- |
-| `router.resetDependencies()`       | `getDependenciesApi(router).reset()`        |
+| Before (router5)             | After (real-router)                  |
+| ---------------------------- | ------------------------------------ |
+| `router.resetDependencies()` | `getDependenciesApi(router).reset()` |
 
 ```typescript
 // Before (router5)

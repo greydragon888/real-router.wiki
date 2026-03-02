@@ -78,14 +78,14 @@ Method takes no parameters.
 
 ## 6. Possible Errors
 
-| Condition       | Error         | Message          |
-| --------------- | ------------- | ---------------- |
+| Condition       | Error         | Message           |
+| --------------- | ------------- | ----------------- |
 | Router disposed | `RouterError` | `ROUTER_DISPOSED` |
 
 ### Blocking (error log + no-op)
 
-| Condition              | Action                                    |
-| ---------------------- | ----------------------------------------- |
+| Condition              | Action                                                         |
+| ---------------------- | -------------------------------------------------------------- |
 | Navigation in progress | `console.error()`, operation blocked, returns without clearing |
 
 ```typescript
@@ -123,14 +123,14 @@ routesApi.clear();
 
 ## 7. Related Methods
 
-| Method                                         | When to use                                          |
-| ---------------------------------------------- | ---------------------------------------------------- |
-| [`getRoutesApi().replace`](replaceRoutes)      | Atomic replacement (preserves state + external guards) |
-| [`getRoutesApi().add`](addRoute)               | Add routes after clearing                            |
-| [`getRoutesApi().remove`](removeRoute)         | Remove a specific route                              |
-| [`getRoutesApi().has`](hasRoute)               | Check if route exists                                |
-| [`getRoutesApi().get`](getRoute)               | Get route information                                |
-| [`getRoutesApi().update`](updateRoute)         | Update route configuration                           |
+| Method                                    | When to use                                            |
+| ----------------------------------------- | ------------------------------------------------------ |
+| [`getRoutesApi().replace`](replaceRoutes) | Atomic replacement (preserves state + external guards) |
+| [`getRoutesApi().add`](addRoute)          | Add routes after clearing                              |
+| [`getRoutesApi().remove`](removeRoute)    | Remove a specific route                                |
+| [`getRoutesApi().has`](hasRoute)          | Check if route exists                                  |
+| [`getRoutesApi().get`](getRoute)          | Get route information                                  |
+| [`getRoutesApi().update`](updateRoute)    | Update route configuration                             |
 
 ## 8. Behavior
 
@@ -189,7 +189,12 @@ expect(routesApi.has("protected")).toBe(false);
 ### Preserves Non-Route State
 
 ```typescript
-import { createRouter, getRoutesApi, getPluginApi, getDependenciesApi } from "@real-router/core";
+import {
+  createRouter,
+  getRoutesApi,
+  getPluginApi,
+  getDependenciesApi,
+} from "@real-router/core";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -271,15 +276,15 @@ expect(router.getState()?.name).toBe("dashboard");
 
 ### Version Comparison
 
-|                          | router5 (master)          | Real Router (current)              |
-| ------------------------ | ------------------------- | ---------------------------------- |
-| **Method**               | Not available             | `getRoutesApi(router).clear()`     |
-| **Return value**         | N/A                       | `void`                             |
-| **Route clearing**       | Recreate the router       | Single method call                 |
-| **Navigation safety**    | No                        | Blocking during navigation         |
-| **Plugins preserved**    | No (lost on recreation)   | Yes                                |
+|                            | router5 (master)        | Real Router (current)              |
+| -------------------------- | ----------------------- | ---------------------------------- |
+| **Method**                 | Not available           | `getRoutesApi(router).clear()`     |
+| **Return value**           | N/A                     | `void`                             |
+| **Route clearing**         | Recreate the router     | Single method call                 |
+| **Navigation safety**      | No                      | Blocking during navigation         |
+| **Plugins preserved**      | No (lost on recreation) | Yes                                |
 | **Dependencies preserved** | No (lost on recreation) | Yes                                |
-| **State preserved**      | No (lost on recreation)   | Reset to `undefined` (intentional) |
+| **State preserved**        | No (lost on recreation) | Reset to `undefined` (intentional) |
 
 ### Analog in master
 

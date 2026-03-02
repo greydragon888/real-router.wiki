@@ -28,10 +28,10 @@ function App() {
 
 ## 3. Props
 
-| Prop       | Type        | Required | Default | Description                            |
-| ---------- | ----------- | -------- | ------- | -------------------------------------- |
+| Prop       | Type        | Required | Default | Description                              |
+| ---------- | ----------- | -------- | ------- | ---------------------------------------- |
 | `router`   | `Router`    | Yes      | —       | Router instance from `@real-router/core` |
-| `children` | `ReactNode` | Yes      | —       | Application child components           |
+| `children` | `ReactNode` | Yes      | —       | Application child components             |
 
 ### Props Details
 
@@ -100,11 +100,11 @@ Entire component tree that will have access to router context.
 
 ### Provided Contexts
 
-| Context         | Value                              | Used in                    |
-| --------------- | ---------------------------------- | -------------------------- |
-| `RouterContext` | `Router`                           | `useRouter`                |
-| `NavigatorContext` | `Navigator`                             | `useNavigator`             |
-| `RouteContext`     | `{ navigator, route, previousRoute }`   | `useRoute`, `useRouteNode` |
+| Context            | Value                                 | Used in                    |
+| ------------------ | ------------------------------------- | -------------------------- |
+| `RouterContext`    | `Router`                              | `useRouter`                |
+| `NavigatorContext` | `Navigator`                           | `useNavigator`             |
+| `RouteContext`     | `{ navigator, route, previousRoute }` | `useRoute`, `useRouteNode` |
 
 ## 6. Styling
 
@@ -127,13 +127,13 @@ Does not require other providers. Is itself the root provider for all router hoo
 
 ### Provides Context For
 
-| Hook/Component     | Description                             |
-| ------------------ | --------------------------------------- |
-| `useRouter`        | Getting router instance                 |
-| `useRoute`         | Getting current route with subscription |
-| `useRouteNode`     | Subscribing to specific route node      |
-| `useNavigator`     | Getting navigator instance              |
-| `Link`             | Navigation link component               |
+| Hook/Component | Description                             |
+| -------------- | --------------------------------------- |
+| `useRouter`    | Getting router instance                 |
+| `useRoute`     | Getting current route with subscription |
+| `useRouteNode` | Subscribing to specific route node      |
+| `useNavigator` | Getting navigator instance              |
+| `Link`         | Navigation link component               |
 
 ## 9. Events
 
@@ -229,7 +229,7 @@ function App() {
   useEffect(() => {
     void router.start();
     return () => router.stop();
-  }, [real-router]);
+  }, [real - router]);
 
   return (
     <RouterProvider router={router}>
@@ -314,7 +314,7 @@ function Good() {
   useEffect(() => {
     void router.start();
     return () => router.stop();
-  }, [real-router]);
+  }, [real - router]);
 
   return <RouterProvider router={router}>...</RouterProvider>;
 }
@@ -450,12 +450,12 @@ if (previousRoute) {
 
 ### 5. Summary
 
-| Category         | Status                                         |
-| ---------------- | ---------------------------------------------- |
-| Breaking Changes | CRITICAL (export)                              |
-| New props        | None                                           |
-| Removed props    | None                                           |
-| Behavior changes | useSyncExternalStore instead of forceUpdate    |
-| Optimizations    | Concurrent Mode, better SSR                    |
+| Category         | Status                                      |
+| ---------------- | ------------------------------------------- |
+| Breaking Changes | CRITICAL (export)                           |
+| New props        | None                                        |
+| Removed props    | None                                        |
+| Behavior changes | useSyncExternalStore instead of forceUpdate |
+| Optimizations    | Concurrent Mode, better SSR                 |
 
 > **Maximum severity**: CRITICAL — import changes required

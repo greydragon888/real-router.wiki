@@ -161,10 +161,10 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 The package exports two type guard utilities for runtime state validation:
 
-| Function        | Signature                                   | Description                                    |
-| --------------- | ------------------------------------------- | ---------------------------------------------- |
-| `isState`       | `(value: unknown) => value is State`        | Returns `true` if value is a valid router `State` |
-| `isHistoryState`| `(value: unknown) => value is HistoryState` | Returns `true` if value is a valid `HistoryState` |
+| Function         | Signature                                   | Description                                       |
+| ---------------- | ------------------------------------------- | ------------------------------------------------- |
+| `isState`        | `(value: unknown) => value is State`        | Returns `true` if value is a valid router `State` |
+| `isHistoryState` | `(value: unknown) => value is HistoryState` | Returns `true` if value is a valid `HistoryState` |
 
 ```typescript
 import { isState, isHistoryState } from "@real-router/browser-plugin";
@@ -179,6 +179,7 @@ if (isState(someValue)) {
   console.log("Route name:", someValue.name);
 }
 ```
+
 ## 6. Side Effects
 
 ### Browser APIs
@@ -203,11 +204,11 @@ The plugin is SSR-safe:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                              | Interaction                             |
-| ----------------------------------- | --------------------------------------- |
+| Plugin                                  | Interaction                             |
+| --------------------------------------- | --------------------------------------- |
 | `@real-router/logger-plugin`            | Works correctly, logs transitions       |
 | `@real-router/persistent-params-plugin` | Preserves persistent params in URL      |
-| Custom plugins                      | All hooks execute in registration order |
+| Custom plugins                          | All hooks execute in registration order |
 
 ### Execution Order
 
@@ -474,11 +475,11 @@ if (!state) {
 
 ### 3. Dependency Changes
 
-| Dependency    | Was             | Now                        |
-| ------------- | --------------- | -------------------------- |
-| `@real-router/core`     | peer dependency | `workspace:^`              |
-| `type-guards` | absent          | `workspace:*` (new)        |
-| `logger`      | absent          | Used via import (internal) |
+| Dependency          | Was             | Now                        |
+| ------------------- | --------------- | -------------------------- |
+| `@real-router/core` | peer dependency | `workspace:^`              |
+| `type-guards`       | absent          | `workspace:*` (new)        |
+| `logger`            | absent          | Used via import (internal) |
 
 ### 4. Migration Guide
 

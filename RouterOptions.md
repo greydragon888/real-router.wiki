@@ -35,9 +35,9 @@ type DefaultParamsCallback<Dependencies = object> = (
 
 ### defaultRoute
 
-| Property       | Type                               | Default | Description                                                           |
-| -------------- | ---------------------------------- | ------- | --------------------------------------------------------------------- |
-| `defaultRoute` | `string \| DefaultRouteCallback`   | `""`    | Route to navigate to when no initial path provided or route not found |
+| Property       | Type                             | Default | Description                                                           |
+| -------------- | -------------------------------- | ------- | --------------------------------------------------------------------- |
+| `defaultRoute` | `string \| DefaultRouteCallback` | `""`    | Route to navigate to when no initial path provided or route not found |
 
 Accepts either a static string or a callback function that dynamically computes the route name using router dependencies.
 
@@ -70,9 +70,9 @@ await router.start(""); // navigates to "admin.dashboard"
 
 ### defaultParams
 
-| Property        | Type                               | Default | Description                              |
-| --------------- | ---------------------------------- | ------- | ---------------------------------------- |
-| `defaultParams` | `Params \| DefaultParamsCallback`  | `{}`    | Default parameters for the default route |
+| Property        | Type                              | Default | Description                              |
+| --------------- | --------------------------------- | ------- | ---------------------------------------- |
+| `defaultParams` | `Params \| DefaultParamsCallback` | `{}`    | Default parameters for the default route |
 
 Accepts either a static `Params` object or a callback function that dynamically computes the parameters using router dependencies.
 
@@ -215,14 +215,18 @@ const router = createRouter(routes, {
 
 ### logger
 
-| Property | Type                    | Default     | Description                              |
-| -------- | ----------------------- | ----------- | ---------------------------------------- |
+| Property | Type                    | Default     | Description                                  |
+| -------- | ----------------------- | ----------- | -------------------------------------------- |
 | `logger` | `Partial<LoggerConfig>` | `undefined` | Logger configuration for centralized logging |
 
 ```typescript
 interface LoggerConfig {
   level: "all" | "warn-error" | "error-only" | "none";
-  callback?: (level: "log" | "warn" | "error", context: string, message: string) => void;
+  callback?: (
+    level: "log" | "warn" | "error",
+    context: string,
+    message: string,
+  ) => void;
   callbackIgnoresLevel?: boolean;
 }
 ```
@@ -323,13 +327,13 @@ const router = createRouter(routes, {
 
 ### LimitsConfig
 
-| Property | Type | Default | Max | Description |
-| --- | --- | --- | --- | --- |
-| `maxPlugins` | `number` | `50` | `1000` | Maximum registered plugins |
-| `maxDependencies` | `number` | `100` | `10000` | Maximum injected dependencies |
-| `maxListeners` | `number` | `10000` | `100000` | Maximum event listeners per event type |
-| `maxEventDepth` | `number` | `5` | `100` | Maximum recursive event propagation depth |
-| `maxLifecycleHandlers` | `number` | `200` | `10000` | Maximum canActivate/canDeactivate handlers |
+| Property               | Type     | Default | Max      | Description                                |
+| ---------------------- | -------- | ------- | -------- | ------------------------------------------ |
+| `maxPlugins`           | `number` | `50`    | `1000`   | Maximum registered plugins                 |
+| `maxDependencies`      | `number` | `100`   | `10000`  | Maximum injected dependencies              |
+| `maxListeners`         | `number` | `10000` | `100000` | Maximum event listeners per event type     |
+| `maxEventDepth`        | `number` | `5`     | `100`    | Maximum recursive event propagation depth  |
+| `maxLifecycleHandlers` | `number` | `200`   | `10000`  | Maximum canActivate/canDeactivate handlers |
 
 Set any limit to `0` to disable the check (unlimited).
 
@@ -357,8 +361,8 @@ const router = createRouter(routes, {
 });
 ```
 
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
+| Property     | Type      | Default | Description                 |
+| ------------ | --------- | ------- | --------------------------- |
 | `noValidate` | `boolean` | `false` | Disable argument validation |
 
 ### What is skipped

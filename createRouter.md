@@ -52,7 +52,11 @@ interface Options {
 // Logger configuration
 interface LoggerConfig {
   level: "all" | "warn-error" | "error-only" | "none"; // Default: "all"
-  callback?: (level: "log" | "warn" | "error", context: string, message: string) => void;
+  callback?: (
+    level: "log" | "warn" | "error",
+    context: string,
+    message: string,
+  ) => void;
   callbackIgnoresLevel?: boolean; // Default: false
 }
 ```
@@ -146,11 +150,11 @@ Real Router includes a centralized isomorphic logger that works in browser, Node
 
 ### Logger Options
 
-| Option               | Type                                                 | Default | Description                                      |
-| -------------------- | ---------------------------------------------------- | ------- | ------------------------------------------------ |
-| `level`              | `"all" \| "warn-error" \| "error-only" \| "none"`    | `"all"` | Log level threshold                              |
-| `callback`           | `(level, context, message) => void`                  | —       | Custom callback for log processing               |
-| `callbackIgnoresLevel` | `boolean`                                          | `false` | Callback receives all logs regardless of level   |
+| Option                 | Type                                              | Default | Description                                    |
+| ---------------------- | ------------------------------------------------- | ------- | ---------------------------------------------- |
+| `level`                | `"all" \| "warn-error" \| "error-only" \| "none"` | `"all"` | Log level threshold                            |
+| `callback`             | `(level, context, message) => void`               | —       | Custom callback for log processing             |
+| `callbackIgnoresLevel` | `boolean`                                         | `false` | Callback receives all logs regardless of level |
 
 ### Level Thresholds
 
@@ -229,12 +233,12 @@ const router = createRouter(routes, {
 
 ## 8. Related Methods
 
-| Method / Function                    | When to use                 |
-| ------------------------------------ | --------------------------- |
-| `router.start()`                     | Start router after creation |
-| `getRoutesApi(router).add()`         | Add routes after creation   |
-| `router.usePlugin()`                 | Connect plugins             |
-| `getLifecycleApi(router).addActivateGuard()` | Add activation guards |
+| Method / Function                            | When to use                 |
+| -------------------------------------------- | --------------------------- |
+| `router.start()`                             | Start router after creation |
+| `getRoutesApi(router).add()`                 | Add routes after creation   |
+| `router.usePlugin()`                         | Connect plugins             |
+| `getLifecycleApi(router).addActivateGuard()` | Add activation guards       |
 
 ## 9. Behavior
 

@@ -71,12 +71,12 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 ### Comparison with `clear() + add()`
 
 | Aspect                    | `clear()` + `add()` | `replace()`               |
-| ------------------------- | -------------------- | ------------------------- |
-| Tree rebuilds             | 2                    | 1                         |
-| State preservation        | Lost                 | Preserved if route exists |
-| External guards           | Lost                 | Preserved                 |
-| Intermediate empty tree   | Yes                  | No                        |
-| Plugin `onStop`/`onStart` | Yes                  | No                        |
+| ------------------------- | ------------------- | ------------------------- |
+| Tree rebuilds             | 2                   | 1                         |
+| State preservation        | Lost                | Preserved if route exists |
+| External guards           | Lost                | Preserved                 |
+| Intermediate empty tree   | Yes                 | No                        |
+| Plugin `onStop`/`onStart` | Yes                 | No                        |
 
 ## 6. Possible Errors
 
@@ -91,8 +91,8 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 
 ### Blocking (error log + no-op)
 
-| Condition              | Action                                                         |
-| ---------------------- | -------------------------------------------------------------- |
+| Condition              | Action                                                          |
+| ---------------------- | --------------------------------------------------------------- |
 | Navigation in progress | `console.error()`, operation blocked, returns without replacing |
 
 ### Atomicity
@@ -109,13 +109,13 @@ routesApi.replace([
 
 ## 7. Related Methods
 
-| Method                                         | When to use                                     |
-| ---------------------------------------------- | ----------------------------------------------- |
-| [`getRoutesApi().add`](addRoute)               | Add routes without removing existing ones        |
-| [`getRoutesApi().remove`](removeRoute)         | Remove a specific route                          |
-| [`getRoutesApi().clear`](clearRoutes)          | Remove all routes (clears external guards too)   |
-| [`getRoutesApi().update`](updateRoute)         | Update a single route's configuration            |
-| [`getLifecycleApi()`](addActivateGuard)        | Add external guards (preserved across `replace`) |
+| Method                                  | When to use                                      |
+| --------------------------------------- | ------------------------------------------------ |
+| [`getRoutesApi().add`](addRoute)        | Add routes without removing existing ones        |
+| [`getRoutesApi().remove`](removeRoute)  | Remove a specific route                          |
+| [`getRoutesApi().clear`](clearRoutes)   | Remove all routes (clears external guards too)   |
+| [`getRoutesApi().update`](updateRoute)  | Update a single route's configuration            |
+| [`getLifecycleApi()`](addActivateGuard) | Add external guards (preserved across `replace`) |
 
 ## 8. Behavior
 
@@ -128,7 +128,11 @@ await router.start("/users/123");
 
 // Route exists in new set — state preserved with updated meta
 routesApi.replace([
-  { name: "users", path: "/users", children: [{ name: "profile", path: "/:id" }] },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "profile", path: "/:id" }],
+  },
   { name: "settings", path: "/settings" },
 ]);
 router.getState()?.name; // "users.profile" — preserved

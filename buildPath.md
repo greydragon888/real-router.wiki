@@ -119,12 +119,12 @@ router.buildPath("user", { id: "abc" }); // "invalid format for id"
 
 ## 7. Related Methods
 
-| Method          | When to use                            |
-| --------------- | -------------------------------------- |
-| `getPluginApi(router).matchPath()` | Reverse operation — URL → state        |
-| `navigate()`                       | Navigation (uses buildPath internally) |
-| `getPluginApi(router).setRootPath()` | Set base path                        |
-| `getPluginApi(router).getRootPath()` | Get current base path                |
+| Method                               | When to use                            |
+| ------------------------------------ | -------------------------------------- |
+| `getPluginApi(router).matchPath()`   | Reverse operation — URL → state        |
+| `navigate()`                         | Navigation (uses buildPath internally) |
+| `getPluginApi(router).setRootPath()` | Set base path                          |
+| `getPluginApi(router).getRootPath()` | Get current base path                  |
 
 ## 8. Behavior
 
@@ -356,24 +356,24 @@ router.buildPath("user", params); // "/user/42" (not "inherited")
 
 ### Version Comparison
 
-|                         | router5                              | Real Router                                   |
-| ----------------------- | ------------------------------------ | --------------------------------------------- |
-| **Signature**           | `(route, params) => string`          | `(route: string, params?: Params) => string`  |
-| **Route validation**    | No                                   | TypeError for non-strings and empty string    |
-| **Freeze params**       | No                                   | Frozen copy in encoder                        |
-| **Options caching**     | No (getOptions() call every time)    | Cache created at start()                      |
-| **UNKNOWN_ROUTE**       | `params.path` directly               | Check `isString(params?.path)`                |
-| **defaultParams merge** | Always spread                        | Optimization: Object.hasOwn check             |
-| **TypeScript**          | JavaScript                           | Full typing                                   |
+|                         | router5                           | Real Router                                  |
+| ----------------------- | --------------------------------- | -------------------------------------------- |
+| **Signature**           | `(route, params) => string`       | `(route: string, params?: Params) => string` |
+| **Route validation**    | No                                | TypeError for non-strings and empty string   |
+| **Freeze params**       | No                                | Frozen copy in encoder                       |
+| **Options caching**     | No (getOptions() call every time) | Cache created at start()                     |
+| **UNKNOWN_ROUTE**       | `params.path` directly            | Check `isString(params?.path)`               |
+| **defaultParams merge** | Always spread                     | Optimization: Object.hasOwn check            |
+| **TypeScript**          | JavaScript                        | Full typing                                  |
 
 ### Breaking Changes
 
-| Severity  | What Changed     | Was                               | Now                                | Impact                        |
-| --------- | ---------------- | --------------------------------- | ---------------------------------- | ----------------------------- |
-| MEDIUM    | Route validation | Crashed with unclear error        | TypeError with clear message       | Improvement (used to crash)   |
-| MEDIUM    | Encoder mutation | Params were mutated               | TypeError on mutation attempt      | Breaks encoders with mutation |
-| LOW       | UNKNOWN_ROUTE    | Returns `params.path` of any type | Returns `""` if path is not string | Safer                         |
-| LOW       | Options schema   | `trailingSlashMode`               | `trailingSlash`                    | Option renamed                |
+| Severity | What Changed     | Was                               | Now                                | Impact                        |
+| -------- | ---------------- | --------------------------------- | ---------------------------------- | ----------------------------- |
+| MEDIUM   | Route validation | Crashed with unclear error        | TypeError with clear message       | Improvement (used to crash)   |
+| MEDIUM   | Encoder mutation | Params were mutated               | TypeError on mutation attempt      | Breaks encoders with mutation |
+| LOW      | UNKNOWN_ROUTE    | Returns `params.path` of any type | Returns `""` if path is not string | Safer                         |
+| LOW      | Options schema   | `trailingSlashMode`               | `trailingSlash`                    | Option renamed                |
 
 ### Examples
 
@@ -462,13 +462,13 @@ createRouter(routes, { trailingSlash: "always" });
 
 ### Summary
 
-| Category         | Status                                       |
-| ---------------- | -------------------------------------------- |
-| Breaking Changes | MEDIUM (encoder mutation, options schema)    |
-| New validation   | TypeError for route                          |
-| Optimizations    | Caching, freeze protection                   |
-| Security         | Frozen params in encoder                     |
-| TypeScript       | Full typing                                  |
+| Category         | Status                                    |
+| ---------------- | ----------------------------------------- |
+| Breaking Changes | MEDIUM (encoder mutation, options schema) |
+| New validation   | TypeError for route                       |
+| Optimizations    | Caching, freeze protection                |
+| Security         | Frozen params in encoder                  |
+| TypeScript       | Full typing                               |
 
 > **Maximum severity**: MEDIUM
 >

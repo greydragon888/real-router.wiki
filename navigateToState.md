@@ -26,21 +26,21 @@ pluginApi.navigateToState(
 
 ### Parameters
 
-| Parameter   | Type                    | Required | Description                                              |
-| ----------- | ----------------------- | -------- | -------------------------------------------------------- |
-| `toState`   | `State`                 | Yes      | Target state to navigate to (must have `name` and `path`) |
-| `fromState` | `State \| undefined`    | Yes      | Current state, or `undefined` for initial navigation      |
-| `opts`      | `NavigationOptions`     | Yes      | Navigation options (can be `{}`)                          |
+| Parameter   | Type                 | Required | Description                                               |
+| ----------- | -------------------- | -------- | --------------------------------------------------------- |
+| `toState`   | `State`              | Yes      | Target state to navigate to (must have `name` and `path`) |
+| `fromState` | `State \| undefined` | Yes      | Current state, or `undefined` for initial navigation      |
+| `opts`      | `NavigationOptions`  | Yes      | Navigation options (can be `{}`)                          |
 
 ### NavigationOptions
 
-| Option           | Type      | Default | Description                                      |
-| ---------------- | --------- | ------- | ------------------------------------------------ |
-| `replace`        | `boolean`     | `false`     | Replace history entry instead of pushing          |
-| `reload`         | `boolean`     | `false`     | Force reload even if states are equal             |
-| `force`          | `boolean`     | `false`     | Bypass same-state equality check                  |
-| `forceDeactivate`| `boolean`     | `false`     | Skip `canDeactivate` guards                       |
-| `signal`         | `AbortSignal` | `undefined` | Abort signal for external cancellation            |
+| Option            | Type          | Default     | Description                              |
+| ----------------- | ------------- | ----------- | ---------------------------------------- |
+| `replace`         | `boolean`     | `false`     | Replace history entry instead of pushing |
+| `reload`          | `boolean`     | `false`     | Force reload even if states are equal    |
+| `force`           | `boolean`     | `false`     | Bypass same-state equality check         |
+| `forceDeactivate` | `boolean`     | `false`     | Skip `canDeactivate` guards              |
+| `signal`          | `AbortSignal` | `undefined` | Abort signal for external cancellation   |
 
 See [NavigationOptions](./NavigationOptions) for full reference.
 
@@ -59,12 +59,12 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 
 ### Synchronous Errors (thrown immediately)
 
-| Error | Condition |
-| ----- | --------- |
-| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()` |
-| `TypeError` | `toState` is not a valid State object (missing `name` or `path`) |
-| `TypeError` | `fromState` is neither a valid State object nor `undefined` |
-| `TypeError` | `opts` is not a plain object (e.g. `null`, `string`, `number`) |
+| Error                             | Condition                                                        |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()`                         |
+| `TypeError`                       | `toState` is not a valid State object (missing `name` or `path`) |
+| `TypeError`                       | `fromState` is neither a valid State object nor `undefined`      |
+| `TypeError`                       | `opts` is not a plain object (e.g. `null`, `string`, `number`)   |
 
 The `ROUTER_DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
 
@@ -84,22 +84,22 @@ With `noValidate: true`, `TypeError` validation is skipped.
 
 ### Async Errors (Promise rejection)
 
-| Code | When |
-| ---- | ---- |
-| `CANNOT_ACTIVATE` | A `canActivate` guard returned `false` |
-| `CANNOT_DEACTIVATE` | A `canDeactivate` guard returned `false` |
+| Code                   | When                                                 |
+| ---------------------- | ---------------------------------------------------- |
+| `CANNOT_ACTIVATE`      | A `canActivate` guard returned `false`               |
+| `CANNOT_DEACTIVATE`    | A `canDeactivate` guard returned `false`             |
 | `TRANSITION_CANCELLED` | Another navigation started before this one completed |
-| `TRANSITION_ERR` | A guard threw an error |
+| `TRANSITION_ERR`       | A guard threw an error                               |
 
 ## 6. Related Methods
 
-| Method | Difference |
-| --- | --- |
-| [navigate](./navigate) | Takes route name + params, builds State internally. For application code |
-| [navigateToDefault](./navigateToDefault) | Navigates to the configured default route |
-| [makeState](./makeState) | Creates a `State` object for use with `navigateToState` |
-| [buildState](./buildState) | Returns route info (name, params, meta) without creating a full `State` |
-| [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation |
+| Method                                         | Difference                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| [navigate](./navigate)                         | Takes route name + params, builds State internally. For application code |
+| [navigateToDefault](./navigateToDefault)       | Navigates to the configured default route                                |
+| [makeState](./makeState)                       | Creates a `State` object for use with `navigateToState`                  |
+| [buildState](./buildState)                     | Returns route info (name, params, meta) without creating a full `State`  |
+| [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation           |
 
 ## 7. Behavior
 
@@ -130,7 +130,10 @@ On error at any step: FSM send(`FAIL`) --> `emitTransitionError()` --> Promise r
 The `opts` object is available to plugins via the `TRANSITION_SUCCESS` event:
 
 ```typescript
-await pluginApi.navigateToState(state, fromState, { replace: true, source: "popstate" });
+await pluginApi.navigateToState(state, fromState, {
+  replace: true,
+  source: "popstate",
+});
 // TRANSITION_SUCCESS event receives opts: { replace: true, source: "popstate" }
 ```
 
@@ -193,24 +196,24 @@ const browserPlugin: PluginFactory = (router) => {
 
 ### When to Use
 
-| Scenario | Use `navigateToState`? |
-| --- | --- |
-| Popstate with State from history | Yes |
-| SSR hydration with pre-built State | Yes |
-| Restoring state from storage | Yes |
-| User navigates via UI | No -- use [`navigate()`](./navigate) |
-| Need to build State first | Use [`makeState()`](./makeState) or [`buildNavigationState()`](./buildNavigationState) + `navigateToState()` |
+| Scenario                           | Use `navigateToState`?                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Popstate with State from history   | Yes                                                                                                          |
+| SSR hydration with pre-built State | Yes                                                                                                          |
+| Restoring state from storage       | Yes                                                                                                          |
+| User navigates via UI              | No -- use [`navigate()`](./navigate)                                                                         |
+| Need to build State first          | Use [`makeState()`](./makeState) or [`buildNavigationState()`](./buildNavigationState) + `navigateToState()` |
 
 ### navigate vs navigateToState
 
-| Aspect | `navigate()` | `navigateToState()` |
-| --- | --- | --- |
-| Access | `router.navigate(...)` | `getPluginApi(router).navigateToState(...)` |
-| Input | Route name + params | Pre-built `State` |
-| State building | Automatic (internal) | Manual (caller provides) |
-| Forwarding | Resolved automatically | Already resolved in the provided State |
-| Typical caller | Application code | Plugins |
-| Return type | `Promise<State>` | `Promise<State>` |
+| Aspect         | `navigate()`           | `navigateToState()`                         |
+| -------------- | ---------------------- | ------------------------------------------- |
+| Access         | `router.navigate(...)` | `getPluginApi(router).navigateToState(...)` |
+| Input          | Route name + params    | Pre-built `State`                           |
+| State building | Automatic (internal)   | Manual (caller provides)                    |
+| Forwarding     | Resolved automatically | Already resolved in the provided State      |
+| Typical caller | Application code       | Plugins                                     |
+| Return type    | `Promise<State>`       | `Promise<State>`                            |
 
 ## 9. Migration
 

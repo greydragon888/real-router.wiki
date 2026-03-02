@@ -75,9 +75,15 @@ import { getPluginApi, events } from "@real-router/core";
 
 let isNavigating = false;
 const pluginApi = getPluginApi(router);
-pluginApi.addEventListener(events.TRANSITION_START, () => { isNavigating = true; });
-pluginApi.addEventListener(events.TRANSITION_SUCCESS, () => { isNavigating = false; });
-pluginApi.addEventListener(events.TRANSITION_ERROR, () => { isNavigating = false; });
+pluginApi.addEventListener(events.TRANSITION_START, () => {
+  isNavigating = true;
+});
+pluginApi.addEventListener(events.TRANSITION_SUCCESS, () => {
+  isNavigating = false;
+});
+pluginApi.addEventListener(events.TRANSITION_ERROR, () => {
+  isNavigating = false;
+});
 ```
 
 ### removeEventListener() -- Removed
@@ -93,7 +99,10 @@ router.removeEventListener("TRANSITION_SUCCESS", handler);
 import { getPluginApi, events } from "@real-router/core";
 
 const pluginApi = getPluginApi(router);
-const unsubscribe = pluginApi.addEventListener(events.TRANSITION_SUCCESS, handler);
+const unsubscribe = pluginApi.addEventListener(
+  events.TRANSITION_SUCCESS,
+  handler,
+);
 unsubscribe(); // To remove
 ```
 
@@ -165,15 +174,24 @@ router.useMiddleware(() => (toState, fromState) => {
 import { getLifecycleApi } from "@real-router/core";
 
 const lifecycle = getLifecycleApi(router);
-lifecycle.addActivateGuard("route", (router, getDependency) => (toState, fromState) => {
-  return isAllowed(); // true = allow, false = block
-});
+lifecycle.addActivateGuard(
+  "route",
+  (router, getDependency) => (toState, fromState) => {
+    return isAllowed(); // true = allow, false = block
+  },
+);
 
 // New -- use plugins for observing transitions
 router.usePlugin((router) => ({
-  onTransitionStart(toState, fromState) { /* observe */ },
-  onTransitionSuccess(toState, fromState, opts) { /* observe */ },
-  onTransitionError(toState, fromState, err) { /* observe */ },
+  onTransitionStart(toState, fromState) {
+    /* observe */
+  },
+  onTransitionSuccess(toState, fromState, opts) {
+    /* observe */
+  },
+  onTransitionError(toState, fromState, err) {
+    /* observe */
+  },
 }));
 ```
 
@@ -392,9 +410,12 @@ import { getLifecycleApi } from "@real-router/core";
 
 const lifecycle = getLifecycleApi(router);
 
-lifecycle.addActivateGuard("admin", (router, getDependency) => (toState, fromState) => {
-  return isAuthorized(); // true = allow, false = block
-});
+lifecycle.addActivateGuard(
+  "admin",
+  (router, getDependency) => (toState, fromState) => {
+    return isAuthorized(); // true = allow, false = block
+  },
+);
 
 lifecycle.removeActivateGuard("admin");
 ```
@@ -449,17 +470,20 @@ try {
 ```
 
 Affected methods:
+
 - `navigate()` -- returns `Promise<State>`
 - `navigateToDefault()` -- returns `Promise<State>`
 - `start()` -- returns `Promise<State>` (no longer returns `Router`; only accepts `string` path, not `State` object)
 - `navigateToState()` -- returns `Promise<State>` (callback parameter removed)
 
 Removed types:
+
 - `DoneFn` -- no longer needed
 - `CancelFn` -- no longer needed
 - `StrictDoneFn` -- no longer needed
 
 Guards no longer receive a `done` callback:
+
 - `ActivationFn` -- now `(toState, fromState) => boolean | Promise<boolean | State | void> | State | void`
 
 Navigation cancellation:
@@ -529,15 +553,15 @@ For **plugin authors**, Real Router provides dedicated methods via `getPluginApi
 
 ### Methods for Plugin Authors
 
-| Method | Purpose |
-| --- | --- |
-| [getPluginApi().matchPath](matchPath) | Match URL path to route (for popstate handling) |
-| [makeState](makeState) | Create State with custom `meta.id` (for history restoration) |
-| [buildState](buildState) | Validate route and get segment metadata |
-| [getPluginApi().forwardState](forwardState) | Intercept parameter normalization |
-| [navigateToState](navigateToState) | Navigate with pre-built State object |
-| [setRootPath](setRootPath) | Dynamically modify router base path |
-| [getRootPath](getRootPath) | Read current base path |
+| Method                                      | Purpose                                                      |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| [getPluginApi().matchPath](matchPath)       | Match URL path to route (for popstate handling)              |
+| [makeState](makeState)                      | Create State with custom `meta.id` (for history restoration) |
+| [buildState](buildState)                    | Validate route and get segment metadata                      |
+| [getPluginApi().forwardState](forwardState) | Intercept parameter normalization                            |
+| [navigateToState](navigateToState)          | Navigate with pre-built State object                         |
+| [setRootPath](setRootPath)                  | Dynamically modify router base path                          |
+| [getRootPath](getRootPath)                  | Read current base path                                       |
 
 ### Example: Using Plugin Development API
 
@@ -561,7 +585,9 @@ export const myPlugin: PluginFactory = (router) => {
 
     // Navigate with pre-built state
     try {
-      await pluginApi.navigateToState(state, router.getState(), { replace: true });
+      await pluginApi.navigateToState(state, router.getState(), {
+        replace: true,
+      });
     } catch (err) {
       console.error(err);
     }
@@ -596,20 +622,20 @@ import { createRouter } from "@real-router/core";
 
 #### API Changes
 
-| Method | Change | Migration |
-| --- | --- | --- |
-| `getState()` | Returns `State \| undefined` | Add undefined checks |
-| `getPreviousState()` | Returns `State \| undefined` | Replace null checks |
-| `subscribe()` | Only function callbacks | Remove object observers |
-| `router.add()` | Moved to standalone API | `getRoutesApi(router).add()` |
-| `isStarted()` | Renamed to `isActive()` | Rename calls |
-| `navigate()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
-| `navigateToDefault()` | Returns `Promise<State>` | Replace callbacks with `async/await` |
-| `start()` | Returns `Promise<State>`; `path` is required (string only) | Replace `start(state)` with `start(path)`; always provide path; update chained calls |
-| `navigateToState()` | Returns `Promise<State>` | Remove callback parameter |
-| Guards | `done` callback removed | Return `boolean`, `State`, or `Promise` instead |
-| `cancel()` | Removed (was briefly available) | Use concurrent navigation, `stop()`, or `dispose()` |
-| `useMiddleware()` | Removed entirely | Use plugins (observe) and guards (block) |
+| Method                | Change                                                     | Migration                                                                            |
+| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `getState()`          | Returns `State \| undefined`                               | Add undefined checks                                                                 |
+| `getPreviousState()`  | Returns `State \| undefined`                               | Replace null checks                                                                  |
+| `subscribe()`         | Only function callbacks                                    | Remove object observers                                                              |
+| `router.add()`        | Moved to standalone API                                    | `getRoutesApi(router).add()`                                                         |
+| `isStarted()`         | Renamed to `isActive()`                                    | Rename calls                                                                         |
+| `navigate()`          | Returns `Promise<State>`                                   | Replace callbacks with `async/await`                                                 |
+| `navigateToDefault()` | Returns `Promise<State>`                                   | Replace callbacks with `async/await`                                                 |
+| `start()`             | Returns `Promise<State>`; `path` is required (string only) | Replace `start(state)` with `start(path)`; always provide path; update chained calls |
+| `navigateToState()`   | Returns `Promise<State>`                                   | Remove callback parameter                                                            |
+| Guards                | `done` callback removed                                    | Return `boolean`, `State`, or `Promise` instead                                      |
+| `cancel()`            | Removed (was briefly available)                            | Use concurrent navigation, `stop()`, or `dispose()`                                  |
+| `useMiddleware()`     | Removed entirely                                           | Use plugins (observe) and guards (block)                                             |
 
 #### Standalone API Migration
 
@@ -626,37 +652,37 @@ import {
 
 // Route management
 const routesApi = getRoutesApi(router);
-routesApi.add(route);        // was: router.addRoute()
-routesApi.remove(name);      // was: router.removeRoute()
-routesApi.replace(routes);    // NEW: atomic route replacement (HMR, feature flags)
-routesApi.clear();            // was: router.clearRoutes()
-routesApi.get(name);          // was: router.getRoute()
-routesApi.has(name);          // was: router.hasRoute()
-routesApi.update(name, cfg);  // was: router.updateRoute()
+routesApi.add(route); // was: router.addRoute()
+routesApi.remove(name); // was: router.removeRoute()
+routesApi.replace(routes); // NEW: atomic route replacement (HMR, feature flags)
+routesApi.clear(); // was: router.clearRoutes()
+routesApi.get(name); // was: router.getRoute()
+routesApi.has(name); // was: router.hasRoute()
+routesApi.update(name, cfg); // was: router.updateRoute()
 
 // Dependency management
 const depsApi = getDependenciesApi(router);
-depsApi.get(name);            // was: router.getDependency()
-depsApi.set(name, value);     // was: router.setDependency()
-depsApi.getAll();             // was: router.getDependencies()
-depsApi.setAll(deps);         // was: router.setDependencies()
+depsApi.get(name); // was: router.getDependency()
+depsApi.set(name, value); // was: router.setDependency()
+depsApi.getAll(); // was: router.getDependencies()
+depsApi.setAll(deps); // was: router.setDependencies()
 
 // Guard management
 const lifecycle = getLifecycleApi(router);
-lifecycle.addActivateGuard(name, factory);      // was: router.addActivateGuard()
-lifecycle.addDeactivateGuard(name, factory);    // was: router.addDeactivateGuard()
-lifecycle.removeActivateGuard(name);            // was: router.removeActivateGuard()
-lifecycle.removeDeactivateGuard(name);          // was: router.removeDeactivateGuard()
+lifecycle.addActivateGuard(name, factory); // was: router.addActivateGuard()
+lifecycle.addDeactivateGuard(name, factory); // was: router.addDeactivateGuard()
+lifecycle.removeActivateGuard(name); // was: router.removeActivateGuard()
+lifecycle.removeDeactivateGuard(name); // was: router.removeDeactivateGuard()
 
 // Plugin API (for plugin authors)
 const pluginApi = getPluginApi(router);
-pluginApi.matchPath(path);                      // was: router.matchPath()
-pluginApi.forwardState(name, params);           // was: router.forwardState()
-pluginApi.addEventListener(event, cb);          // was: router.addEventListener()
-pluginApi.getOptions();                         // was: router.getOptions()
+pluginApi.matchPath(path); // was: router.matchPath()
+pluginApi.forwardState(name, params); // was: router.forwardState()
+pluginApi.addEventListener(event, cb); // was: router.addEventListener()
+pluginApi.getOptions(); // was: router.getOptions()
 
 // Cloning
-const clone = cloneRouter(router, deps);        // was: router.clone()
+const clone = cloneRouter(router, deps); // was: router.clone()
 ```
 
 #### New Feature: Logger Configuration
@@ -717,12 +743,12 @@ import {
 
 #### Hook Changes
 
-| Hook | Change | Migration |
-| --- | --- | --- |
-| `useRoute` | `route` is `State \| undefined` | Add optional chaining |
-| `useRouteNode` | `route` is `undefined` when inactive | Use `route` for activity check |
-| All hooks | Throw if no provider | Ensure RouterProvider wraps |
-| `BaseLink` | `successCallback`/`errorCallback` props removed | Use `navigate()` Promise directly |
+| Hook           | Change                                          | Migration                         |
+| -------------- | ----------------------------------------------- | --------------------------------- |
+| `useRoute`     | `route` is `State \| undefined`                 | Add optional chaining             |
+| `useRouteNode` | `route` is `undefined` when inactive            | Use `route` for activity check    |
+| All hooks      | Throw if no provider                            | Ensure RouterProvider wraps       |
+| `BaseLink`     | `successCallback`/`errorCallback` props removed | Use `navigate()` Promise directly |
 
 ```typescript
 // Old
@@ -817,12 +843,14 @@ router.usePlugin(loggerPluginFactory());
 #### New Features
 
 ```typescript
-router.usePlugin(loggerPluginFactory({
-  showTiming: true,           // Show transition duration
-  usePerformanceMarks: true,  // Create Performance API marks
-  showParamsDiff: true,       // Show parameter changes
-  level: "all",               // 'all' | 'transitions' | 'errors' | 'none'
-}));
+router.usePlugin(
+  loggerPluginFactory({
+    showTiming: true, // Show transition duration
+    usePerformanceMarks: true, // Create Performance API marks
+    showParamsDiff: true, // Show parameter changes
+    level: "all", // 'all' | 'transitions' | 'errors' | 'none'
+  }),
+);
 ```
 
 ---

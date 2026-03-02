@@ -96,11 +96,11 @@ useEffect(() => {
 
 ## 7. Related Methods
 
-| Method                        | When to use                                        |
-| ----------------------------- | -------------------------------------------------- |
-| `addEventListener()`          | For subscribing to specific event types            |
-| `observable(router)` from `@real-router/rx` | For Observable API (RxJS-compatible)  |
-| `navigate()`                  | Initiates transition that will trigger `subscribe` |
+| Method                                      | When to use                                        |
+| ------------------------------------------- | -------------------------------------------------- |
+| `addEventListener()`                        | For subscribing to specific event types            |
+| `observable(router)` from `@real-router/rx` | For Observable API (RxJS-compatible)               |
+| `navigate()`                                | Initiates transition that will trigger `subscribe` |
 
 ## 8. Behavior
 

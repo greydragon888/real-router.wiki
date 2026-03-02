@@ -324,18 +324,18 @@ function Navigation() {
 
 The following Router methods and standalone APIs are **intentionally excluded** from Navigator:
 
-| Method / API                     | Reason                                                |
-| -------------------------------- | ----------------------------------------------------- |
-| `navigateToDefault`              | Rare use case. Use `navigate('home')` explicitly.     |
-| `getPreviousState`               | Rare use case. Track in `subscribe()` if needed.      |
-| `buildPath`                      | Rare use case. Use `navigate()` for navigation.       |
-| `isActive`                       | UI renders after router start, check not needed       |
-| `start` / `stop` / `dispose`    | Lifecycle management, not UI concern                  |
-| `usePlugin`                      | Plugin registration, not UI concern                   |
-| `getRoutesApi(router)`           | Route CRUD, never needed in UI                        |
-| `getDependenciesApi(router)`     | Dependency management, not UI concern                 |
-| `getLifecycleApi(router)`        | Guard management, not UI concern                      |
-| `getPluginApi(router)`           | Plugin API (addEventListener, etc.), not UI concern   |
+| Method / API                 | Reason                                              |
+| ---------------------------- | --------------------------------------------------- |
+| `navigateToDefault`          | Rare use case. Use `navigate('home')` explicitly.   |
+| `getPreviousState`           | Rare use case. Track in `subscribe()` if needed.    |
+| `buildPath`                  | Rare use case. Use `navigate()` for navigation.     |
+| `isActive`                   | UI renders after router start, check not needed     |
+| `start` / `stop` / `dispose` | Lifecycle management, not UI concern                |
+| `usePlugin`                  | Plugin registration, not UI concern                 |
+| `getRoutesApi(router)`       | Route CRUD, never needed in UI                      |
+| `getDependenciesApi(router)` | Dependency management, not UI concern               |
+| `getLifecycleApi(router)`    | Guard management, not UI concern                    |
+| `getPluginApi(router)`       | Plugin API (addEventListener, etc.), not UI concern |
 
 ## Benefits
 
@@ -363,12 +363,12 @@ const navigator = getNavigator(router);
 
 ### Key differences:
 
-| Aspect | Before (method) | After (standalone) |
-| --- | --- | --- |
-| Call syntax | `router.getNavigator()` | `getNavigator(router)` |
-| Caching | Cached on router instance | New instance each call |
-| Tree-shaking | Always in bundle | Only if imported |
-| React usage | Could skip `useMemo` (cached) | Must use `useMemo` |
+| Aspect       | Before (method)               | After (standalone)     |
+| ------------ | ----------------------------- | ---------------------- |
+| Call syntax  | `router.getNavigator()`       | `getNavigator(router)` |
+| Caching      | Cached on router instance     | New instance each call |
+| Tree-shaking | Always in bundle              | Only if imported       |
+| React usage  | Could skip `useMemo` (cached) | Must use `useMemo`     |
 
 ## Notes
 

@@ -312,14 +312,14 @@ router.usePlugin(persistentParamsPluginFactory(["b"])); // OK
 
 #### Changes Table
 
-| Severity | What Changed          | Was                    | Now                    | Impact                                 |
-| -------- | --------------------- | ---------------------- | ---------------------- | -------------------------------------- |
-| CRITICAL | Export                | `export default`       | Named export           | All imports will break                 |
-| HIGH     | Parameter validation  | No validation          | Strict validation      | Invalid configs will throw `TypeError` |
+| Severity | What Changed          | Was                    | Now                                  | Impact                                 |
+| -------- | --------------------- | ---------------------- | ------------------------------------ | -------------------------------------- |
+| CRITICAL | Export                | `export default`       | Named export                         | All imports will break                 |
+| HIGH     | Parameter validation  | No validation          | Strict validation                    | Invalid configs will throw `TypeError` |
 | HIGH     | rootNode access       | `router.rootNode.path` | `getPluginApi(router).getRootPath()` | Requires compatible router             |
-| MEDIUM   | Double initialization | Allowed (bug)          | Forbidden (Error)      | Code with repeated init will break     |
-| MEDIUM   | null values           | Silently ignored       | TypeError              | Code with null parameters will break   |
-| LOW      | navigate override     | Not overridden         | Overridden             | Compatible, but changes behavior       |
+| MEDIUM   | Double initialization | Allowed (bug)          | Forbidden (Error)                    | Code with repeated init will break     |
+| MEDIUM   | null values           | Silently ignored       | TypeError                            | Code with null parameters will break   |
+| LOW      | navigate override     | Not overridden         | Overridden                           | Compatible, but changes behavior       |
 
 #### Export Changes
 
@@ -399,10 +399,10 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 ### 3. Dependency Changes
 
-| Dependency    | Was                    | Now           |
-| ------------- | ---------------------- | ------------- |
-| `@real-router/core`     | `PluginFactory` import | `workspace:^` |
-| `type-guards` | Not used               | `workspace:*` |
+| Dependency          | Was                    | Now           |
+| ------------------- | ---------------------- | ------------- |
+| `@real-router/core` | `PluginFactory` import | `workspace:^` |
+| `type-guards`       | Not used               | `workspace:*` |
 
 ### 4. Migration Guide
 

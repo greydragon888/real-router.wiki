@@ -54,10 +54,10 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ### Call Forms
 
-| Form                                | Description                                   |
-| ----------------------------------- | --------------------------------------------- |
-| `navigateToDefault()`               | Simple navigation without options              |
-| `navigateToDefault(opts)`           | Navigation with options                       |
+| Form                      | Description                       |
+| ------------------------- | --------------------------------- |
+| `navigateToDefault()`     | Simple navigation without options |
+| `navigateToDefault(opts)` | Navigation with options           |
 
 ### Argument Descriptions
 
@@ -70,12 +70,12 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ### Options (NavigationOptions)
 
-| Option           | Type      | Default | Description                                                                                                      |
-| ---------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| `replace`        | `boolean`     | `false`     | Replace current browser history entry instead of adding new one                                                  |
-| `reload`         | `boolean`     | `false`     | Reload route even if already on it                                                                               |
-| `force`          | `boolean`     | `false`     | Force navigation, ignoring same state check                                                                      |
-| `signal`         | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions))                              |
+| Option    | Type          | Default     | Description                                                                         |
+| --------- | ------------- | ----------- | ----------------------------------------------------------------------------------- |
+| `replace` | `boolean`     | `false`     | Replace current browser history entry instead of adding new one                     |
+| `reload`  | `boolean`     | `false`     | Reload route even if already on it                                                  |
+| `force`   | `boolean`     | `false`     | Force navigation, ignoring same state check                                         |
+| `signal`  | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
 
 ## 4. Return Value
 
@@ -98,24 +98,24 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ## 6. Possible Errors
 
-| Condition                                          | Behavior                                                         | How to Handle                                           |
-| -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
+| Condition                                          | Behavior                                                            | How to Handle                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `defaultRoute` not set                             | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
-| `defaultRoute` route doesn't exist                 | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Ensure route is added to router                         |
-| Router not started                                 | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED`   | Call only after `router.start()`                        |
-| Guard returned `false`                             | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE`      | Check canActivate guards logic                          |
-| Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
-| Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES`          | Use `{ force: true }` or `{ reload: true }`             |
-| Invalid options type                               | `TypeError` is thrown                                               | Pass only object                                        |
+| `defaultRoute` route doesn't exist                 | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Ensure route is added to router                                       |
+| Router not started                                 | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED`   | Call only after `router.start()`                                      |
+| Guard returned `false`                             | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE`      | Check canActivate guards logic                                        |
+| Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()`           |
+| Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES`          | Use `{ force: true }` or `{ reload: true }`                           |
+| Invalid options type                               | `TypeError` is thrown                                               | Pass only object                                                      |
 
 ## 7. Related Methods
 
-| Method                                  | When to use                                                          |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| `navigate(name, params?, opts?)`        | For navigation to specific route with parameters                     |
-| `createRouter(routes, { defaultRoute })` | To set default route at creation time                               |
-| `getOptions()`                          | To get current settings including `defaultRoute` and `defaultParams` |
-| `isActive()`                            | To check if router is active                                         |
+| Method                                   | When to use                                                          |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `navigate(name, params?, opts?)`         | For navigation to specific route with parameters                     |
+| `createRouter(routes, { defaultRoute })` | To set default route at creation time                                |
+| `getOptions()`                           | To get current settings including `defaultRoute` and `defaultParams` |
+| `isActive()`                             | To check if router is active                                         |
 
 ## 8. Behavior
 
@@ -149,13 +149,13 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ### Version Comparison
 
-|                | router5 (master)                       | Real Router (current)                                                  |
-| -------------- | -------------------------------------- | ---------------------------------------------------------------------- |
-| **Signature**  | `navigateToDefault(...args): () => {}` | `navigateToDefault(opts?: NavigationOptions): Promise<State>`          |
-| **Return**     | Cancel function                        | `Promise<State>`                                                       |
-| **Typing**     | Untyped rest parameter                 | Full typing with overloads                                             |
-| **Validation** | Not available                          | Options validation with `TypeError`                                    |
-| **Cancel**     | Via returned cancel function           | Via concurrent navigation, `stop()`, or `dispose()`                    |
+|                | router5 (master)                       | Real Router (current)                                         |
+| -------------- | -------------------------------------- | ------------------------------------------------------------- |
+| **Signature**  | `navigateToDefault(...args): () => {}` | `navigateToDefault(opts?: NavigationOptions): Promise<State>` |
+| **Return**     | Cancel function                        | `Promise<State>`                                              |
+| **Typing**     | Untyped rest parameter                 | Full typing with overloads                                    |
+| **Validation** | Not available                          | Options validation with `TypeError`                           |
+| **Cancel**     | Via returned cancel function           | Via concurrent navigation, `stop()`, or `dispose()`           |
 
 ### Breaking Changes
 

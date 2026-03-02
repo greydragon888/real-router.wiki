@@ -74,13 +74,13 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 
 ## 6. Related Methods
 
-| Method                                          | When to use                                    |
-| ----------------------------------------------- | ---------------------------------------------- |
-| [`addActivateGuard()`](addActivateGuard)        | Register a new activation guard                |
-| [`removeDeactivateGuard()`](removeDeactivateGuard) | Remove deactivation guard                   |
-| [`addDeactivateGuard()`](addDeactivateGuard)    | Register a new deactivation guard              |
-| `canNavigateTo()`                               | Check if navigation would be allowed           |
-| `navigate()`                                    | Navigate to route (guards executed if present) |
+| Method                                             | When to use                                    |
+| -------------------------------------------------- | ---------------------------------------------- |
+| [`addActivateGuard()`](addActivateGuard)           | Register a new activation guard                |
+| [`removeDeactivateGuard()`](removeDeactivateGuard) | Remove deactivation guard                      |
+| [`addDeactivateGuard()`](addDeactivateGuard)       | Register a new deactivation guard              |
+| `canNavigateTo()`                                  | Check if navigation would be allowed           |
+| `navigate()`                                       | Navigate to route (guards executed if present) |
 
 ## 7. Behavior
 

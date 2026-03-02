@@ -81,14 +81,14 @@ The `shouldUpdateNode` function returns a **predicate** `(toState, fromState?) =
 
 The predicate returns `true` if the node should update:
 
-| Situation                      | Result  | Description                             |
-| ------------------------------ | ------- | --------------------------------------- |
+| Situation                           | Result  | Description                             |
+| ----------------------------------- | ------- | --------------------------------------- |
 | `state.transition.reload` is `true` | `true`  | All nodes update on reload              |
-| Root node + initial navigation | `true`  | Root always updates on first navigation |
-| Node = intersection            | `true`  | Node at change boundary                 |
-| Node in `toActivate`           | `true`  | Node is activating                      |
-| Node in `toDeactivate`         | `true`  | Node is deactivating                    |
-| Otherwise                      | `false` | Node not affected by transition         |
+| Root node + initial navigation      | `true`  | Root always updates on first navigation |
+| Node = intersection                 | `true`  | Node at change boundary                 |
+| Node in `toActivate`                | `true`  | Node is activating                      |
+| Node in `toDeactivate`              | `true`  | Node is deactivating                    |
+| Otherwise                           | `false` | Node not affected by transition         |
 
 ## 5. Side Effects
 
@@ -278,26 +278,26 @@ expect(router.shouldUpdateNode("admin")(toState, fromState)).toBe(false);
 
 ### Version Comparison
 
-|                         | Master                                                          | Current                                   |
-| ----------------------- | --------------------------------------------------------------- | ----------------------------------------- |
-| **Location**            | Separate package `router5-transition-path`                      | Router method `router.shouldUpdateNode()` |
-| **fromState signature** | `fromState: State` (required)                                   | `fromState?: State` (optional)            |
-| **nodeName validation** | ❌ No                                                           | ✅ `TypeError` for non-strings            |
-| **toState validation**  | ❌ No                                                           | ✅ `TypeError` for invalid objects        |
-| **Initial navigation**  | ❌ Not supported (fromState required)                           | ✅ `fromState` can be `undefined`         |
-| **Root node on start**  | ❌ No special handling                                          | ✅ Always updates on initial navigation   |
-| **Deactivating nodes**  | ❌ Returns `false`                                              | ✅ Returns `true`                         |
-| **TypeScript**          | Basic typing                                                    | ✅ Full typing                            |
+|                         | Master                                     | Current                                   |
+| ----------------------- | ------------------------------------------ | ----------------------------------------- |
+| **Location**            | Separate package `router5-transition-path` | Router method `router.shouldUpdateNode()` |
+| **fromState signature** | `fromState: State` (required)              | `fromState?: State` (optional)            |
+| **nodeName validation** | ❌ No                                      | ✅ `TypeError` for non-strings            |
+| **toState validation**  | ❌ No                                      | ✅ `TypeError` for invalid objects        |
+| **Initial navigation**  | ❌ Not supported (fromState required)      | ✅ `fromState` can be `undefined`         |
+| **Root node on start**  | ❌ No special handling                     | ✅ Always updates on initial navigation   |
+| **Deactivating nodes**  | ❌ Returns `false`                         | ✅ Returns `true`                         |
+| **TypeScript**          | Basic typing                               | ✅ Full typing                            |
 
 ### Breaking Changes
 
-| Severity    | What Changed        | Was                                                           | Now                         | Impact                                             |
-| ----------- | ------------------- | ------------------------------------------------------------- | --------------------------- | -------------------------------------------------- |
-| 🔴 CRITICAL | Location            | `import shouldUpdateNode from 'router5-transition-path'`      | `router.shouldUpdateNode()` | Change imports                                     |
-| 🟠 HIGH     | Deactivating nodes  | `false`                                                       | `true`                      | Components will receive deactivation notifications |
-| 🟡 MEDIUM   | nodeName validation | Silently accepted any                                         | `TypeError`                 | Code with invalid nodeName will break              |
-| 🟡 MEDIUM   | toState validation  | Silently worked                                               | `TypeError`                 | Code with invalid toState will break               |
-| 🟢 LOW      | fromState optional  | Required                                                      | Optional                    | Backward compatible                                |
+| Severity    | What Changed        | Was                                                      | Now                         | Impact                                             |
+| ----------- | ------------------- | -------------------------------------------------------- | --------------------------- | -------------------------------------------------- |
+| 🔴 CRITICAL | Location            | `import shouldUpdateNode from 'router5-transition-path'` | `router.shouldUpdateNode()` | Change imports                                     |
+| 🟠 HIGH     | Deactivating nodes  | `false`                                                  | `true`                      | Components will receive deactivation notifications |
+| 🟡 MEDIUM   | nodeName validation | Silently accepted any                                    | `TypeError`                 | Code with invalid nodeName will break              |
+| 🟡 MEDIUM   | toState validation  | Silently worked                                          | `TypeError`                 | Code with invalid toState will break               |
+| 🟢 LOW      | fromState optional  | Required                                                 | Optional                    | Backward compatible                                |
 
 ### Examples
 
@@ -329,11 +329,11 @@ router.shouldUpdateNode(123); // TypeError
 
 #### Architectural Changes
 
-| Aspect             | Master                       | Current                              | Description                     |
-| ------------------ | ---------------------------- | ------------------------------------ | ------------------------------- |
-| **Package**        | `router5-transition-path`    | `@real-router/core` (router method)  | Consolidation into main package |
-| **API**            | Standalone function          | Router method                        | Integration into router API     |
-| **transitionPath** | External import              | `getTransitionPath()` from internals | Internal dependency             |
+| Aspect             | Master                    | Current                              | Description                     |
+| ------------------ | ------------------------- | ------------------------------------ | ------------------------------- |
+| **Package**        | `router5-transition-path` | `@real-router/core` (router method)  | Consolidation into main package |
+| **API**            | Standalone function       | Router method                        | Integration into router API     |
+| **transitionPath** | External import           | `getTransitionPath()` from internals | Internal dependency             |
 
 #### Fixed Bugs
 

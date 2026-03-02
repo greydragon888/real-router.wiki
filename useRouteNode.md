@@ -174,7 +174,9 @@ function UsersLayout() {
     <div className="users-layout">
       <nav>
         <button onClick={() => navigator.navigate("users.list")}>List</button>
-        <button onClick={() => navigator.navigate("users.create")}>Create</button>
+        <button onClick={() => navigator.navigate("users.create")}>
+          Create
+        </button>
       </nav>
       <main>{/* Content based on route.name */}</main>
     </div>
@@ -298,24 +300,24 @@ function Good() {
 
 ### Version Comparison
 
-|                          | router5 (react-router5)                        | Real Router (@real-router/react)               |
-| ------------------------ | ---------------------------------------------- | ---------------------------------------------- |
-| **Export**               | `export default function useRouteNode()`       | `export function useRouteNode()`               |
-| **Signature**            | `useRouteNode(nodeName: string): RouteContext` | `useRouteNode(nodeName: string): RouteContext` |
-| **`route` type**         | `State` (always defined)                       | `State \| undefined`                           |
-| **`previousRoute` type** | `State \| null`                                | `State \| undefined`                           |
-| **Subscription**         | `useState` + `useEffect`                       | `useSyncExternalStore`                         |
-| **Return field `router`**| `{ router: Router, ... }`                       | Replaced by `navigator: Navigator`             |
+|                           | router5 (react-router5)                        | Real Router (@real-router/react)               |
+| ------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| **Export**                | `export default function useRouteNode()`       | `export function useRouteNode()`               |
+| **Signature**             | `useRouteNode(nodeName: string): RouteContext` | `useRouteNode(nodeName: string): RouteContext` |
+| **`route` type**          | `State` (always defined)                       | `State \| undefined`                           |
+| **`previousRoute` type**  | `State \| null`                                | `State \| undefined`                           |
+| **Subscription**          | `useState` + `useEffect`                       | `useSyncExternalStore`                         |
+| **Return field `router`** | `{ router: Router, ... }`                      | Replaced by `navigator: Navigator`             |
 
 ### 1. Breaking Changes
 
-| Severity | What Changed                      | Was                                       | Now                                  | Impact                           |
-| -------- | --------------------------------- | ----------------------------------------- | ------------------------------------ | -------------------------------- |
-| CRITICAL | Export type                       | `export default`                          | `export function` (named)            | All imports will break           |
-| HIGH     | Context validation                | Returns `undefined` router if no provider | Throws `Error`                       | Code without provider will crash |
-| HIGH     | `route` behavior on inactive node | Always `State` (last route)               | `undefined` when node is inactive    | Activity check logic will change |
-| MEDIUM   | `previousRoute` type              | `State \| null`                           | `State \| undefined`                 | Need to replace `null` checks    |
-| LOW      | External dependency               | `router5-transition-path`                 | Built-in `router.shouldUpdateNode()` | No impact on user                |
+| Severity | What Changed                      | Was                                       | Now                                  | Impact                                |
+| -------- | --------------------------------- | ----------------------------------------- | ------------------------------------ | ------------------------------------- |
+| CRITICAL | Export type                       | `export default`                          | `export function` (named)            | All imports will break                |
+| HIGH     | Context validation                | Returns `undefined` router if no provider | Throws `Error`                       | Code without provider will crash      |
+| HIGH     | `route` behavior on inactive node | Always `State` (last route)               | `undefined` when node is inactive    | Activity check logic will change      |
+| MEDIUM   | `previousRoute` type              | `State \| null`                           | `State \| undefined`                 | Need to replace `null` checks         |
+| LOW      | External dependency               | `router5-transition-path`                 | Built-in `router.shouldUpdateNode()` | No impact on user                     |
 | HIGH     | Return field `router`             | `router: Router` in return value          | `navigator: Navigator`               | Update destructuring and method calls |
 
 #### Parameter Changes
@@ -324,11 +326,11 @@ Parameter `nodeName` unchanged.
 
 #### Return Value Changes
 
-| Field           | Change                                                     | Migration                                   |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------- |
-| `route`         | On inactive node returns `undefined` instead of last route | Use `route` directly to check node activity |
-| `previousRoute` | Type `State \| null` → `State \| undefined`                | Replace `!== null` with truthiness check    |
-| `router`        | Field removed — replaced by `navigator: Navigator` | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
+| Field           | Change                                                     | Migration                                                                |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `route`         | On inactive node returns `undefined` instead of last route | Use `route` directly to check node activity                              |
+| `previousRoute` | Type `State \| null` → `State \| undefined`                | Replace `!== null` with truthiness check                                 |
+| `router`        | Field removed — replaced by `navigator: Navigator`         | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
 
 #### Examples
 
@@ -401,10 +403,10 @@ if (route) {
 
 ### 3. Dependency Changes
 
-| Dependency       | Was                                        | Now                                  |
-| ---------------- | ------------------------------------------ | ------------------------------------ |
-| Router package   | `router5`                                  | `@real-router/core`                  |
-| React bindings   | `react-router5`                            | `@real-router/react`                 |
+| Dependency       | Was                                        | Now                                       |
+| ---------------- | ------------------------------------------ | ----------------------------------------- |
+| Router package   | `router5`                                  | `@real-router/core`                       |
+| React bindings   | `react-router5`                            | `@real-router/react`                      |
 | External utility | `router5-transition-path.shouldUpdateNode` | Built-in `shouldUpdateNode()` from router |
 
 ### 4. Migration Guide
@@ -427,12 +429,12 @@ if (route) {
 
 ### 5. Summary
 
-| Category           | Status                                        |
-| ------------------ | --------------------------------------------- |
-| Breaking Changes   | CRITICAL (export, route behavior)             |
-| New parameters     | None                                          |
-| Removed parameters | None                                          |
-| Behavior changes   | route=undefined on inactive node              |
-| Optimizations      | useSyncExternalStore, caching, memoization    |
+| Category           | Status                                     |
+| ------------------ | ------------------------------------------ |
+| Breaking Changes   | CRITICAL (export, route behavior)          |
+| New parameters     | None                                       |
+| Removed parameters | None                                       |
+| Behavior changes   | route=undefined on inactive node           |
+| Optimizations      | useSyncExternalStore, caching, memoization |
 
 > **Maximum severity**: CRITICAL — import changes and activity check logic changes required

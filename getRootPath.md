@@ -27,12 +27,12 @@ None.
 - **Default**: `""` (empty string)
 - **After setRootPath**: The value that was set
 
-| Router State | Return Value |
-| --- | --- |
-| Default (no setRootPath called) | `""` |
-| After `setRootPath("/app")` | `"/app"` |
-| After `setRootPath("")` | `""` |
-| After `setRootPath("?lang")` | `"?lang"` |
+| Router State                    | Return Value |
+| ------------------------------- | ------------ |
+| Default (no setRootPath called) | `""`         |
+| After `setRootPath("/app")`     | `"/app"`     |
+| After `setRootPath("")`         | `""`         |
+| After `setRootPath("?lang")`    | `"?lang"`    |
 
 ## 5. Possible Errors
 
@@ -40,10 +40,10 @@ None. This is a pure getter with no validation and no disposed check.
 
 ## 6. Related Methods
 
-| Method | When to Use |
-| --- | --- |
-| [getPluginApi().setRootPath](./setRootPath) | Modify the root path |
-| [buildPath](./buildPath) | Build URL (includes root path) |
+| Method                                      | When to Use                    |
+| ------------------------------------------- | ------------------------------ |
+| [getPluginApi().setRootPath](./setRootPath) | Modify the root path           |
+| [buildPath](./buildPath)                    | Build URL (includes root path) |
 
 ## 7. Behavior
 
@@ -123,11 +123,11 @@ const path = api.getRootPath();
 
 ### Benefits
 
-| Aspect | router5 | Real Router |
-| --- | --- | --- |
+| Aspect        | router5              | Real Router    |
+| ------------- | -------------------- | -------------- |
 | API stability | Internal, may change | Public, stable |
-| Type safety | `any` | `string` |
-| Encapsulation | Violated | Maintained |
+| Type safety   | `any`                | `string`       |
+| Encapsulation | Violated             | Maintained     |
 
 ### Migration Example
 

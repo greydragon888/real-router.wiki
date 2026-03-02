@@ -117,14 +117,14 @@ routesApi.update("dashboard", {
 
 #### Updates Fields
 
-| Field           | Type                                        | Description                          |
-| --------------- | ------------------------------------------- | ------------------------------------ |
-| `forwardTo`     | `string \| ForwardToCallback \| null`       | Route name or callback for redirect  |
-| `defaultParams` | `Params \| null`                            | Default parameters                   |
-| `decodeParams`  | `((params: Params) => Params) \| null`      | Parameter decoding function          |
-| `encodeParams`  | `((params: Params) => Params) \| null`      | Parameter encoding function          |
-| `canActivate`   | `GuardFnFactory<Dependencies> \| null`      | Activation guard factory             |
-| `canDeactivate` | `GuardFnFactory<Dependencies> \| null`      | Deactivation guard factory           |
+| Field           | Type                                   | Description                         |
+| --------------- | -------------------------------------- | ----------------------------------- |
+| `forwardTo`     | `string \| ForwardToCallback \| null`  | Route name or callback for redirect |
+| `defaultParams` | `Params \| null`                       | Default parameters                  |
+| `decodeParams`  | `((params: Params) => Params) \| null` | Parameter decoding function         |
+| `encodeParams`  | `((params: Params) => Params) \| null` | Parameter encoding function         |
+| `canActivate`   | `GuardFnFactory<Dependencies> \| null` | Activation guard factory            |
+| `canDeactivate` | `GuardFnFactory<Dependencies> \| null` | Deactivation guard factory          |
 
 #### Semantics of `null`
 
@@ -144,12 +144,12 @@ routesApi.update("dashboard", {
 
 ### What is NOT changed
 
-| Component  | Reason                                      |
-| ---------- | ------------------------------------------- |
-| Route tree | Route structure is not rebuilt               |
-| `name`     | Route name cannot be changed                |
-| `path`     | Route path cannot be changed                |
-| `children` | Children cannot be modified via update      |
+| Component  | Reason                                 |
+| ---------- | -------------------------------------- |
+| Route tree | Route structure is not rebuilt         |
+| `name`     | Route name cannot be changed           |
+| `path`     | Route path cannot be changed           |
+| `children` | Children cannot be modified via update |
 
 ## 6. Possible Errors
 
@@ -160,8 +160,8 @@ routesApi.update("dashboard", {
 | `name` whitespace-only                         | `TypeError`      | `must not be whitespace-only`                                                                 |
 | `name` doesn't match pattern                   | `TypeError`      | `does not match pattern`                                                                      |
 | `name` > 10000 characters                      | `TypeError`      | `exceeds maximum length`                                                                      |
-| `name` is empty string                         | `ReferenceError`  | `[router.updateRoute] Invalid name: empty string. Cannot update root node.`                  |
-| Route doesn't exist                            | `ReferenceError`  | `[real-router] updateRoute: route "X" does not exist`                                        |
+| `name` is empty string                         | `ReferenceError` | `[router.updateRoute] Invalid name: empty string. Cannot update root node.`                   |
+| Route doesn't exist                            | `ReferenceError` | `[real-router] updateRoute: route "X" does not exist`                                         |
 | `updates` is `null`                            | `TypeError`      | `[real-router] updateRoute: updates must be an object, got null`                              |
 | `updates` is primitive                         | `TypeError`      | `[real-router] updateRoute: updates must be an object, got {type}`                            |
 | `updates` is array                             | `TypeError`      | `[real-router] updateRoute: updates must be an object, got array`                             |
@@ -173,7 +173,7 @@ routesApi.update("dashboard", {
 | `encodeParams` is async                        | `TypeError`      | `[real-router] updateRoute: encodeParams cannot be an async function`                         |
 | `forwardTo` callback is async                  | `TypeError`      | `[real-router] updateRoute: forwardTo callback cannot be an async function`                   |
 | `forwardTo` target doesn't exist               | `Error`          | `[real-router] updateRoute: forwardTo target "X" does not exist`                              |
-| `forwardTo` creates cycle                      | `Error`          | `Circular forwardTo: A -> B -> A`                                                        |
+| `forwardTo` creates cycle                      | `Error`          | `Circular forwardTo: A -> B -> A`                                                             |
 | `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
 | `forwardTo` target requires unavailable params | `Error`          | `[real-router] forwardTo target "X" requires params [Y] that are not available in source "Z"` |
 
@@ -212,15 +212,15 @@ routesApi.update("home", {}); // RouterError: ROUTER_DISPOSED
 
 ## 7. Related Methods
 
-| Method                                                                   | When to use                                 |
-| ------------------------------------------------------------------------ | ------------------------------------------- |
-| [`getRoutesApi().add`](addRoute)                                         | Adding new routes                           |
-| [`getRoutesApi().remove`](removeRoute)                                   | Removing a route                            |
-| [`getRoutesApi().clear`](clearRoutes)                                    | Removing all routes                         |
-| [`getRoutesApi().get`](getRoute)                                         | Getting current route definition            |
-| [`getRoutesApi().has`](hasRoute)                                         | Checking route existence                    |
-| [`getLifecycleApi().addActivateGuard`](addActivateGuard)                 | Direct canActivate handler registration     |
-| [`getLifecycleApi().addDeactivateGuard`](addDeactivateGuard)             | Direct canDeactivate handler registration   |
+| Method                                                       | When to use                               |
+| ------------------------------------------------------------ | ----------------------------------------- |
+| [`getRoutesApi().add`](addRoute)                             | Adding new routes                         |
+| [`getRoutesApi().remove`](removeRoute)                       | Removing a route                          |
+| [`getRoutesApi().clear`](clearRoutes)                        | Removing all routes                       |
+| [`getRoutesApi().get`](getRoute)                             | Getting current route definition          |
+| [`getRoutesApi().has`](hasRoute)                             | Checking route existence                  |
+| [`getLifecycleApi().addActivateGuard`](addActivateGuard)     | Direct canActivate handler registration   |
+| [`getLifecycleApi().addDeactivateGuard`](addDeactivateGuard) | Direct canDeactivate handler registration |
 
 ## 8. Behavior
 
@@ -257,8 +257,7 @@ expect(state?.name).toBe("target"); // Redirect applied
 ```typescript
 // Switching from static to dynamic
 routesApi.update("landing", {
-  forwardTo: (getDependency) =>
-    getDependency("config").target,
+  forwardTo: (getDependency) => getDependency("config").target,
 });
 
 // Switching from dynamic to static
@@ -465,25 +464,25 @@ router.config.forwardMap["old"] = undefined;
 
 ### Advantages of New Method
 
-| Aspect                   | Master (no method)       | Current (`getRoutesApi().update`)            |
-| ------------------------ | ------------------------ | -------------------------------------------- |
-| **API**                  | Internal `config` access | Explicit standalone function                 |
-| **Route validation**     | No                       | Existence check                              |
-| **forwardTo validation** | No                       | Target exists, no cycles, params compatible  |
-| **Type validation**      | No                       | Full type validation                         |
-| **Async detection**      | No                       | Async decoder/encoder/forwardTo forbidden    |
-| **Atomicity**            | No                       | All or nothing                               |
-| **Property removal**     | `delete` / `undefined`   | `null` semantics                             |
-| **Cache invalidation**   | Manual                   | Automatic                                    |
-| **TypeScript**           | No                       | Full typing                                  |
+| Aspect                   | Master (no method)       | Current (`getRoutesApi().update`)           |
+| ------------------------ | ------------------------ | ------------------------------------------- |
+| **API**                  | Internal `config` access | Explicit standalone function                |
+| **Route validation**     | No                       | Existence check                             |
+| **forwardTo validation** | No                       | Target exists, no cycles, params compatible |
+| **Type validation**      | No                       | Full type validation                        |
+| **Async detection**      | No                       | Async decoder/encoder/forwardTo forbidden   |
+| **Atomicity**            | No                       | All or nothing                              |
+| **Property removal**     | `delete` / `undefined`   | `null` semantics                            |
+| **Cache invalidation**   | Manual                   | Automatic                                   |
+| **TypeScript**           | No                       | Full typing                                 |
 
 ### Breaking Changes
 
-| Severity | What Changed  | Was                   | Now                                  | Impact                |
-| -------- | ------------- | --------------------- | ------------------------------------ | --------------------- |
-| CRITICAL | API access    | `router.config.*`     | `getRoutesApi(router).update()`      | Change all call sites |
-| HIGH     | Return value  | None (direct assign)  | `void`                               | No chaining           |
-| HIGH     | Validation    | None                  | Full validation                      | Invalid data breaks   |
+| Severity | What Changed | Was                  | Now                             | Impact                |
+| -------- | ------------ | -------------------- | ------------------------------- | --------------------- |
+| CRITICAL | API access   | `router.config.*`    | `getRoutesApi(router).update()` | Change all call sites |
+| HIGH     | Return value | None (direct assign) | `void`                          | No chaining           |
+| HIGH     | Validation   | None                 | Full validation                 | Invalid data breaks   |
 
 ### Summary
 

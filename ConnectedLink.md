@@ -23,29 +23,29 @@ function Navigation() {
 
 ## 3. Props
 
-| Prop                | Type                | Required | Default    | Description                       |
-| ------------------- | ------------------- | -------- | ---------- | --------------------------------- |
-| `routeName`         | `string`            | Yes      | —          | Target route name                 |
-| `routeParams`       | `Params`            | No       | `{}`       | Route parameters                  |
-| `className`         | `string`            | No       | —          | CSS class                         |
-| `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state        |
-| `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check             |
-| `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params               |
-| `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler              |
-| `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                |
-| `target`            | `string`            | No       | —          | HTML target attribute             |
-| `children`          | `ReactNode`         | No       | —          | Link content                      |
+| Prop                | Type                | Required | Default    | Description                |
+| ------------------- | ------------------- | -------- | ---------- | -------------------------- |
+| `routeName`         | `string`            | Yes      | —          | Target route name          |
+| `routeParams`       | `Params`            | No       | `{}`       | Route parameters           |
+| `className`         | `string`            | No       | —          | CSS class                  |
+| `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state |
+| `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check      |
+| `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params        |
+| `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler       |
+| `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler         |
+| `target`            | `string`            | No       | —          | HTML target attribute      |
+| `children`          | `ReactNode`         | No       | —          | Link content               |
 
 > **Note**: `ConnectedLink` accepts all props from `BaseLink`, except `router`, `route`, and `previousRoute` — they are automatically obtained from context.
 
 ### Difference from Link and BaseLink
 
-| Aspect             | ConnectedLink             | Link                       | BaseLink            |
-| ------------------ | ------------------------- | -------------------------- | ------------------- |
+| Aspect             | ConnectedLink              | Link                       | BaseLink            |
+| ------------------ | -------------------------- | -------------------------- | ------------------- |
 | `router`           | From context (`useRouter`) | From context (`useRouter`) | Required explicitly |
-| `route`            | From context (`useRoute`) | Not passed                 | Optional            |
-| `routeOptions`     | Not supported             | Not supported              | Supported           |
-| Route subscription | Yes                       | No                         | No                  |
+| `route`            | From context (`useRoute`)  | Not passed                 | Optional            |
+| `routeOptions`     | Not supported              | Not supported              | Supported           |
+| Route subscription | Yes                        | No                         | No                  |
 
 ## 4. Children
 
@@ -97,8 +97,8 @@ function Navigation() {
 
 ### Required Providers
 
-| Provider         | Required | Description                                     |
-| ---------------- | -------- | ----------------------------------------------- |
+| Provider         | Required | Description                                                     |
+| ---------------- | -------- | --------------------------------------------------------------- |
 | `RouterProvider` | Yes      | For getting `router` via `useRouter` and `route` via `useRoute` |
 
 ### Used Hooks
@@ -112,10 +112,10 @@ function Navigation() {
 
 ## 9. Events
 
-| Event             | Signature                              | Description           |
-| ----------------- | -------------------------------------- | --------------------- |
-| `onClick`         | `MouseEventHandler<HTMLAnchorElement>` | Link click            |
-| `onMouseOver`     | `MouseEventHandler<HTMLAnchorElement>` | Mouse hover           |
+| Event         | Signature                              | Description |
+| ------------- | -------------------------------------- | ----------- |
+| `onClick`     | `MouseEventHandler<HTMLAnchorElement>` | Link click  |
+| `onMouseOver` | `MouseEventHandler<HTMLAnchorElement>` | Mouse hover |
 
 ## 10. Behavior
 
@@ -297,12 +297,12 @@ function Good() {
 
 ### 1. Breaking Changes
 
-| Severity | What Changed            | Was                       | Now                                  | Impact                                    |
-| -------- | ----------------------- | ------------------------- | ------------------------------------ | ----------------------------------------- |
-| LOW      | Internal implementation | HOC `withRoute(BaseLink)` | FC with `useRoute()`                 | No API impact                             |
-| LOW      | BaseLink type           | Class Component           | Function Component                   | No usage impact                           |
-| MEDIUM   | `successCallback`       | Prop on link              | Removed                              | Use `router.navigate()` promise instead   |
-| MEDIUM   | `errorCallback`         | Prop on link              | Removed                              | Use `router.navigate()` promise instead   |
+| Severity | What Changed            | Was                       | Now                  | Impact                                  |
+| -------- | ----------------------- | ------------------------- | -------------------- | --------------------------------------- |
+| LOW      | Internal implementation | HOC `withRoute(BaseLink)` | FC with `useRoute()` | No API impact                           |
+| LOW      | BaseLink type           | Class Component           | Function Component   | No usage impact                         |
+| MEDIUM   | `successCallback`       | Prop on link              | Removed              | Use `router.navigate()` promise instead |
+| MEDIUM   | `errorCallback`         | Prop on link              | Removed              | Use `router.navigate()` promise instead |
 
 #### Props Changes
 
@@ -357,11 +357,11 @@ function CheckoutLink() {
 
 #### Data from Context
 
-| Data            | router5 (withRoute)    | Real Router (useRoute)    |
-| --------------- | ---------------------- | ------------------------- |
-| `router`        | from `routeContext`    | from `useRoute()`         |
-| `route`         | from `routeContext`    | from `useRoute()`         |
-| `previousRoute` | from `routeContext`    | not passed to BaseLink    |
+| Data            | router5 (withRoute) | Real Router (useRoute) |
+| --------------- | ------------------- | ---------------------- |
+| `router`        | from `routeContext` | from `useRoute()`      |
+| `route`         | from `routeContext` | from `useRoute()`      |
+| `previousRoute` | from `routeContext` | not passed to BaseLink |
 
 #### Advantages of New Approach
 
@@ -400,12 +400,12 @@ function CheckoutLink() {
 
 ### 5. Summary
 
-| Category         | Status                                                      |
-| ---------------- | ----------------------------------------------------------- |
-| Breaking Changes | MEDIUM (routeOptions, successCallback, errorCallback)       |
-| New props        | None                                                        |
-| Removed props    | `routeOptions` filtered, `successCallback`/`errorCallback`  |
-| Behavior changes | Navigation results via `router.navigate()` promise          |
-| Optimizations    | Hooks instead of HOC                                        |
+| Category         | Status                                                     |
+| ---------------- | ---------------------------------------------------------- |
+| Breaking Changes | MEDIUM (routeOptions, successCallback, errorCallback)      |
+| New props        | None                                                       |
+| Removed props    | `routeOptions` filtered, `successCallback`/`errorCallback` |
+| Behavior changes | Navigation results via `router.navigate()` promise         |
+| Optimizations    | Hooks instead of HOC                                       |
 
 > **Maximum severity**: MEDIUM — `routeOptions` needs attention, `successCallback`/`errorCallback` removed in favor of `router.navigate()` returning `Promise<State>`

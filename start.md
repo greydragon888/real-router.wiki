@@ -30,7 +30,7 @@ try {
 
 ```typescript
 // Fire-and-forget — safe, expected errors are suppressed
-void router.start('/home');
+void router.start("/home");
 router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled rejection
 ```
 
@@ -71,24 +71,24 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 ## 6. Possible Errors
 
-| Condition                          | Error Code                              | Description                                              |
-| ---------------------------------- | --------------------------------------- | -------------------------------------------------------- |
-| Router already started             | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately     |
-| Empty path and no `defaultRoute`   | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects          |
-| Path doesn't match any route       | `ROUTE_NOT_FOUND`                       | Route not found (if `allowNotFound: false`); Promise rejects |
-| Guard blocked transition           | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                  |
-| Transition cancelled               | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects |
+| Condition                        | Error Code                              | Description                                                  |
+| -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
+| Router already started           | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately         |
+| Empty path and no `defaultRoute` | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects              |
+| Path doesn't match any route     | `ROUTE_NOT_FOUND`                       | Route not found (if `allowNotFound: false`); Promise rejects |
+| Guard blocked transition         | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                      |
+| Transition cancelled             | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects     |
 
 ## 7. Related Methods
 
-| Method                             | When to use                               |
-| ---------------------------------- | ----------------------------------------- |
-| `stop()`                           | To stop the router                        |
-| `isActive()`                       | To check if starting or router is started |
-| `navigate()`                       | For navigation after start                |
-| `getState()`                       | To get current state                      |
-| `createRouter(routes, { defaultRoute })` | To set default route at creation time     |
-| `createRouter(routes, { allowNotFound })` | To allow unknown routes                  |
+| Method                                    | When to use                               |
+| ----------------------------------------- | ----------------------------------------- |
+| `stop()`                                  | To stop the router                        |
+| `isActive()`                              | To check if starting or router is started |
+| `navigate()`                              | For navigation after start                |
+| `getState()`                              | To get current state                      |
+| `createRouter(routes, { defaultRoute })`  | To set default route at creation time     |
+| `createRouter(routes, { allowNotFound })` | To allow unknown routes                   |
 
 ## 8. Behavior
 
@@ -163,14 +163,14 @@ start() called
 
 ### Version Comparison
 
-|                | router5 (master)                            | Real Router (current)                         |
-| -------------- | ------------------------------------------- | --------------------------------------------- |
-| **Signature**  | `start(...args): Router` (untyped rest)     | `start(path: string): Promise<State>`         |
-| **Two-phase**  | `isStarted()=true` BEFORE transition        | FSM `READY` AFTER successful transition       |
-| **isActive**   | Not available                               | Added to protect against concurrent calls     |
-| **Redirect**   | Support for `err.redirect` from guards      | Removed                                       |
-| **Fallback**   | Silent fallback to `defaultRoute` on errors | Removed                                       |
-| **Validation** | Not available                               | State validation via `isState()`              |
+|                | router5 (master)                            | Real Router (current)                     |
+| -------------- | ------------------------------------------- | ----------------------------------------- |
+| **Signature**  | `start(...args): Router` (untyped rest)     | `start(path: string): Promise<State>`     |
+| **Two-phase**  | `isStarted()=true` BEFORE transition        | FSM `READY` AFTER successful transition   |
+| **isActive**   | Not available                               | Added to protect against concurrent calls |
+| **Redirect**   | Support for `err.redirect` from guards      | Removed                                   |
+| **Fallback**   | Silent fallback to `defaultRoute` on errors | Removed                                   |
+| **Validation** | Not available                               | State validation via `isState()`          |
 
 ### Breaking Changes
 
@@ -259,7 +259,7 @@ await router.start("/users");
 **Previous Real Router:**
 
 ```typescript
-router.start();         // Used defaultRoute
+router.start(); // Used defaultRoute
 router.start("/users"); // Used path
 ```
 

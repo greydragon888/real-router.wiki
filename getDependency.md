@@ -29,11 +29,15 @@ interface AppDependencies {
   store: Store;
 }
 
-const router = createRouter<AppDependencies>(routes, {}, {
-  api: new ApiClient(),
-  analytics: new Analytics(),
-  store: new Store(),
-});
+const router = createRouter<AppDependencies>(
+  routes,
+  {},
+  {
+    api: new ApiClient(),
+    analytics: new Analytics(),
+    store: new Store(),
+  },
+);
 
 const depsApi = getDependenciesApi(router);
 
@@ -78,13 +82,13 @@ depsApi.get("nonexistent");
 
 ## 6. Related Methods
 
-| Method                                                  | When to use                        |
-| ------------------------------------------------------- | ---------------------------------- |
-| [getDependenciesApi().set](setDependency)                | Set a dependency                   |
-| [getDependenciesApi().has](hasDependency)                | Check existence (without error)    |
-| [getDependenciesApi().getAll](getDependencies)           | Get all dependencies (shallow copy)|
-| [getDependenciesApi().remove](removeDependency)          | Remove a dependency                |
-| [getDependenciesApi().reset](resetDependencies)          | Clear all dependencies             |
+| Method                                          | When to use                         |
+| ----------------------------------------------- | ----------------------------------- |
+| [getDependenciesApi().set](setDependency)       | Set a dependency                    |
+| [getDependenciesApi().has](hasDependency)       | Check existence (without error)     |
+| [getDependenciesApi().getAll](getDependencies)  | Get all dependencies (shallow copy) |
+| [getDependenciesApi().remove](removeDependency) | Remove a dependency                 |
+| [getDependenciesApi().reset](resetDependencies) | Clear all dependencies              |
 
 ### Comparison with has
 
@@ -143,9 +147,9 @@ Note: after `dispose()`, all dependencies are cleared by the cleanup sequence, s
 
 ## 8. Migration from router5
 
-| Before (router5)                   | After (real-router)                        |
-| ---------------------------------- | ------------------------------------------ |
-| `router.getDependency(name)`       | `getDependenciesApi(router).get(name)`     |
+| Before (router5)             | After (real-router)                    |
+| ---------------------------- | -------------------------------------- |
+| `router.getDependency(name)` | `getDependenciesApi(router).get(name)` |
 
 ```typescript
 // Before (router5)

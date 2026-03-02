@@ -23,9 +23,9 @@ pluginApi.matchPath<P extends Params = Params, MP extends Params = Params>(
 
 ### Parameters
 
-| Parameter | Type     | Required | Description                                            |
-| --------- | -------- | -------- | ------------------------------------------------------ |
-| `path`    | `string` | Yes      | URL path to match (e.g., `/users/123?tab=profile`)     |
+| Parameter | Type     | Required | Description                                        |
+| --------- | -------- | -------- | -------------------------------------------------- |
+| `path`    | `string` | Yes      | URL path to match (e.g., `/users/123?tab=profile`) |
 
 ### Return Value
 
@@ -59,12 +59,12 @@ Validation is skipped when the router is created with `{ noValidate: true }`.
 
 ## 4. Related Methods
 
-| Method                              | Description                             |
-| ----------------------------------- | --------------------------------------- |
-| [`buildState`](buildState)          | Validate route and get segment metadata |
-| [`forwardState`](forwardState)      | Resolve forwarding and merge params     |
-| [`buildPath`](buildPath)            | Reverse operation — route name to URL   |
-| [`buildNavigationState`](buildNavigationState) | Build full State without navigation |
+| Method                                         | Description                             |
+| ---------------------------------------------- | --------------------------------------- |
+| [`buildState`](buildState)                     | Validate route and get segment metadata |
+| [`forwardState`](forwardState)                 | Resolve forwarding and merge params     |
+| [`buildPath`](buildPath)                       | Reverse operation — route name to URL   |
+| [`buildNavigationState`](buildNavigationState) | Build full State without navigation     |
 
 ## 5. Behavior
 
@@ -127,12 +127,12 @@ const state = api.matchPath("/user/123/");
 
 ### Router Options That Affect Matching
 
-| Option              | Effect                                                   |
-| ------------------- | -------------------------------------------------------- |
-| `caseSensitive`     | Whether `/Users` matches route `/users`                  |
-| `trailingSlash`     | How trailing slashes are handled                         |
-| `queryParamsMode`   | `"default"` accepts any params, `"strict"` only declared |
-| `rewritePathOnMatch`| Whether `state.path` is rebuilt from the matched route   |
+| Option               | Effect                                                   |
+| -------------------- | -------------------------------------------------------- |
+| `caseSensitive`      | Whether `/Users` matches route `/users`                  |
+| `trailingSlash`      | How trailing slashes are handled                         |
+| `queryParamsMode`    | `"default"` accepts any params, `"strict"` only declared |
+| `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route   |
 
 ## 6. Migration
 

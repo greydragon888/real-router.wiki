@@ -5,6 +5,7 @@
 Registers a guard that runs before a route is activated. The guard can allow or block navigation to the route.
 
 Use cases:
+
 - Protecting routes from unauthorized access
 - Checking conditions before navigation (permissions, subscription status, etc.)
 - Validating route parameters before entering a route
@@ -118,26 +119,26 @@ lifecycle.addActivateGuard("dashboard", () => {
 
 ## Possible Errors
 
-| Condition | Error Type | Message |
-| --- | --- | --- |
-| Router is disposed | `RouterError` | `DISPOSED` (error code: `ROUTER_DISPOSED`) |
-| `name` is not a string | `TypeError` | `[router.addActivateGuard] Route name must be a string, got {type}` |
-| Invalid route name format | `TypeError` | `[router.addActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...` |
-| Name is whitespace only | `TypeError` | `[router.addActivateGuard] Route name cannot contain only whitespace` |
-| Name exceeds 10,000 chars | `TypeError` | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...` |
-| Handler is not boolean/function | `TypeError` | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}` |
+| Condition                       | Error Type    | Message                                                                                                         |
+| ------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
+| Router is disposed              | `RouterError` | `DISPOSED` (error code: `ROUTER_DISPOSED`)                                                                      |
+| `name` is not a string          | `TypeError`   | `[router.addActivateGuard] Route name must be a string, got {type}`                                             |
+| Invalid route name format       | `TypeError`   | `[router.addActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...` |
+| Name is whitespace only         | `TypeError`   | `[router.addActivateGuard] Route name cannot contain only whitespace`                                           |
+| Name exceeds 10,000 chars       | `TypeError`   | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...`                            |
+| Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
 
 In `noValidate` mode (router created with `{ noValidate: true }`), name and handler validation is skipped entirely. The disposed check still applies.
 
 ## Related Methods
 
-| Method | Purpose | Wiki Page |
-| --- | --- | --- |
-| `getLifecycleApi().removeActivateGuard(name)` | Remove a previously registered activate guard | [removeActivateGuard](removeActivateGuard) |
-| `getLifecycleApi().addDeactivateGuard(name, handler)` | Register a guard for route deactivation | [addDeactivateGuard](addDeactivateGuard) |
-| `getLifecycleApi().removeDeactivateGuard(name)` | Remove a previously registered deactivate guard | [removeDeactivateGuard](removeDeactivateGuard) |
-| `router.canNavigateTo(name)` | Check if navigation to a route is allowed | -- |
-| `router.navigate(name, params)` | Navigate to a route (guards run during navigation) | -- |
+| Method                                                | Purpose                                            | Wiki Page                                      |
+| ----------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| `getLifecycleApi().removeActivateGuard(name)`         | Remove a previously registered activate guard      | [removeActivateGuard](removeActivateGuard)     |
+| `getLifecycleApi().addDeactivateGuard(name, handler)` | Register a guard for route deactivation            | [addDeactivateGuard](addDeactivateGuard)       |
+| `getLifecycleApi().removeDeactivateGuard(name)`       | Remove a previously registered deactivate guard    | [removeDeactivateGuard](removeDeactivateGuard) |
+| `router.canNavigateTo(name)`                          | Check if navigation to a route is allowed          | --                                             |
+| `router.navigate(name, params)`                       | Navigate to a route (guards run during navigation) | --                                             |
 
 ## Behavior
 
@@ -200,13 +201,16 @@ state.name; // "admin"
 Guards receive an optional `AbortSignal` as the third parameter. Use it for cooperative cancellation with `fetch()` or other abortable APIs:
 
 ```typescript
-lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal) => {
-  const [user, perms] = await Promise.all([
-    fetch("/api/user", { signal }).then((r) => r.json()),
-    fetch("/api/permissions", { signal }).then((r) => r.json()),
-  ]);
-  return perms.canAccess;
-});
+lifecycle.addActivateGuard(
+  "dashboard",
+  () => async (toState, fromState, signal) => {
+    const [user, perms] = await Promise.all([
+      fetch("/api/user", { signal }).then((r) => r.json()),
+      fetch("/api/permissions", { signal }).then((r) => r.json()),
+    ]);
+    return perms.canAccess;
+  },
+);
 ```
 
 - If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), `fetch()` throws `AbortError`, which the router auto-converts to `TRANSITION_CANCELLED`.
@@ -274,6 +278,7 @@ lifecycle.addActivateGuard("admin", guardFactory);
 ```
 
 Key differences:
+
 - Access via `getLifecycleApi(router)` instead of directly on the router instance
 - Returns `void` instead of `Router` (no fluent chaining)
 - The handler type is `GuardFnFactory` (returns `boolean | Promise<boolean>` only) -- no redirect capability

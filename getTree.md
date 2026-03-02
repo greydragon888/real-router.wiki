@@ -29,15 +29,15 @@ Returns the root `RouteTree` node of the route hierarchy:
 
 ```typescript
 interface RouteTree {
-  readonly name: string;                              // Route segment name (e.g., "users")
-  readonly path: string;                              // Route path pattern (e.g., "/users/:id")
-  readonly absolute: boolean;                         // Whether path uses absolute matching (~)
+  readonly name: string; // Route segment name (e.g., "users")
+  readonly path: string; // Route path pattern (e.g., "/users/:id")
+  readonly absolute: boolean; // Whether path uses absolute matching (~)
   readonly children: ReadonlyMap<string, RouteTree>; // Child routes (O(1) lookup by name)
-  readonly paramMeta: ParamMeta;                      // Parameter metadata from path
-  readonly parent: RouteTree | null;                  // Parent node (null for root)
+  readonly paramMeta: ParamMeta; // Parameter metadata from path
+  readonly parent: RouteTree | null; // Parent node (null for root)
   readonly nonAbsoluteChildren: readonly RouteTree[]; // Children without absolute paths
-  readonly fullName: string;                          // Pre-computed full name (e.g., "users.profile")
-  readonly staticPath: string | null;                 // Pre-computed static path (if no params)
+  readonly fullName: string; // Pre-computed full name (e.g., "users.profile")
+  readonly staticPath: string | null; // Pre-computed static path (if no params)
   readonly paramTypeMap: Readonly<Record<string, "url" | "query">>; // Param type map
 }
 ```
@@ -50,12 +50,12 @@ The `getTree()` method does **not** throw errors. It always returns the current 
 
 ## 4. Related Methods
 
-| Method | Description |
-| --- | --- |
-| [`getRoutesApi().get()`](./getRoute) | Get a single route definition by name |
-| [`getRoutesApi().has()`](./hasRoute) | Check if a route exists |
-| [`buildState`](./buildState) | Validate route and get segment metadata |
-| [`matchPath`](./matchPath) | Match a URL path against the tree |
+| Method                               | Description                             |
+| ------------------------------------ | --------------------------------------- |
+| [`getRoutesApi().get()`](./getRoute) | Get a single route definition by name   |
+| [`getRoutesApi().has()`](./hasRoute) | Check if a route exists                 |
+| [`buildState`](./buildState)         | Validate route and get segment metadata |
+| [`matchPath`](./matchPath)           | Match a URL path against the tree       |
 
 ## 5. Behavior
 
@@ -93,7 +93,7 @@ function printRoutes(node: RouteTree, indent = 0) {
   if (node.fullName) {
     console.log(" ".repeat(indent) + node.fullName + " → " + node.path);
   }
-  
+
   for (const child of node.children.values()) {
     printRoutes(child, indent + 2);
   }
@@ -137,9 +137,9 @@ The returned tree is the root node (empty name, no parent):
 
 ```typescript
 const tree = pluginApi.getTree();
-tree.name === "";        // Root has empty name
-tree.parent === null;    // Root has no parent
-tree.fullName === "";    // Root has empty fullName
+tree.name === ""; // Root has empty name
+tree.parent === null; // Root has no parent
+tree.fullName === ""; // Root has empty fullName
 ```
 
 ## 6. Plugin Example

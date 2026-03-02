@@ -15,10 +15,10 @@ Two types of guards exist:
 
 Common use cases:
 
-| Guard type | Typical use |
-| --- | --- |
-| Activate | Authentication checks, permission checks, subscription gating |
-| Deactivate | Unsaved changes warnings, in-progress upload protection |
+| Guard type | Typical use                                                   |
+| ---------- | ------------------------------------------------------------- |
+| Activate   | Authentication checks, permission checks, subscription gating |
+| Deactivate | Unsaved changes warnings, in-progress upload protection       |
 
 ## Activate vs Deactivate Guards
 
@@ -291,7 +291,7 @@ lifecycle.addActivateGuard("admin", (router) => (toState) => {
 });
 ```
 
-Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would actually *allow* navigation, not redirect. Guards only block on falsy. So returning a string doesn't redirect, it just passes. The guard type is `boolean | Promise<boolean>` for a reason.
+Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would actually _allow_ navigation, not redirect. Guards only block on falsy. So returning a string doesn't redirect, it just passes. The guard type is `boolean | Promise<boolean>` for a reason.
 
 **For redirect behavior, use `forwardTo` on the route definition.** It runs before guards, transparently redirecting the navigation:
 
@@ -331,16 +331,16 @@ See [Route](./Route) for `forwardTo` documentation, [error-codes](./error-codes)
 
 ## Related Pages
 
-| Page | What it covers |
-| --- | --- |
-| [addActivateGuard](./addActivateGuard) | Full API for registering activate guards |
-| [addDeactivateGuard](./addDeactivateGuard) | Full API for registering deactivate guards |
-| [removeActivateGuard](./removeActivateGuard) | Removing activate guards at runtime |
-| [removeDeactivateGuard](./removeDeactivateGuard) | Removing deactivate guards at runtime |
-| [Route](./Route) | Route config including `canActivate`, `canDeactivate`, `forwardTo` |
-| [navigate](./navigate) | Navigation API and options |
-| [error-codes](./error-codes) | `CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`, and other error codes |
-| [getDependency](./getDependency) | Reading dependencies from the router |
-| [setDependency](./setDependency) | Registering dependencies on the router |
-| [navigation-lifecycle](./navigation-lifecycle) | Full transition pipeline overview |
-| [core-concepts](./core-concepts) | Router fundamentals |
+| Page                                             | What it covers                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| [addActivateGuard](./addActivateGuard)           | Full API for registering activate guards                           |
+| [addDeactivateGuard](./addDeactivateGuard)       | Full API for registering deactivate guards                         |
+| [removeActivateGuard](./removeActivateGuard)     | Removing activate guards at runtime                                |
+| [removeDeactivateGuard](./removeDeactivateGuard) | Removing deactivate guards at runtime                              |
+| [Route](./Route)                                 | Route config including `canActivate`, `canDeactivate`, `forwardTo` |
+| [navigate](./navigate)                           | Navigation API and options                                         |
+| [error-codes](./error-codes)                     | `CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`, and other error codes      |
+| [getDependency](./getDependency)                 | Reading dependencies from the router                               |
+| [setDependency](./setDependency)                 | Registering dependencies on the router                             |
+| [navigation-lifecycle](./navigation-lifecycle)   | Full transition pipeline overview                                  |
+| [core-concepts](./core-concepts)                 | Router fundamentals                                                |

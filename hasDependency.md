@@ -54,19 +54,19 @@ const features = {
 
 ### Behavior for Different Values
 
-| Value                  | Result       |
-| ---------------------- | ------------ |
-| Existing key           | `true`       |
-| Non-existing key       | `false`      |
-| Key with value `0`     | `true`       |
-| Key with value `null`  | `true`       |
-| Key with value `false` | `true`       |
-| `""` (empty string)    | Valid key    |
-| `"用户"` (Unicode)     | Valid key    |
-| `"🚀"` (emoji)         | Valid key    |
-| `123` (number)         | `TypeError`  |
-| `null`                 | `TypeError`  |
-| `undefined`            | `TypeError`  |
+| Value                  | Result      |
+| ---------------------- | ----------- |
+| Existing key           | `true`      |
+| Non-existing key       | `false`     |
+| Key with value `0`     | `true`      |
+| Key with value `null`  | `true`      |
+| Key with value `false` | `true`      |
+| `""` (empty string)    | Valid key   |
+| `"用户"` (Unicode)     | Valid key   |
+| `"🚀"` (emoji)         | Valid key   |
+| `123` (number)         | `TypeError` |
+| `null`                 | `TypeError` |
+| `undefined`            | `TypeError` |
 
 ## 4. Return Value
 
@@ -85,15 +85,15 @@ depsApi.set("count", 0);
 depsApi.set("disabled", false);
 depsApi.set("empty", null);
 
-depsApi.has("count");    // true (value is 0)
+depsApi.has("count"); // true (value is 0)
 depsApi.has("disabled"); // true (value is false)
-depsApi.has("empty");    // true (value is null)
+depsApi.has("empty"); // true (value is null)
 ```
 
 ## 5. Possible Errors
 
-| Condition       | Error Type  | Message                                                             |
-| --------------- | ----------- | ------------------------------------------------------------------- |
+| Condition         | Error Type  | Message                                                                |
+| ----------------- | ----------- | ---------------------------------------------------------------------- |
 | `name` not string | `TypeError` | `[router.hasDependency]: dependency name must be a string, got {type}` |
 
 ### Error Examples
@@ -114,13 +114,13 @@ depsApi.has(undefined);
 
 ## 6. Related Methods
 
-| Method                                                    | When to use                       |
-| --------------------------------------------------------- | --------------------------------- |
-| [`getDependenciesApi().get`](getDependency)               | Get dependency (throws `ReferenceError` if not found) |
-| [`getDependenciesApi().set`](setDependency)               | Set dependency                    |
-| [`getDependenciesApi().remove`](removeDependency)         | Remove dependency                 |
-| [`getDependenciesApi().getAll`](getDependencies)          | Get all dependencies              |
-| [`getDependenciesApi().reset`](resetDependencies)         | Clear all dependencies            |
+| Method                                            | When to use                                           |
+| ------------------------------------------------- | ----------------------------------------------------- |
+| [`getDependenciesApi().get`](getDependency)       | Get dependency (throws `ReferenceError` if not found) |
+| [`getDependenciesApi().set`](setDependency)       | Set dependency                                        |
+| [`getDependenciesApi().remove`](removeDependency) | Remove dependency                                     |
+| [`getDependenciesApi().getAll`](getDependencies)  | Get all dependencies                                  |
+| [`getDependenciesApi().reset`](resetDependencies) | Clear all dependencies                                |
 
 ### Comparison with get
 
@@ -296,7 +296,7 @@ expect(depsApi.has("🚀")).toBe(true);
 ### Old API (removed)
 
 ```typescript
-router.hasDependency(name)
+router.hasDependency(name);
 ```
 
 ### New API
@@ -305,7 +305,7 @@ router.hasDependency(name)
 import { getDependenciesApi } from "@real-router/core";
 
 const depsApi = getDependenciesApi(router);
-depsApi.has(name)
+depsApi.has(name);
 ```
 
 ### Migration Examples
@@ -325,9 +325,9 @@ if (depsApi.has("analytics")) {
 }
 ```
 
-| Aspect           | Old (`router.hasDependency`)          | New (`getDependenciesApi(router).has`) |
-| ---------------- | ------------------------------------- | -------------------------------------- |
-| **Import**       | None (method on router)               | `import { getDependenciesApi }`        |
-| **Tree-shaking** | Always included                       | Tree-shakeable                         |
-| **API style**    | Facade method                         | Standalone function                    |
-| **Behavior**     | Identical                             | Identical                              |
+| Aspect           | Old (`router.hasDependency`) | New (`getDependenciesApi(router).has`) |
+| ---------------- | ---------------------------- | -------------------------------------- |
+| **Import**       | None (method on router)      | `import { getDependenciesApi }`        |
+| **Tree-shaking** | Always included              | Tree-shakeable                         |
+| **API style**    | Facade method                | Standalone function                    |
+| **Behavior**     | Identical                    | Identical                              |

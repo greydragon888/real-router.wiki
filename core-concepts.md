@@ -6,18 +6,18 @@ This guide explains the mental model behind Real Router. Read it before diving i
 
 ## Glossary
 
-| Term | Definition |
-|------|-----------|
-| **Route** | A named destination in your application, defined by a name and a URL path pattern. |
-| **Route Tree** | The hierarchical structure of all registered routes, organized by dot-separated names. |
-| **Segment** | A single node in the route tree. `users.profile` has two segments: `users` and `users.profile`. |
-| **Node** | Synonym for segment. Used especially in the context of view subscriptions (`useRouteNode`). |
-| **State** | An immutable snapshot of the current router location: name, params, path, and metadata. |
-| **Transition** | The process of moving from one state to another, including guard execution and segment activation/deactivation. |
-| **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched. |
-| **Guard** | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block. |
-| **Plugin** | An observer that reacts to router lifecycle events (start, stop, transition success/error). Plugins cannot block transitions. |
-| **FSM** | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITIONING`, `DISPOSED`. |
+| Term                | Definition                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Route**           | A named destination in your application, defined by a name and a URL path pattern.                                                                |
+| **Route Tree**      | The hierarchical structure of all registered routes, organized by dot-separated names.                                                            |
+| **Segment**         | A single node in the route tree. `users.profile` has two segments: `users` and `users.profile`.                                                   |
+| **Node**            | Synonym for segment. Used especially in the context of view subscriptions (`useRouteNode`).                                                       |
+| **State**           | An immutable snapshot of the current router location: name, params, path, and metadata.                                                           |
+| **Transition**      | The process of moving from one state to another, including guard execution and segment activation/deactivation.                                   |
+| **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched.       |
+| **Guard**           | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block.                                  |
+| **Plugin**          | An observer that reacts to router lifecycle events (start, stop, transition success/error). Plugins cannot block transitions.                     |
+| **FSM**             | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITIONING`, `DISPOSED`. |
 
 For the complete list of terms, see the **[Glossary](./glossary)**.
 
@@ -83,10 +83,10 @@ A `State` object is an immutable snapshot of where the router is right now. It's
 ```typescript
 const state = router.getState();
 
-state.name;    // "users.profile" — the active route name
-state.params;  // { id: "42" } — URL and query parameters
-state.path;    // "/users/42" — the resolved URL path
-state.meta;    // internal metadata (param ownership per segment)
+state.name; // "users.profile" — the active route name
+state.params; // { id: "42" } — URL and query parameters
+state.path; // "/users/42" — the resolved URL path
+state.meta; // internal metadata (param ownership per segment)
 ```
 
 Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
@@ -225,15 +225,15 @@ See [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactiv
 
 Route paths use a pattern syntax from [route-node](https://github.com/troch/route-node). The key patterns:
 
-| Pattern | Example | Matches |
-|---------|---------|---------|
-| `:param` | `/users/:id` | Required URL segment |
-| `:param?` | `/users/:id?` | Optional URL segment |
-| `*splat` | `/files/*path` | Catch-all (any remaining path) |
-| `?query` | `/users?page&sort` | Declared query parameters |
-| `;matrix` | `/products;category` | Matrix parameters |
-| `~` prefix | `~/absolute` | Absolute path (ignores parent) |
-| `<constraint>` | `/:id<\\d+>` | Regex constraint on a parameter |
+| Pattern        | Example              | Matches                         |
+| -------------- | -------------------- | ------------------------------- |
+| `:param`       | `/users/:id`         | Required URL segment            |
+| `:param?`      | `/users/:id?`        | Optional URL segment            |
+| `*splat`       | `/files/*path`       | Catch-all (any remaining path)  |
+| `?query`       | `/users?page&sort`   | Declared query parameters       |
+| `;matrix`      | `/products;category` | Matrix parameters               |
+| `~` prefix     | `~/absolute`         | Absolute path (ignores parent)  |
+| `<constraint>` | `/:id<\\d+>`         | Regex constraint on a parameter |
 
 Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`.
 

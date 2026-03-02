@@ -128,15 +128,15 @@ Activation runs after deactivation for the same reason: there's no point checkin
 
 Navigation can fail at several points. Each failure produces a specific error code and triggers the appropriate events. For the full error reference, see [error-codes](./error-codes).
 
-| When it fails | Error code | Events emitted |
-|---|---|---|
-| Router not started | `ROUTER_NOT_STARTED` | None |
-| Route doesn't exist | `ROUTE_NOT_FOUND` | `TRANSITION_ERROR`, `onTransitionError` |
-| Same state, no reload | `SAME_STATES` | `TRANSITION_ERROR`, `onTransitionError` |
-| Deactivation guard blocked | `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
-| Activation guard blocked | `CANNOT_ACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
-| Navigation cancelled | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
-| Guard threw an error | `TRANSITION_ERR` | `TRANSITION_ERROR`, `onTransitionError` |
+| When it fails              | Error code             | Events emitted                            |
+| -------------------------- | ---------------------- | ----------------------------------------- |
+| Router not started         | `ROUTER_NOT_STARTED`   | None                                      |
+| Route doesn't exist        | `ROUTE_NOT_FOUND`      | `TRANSITION_ERROR`, `onTransitionError`   |
+| Same state, no reload      | `SAME_STATES`          | `TRANSITION_ERROR`, `onTransitionError`   |
+| Deactivation guard blocked | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
+| Activation guard blocked   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
+| Navigation cancelled       | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
+| Guard threw an error       | `TRANSITION_ERR`       | `TRANSITION_ERROR`, `onTransitionError`   |
 
 **ROUTER_NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
@@ -196,10 +196,13 @@ controller.abort();
 Guards receive the signal as an optional third parameter. This lets them cancel in-flight async work cooperatively:
 
 ```typescript
-lifecycle.addActivateGuard("dashboard", () => async (toState, fromState, signal) => {
-  const res = await fetch("/api/check", { signal });
-  return res.ok;
-});
+lifecycle.addActivateGuard(
+  "dashboard",
+  () => async (toState, fromState, signal) => {
+    const res = await fetch("/api/check", { signal });
+    return res.ok;
+  },
+);
 ```
 
 If `fetch` throws an `AbortError` because the signal fired, the router automatically converts it to `TRANSITION_CANCELLED`. You don't need to catch it in the guard.

@@ -73,19 +73,19 @@ Method takes no parameters.
 
 ### Options Fields
 
-| Option               | Type                                              | Default      | Description                        |
-| -------------------- | ------------------------------------------------- | ------------ | ---------------------------------- |
-| `defaultRoute`       | `string \| DefaultRouteCallback`                  | `""`         | Default route to navigate to on start |
-| `defaultParams`      | `Params \| DefaultParamsCallback`                 | `{}`         | Default parameters for the default route |
-| `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"` | How to handle trailing slashes in URLs |
-| `queryParamsMode`    | `"default" \| "strict" \| "loose"`                | `"loose"`    | How to handle query parameters during matching |
-| `queryParams`        | `QueryParamsOptions`                              | See below    | Query parameter parsing options |
-| `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | How to encode URL parameters |
-| `allowNotFound`      | `boolean`                                         | `true`       | Allow matching routes that don't exist |
-| `rewritePathOnMatch` | `boolean`                                         | `true`       | Rewrite path on successful match |
-| `logger`             | `Partial<LoggerConfig>`                           | `undefined`  | Logger configuration |
-| `limits`             | `Partial<LimitsConfig>`                           | See [RouterOptions](RouterOptions#limits) | Resource limits configuration |
-| `noValidate`         | `boolean`                                         | `false`      | Disable argument validation for performance |
+| Option               | Type                                             | Default                                   | Description                                    |
+| -------------------- | ------------------------------------------------ | ----------------------------------------- | ---------------------------------------------- |
+| `defaultRoute`       | `string \| DefaultRouteCallback`                 | `""`                                      | Default route to navigate to on start          |
+| `defaultParams`      | `Params \| DefaultParamsCallback`                | `{}`                                      | Default parameters for the default route       |
+| `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"`                              | How to handle trailing slashes in URLs         |
+| `queryParamsMode`    | `"default" \| "strict" \| "loose"`               | `"loose"`                                 | How to handle query parameters during matching |
+| `queryParams`        | `QueryParamsOptions`                             | See below                                 | Query parameter parsing options                |
+| `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`                               | How to encode URL parameters                   |
+| `allowNotFound`      | `boolean`                                        | `true`                                    | Allow matching routes that don't exist         |
+| `rewritePathOnMatch` | `boolean`                                        | `true`                                    | Rewrite path on successful match               |
+| `logger`             | `Partial<LoggerConfig>`                          | `undefined`                               | Logger configuration                           |
+| `limits`             | `Partial<LimitsConfig>`                          | See [RouterOptions](RouterOptions#limits) | Resource limits configuration                  |
+| `noValidate`         | `boolean`                                        | `false`                                   | Disable argument validation for performance    |
 
 ### `queryParams` Default Value
 
@@ -103,8 +103,8 @@ For full details on each option, see [RouterOptions](RouterOptions).
 
 ## 5. Related Methods
 
-| Method                | When to use                         |
-| --------------------- | ----------------------------------- |
+| Method                           | When to use                          |
+| -------------------------------- | ------------------------------------ |
 | [`createRouter()`](createRouter) | Set options when creating the router |
 
 Options are immutable after `createRouter()`. For dynamic behavior, use callback functions for `defaultRoute` and `defaultParams` -- they are resolved at the point of use.

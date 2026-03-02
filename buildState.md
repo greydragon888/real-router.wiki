@@ -26,9 +26,9 @@ pluginApi.buildState(
 
 ## Parameters
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `routeName` | `string` | Route name to look up. Forwarding is resolved automatically. |
+| Parameter     | Type     | Description                                                   |
+| ------------- | -------- | ------------------------------------------------------------- |
+| `routeName`   | `string` | Route name to look up. Forwarding is resolved automatically.  |
 | `routeParams` | `Params` | Route parameters (plain object). Merged with `defaultParams`. |
 
 ## Return Value
@@ -57,35 +57,35 @@ interface RouteTreeState {
 ```typescript
 // For route "users.profile" with path "/users/:userId/profile?tab"
 meta = {
-  "users": {
-    userId: "url",      // Parameter extracted from URL path
+  users: {
+    userId: "url", // Parameter extracted from URL path
   },
   "users.profile": {
-    tab: "query",       // Parameter extracted from query string
-  }
-}
+    tab: "query", // Parameter extracted from query string
+  },
+};
 ```
 
 This tells plugins which parameters are URL-based vs query-based for each route segment.
 
 ## Possible Errors
 
-| Condition | Error |
-| --- | --- |
-| `routeName` is not a string | `TypeError: [router.buildState] Invalid routeName: {type}. Expected string.` |
+| Condition                           | Error                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `routeName` is not a string         | `TypeError: [router.buildState] Invalid routeName: {type}. Expected string.`         |
 | `routeParams` is not a plain object | `TypeError: [router.buildState] Invalid routeParams: {type}. Expected plain object.` |
-| Route does not exist | Returns `undefined` (no error) |
+| Route does not exist                | Returns `undefined` (no error)                                                       |
 
 > **Note:** `buildState` does **not** check disposed state. It can be called on a disposed router without throwing `ROUTER_DISPOSED`.
 
 ## Related Methods
 
-| Method | Description |
-| --- | --- |
-| [`makeState`](makeState) | Creates a full `State` object (does not validate route existence) |
-| [`forwardState`](forwardState) | Resolves forwarding chain and merges `defaultParams` (does not check route existence or build metadata) |
-| [`buildNavigationState`](buildNavigationState) | Combines `buildState` + `makeState` + `buildPath` into a single call, returning a full `State` |
-| [`matchPath`](matchPath) | Matches a URL path to a route and returns a `State` |
+| Method                                         | Description                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [`makeState`](makeState)                       | Creates a full `State` object (does not validate route existence)                                       |
+| [`forwardState`](forwardState)                 | Resolves forwarding chain and merges `defaultParams` (does not check route existence or build metadata) |
+| [`buildNavigationState`](buildNavigationState) | Combines `buildState` + `makeState` + `buildPath` into a single call, returning a full `State`          |
+| [`matchPath`](matchPath)                       | Matches a URL path to a route and returns a `State`                                                     |
 
 ## Behavior
 
@@ -152,13 +152,13 @@ const myPlugin: PluginFactory = (router) => {
 
 ### Comparison with Other State-Building Methods
 
-| Aspect | `buildState` | `makeState` | `forwardState` |
-| --- | --- | --- | --- |
-| Route existence check | Yes | No | No |
-| Forwarding resolution | Yes | No | Yes |
-| Segment metadata | Yes | No | No |
-| Custom meta.id | No | Yes (`forceId`) | No |
-| Returns | `RouteTreeState \| undefined` | `State` | `SimpleState` |
+| Aspect                | `buildState`                  | `makeState`     | `forwardState` |
+| --------------------- | ----------------------------- | --------------- | -------------- |
+| Route existence check | Yes                           | No              | No             |
+| Forwarding resolution | Yes                           | No              | Yes            |
+| Segment metadata      | Yes                           | No              | No             |
+| Custom meta.id        | No                            | Yes (`forceId`) | No             |
+| Returns               | `RouteTreeState \| undefined` | `State`         | `SimpleState`  |
 
 ## Migration
 
@@ -177,11 +177,11 @@ const state = pluginApi.buildState("route", params);
 
 The return type has also changed:
 
-| Change | Before | After |
-| --- | --- | --- |
-| Access | `router.buildState(...)` | `getPluginApi(router).buildState(...)` |
-| Return on not found | `null` | `undefined` |
-| Return type | `State` | `RouteTreeState` |
+| Change              | Before                   | After                                  |
+| ------------------- | ------------------------ | -------------------------------------- |
+| Access              | `router.buildState(...)` | `getPluginApi(router).buildState(...)` |
+| Return on not found | `null`                   | `undefined`                            |
+| Return type         | `State`                  | `RouteTreeState`                       |
 
 Update null checks accordingly:
 

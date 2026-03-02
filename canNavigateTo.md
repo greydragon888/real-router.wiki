@@ -227,7 +227,11 @@ lifecycle.addActivateGuard("premium", (router, getDep) => {
 #### Forwarded Routes
 
 ```typescript
-getRoutesApi(router).add({ name: "old-url", path: "/old", forwardTo: "new-url" });
+getRoutesApi(router).add({
+  name: "old-url",
+  path: "/old",
+  forwardTo: "new-url",
+});
 getLifecycleApi(router).addActivateGuard("new-url", false);
 
 // Resolves forwarding first, then checks new-url guard

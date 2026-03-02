@@ -174,7 +174,7 @@ function Bad() {
 
   useEffect(() => {
     return router.subscribe(({ route }) => setRoute(route));
-  }, [real-router]);
+  }, [real - router]);
 
   return <div>{route?.name}</div>;
 }
@@ -227,9 +227,9 @@ Hook accepts no parameters — no changes.
 
 #### Return Value Changes
 
-| Field         | Change                                         | Migration                      |
-| ------------- | ---------------------------------------------- | ------------------------------ |
-| `Router` type | `router5.Router` → `@real-router/core` Router  | Check router API compatibility |
+| Field         | Change                                        | Migration                      |
+| ------------- | --------------------------------------------- | ------------------------------ |
+| `Router` type | `router5.Router` → `@real-router/core` Router | Check router API compatibility |
 
 #### Examples
 
@@ -287,12 +287,12 @@ function Orphan() {
 
 ### 5. Summary
 
-| Category           | Status                  |
-| ------------------ | ----------------------- |
-| Breaking Changes   | CRITICAL (export)       |
-| New parameters     | None                    |
-| Removed parameters | None                    |
-| Behavior changes   | Fail-fast validation    |
-| Optimizations      | None                    |
+| Category           | Status               |
+| ------------------ | -------------------- |
+| Breaking Changes   | CRITICAL (export)    |
+| New parameters     | None                 |
+| Removed parameters | None                 |
+| Behavior changes   | Fail-fast validation |
+| Optimizations      | None                 |
 
 > **Maximum severity**: CRITICAL — all import changes required

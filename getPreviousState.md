@@ -171,12 +171,12 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 ### Version Comparison
 
-|                             | router5 (master) | Real Router (current)      |
-| --------------------------- | ---------------- | -------------------------- |
-| **Availability**            | Not available    | Implemented                |
-| **Tracking previous state** | No               | Automatic on navigation    |
-| **Immutability**            | N/A              | Deeply frozen              |
-| **TypeScript generics**     | N/A              | `<P, MP>`                  |
+|                             | router5 (master) | Real Router (current)   |
+| --------------------------- | ---------------- | ----------------------- |
+| **Availability**            | Not available    | Implemented             |
+| **Tracking previous state** | No               | Automatic on navigation |
+| **Immutability**            | N/A              | Deeply frozen           |
+| **TypeScript generics**     | N/A              | `<P, MP>`               |
 
 ### Reasons for Addition
 

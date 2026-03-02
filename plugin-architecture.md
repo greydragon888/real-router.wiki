@@ -1,6 +1,6 @@
 # Plugin Architecture
 
-Plugins are the primary extension point in real-router. They observe the router lifecycle and react to events — URL synchronization, logging, analytics, and more. Unlike [guards](./guards), which make decisions about whether navigation should proceed, plugins are notified *after* those decisions are made. They can't block or redirect; they respond.
+Plugins are the primary extension point in real-router. They observe the router lifecycle and react to events — URL synchronization, logging, analytics, and more. Unlike [guards](./guards), which make decisions about whether navigation should proceed, plugins are notified _after_ those decisions are made. They can't block or redirect; they respond.
 
 This separation keeps the core transition pipeline clean. Guards own the "should we go?" question. Plugins own the "we went, now what?" work.
 
@@ -8,7 +8,7 @@ This separation keeps the core transition pipeline clean. Guards own the "should
 
 A plugin is a plain object with optional lifecycle methods. Each method corresponds to a router event. When the router starts, stops, or completes a navigation, it calls the matching method on every registered plugin.
 
-The factory pattern wraps that object: instead of passing a plugin directly, you pass a function that *creates* the plugin. The factory receives the router instance and a dependency getter, so the plugin can access both the router's state and any services your app has registered.
+The factory pattern wraps that object: instead of passing a plugin directly, you pass a function that _creates_ the plugin. The factory receives the router instance and a dependency getter, so the plugin can access both the router's state and any services your app has registered.
 
 ```typescript
 import type { PluginFactory } from "@real-router/core";
@@ -32,15 +32,15 @@ See [usePlugin](./usePlugin) for registration details, limits, and error handlin
 
 All seven hooks are optional. Implement only what you need.
 
-| Hook | Signature | When it fires |
-|------|-----------|---------------|
-| `onStart` | `() => void` | Once, when `router.start()` completes |
-| `onStop` | `() => void` | When `router.stop()` is called |
-| `onTransitionStart` | `(toState: State, fromState?: State) => void` | At the beginning of navigation, before guards run |
-| `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void` | After successful navigation, state already updated |
-| `onTransitionError` | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason |
-| `onTransitionCancel` | `(toState: State, fromState?: State) => void` | When navigation is cancelled by a concurrent navigation |
-| `teardown` | `() => void` | When the plugin is removed via the unsubscribe function or `router.dispose()` |
+| Hook                  | Signature                                                                                | When it fires                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `onStart`             | `() => void`                                                                             | Once, when `router.start()` completes                                         |
+| `onStop`              | `() => void`                                                                             | When `router.stop()` is called                                                |
+| `onTransitionStart`   | `(toState: State, fromState?: State) => void`                                            | At the beginning of navigation, before guards run                             |
+| `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                            |
+| `onTransitionError`   | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason                                          |
+| `onTransitionCancel`  | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                       |
+| `teardown`            | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()` |
 
 A few things worth noting:
 
@@ -80,7 +80,7 @@ sequenceDiagram
     Router->>Plugin: onTransitionCancel(toState, fromState)
 ```
 
-The router calls `onTransitionStart` before guards run, so the plugin sees the *intent* to navigate. By the time `onTransitionSuccess` fires, the state is already committed — `router.getState()` returns the new state.
+The router calls `onTransitionStart` before guards run, so the plugin sees the _intent_ to navigate. By the time `onTransitionSuccess` fires, the state is already committed — `router.getState()` returns the new state.
 
 ## Plugin Factory Pattern and Dependencies
 
@@ -110,7 +110,10 @@ interface AppDependencies {
   analytics: AnalyticsService;
 }
 
-const analyticsPlugin: PluginFactory<AppDependencies> = (router, getDependency) => {
+const analyticsPlugin: PluginFactory<AppDependencies> = (
+  router,
+  getDependency,
+) => {
   // Captured once at registration time
   const analytics = getDependency("analytics");
 
@@ -158,7 +161,10 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 A minimal but complete example:
 
 ```typescript
-const pageTrackingPlugin: PluginFactory<AppDependencies> = (router, getDependency) => {
+const pageTrackingPlugin: PluginFactory<AppDependencies> = (
+  router,
+  getDependency,
+) => {
   const tracker = getDependency("tracker");
   let cleanupFn: (() => void) | undefined;
 
@@ -205,16 +211,16 @@ Three plugins ship with real-router, each demonstrating a different use of the l
 
 The distinction matters when you're deciding where to put logic.
 
-| | Guards | Plugins |
-|---|---|---|
-| **When** | During transition, before state change | After transition, state already changed |
-| **Can block navigation** | Yes | No |
-| **Can redirect** | No | No |
-| **Scope** | Per-route | Global (all routes) |
-| **Receives abort signal** | Yes (for cooperative cancellation) | No |
-| **Use for** | Access control, auth checks | Side effects, URL sync, analytics, logging |
+|                           | Guards                                 | Plugins                                    |
+| ------------------------- | -------------------------------------- | ------------------------------------------ |
+| **When**                  | During transition, before state change | After transition, state already changed    |
+| **Can block navigation**  | Yes                                    | No                                         |
+| **Can redirect**          | No                                     | No                                         |
+| **Scope**                 | Per-route                              | Global (all routes)                        |
+| **Receives abort signal** | Yes (for cooperative cancellation)     | No                                         |
+| **Use for**               | Access control, auth checks            | Side effects, URL sync, analytics, logging |
 
-Guards run *during* the transition pipeline. A guard returning `false` stops navigation entirely — the state doesn't change, and `onTransitionError` fires instead of `onTransitionSuccess`. Plugins never see the intermediate state; they only see the outcome.
+Guards run _during_ the transition pipeline. A guard returning `false` stops navigation entirely — the state doesn't change, and `onTransitionError` fires instead of `onTransitionSuccess`. Plugins never see the intermediate state; they only see the outcome.
 
 If you need to check whether a user can visit a route, that's a guard. See [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactivateGuard).
 

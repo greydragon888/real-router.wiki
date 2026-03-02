@@ -25,17 +25,17 @@ pluginApi.forwardState<P extends Params = Params>(
 
 ### Parameters
 
-| Parameter     | Type     | Required | Description                        |
-| ------------- | -------- | -------- | ---------------------------------- |
+| Parameter     | Type     | Required | Description                            |
+| ------------- | -------- | -------- | -------------------------------------- |
 | `routeName`   | `string` | Yes      | Source route name (e.g. `'old-route'`) |
-| `routeParams` | `P`      | Yes      | Route parameters                   |
+| `routeParams` | `P`      | Yes      | Route parameters                       |
 
 ### Return Value
 
 ```typescript
 interface SimpleState<P extends Params = Params> {
-  name: string;   // Final route name (after forwarding chain resolution)
-  params: P;      // Route parameters
+  name: string; // Final route name (after forwarding chain resolution)
+  params: P; // Route parameters
 }
 ```
 
@@ -45,9 +45,9 @@ interface SimpleState<P extends Params = Params> {
 
 ## 3. Possible Errors
 
-| Condition                        | Error                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| `routeName` is not a string      | `TypeError: [router.forwardState] Invalid routeName: {type}. Expected string.`         |
+| Condition                           | Error                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `routeName` is not a string         | `TypeError: [router.forwardState] Invalid routeName: {type}. Expected string.`         |
 | `routeParams` is not a plain object | `TypeError: [router.forwardState] Invalid routeParams: {type}. Expected plain object.` |
 
 With `noValidate: true`, validation is skipped.
@@ -56,12 +56,12 @@ With `noValidate: true`, validation is skipped.
 
 ## 4. Related Methods
 
-| Method                                                        | Difference                                                      |
-| ------------------------------------------------------------- | --------------------------------------------------------------- |
-| [buildState](./buildState)                                     | Resolves forwarding + validates route existence, returns `RouteTreeState \| undefined` |
-| [buildNavigationState](./buildNavigationState)                 | Builds complete frozen `State` (calls `forwardState` internally) |
-| [navigate](./navigate)                                         | Full navigation with guards, events, state change (calls `forwardState` internally) |
-| `getPluginApi().getForwardState()` / `setForwardState()`       | Get/replace the underlying forwarding function (for plugin interception) |
+| Method                                                   | Difference                                                                             |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [buildState](./buildState)                               | Resolves forwarding + validates route existence, returns `RouteTreeState \| undefined` |
+| [buildNavigationState](./buildNavigationState)           | Builds complete frozen `State` (calls `forwardState` internally)                       |
+| [navigate](./navigate)                                   | Full navigation with guards, events, state change (calls `forwardState` internally)    |
+| `getPluginApi().getForwardState()` / `setForwardState()` | Get/replace the underlying forwarding function (for plugin interception)               |
 
 ## 5. Behavior
 
@@ -135,13 +135,13 @@ This affects all methods that use forwarding internally: `buildState`, `buildNav
 
 ### Used Internally By
 
-| Method                  | Calls `forwardState`? |
-| ----------------------- | --------------------- |
-| `buildState()`          | Yes                   |
-| `buildNavigationState()`| Yes                   |
-| `navigate()`            | Yes                   |
-| `matchPath()`           | Yes                   |
-| `buildPath()`           | No                    |
+| Method                   | Calls `forwardState`? |
+| ------------------------ | --------------------- |
+| `buildState()`           | Yes                   |
+| `buildNavigationState()` | Yes                   |
+| `navigate()`             | Yes                   |
+| `matchPath()`            | Yes                   |
+| `buildPath()`            | No                    |
 
 ## 6. Migration
 

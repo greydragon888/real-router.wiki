@@ -37,13 +37,13 @@ Hook accepts no parameters.
 
 ### Main Navigator Methods
 
-| Method                              | Description                      |
-| ----------------------------------- | -------------------------------- |
-| `navigate(name, params?, options?)` | Navigate to route                |
-| `getState()`                        | Get current state                |
-| `isActiveRoute(name, params?, strict?)` | Check if route is active      |
-| `canNavigateTo(name, params?)`      | Check if navigation is possible  |
-| `subscribe(listener)`               | Subscribe to state changes       |
+| Method                                  | Description                     |
+| --------------------------------------- | ------------------------------- |
+| `navigate(name, params?, options?)`     | Navigate to route               |
+| `getState()`                            | Get current state               |
+| `isActiveRoute(name, params?, strict?)` | Check if route is active        |
+| `canNavigateTo(name, params?)`          | Check if navigation is possible |
+| `subscribe(listener)`                   | Subscribe to state changes      |
 
 ## 5. Dependencies and Context
 
@@ -67,8 +67,8 @@ Hook accepts no parameters.
 
 ## 7. Possible Errors
 
-| Condition                            | Error                                                  | How to Avoid                       |
-| ------------------------------------ | ------------------------------------------------------ | ---------------------------------- |
+| Condition                            | Error                                                 | How to Avoid                       |
+| ------------------------------------ | ----------------------------------------------------- | ---------------------------------- |
 | Hook called outside `RouterProvider` | `"useNavigator must be used within a RouterProvider"` | Wrap component in `RouterProvider` |
 
 ## 8. Behavior
@@ -238,17 +238,17 @@ function Good() {
 
 ## 11. Difference: useNavigator vs useRouter vs useRoute
 
-| Feature                    | useNavigator | useRouter | useRoute |
-| -------------------------- | ------------ | --------- | -------- |
-| **Returns**                | Navigator    | Router    | RouteContext |
-| **Re-renders on navigation** | No           | No        | Yes      |
-| **navigate()**             | ✓            | ✓         | ✓ (via navigator) |
-| **getState()**             | ✓            | ✓         | ✓ (via navigator) |
-| **isActiveRoute()**         | ✓            | ✓         | ✗        |
-| **canNavigateTo()**         | ✓            | ✓         | ✗        |
-| **subscribe()**             | ✓            | ✓         | ✗        |
-| **start()**                | ✗            | ✓         | ✗        |
-| **stop()**                 | ✗            | ✓         | ✗        |
-| **usePlugin()**            | ✗            | ✓         | ✗        |
-| **Current route access**   | Via getState() | Via getState() | Direct via `route` |
-| **Best for**               | Navigation only | Full control | Reactive route display |
+| Feature                      | useNavigator    | useRouter      | useRoute               |
+| ---------------------------- | --------------- | -------------- | ---------------------- |
+| **Returns**                  | Navigator       | Router         | RouteContext           |
+| **Re-renders on navigation** | No              | No             | Yes                    |
+| **navigate()**               | ✓               | ✓              | ✓ (via navigator)      |
+| **getState()**               | ✓               | ✓              | ✓ (via navigator)      |
+| **isActiveRoute()**          | ✓               | ✓              | ✗                      |
+| **canNavigateTo()**          | ✓               | ✓              | ✗                      |
+| **subscribe()**              | ✓               | ✓              | ✗                      |
+| **start()**                  | ✗               | ✓              | ✗                      |
+| **stop()**                   | ✗               | ✓              | ✗                      |
+| **usePlugin()**              | ✗               | ✓              | ✗                      |
+| **Current route access**     | Via getState()  | Via getState() | Direct via `route`     |
+| **Best for**                 | Navigation only | Full control   | Reactive route display |

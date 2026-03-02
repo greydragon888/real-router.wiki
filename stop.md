@@ -76,7 +76,7 @@ The method does not throw exceptions and does not return errors. It is always sa
 | Method       | When to use                                        |
 | ------------ | -------------------------------------------------- |
 | `start()`    | To start the router after stopping                 |
-| `dispose()`  | To permanently terminate (cannot restart)           |
+| `dispose()`  | To permanently terminate (cannot restart)          |
 | `isActive()` | To check if router is active (started or starting) |
 | `getState()` | Returns `undefined` after stopping                 |
 | `navigate()` | Returns `ROUTER_NOT_STARTED` after stopping        |
@@ -156,11 +156,11 @@ router.getState() === undefined
 
 ### Version Comparison
 
-|              | router5 (master)                     | Real Router (current)                                     |
-| ------------ | ------------------------------------ | --------------------------------------------------------- |
-| **Order**    | `setState` → `started=false` → event | Cancel transition → `setState` → FSM `STOP` event         |
-| **isActive** | Not available                        | FSM-driven: `isActive()` reflects FSM state               |
-| **setState** | `setState(null)`                     | `setState(undefined)`                                     |
+|              | router5 (master)                     | Real Router (current)                             |
+| ------------ | ------------------------------------ | ------------------------------------------------- |
+| **Order**    | `setState` → `started=false` → event | Cancel transition → `setState` → FSM `STOP` event |
+| **isActive** | Not available                        | FSM-driven: `isActive()` reflects FSM state       |
+| **setState** | `setState(null)`                     | `setState(undefined)`                             |
 
 ### Breaking Changes
 
@@ -255,7 +255,7 @@ router.dispose(): void
 router.dispose();
 
 // Dispose on application shutdown
-window.addEventListener('beforeunload', () => {
+window.addEventListener("beforeunload", () => {
   router.dispose();
 });
 
@@ -316,8 +316,8 @@ The method does not throw exceptions. It is always safe to call.
 
 | Method       | When to use                                        |
 | ------------ | -------------------------------------------------- |
-| `stop()`     | To temporarily stop the router (can restart)      |
-| `start()`    | To start the router (not available after dispose) |
+| `stop()`     | To temporarily stop the router (can restart)       |
+| `start()`    | To start the router (not available after dispose)  |
 | `isActive()` | To check if router is active (false after dispose) |
 
 ### Behavior
@@ -331,16 +331,16 @@ The method does not throw exceptions. It is always safe to call.
 
 #### Difference from stop()
 
-| Aspect                | `stop()`                      | `dispose()`                    |
-| --------------------- | ----------------------------- | ------------------------------ |
-| **Reversible**        | Yes — can call `start()` again | No — permanent termination     |
-| **Configuration**     | Preserved                     | Destroyed                      |
-| **Routes**            | Preserved                     | Cleared                        |
-| **Plugins**           | Preserved                     | Disposed                       |
-| **Event listeners**   | Preserved                     | Cleared                        |
-| **Dependencies**      | Preserved                     | Cleared                        |
-| **After call**        | Can navigate (returns error)  | All methods throw              |
-| **Use case**          | Temporary pause               | Complete shutdown              |
+| Aspect              | `stop()`                       | `dispose()`                |
+| ------------------- | ------------------------------ | -------------------------- |
+| **Reversible**      | Yes — can call `start()` again | No — permanent termination |
+| **Configuration**   | Preserved                      | Destroyed                  |
+| **Routes**          | Preserved                      | Cleared                    |
+| **Plugins**         | Preserved                      | Disposed                   |
+| **Event listeners** | Preserved                      | Cleared                    |
+| **Dependencies**    | Preserved                      | Cleared                    |
+| **After call**      | Can navigate (returns error)   | All methods throw          |
+| **Use case**        | Temporary pause                | Complete shutdown          |
 
 #### Idempotency
 

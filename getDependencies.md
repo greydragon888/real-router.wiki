@@ -53,9 +53,9 @@ Method takes no parameters.
 
 Method returns a **shallow copy**:
 
-| Aspect           | Protection                                                            |
-| ---------------- | --------------------------------------------------------------------- |
-| Object structure | Protected (add/delete on copy do not affect router)                   |
+| Aspect           | Protection                                                             |
+| ---------------- | ---------------------------------------------------------------------- |
+| Object structure | Protected (add/delete on copy do not affect router)                    |
 | Value contents   | Not protected (mutations to dependency objects are visible everywhere) |
 
 ```typescript
@@ -74,14 +74,14 @@ deps.service.count = 42; // CHANGES original service
 
 ## Related Methods
 
-| Method                                                   | Description                                       |
-| -------------------------------------------------------- | ------------------------------------------------- |
-| [getDependenciesApi().get](getDependency)                | Get one dependency (throws ReferenceError if missing) |
-| [getDependenciesApi().has](hasDependency)                | Check if dependency exists                        |
-| [getDependenciesApi().set](setDependency)                | Set a single dependency                           |
-| [getDependenciesApi().setAll](setDependencies)           | Set multiple dependencies at once                 |
-| [getDependenciesApi().remove](removeDependency)          | Remove a single dependency                        |
-| [getDependenciesApi().reset](resetDependencies)          | Clear all dependencies                            |
+| Method                                          | Description                                           |
+| ----------------------------------------------- | ----------------------------------------------------- |
+| [getDependenciesApi().get](getDependency)       | Get one dependency (throws ReferenceError if missing) |
+| [getDependenciesApi().has](hasDependency)       | Check if dependency exists                            |
+| [getDependenciesApi().set](setDependency)       | Set a single dependency                               |
+| [getDependenciesApi().setAll](setDependencies)  | Set multiple dependencies at once                     |
+| [getDependenciesApi().remove](removeDependency) | Remove a single dependency                            |
+| [getDependenciesApi().reset](resetDependencies) | Clear all dependencies                                |
 
 ### Comparison with get
 
@@ -142,13 +142,13 @@ expect(deps).toStrictEqual({});
 
 ### API Change
 
-|                  | router5                        | real-router                            |
-| ---------------- | ------------------------------ | -------------------------------------- |
-| **Import**       | N/A (method on router)         | `import { getDependenciesApi } from "@real-router/core"` |
-| **Call**         | `router.getDependencies()`     | `getDependenciesApi(router).getAll()`  |
-| **Return type**  | `Dependencies`                 | `Partial<Dependencies>`                |
-| **Return value** | Direct reference to internal object | Shallow copy (`{ ...dependencies }`) |
-| **Mutation safe** | No                            | Yes (structure protected)              |
+|                   | router5                             | real-router                                              |
+| ----------------- | ----------------------------------- | -------------------------------------------------------- |
+| **Import**        | N/A (method on router)              | `import { getDependenciesApi } from "@real-router/core"` |
+| **Call**          | `router.getDependencies()`          | `getDependenciesApi(router).getAll()`                    |
+| **Return type**   | `Dependencies`                      | `Partial<Dependencies>`                                  |
+| **Return value**  | Direct reference to internal object | Shallow copy (`{ ...dependencies }`)                     |
+| **Mutation safe** | No                                  | Yes (structure protected)                                |
 
 ### Migration Examples
 
