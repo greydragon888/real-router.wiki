@@ -1,0 +1,227 @@
+# Plugin Architecture
+
+Plugins are the primary extension point in real-router. They observe the router lifecycle and react to events — URL synchronization, logging, analytics, and more. Unlike [guards](./guards), which make decisions about whether navigation should proceed, plugins are notified *after* those decisions are made. They can't block or redirect; they respond.
+
+This separation keeps the core transition pipeline clean. Guards own the "should we go?" question. Plugins own the "we went, now what?" work.
+
+## What Are Plugins?
+
+A plugin is a plain object with optional lifecycle methods. Each method corresponds to a router event. When the router starts, stops, or completes a navigation, it calls the matching method on every registered plugin.
+
+The factory pattern wraps that object: instead of passing a plugin directly, you pass a function that *creates* the plugin. The factory receives the router instance and a dependency getter, so the plugin can access both the router's state and any services your app has registered.
+
+```typescript
+import type { PluginFactory } from "@real-router/core";
+
+const analyticsPlugin: PluginFactory = (router, getDependency) => {
+  return {
+    onTransitionSuccess(toState, fromState, opts) {
+      console.log(`Navigated to ${toState.name}`);
+    },
+  };
+};
+
+router.usePlugin(analyticsPlugin);
+```
+
+Plugins are global — they receive events for every navigation, regardless of which route is involved. That's the right tool for cross-cutting concerns. For per-route logic, use guards instead.
+
+See [usePlugin](./usePlugin) for registration details, limits, and error handling.
+
+## Plugin Lifecycle Hooks
+
+All seven hooks are optional. Implement only what you need.
+
+| Hook | Signature | When it fires |
+|------|-----------|---------------|
+| `onStart` | `() => void` | Once, when `router.start()` completes |
+| `onStop` | `() => void` | When `router.stop()` is called |
+| `onTransitionStart` | `(toState: State, fromState?: State) => void` | At the beginning of navigation, before guards run |
+| `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void` | After successful navigation, state already updated |
+| `onTransitionError` | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason |
+| `onTransitionCancel` | `(toState: State, fromState?: State) => void` | When navigation is cancelled by a concurrent navigation |
+| `teardown` | `() => void` | When the plugin is removed via the unsubscribe function or `router.dispose()` |
+
+A few things worth noting:
+
+**`onTransitionSuccess` receives three arguments.** The third, `opts`, is the `NavigationOptions` object from the original `navigate()` call. The [browser-plugin](./browser-plugin) uses it to decide whether to push or replace the history entry.
+
+**`onTransitionError` receives `toState: State | undefined`.** If navigation fails because the route doesn't exist, there's no valid target state to report. Your error handler needs to account for that.
+
+**`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.
+
+**`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down.
+
+### Navigation Call Timeline
+
+This diagram shows when each plugin hook fires during a typical navigation:
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant Router
+    participant Guards
+    participant Plugin
+
+    App->>Router: router.navigate("users.profile", params)
+    Router->>Plugin: onTransitionStart(toState, fromState)
+    Router->>Guards: run deactivation guards
+    Router->>Guards: run activation guards
+    Guards-->>Router: all passed
+    Router->>Router: setState(toState)
+    Router->>Plugin: onTransitionSuccess(toState, fromState, opts)
+    Router-->>App: Promise resolves with toState
+
+    Note over Router,Plugin: On guard failure or error:
+    Router->>Plugin: onTransitionError(toState?, fromState, err)
+    Router-->>App: Promise rejects with RouterError
+
+    Note over Router,Plugin: On concurrent navigation:
+    Router->>Plugin: onTransitionCancel(toState, fromState)
+```
+
+The router calls `onTransitionStart` before guards run, so the plugin sees the *intent* to navigate. By the time `onTransitionSuccess` fires, the state is already committed — `router.getState()` returns the new state.
+
+## Plugin Factory Pattern and Dependencies
+
+The factory signature is:
+
+```typescript
+type PluginFactory<Dependencies = object> = (
+  router: Router<Dependencies>,
+  getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
+) => Plugin;
+```
+
+Both parameters are always available. The factory runs once at registration time, not on every navigation. That's the right place to capture references, set up closures, and store anything the plugin needs across its lifetime.
+
+### Why a Factory?
+
+A plain object can't access the router or your app's services. The factory solves that by receiving both at creation time. The returned plugin object is then frozen — you can't modify it after registration.
+
+### Accessing Dependencies
+
+`getDependency` retrieves values registered with [setDependency](./setDependency). It's typed against your `Dependencies` generic, so TypeScript knows what each key returns.
+
+```typescript
+import type { PluginFactory } from "@real-router/core";
+
+interface AppDependencies {
+  analytics: AnalyticsService;
+}
+
+const analyticsPlugin: PluginFactory<AppDependencies> = (router, getDependency) => {
+  // Captured once at registration time
+  const analytics = getDependency("analytics");
+
+  return {
+    onStart() {
+      analytics.init();
+    },
+
+    onTransitionSuccess(toState, fromState, opts) {
+      analytics.pageView({
+        route: toState.name,
+        params: toState.params,
+        previousRoute: fromState?.name,
+      });
+    },
+
+    onTransitionError(toState, fromState, err) {
+      analytics.trackError({
+        attempted: toState?.name,
+        error: err.code,
+      });
+    },
+
+    teardown() {
+      analytics.flush();
+    },
+  };
+};
+```
+
+See [getDependency](./getDependency) and [setDependency](./setDependency) for the dependency injection API.
+
+## Writing a Custom Plugin
+
+The conceptual shape of a plugin follows from what you want to observe. Most plugins care about one or two hooks.
+
+**Tracking page views** belongs in `onTransitionSuccess`. By that point, the navigation is complete and `toState` reflects where the user actually landed. Use `fromState` to detect the first navigation (it's `undefined` on the initial load).
+
+**Cleaning up** belongs in `teardown`. If your plugin adds event listeners, holds timers, or maintains subscriptions, `teardown` is where you remove them. The router calls it exactly once, whether the plugin is removed explicitly or the router is disposed.
+
+**Accessing current state** is straightforward — the router instance passed to the factory has the full public API. Call `router.getState()` anywhere in your plugin's methods to read the current state.
+
+**Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
+
+A minimal but complete example:
+
+```typescript
+const pageTrackingPlugin: PluginFactory<AppDependencies> = (router, getDependency) => {
+  const tracker = getDependency("tracker");
+  let cleanupFn: (() => void) | undefined;
+
+  return {
+    onStart() {
+      // Set up any listeners that need the router to be running
+      cleanupFn = tracker.onSessionEnd(() => {
+        const state = router.getState();
+        if (state) tracker.recordFinalRoute(state.name);
+      });
+    },
+
+    onTransitionSuccess(toState, fromState, opts) {
+      tracker.recordPageView(toState.name, {
+        isFirstLoad: fromState === undefined,
+        replaced: opts.replace ?? false,
+      });
+    },
+
+    onTransitionError(toState, fromState, err) {
+      if (toState) {
+        tracker.recordFailedNavigation(toState.name, err.code);
+      }
+    },
+
+    teardown() {
+      cleanupFn?.();
+    },
+  };
+};
+```
+
+## Built-in Plugins
+
+Three plugins ship with real-router, each demonstrating a different use of the lifecycle hooks:
+
+**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl` and `matchUrl` to the router instance.
+
+**[Logger Plugin](./logger-plugin)** (`@real-router/logger-plugin`) — Logs all router events to the console for debugging. Implements every hook to give a complete picture of what the router is doing during development.
+
+**[Persistent Params](./persistent-params-plugin)** (`@real-router/persistent-params-plugin`) — Automatically carries specified query parameters across navigations. Useful for locale, theme, or debug flags that should survive route changes without being passed manually every time.
+
+## Plugins vs Guards
+
+The distinction matters when you're deciding where to put logic.
+
+| | Guards | Plugins |
+|---|---|---|
+| **When** | During transition, before state change | After transition, state already changed |
+| **Can block navigation** | Yes | No |
+| **Can redirect** | No | No |
+| **Scope** | Per-route | Global (all routes) |
+| **Receives abort signal** | Yes (for cooperative cancellation) | No |
+| **Use for** | Access control, auth checks | Side effects, URL sync, analytics, logging |
+
+Guards run *during* the transition pipeline. A guard returning `false` stops navigation entirely — the state doesn't change, and `onTransitionError` fires instead of `onTransitionSuccess`. Plugins never see the intermediate state; they only see the outcome.
+
+If you need to check whether a user can visit a route, that's a guard. See [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactivateGuard).
+
+If you need to react to the fact that navigation happened — update the URL, send an analytics event, write to a log — that's a plugin.
+
+The practical rule: guards answer "should we go?", plugins answer "we went, now what?"
+
+---
+
+**Related pages:** [usePlugin](./usePlugin) · [navigate](./navigate) · [start](./start) · [stop](./stop) · [getDependency](./getDependency) · [setDependency](./setDependency) · [browser-plugin](./browser-plugin) · [logger-plugin](./logger-plugin) · [persistent-params-plugin](./persistent-params-plugin) · [addActivateGuard](./addActivateGuard) · [addDeactivateGuard](./addDeactivateGuard) · [State](./State)
