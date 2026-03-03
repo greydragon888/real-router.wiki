@@ -152,7 +152,7 @@ New to Real Router? Start with the conceptual guides:
 | [`@real-router/logger-plugin`](./logger-plugin)                       | Logging plugin for debugging                                                                    |
 | [`@real-router/persistent-params-plugin`](./persistent-params-plugin) | Persist parameters across navigations                                                           |
 | [`@real-router/rx`](./rx-package)                                     | Reactive extensions — Observable API, `state$()`, operators                                     |
-| [`@real-router/helpers`](./helpers)                                   | Helper utilities for route name comparison and segment checking                                 |
+| [`@real-router/route-utils`](./route-utils) | Route tree queries and segment testing utilities |
 
 ## API Overview
 
@@ -272,6 +272,7 @@ const lifecycle = getLifecycleApi(router);
 - [useRoute](./useRoute) - Subscribe to all route changes
 - [useRouteNode](./useRouteNode) - Optimized re-renders for route segments
 - [useNavigator](./useNavigator) - Access Navigator instance for programmatic navigation
+- [useRouteUtils](./useRouteUtils) - Access RouteUtils instance
 
 #### Components
 

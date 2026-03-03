@@ -1,24 +1,37 @@
-# @real-router/helpers
+# @real-router/route-utils
 
-Helper utilities for comparing and checking routes. Provides segment-aware functions for testing route name relationships and hierarchy.
+Route tree queries and segment testing utilities. Pre-computed lookups for ancestor chains and siblings, plus regex-based segment matching with currying support.
 
 ## Overview
 
-`@real-router/helpers` provides four utilities for working with dot-separated route names:
+`@real-router/route-utils` covers two concerns:
 
-- **`startsWithSegment`** — Check if a route name begins with a given segment
-- **`endsWithSegment`** — Check if a route name ends with a given segment
-- **`includesSegment`** — Check if a route name contains a given segment anywhere
-- **`areRoutesRelated`** — Check if two routes are in a parent-child relationship
+- **Route Tree Queries** — the `RouteUtils` class with pre-computed ancestor chains and sibling lists
+- **Segment Testing** — standalone functions for testing dot-separated route name relationships
 
-All segment checks respect dot-separated segment boundaries — `"users"` matches `"users.list"` but not `"users2.list"`.
+### RouteUtils class
+
+| Member                          | Type            | Description                                                      |
+| ------------------------------- | --------------- | ---------------------------------------------------------------- |
+| `new RouteUtils(root)`          | Constructor     | Eagerly pre-computes all chains and siblings from the route tree |
+| `getChain(name)`                | Instance method | Returns cumulative ancestor chain for a route                    |
+| `getSiblings(name)`             | Instance method | Returns non-absolute siblings of a route, excluding self         |
+| `isDescendantOf(child, parent)` | Instance method | O(k) string prefix check for ancestry                            |
+| `RouteUtils.startsWithSegment`  | Static facade   | Delegates to standalone `startsWithSegment`                      |
+| `RouteUtils.endsWithSegment`    | Static facade   | Delegates to standalone `endsWithSegment`                        |
+| `RouteUtils.includesSegment`    | Static facade   | Delegates to standalone `includesSegment`                        |
+| `RouteUtils.areRoutesRelated`   | Static facade   | Delegates to standalone `areRoutesRelated`                       |
+
+### getRouteUtils factory
+
+`getRouteUtils(root)` is a WeakMap-cached factory — the same root reference always returns the same `RouteUtils` instance. Use this instead of `new RouteUtils()` in most cases.
 
 ---
 
 ## Installation
 
 ```bash
-npm install @real-router/helpers
+npm install @real-router/route-utils
 ```
 
 ---
@@ -27,18 +40,203 @@ npm install @real-router/helpers
 
 ```typescript
 import {
+  RouteUtils,
+  getRouteUtils,
   startsWithSegment,
   endsWithSegment,
   includesSegment,
   areRoutesRelated,
-} from "@real-router/helpers";
+} from "@real-router/route-utils";
 
-import type { SegmentTestFunction } from "@real-router/helpers";
+import type { SegmentTestFunction } from "@real-router/route-utils";
 ```
 
 ---
 
 ## API Reference
+
+### `RouteUtils`
+
+A class that pre-computes route tree data for efficient repeated queries.
+
+**Signature:**
+
+```typescript
+class RouteUtils {
+  constructor(root: RouteTree);
+  getChain(name: string): readonly string[] | undefined;
+  getSiblings(name: string): readonly string[] | undefined;
+  isDescendantOf(child: string, parent: string): boolean;
+
+  static startsWithSegment: SegmentTestFunction;
+  static endsWithSegment: SegmentTestFunction;
+  static includesSegment: SegmentTestFunction;
+  static areRoutesRelated: (route1: string, route2: string) => boolean;
+}
+```
+
+**Constructor:**
+
+```typescript
+new RouteUtils(root: RouteTree)
+```
+
+Eagerly walks the entire route tree and pre-computes all ancestor chains and sibling lists. The computation happens once at construction time — subsequent method calls are O(1) map lookups.
+
+---
+
+#### `getChain(name)`
+
+Returns the cumulative ancestor chain for a route — all routes from the top-level ancestor down to and including the named route.
+
+**Signature:**
+
+```typescript
+getChain(name: string): readonly string[] | undefined
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                     |
+| --------- | -------- | ------------------------------- |
+| `name`    | `string` | Full route name (dot-separated) |
+
+**Returns:**
+
+- `readonly string[]` — ordered list of route names from top-level ancestor to `name` (inclusive)
+- `undefined` — if the route does not exist in the tree
+
+**Example:**
+
+```typescript
+import { getRouteUtils } from "@real-router/route-utils";
+import { getPluginApi } from "@real-router/core";
+
+const utils = getRouteUtils(getPluginApi(router).getTree());
+
+utils.getChain("users.profile.edit");
+// → ["users", "users.profile", "users.profile.edit"]
+
+utils.getChain("users");
+// → ["users"]
+
+utils.getChain("");
+// → [""] (root returns array with empty string)
+
+utils.getChain("nonexistent");
+// → undefined
+```
+
+**Note:** The root route (`""`) returns `[""]`. All other routes exclude the root from their chain.
+
+---
+
+#### `getSiblings(name)`
+
+Returns the non-absolute siblings of a route, excluding the route itself.
+
+**Signature:**
+
+```typescript
+getSiblings(name: string): readonly string[] | undefined
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                     |
+| --------- | -------- | ------------------------------- |
+| `name`    | `string` | Full route name (dot-separated) |
+
+**Returns:**
+
+- `readonly string[]` — sibling routes (same parent, non-absolute, excluding self)
+- `undefined` — if the route does not exist, or if called on the root route
+
+**Example:**
+
+```typescript
+// Given routes: users, users.list, users.view, users.edit
+utils.getSiblings("users.list");
+// → ["users.view", "users.edit"]
+
+utils.getSiblings("");
+// → undefined (root has no siblings)
+```
+
+---
+
+#### `isDescendantOf(child, parent)`
+
+Checks if `child` is a descendant of `parent` using an O(k) string prefix check.
+
+**Signature:**
+
+```typescript
+isDescendantOf(child: string, parent: string): boolean
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                      |
+| --------- | -------- | -------------------------------- |
+| `child`   | `string` | Route name to test as descendant |
+| `parent`  | `string` | Route name to test as ancestor   |
+
+**Returns:** `boolean` — `true` if `child` is a strict descendant of `parent`.
+
+**Example:**
+
+```typescript
+utils.isDescendantOf("users.profile.edit", "users");
+// → true
+
+utils.isDescendantOf("users.profile.edit", "users.profile");
+// → true
+
+utils.isDescendantOf("users", "users");
+// → false (a route is not a descendant of itself)
+
+utils.isDescendantOf("admin", "users");
+// → false
+```
+
+**Note:** This method does NOT work with the root route (`""`) as parent — it returns `false` in that case. Use `getChain` for root-relative checks.
+
+---
+
+### `getRouteUtils(root)`
+
+WeakMap-cached factory for `RouteUtils`. The same root reference always returns the same instance — no redundant pre-computation.
+
+**Signature:**
+
+```typescript
+function getRouteUtils(root: RouteTree): RouteUtils;
+```
+
+**Parameters:**
+
+| Parameter | Type        | Description                 |
+| --------- | ----------- | --------------------------- |
+| `root`    | `RouteTree` | Root node of the route tree |
+
+**Returns:** `RouteUtils` — cached instance for this root.
+
+**Example:**
+
+```typescript
+import { getRouteUtils } from "@real-router/route-utils";
+import { getPluginApi } from "@real-router/core";
+
+const tree = getPluginApi(router).getTree();
+
+const utils1 = getRouteUtils(tree);
+const utils2 = getRouteUtils(tree);
+
+utils1 === utils2; // true — same instance
+```
+
+---
 
 ### `startsWithSegment(route, segment?)`
 
@@ -70,7 +268,7 @@ startsWithSegment(route: State | string, segment: null): false;
 **Example — direct call:**
 
 ```typescript
-import { startsWithSegment } from "@real-router/helpers";
+import { startsWithSegment } from "@real-router/route-utils";
 
 startsWithSegment("users.list", "users"); // true
 startsWithSegment("users.list", "admin"); // false
@@ -158,7 +356,7 @@ endsWithSegment(route: State | string, segment: null): false;
 **Example — direct call:**
 
 ```typescript
-import { endsWithSegment } from "@real-router/helpers";
+import { endsWithSegment } from "@real-router/route-utils";
 
 endsWithSegment("users.list", "list"); // true
 endsWithSegment("users.profile.edit", "edit"); // true
@@ -234,7 +432,7 @@ includesSegment(route: State | string, segment: null): false;
 **Example — direct call:**
 
 ```typescript
-import { includesSegment } from "@real-router/helpers";
+import { includesSegment } from "@real-router/route-utils";
 
 includesSegment("users.profile.edit", "profile"); // true
 includesSegment("users.profile.edit", "users"); // true
@@ -308,7 +506,7 @@ function areRoutesRelated(route1: string, route2: string): boolean;
 **Example:**
 
 ```typescript
-import { areRoutesRelated } from "@real-router/helpers";
+import { areRoutesRelated } from "@real-router/route-utils";
 
 areRoutesRelated("users", "users.list"); // true  (parent-child)
 areRoutesRelated("users.list", "users"); // true  (child-parent)
@@ -346,8 +544,8 @@ interface SegmentTestFunction {
 Use this type when storing or passing any of the three segment test functions:
 
 ```typescript
-import type { SegmentTestFunction } from "@real-router/helpers";
-import { startsWithSegment } from "@real-router/helpers";
+import type { SegmentTestFunction } from "@real-router/route-utils";
+import { startsWithSegment } from "@real-router/route-utils";
 
 function checkRoute(
   tester: SegmentTestFunction,
@@ -399,10 +597,26 @@ startsWithSegment("route", "a".repeat(10_001)); // exceeds max length
 
 ## Usage Examples
 
-### Breadcrumb Construction
+### Breadcrumb Construction with RouteUtils
 
 ```typescript
-import { startsWithSegment } from "@real-router/helpers";
+import { getRouteUtils } from "@real-router/route-utils";
+import { getPluginApi } from "@real-router/core";
+
+const utils = getRouteUtils(getPluginApi(router).getTree());
+const chain = utils.getChain("users.profile.edit");
+// → ["users", "users.profile", "users.profile.edit"]
+
+const breadcrumbs = chain?.map((name) => ({
+  name,
+  label: name.split(".").pop(),
+}));
+```
+
+### Breadcrumb Construction with Segment Testing
+
+```typescript
+import { startsWithSegment } from "@real-router/route-utils";
 import type { State } from "@real-router/core";
 
 const state: State = { name: "admin.users.profile", params: {}, path: "..." };
@@ -422,7 +636,7 @@ const breadcrumbs = segments.map((segment) => ({
 ### Navigation Menu Active State
 
 ```typescript
-import { startsWithSegment } from "@real-router/helpers";
+import { startsWithSegment } from "@real-router/route-utils";
 import type { State } from "@real-router/core";
 
 function buildMenu(state: State) {
@@ -441,7 +655,7 @@ import {
   startsWithSegment,
   endsWithSegment,
   includesSegment,
-} from "@real-router/helpers";
+} from "@real-router/route-utils";
 import type { State } from "@real-router/core";
 
 const state: State = {
@@ -458,7 +672,7 @@ const touchesUsers = includesSegment(state, "users"); // true
 ### Curried Testers
 
 ```typescript
-import { startsWithSegment, endsWithSegment } from "@real-router/helpers";
+import { startsWithSegment, endsWithSegment } from "@real-router/route-utils";
 
 // Create reusable testers for a specific route
 const routeName = "admin.users.profile.edit";
@@ -470,9 +684,27 @@ isEditPage("edit"); // true
 isEditPage("view"); // false
 ```
 
+### Checking Route Hierarchy
+
+```typescript
+import { getRouteUtils } from "@real-router/route-utils";
+import { getPluginApi } from "@real-router/core";
+
+const utils = getRouteUtils(getPluginApi(router).getTree());
+
+// Check ancestry
+utils.isDescendantOf("users.profile.edit", "users"); // true
+utils.isDescendantOf("admin.dashboard", "users"); // false
+
+// Get siblings for a navigation section
+const siblings = utils.getSiblings("users.list");
+// → ["users.view", "users.edit"] (other routes under "users")
+```
+
 ---
 
 ## See Also
 
-- [@real-router/core](./createRouter) — Core router and `State` type
-- [subscribe](./subscribe) — Core router subscription API
+- [useRouteUtils](./useRouteUtils) — React hook for RouteUtils access
+- [getTree](./getTree) — Getting the RouteTree from router
+- [createRouter](./createRouter) — Core router

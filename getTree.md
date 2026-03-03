@@ -17,11 +17,15 @@
 ```typescript
 import { getPluginApi } from "@real-router/core";
 import type { RouteTree } from "route-tree";
+// RouteTree is also re-exported from @real-router/core for convenience:
+import type { RouteTree } from "@real-router/core";
 
 const pluginApi = getPluginApi(router);
 
 pluginApi.getTree(): RouteTree
 ```
+
+> **Note:** `getTree()` returns a properly typed `RouteTree`. The type is re-exported from `@real-router/core` for convenience — no need to import from internal `route-tree` package.
 
 ### Return Value
 
@@ -56,6 +60,7 @@ The `getTree()` method does **not** throw errors. It always returns the current 
 | [`getRoutesApi().has()`](./hasRoute) | Check if a route exists                 |
 | [`buildState`](./buildState)         | Validate route and get segment metadata |
 | [`matchPath`](./matchPath)           | Match a URL path against the tree       |
+| [`getRouteUtils`](./route-utils) | Create cached RouteUtils from tree |
 
 ## 5. Behavior
 

@@ -123,6 +123,7 @@
 - [useRoute](./useRoute)
 - [useRouteNode](./useRouteNode)
 - [useNavigator](./useNavigator)
+- [useRouteUtils](./useRouteUtils)
 
 ### Components
 
@@ -154,7 +155,7 @@
 
 ### Utilities
 
-- [@real-router/helpers](./helpers)
+- [@real-router/route-utils](./route-utils)
 
 ---
 

@@ -483,9 +483,9 @@ The `shouldUpdateNode` method uses internal function `getTransitionPath` to comp
 | **Complex types in params** | Silently broke                            | Warning in log + skip                            |
 | **Route name validation**   | None                                      | Format check via `validateState`                 |
 
-### Dependency: `nameToIDs`
+### Internal: `nameToIDs`
 
-The `getTransitionPath` function uses `nameToIDs` to convert route name to array of identifiers.
+The `getTransitionPath` function uses the internal `nameToIDs` function (no longer exported) to convert route name to array of identifiers.
 
 | Aspect           | Master                                           | Current                                      | Improvement                 |
 | ---------------- | ------------------------------------------------ | -------------------------------------------- | --------------------------- |

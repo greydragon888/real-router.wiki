@@ -892,6 +892,39 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 ---
 
+### Helpers Package (@real-router/helpers -> @real-router/route-utils)
+
+`@real-router/helpers` has been removed. All its functionality is now in [`@real-router/route-utils`](./route-utils).
+
+#### Import Changes
+
+```diff
+- import { startsWithSegment, areRoutesRelated } from "@real-router/helpers";
++ import { startsWithSegment, areRoutesRelated } from "@real-router/route-utils";
+
+- import type { SegmentTestFunction } from "@real-router/helpers";
++ import type { SegmentTestFunction } from "@real-router/route-utils";
+```
+
+All functions (`startsWithSegment`, `endsWithSegment`, `includesSegment`, `areRoutesRelated`) and the `SegmentTestFunction` type have identical APIs — only the package name changed.
+
+#### New Features in @real-router/route-utils
+
+The new package also provides pre-computed route tree queries:
+
+```typescript
+import { getRouteUtils } from "@real-router/route-utils";
+import { getPluginApi } from "@real-router/core";
+
+const utils = getRouteUtils(getPluginApi(router).getTree());
+
+utils.getChain("users.profile");      // → ["users", "users.profile"]
+utils.getSiblings("users.profile");   // → ["users.settings"]
+utils.isDescendantOf("users.profile", "users"); // → true
+```
+
+See [@real-router/route-utils](./route-utils) for full API reference.
+
 ## Complete Migration Checklist
 
 ### Imports
@@ -901,6 +934,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - [ ] Update `router5-plugin-browser` -> `@real-router/browser-plugin`
 - [ ] Update `router5-plugin-logger` -> `@real-router/logger-plugin`
 - [ ] Update `router5-plugin-persistent-params` -> `@real-router/persistent-params-plugin`
+- [ ] Update `@real-router/helpers` -> `@real-router/route-utils`
 - [ ] Change all default imports to named imports
 
 ### Standalone API Migration
