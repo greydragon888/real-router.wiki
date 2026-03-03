@@ -63,7 +63,7 @@ A class that pre-computes route tree data for efficient repeated queries.
 
 ```typescript
 class RouteUtils {
-  constructor(root: RouteTree);
+  constructor(root: RouteTreeNode);
   getChain(name: string): readonly string[] | undefined;
   getSiblings(name: string): readonly string[] | undefined;
   isDescendantOf(child: string, parent: string): boolean;
@@ -78,7 +78,7 @@ class RouteUtils {
 **Constructor:**
 
 ```typescript
-new RouteUtils(root: RouteTree)
+new RouteUtils(root: RouteTreeNode)
 ```
 
 Eagerly walks the entire route tree and pre-computes all ancestor chains and sibling lists. The computation happens once at construction time — subsequent method calls are O(1) map lookups.
@@ -211,14 +211,14 @@ WeakMap-cached factory for `RouteUtils`. The same root reference always returns 
 **Signature:**
 
 ```typescript
-function getRouteUtils(root: RouteTree): RouteUtils;
+function getRouteUtils(root: RouteTreeNode): RouteUtils;
 ```
 
 **Parameters:**
 
 | Parameter | Type        | Description                 |
 | --------- | ----------- | --------------------------- |
-| `root`    | `RouteTree` | Root node of the route tree |
+| `root`    | `RouteTreeNode` | Root node of the route tree (structurally compatible with `RouteTree` from `@real-router/core`) |
 
 **Returns:** `RouteUtils` — cached instance for this root.
 
