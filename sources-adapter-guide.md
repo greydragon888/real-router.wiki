@@ -365,11 +365,12 @@ export function createActiveRouteStore(
 
 ### Snapshot deduplication
 
-All sources implement deduplication — they only notify listeners when the snapshot actually changes:
+`createRouteNodeSource` and `createActiveRouteSource` implement deduplication — they only notify listeners when the snapshot actually changes:
 
-- `createRouteSource` — creates a new snapshot object on every router transition (the router itself guarantees a new state reference per navigation)
-- `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` changed (`computeSnapshot` checks reference equality)
+- `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
 - `createActiveRouteSource` — only notifies when the boolean value changes (`Object.is()` comparison)
+
+`createRouteSource` does **not** deduplicate — it creates a new snapshot object and notifies all listeners on every router transition. This is by design: `createRouteSource` is the "no filtering" source that forwards all state changes.
 
 ### shouldUpdateNode caching
 
