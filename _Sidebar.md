@@ -133,6 +133,13 @@
 
 ---
 
+## Subscription Layer (@real-router/sources)
+
+- [@real-router/sources](./sources-package)
+- [Building a Framework Adapter](./sources-adapter-guide)
+
+---
+
 ## Reactive Streams (@real-router/rx)
 
 - [@real-router/rx](./rx-package)

@@ -1,0 +1,406 @@
+# @real-router/sources
+
+Framework-agnostic subscription layer for Real-Router. Provides minimal reactive primitives for subscribing to router state slices with automatic filtering and deduplication — the foundation for building UI bindings for any framework.
+
+## Overview
+
+`@real-router/sources` sits between the core router and UI framework integrations. It solves three problems:
+
+1. **State slicing** — subscribe to only the part of router state you need, not the entire state on every navigation
+2. **Change deduplication** — skip updates when the relevant state hasn't actually changed
+3. **Framework compatibility** — expose a `subscribe` / `getSnapshot` interface compatible with patterns like React's `useSyncExternalStore`
+
+The package provides three factory functions, each returning a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
+
+### Architecture Position
+
+```
+@real-router/core (router instance)
+        │
+        ▼
+@real-router/sources (subscription layer)
+        │
+        ▼
+@real-router/react, @real-router/vue, etc. (UI bindings)
+```
+
+`@real-router/sources` is a **dependency** of `@real-router/react`. Third-party adapter packages for other frameworks (Vue, Svelte, Solid, Angular) should also depend on this package rather than implementing their own subscription logic.
+
+---
+
+## Installation
+
+```bash
+npm install @real-router/sources
+```
+
+---
+
+## Import
+
+```typescript
+import {
+  createRouteSource,
+  createRouteNodeSource,
+  createActiveRouteSource,
+} from "@real-router/sources";
+
+import type {
+  RouterSource,
+  RouteSnapshot,
+  RouteNodeSnapshot,
+  ActiveRouteSourceOptions,
+} from "@real-router/sources";
+```
+
+---
+
+## API Reference
+
+### `createRouteSource(router)`
+
+Creates a source for the full router state. Emits on **every** successful navigation.
+
+Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode, where components mount/unmount/remount during development.
+
+**Signature:**
+
+```typescript
+function createRouteSource(router: Router): RouterSource<RouteSnapshot>;
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                            |
+| --------- | -------- | -------------------------------------- |
+| `router`  | `Router` | Router instance from `createRouter()` |
+
+**Returns:** `RouterSource<RouteSnapshot>`
+
+**Example:**
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { createRouteSource } from "@real-router/sources";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "users", path: "/users" },
+]);
+
+const source = createRouteSource(router);
+
+const unsubscribe = source.subscribe(() => {
+  const { route, previousRoute } = source.getSnapshot();
+  console.log("Navigation:", previousRoute?.name, "->", route?.name);
+});
+
+// Later:
+unsubscribe();
+```
+
+**Lazy-connection behavior:**
+
+```typescript
+const source = createRouteSource(router);
+// No router subscription yet — source is idle
+
+const unsub1 = source.subscribe(listener1);
+// First listener → source subscribes to router
+
+const unsub2 = source.subscribe(listener2);
+// Second listener → still same router subscription
+
+unsub1();
+// One listener left → still subscribed
+
+unsub2();
+// Last listener removed → source unsubscribes from router
+```
+
+**Note:** `createRouteSource` does **not** require manual `destroy()` — the lazy-connection pattern handles cleanup automatically. However, `destroy()` is available for explicit teardown if needed.
+
+---
+
+### `createRouteNodeSource(router, nodeName)`
+
+Creates a source scoped to a specific route node. Only emits when the specified node is in the transition path — navigations in unrelated subtrees are silently skipped.
+
+This is the key optimization primitive for nested layouts: a sidebar component observing `"users"` won't re-render when the user navigates between `"settings.profile"` and `"settings.security"`.
+
+**Signature:**
+
+```typescript
+function createRouteNodeSource(
+  router: Router,
+  nodeName: string,
+): RouterSource<RouteNodeSnapshot>;
+```
+
+**Parameters:**
+
+| Parameter  | Type     | Description                                                              |
+| ---------- | -------- | ------------------------------------------------------------------------ |
+| `router`   | `Router` | Router instance                                                          |
+| `nodeName` | `string` | Route node name to scope updates to. Use `""` (empty string) for root. |
+
+**Returns:** `RouterSource<RouteNodeSnapshot>`
+
+**Example:**
+
+```typescript
+import { createRouteNodeSource } from "@real-router/sources";
+
+// Only updates when navigating within the "users" subtree
+const source = createRouteNodeSource(router, "users");
+
+source.subscribe(() => {
+  const { route } = source.getSnapshot();
+  console.log("Users section:", route?.name);
+});
+
+// Tear down when no longer needed
+source.destroy();
+```
+
+**Filtering logic:**
+
+The source uses `router.shouldUpdateNode(nodeName)` to determine whether a transition affects this node. Internally, this checks if the node lies on the path between the activated and deactivated segments of the transition.
+
+| Current route        | Navigation target     | Node `"users"` updates? |
+| -------------------- | --------------------- | ----------------------- |
+| `home`               | `users.list`          | Yes                     |
+| `users.list`         | `users.profile`       | Yes                     |
+| `users.list`         | `settings`            | Yes                     |
+| `settings.profile`   | `settings.security`   | No                      |
+
+**Root node (`""`):**
+
+```typescript
+const rootSource = createRouteNodeSource(router, "");
+// Updates on EVERY navigation — equivalent to createRouteSource
+// but returns RouteNodeSnapshot instead of RouteSnapshot
+```
+
+**Important:** Always call `source.destroy()` when the source is no longer needed. Unlike `createRouteSource`, this source subscribes to the router immediately at construction time (not lazily).
+
+---
+
+### `createActiveRouteSource(router, routeName, params?, options?)`
+
+Creates a source that tracks whether a specific route is currently active. Returns a `boolean` snapshot.
+
+Optimized to skip router's `isActiveRoute()` call entirely when neither the current nor previous route is related to the tracked route name.
+
+**Signature:**
+
+```typescript
+function createActiveRouteSource(
+  router: Router,
+  routeName: string,
+  params?: Params,
+  options?: ActiveRouteSourceOptions,
+): RouterSource<boolean>;
+```
+
+**Parameters:**
+
+| Parameter   | Type                       | Description                            |
+| ----------- | -------------------------- | -------------------------------------- |
+| `router`    | `Router`                   | Router instance                        |
+| `routeName` | `string`                   | Route name to check                    |
+| `params`    | `Params`                   | Optional params to match               |
+| `options`   | `ActiveRouteSourceOptions` | Matching options (see table below)     |
+
+**Options:**
+
+| Option              | Type      | Default | Description                                                |
+| ------------------- | --------- | ------- | ---------------------------------------------------------- |
+| `strict`            | `boolean` | `false` | When `true`, only matches the exact route, not descendants |
+| `ignoreQueryParams` | `boolean` | `true`  | When `true`, ignores query parameters when matching        |
+
+**Returns:** `RouterSource<boolean>`
+
+**Example:**
+
+```typescript
+import { createActiveRouteSource } from "@real-router/sources";
+
+// Track if "users.profile" with id "123" is active
+const source = createActiveRouteSource(router, "users.profile", { id: "123" });
+
+source.subscribe(() => {
+  console.log("Is active:", source.getSnapshot()); // true or false
+});
+
+source.destroy();
+```
+
+**Non-strict matching (default):**
+
+```typescript
+const source = createActiveRouteSource(router, "users");
+
+// Current route: "users" → true
+// Current route: "users.profile" → true (descendant)
+// Current route: "home" → false
+```
+
+**Strict matching:**
+
+```typescript
+const source = createActiveRouteSource(router, "users", undefined, {
+  strict: true,
+});
+
+// Current route: "users" → true
+// Current route: "users.profile" → false (strict: exact match only)
+```
+
+**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to the router immediately at construction time.
+
+---
+
+### `RouterSource<T>` Interface
+
+All three factory functions return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system.
+
+```typescript
+interface RouterSource<T> {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): T;
+  destroy(): void;
+}
+```
+
+| Method        | Description                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.              |
+| `getSnapshot` | Returns the current snapshot synchronously. Guaranteed to return the same reference if the state hasn't changed. |
+| `destroy`     | Tears down the source and removes the router subscription. Idempotent — safe to call multiple times.           |
+
+**Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore`, Preact's `useSyncExternalStore`, and Solid's `createStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
+
+---
+
+## Types
+
+### `RouteSnapshot`
+
+Full router state returned by `createRouteSource`.
+
+```typescript
+interface RouteSnapshot {
+  route: State | undefined;
+  previousRoute: State | undefined;
+}
+```
+
+- `route` — current router state (frozen `State` object), or `undefined` if the router hasn't started
+- `previousRoute` — state before the last navigation, or `undefined`
+
+---
+
+### `RouteNodeSnapshot`
+
+Node-scoped state returned by `createRouteNodeSource`.
+
+```typescript
+interface RouteNodeSnapshot {
+  route: State | undefined;
+  previousRoute: State | undefined;
+}
+```
+
+- `route` — current state if the observed node is active, otherwise `undefined`
+- `previousRoute` — state before the last navigation that affected this node
+
+**Note:** `route` is `undefined` when the current route is outside the observed node's subtree. For example, if you observe `"users"` and the current route is `"settings"`, `route` will be `undefined`.
+
+---
+
+### `ActiveRouteSourceOptions`
+
+Options for `createActiveRouteSource`.
+
+```typescript
+interface ActiveRouteSourceOptions {
+  strict?: boolean;
+  ignoreQueryParams?: boolean;
+}
+```
+
+---
+
+## Usage Examples
+
+### Vanilla JavaScript
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { createRouteSource } from "@real-router/sources";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "users", path: "/users", children: [{ name: "profile", path: "/:id" }] },
+]);
+
+await router.start();
+
+const source = createRouteSource(router);
+
+const unsubscribe = source.subscribe(() => {
+  const { route, previousRoute } = source.getSnapshot();
+  document.title = route?.name ?? "App";
+});
+
+// Navigate
+await router.navigate("users.profile", { id: "42" });
+// → document.title is now "users.profile"
+
+unsubscribe();
+```
+
+### React (`useSyncExternalStore`)
+
+```tsx
+import { useSyncExternalStore, useMemo } from "react";
+import { createRouteSource } from "@real-router/sources";
+
+function useRoute(router: Router) {
+  const source = useMemo(() => createRouteSource(router), [router]);
+
+  return useSyncExternalStore(
+    source.subscribe,
+    source.getSnapshot,
+    source.getSnapshot, // SSR snapshot
+  );
+}
+```
+
+### Node-Scoped Updates for Nested Layouts
+
+```typescript
+import { createRouteNodeSource } from "@real-router/sources";
+
+// Sidebar only updates when navigating within "admin" subtree
+const adminSource = createRouteNodeSource(router, "admin");
+
+adminSource.subscribe(() => {
+  const { route } = adminSource.getSnapshot();
+  renderAdminSidebar(route);
+});
+
+// Navigation admin.users → admin.settings: sidebar updates
+// Navigation home → about: sidebar does NOT update
+```
+
+---
+
+## See Also
+
+- [Building a Framework Adapter](./sources-adapter-guide) — Step-by-step guide for creating UI bindings with `@real-router/sources`
+- [subscribe](./subscribe) — Core router subscription
+- [shouldUpdateNode](./shouldUpdateNode) — Node-scoped update logic
+- [useRouteNode](./useRouteNode) — React hook built on `createRouteNodeSource`
+- [@real-router/rx](./rx-package) — Reactive Observable API (alternative to sources)
