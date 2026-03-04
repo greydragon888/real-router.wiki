@@ -279,7 +279,7 @@ export function useIsActiveRoute(
 | `createRouteNodeSource`   | **Required** — subscribes immediately, must call `destroy()` |
 | `createActiveRouteSource` | **Required** — subscribes immediately, must call `destroy()` |
 
-In React, `useSyncExternalStore` handles unsubscription automatically. But `createRouteNodeSource` and `createActiveRouteSource` also subscribe to the router at construction time (outside of `useSyncExternalStore`). React's `useMemo` recreating the source on dependency change effectively creates a new instance, and the old one is garbage collected — the router subscription is cleaned up because the unsubscribe function is held as a private field and called in `destroy()`.
+In React, `useSyncExternalStore` handles listener unsubscription automatically. But `createRouteNodeSource` and `createActiveRouteSource` also hold a **direct router subscription** created at construction time (outside of `useSyncExternalStore`). When React's `useMemo` recreates the source on dependency change, the old source is replaced but `destroy()` is **not** called automatically — `useMemo` has no cleanup mechanism. The old source's router subscription remains active until the object is garbage collected. In practice this is harmless (the old source has no listeners, so its updates are no-ops), but for non-React frameworks you should always call `destroy()` explicitly.
 
 **For frameworks without automatic cleanup** (vanilla JS, jQuery, etc.), always call `destroy()`:
 
@@ -292,9 +292,11 @@ unsubscribe();
 source.destroy();
 ```
 
-### Thread safety (snapshot stability)
+### Snapshot stability
 
-`getSnapshot()` returns the same object reference until the state actually changes. This is critical for frameworks that use reference equality to detect changes (React, Solid). The sources guarantee this via `Object.is()` checks before updating the internal snapshot.
+`createRouteNodeSource` and `createActiveRouteSource` guarantee referential stability — `getSnapshot()` returns the same object reference until the state actually changes (via `Object.is()` checks before updating the internal snapshot). This is critical for frameworks that use reference equality to detect changes (React, Solid).
+
+`createRouteSource` does **not** guarantee referential stability — it creates a new snapshot object on every router transition. This is acceptable because it updates on every navigation by design, so the snapshot always represents a genuine change.
 
 ---
 

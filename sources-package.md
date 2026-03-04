@@ -276,10 +276,10 @@ interface RouterSource<T> {
 | Method        | Description                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------- |
 | `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.              |
-| `getSnapshot` | Returns the current snapshot synchronously. Guaranteed to return the same reference if the state hasn't changed. |
+| `getSnapshot` | Returns the current snapshot synchronously. For `createRouteNodeSource` and `createActiveRouteSource`, returns the same reference if the state hasn't changed (referential stability). `createRouteSource` creates a new snapshot object on every transition. |
 | `destroy`     | Tears down the source and removes the router subscription. Idempotent — safe to call multiple times.           |
 
-**Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore`, Preact's `useSyncExternalStore`, and Solid's `createStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
+**Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
 
 ---
 
