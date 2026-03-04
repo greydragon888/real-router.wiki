@@ -207,6 +207,59 @@ Three plugins ship with real-router, each demonstrating a different use of the l
 
 **[Persistent Params](./persistent-params-plugin)** (`@real-router/persistent-params-plugin`) — Automatically carries specified query parameters across navigations. Useful for locale, theme, or debug flags that should survive route changes without being passed manually every time.
 
+## Plugin Interception
+
+Beyond lifecycle hooks, plugins can intercept core router operations through two mechanisms provided by [`getPluginApi()`](./forwardState):
+
+### forwardState — Function Replacement
+
+`setForwardState()` replaces the function that resolves route names and params during navigation. Only one function exists at a time (last writer wins). Used for injecting or transforming params during state building.
+
+```typescript
+const api = getPluginApi(router);
+const original = api.getForwardState();
+
+api.setForwardState((routeName, routeParams) => {
+  const result = original(routeName, routeParams);
+  return { ...result, params: { ...result.params, injected: true } };
+});
+
+// Restore on teardown
+api.setForwardState(original);
+```
+
+This affects all methods that resolve routes internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
+
+See [forwardState](./forwardState) for details.
+
+### addBuildPathInterceptor — Pipeline
+
+`addBuildPathInterceptor()` registers a param transformer in the `buildPath` pipeline. Multiple interceptors execute in FIFO (registration) order. Each receives `(routeName, params)` and returns transformed `params`. Returns an `Unsubscribe` function.
+
+```typescript
+const api = getPluginApi(router);
+
+const unsubscribe = api.addBuildPathInterceptor((routeName, params) => {
+  return { ...params, lang: getCurrentLang() };
+});
+
+// Remove on teardown
+unsubscribe();
+```
+
+This affects all `buildPath` calls — facade, wiring, and any code that uses `router.buildPath()`.
+
+See [addBuildPathInterceptor](./addBuildPathInterceptor) for details.
+
+### When to use which
+
+| Mechanism                  | Affects                                      | Multiplicity           | Use for                                  |
+| -------------------------- | -------------------------------------------- | ---------------------- | ---------------------------------------- |
+| `setForwardState`          | Navigation, state building, matching         | Single (last writer)   | Param injection during navigation flow   |
+| `addBuildPathInterceptor`  | `buildPath` (URL construction)               | Multiple (FIFO)        | Param injection during URL building      |
+
+The [persistent-params-plugin](./persistent-params-plugin) uses both mechanisms: `setForwardState` to inject params during navigation, and `addBuildPathInterceptor` to inject params during URL building.
+
 ## Plugins vs Guards
 
 The distinction matters when you're deciding where to put logic.

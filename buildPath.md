@@ -87,6 +87,22 @@ Method has no side effects — it's a pure function.
 
 **Note**: Params are passed to encoder as frozen copy — mutation attempt will throw `TypeError`.
 
+### Interceptor Pipeline
+
+Before params reach the route tree, they pass through any registered **buildPath interceptors**. Interceptors are registered via [`addBuildPathInterceptor`](./addBuildPathInterceptor) and execute in FIFO order:
+
+```typescript
+// Plugin registers an interceptor
+const api = getPluginApi(router);
+const unsubscribe = api.addBuildPathInterceptor((routeName, params) => {
+  return { ...params, lang: "en" }; // inject lang into every buildPath call
+});
+
+router.buildPath("home"); // "/home?lang=en"
+```
+
+When no interceptors are registered, params pass through unchanged (zero overhead).
+
 ## 6. Possible Errors
 
 | Condition                      | Error Type  | Message                                                   |
@@ -119,12 +135,13 @@ router.buildPath("user", { id: "abc" }); // "invalid format for id"
 
 ## 7. Related Methods
 
-| Method                               | When to use                            |
-| ------------------------------------ | -------------------------------------- |
-| `getPluginApi(router).matchPath()`   | Reverse operation — URL → state        |
-| `navigate()`                         | Navigation (uses buildPath internally) |
-| `getPluginApi(router).setRootPath()` | Set base path                          |
-| `getPluginApi(router).getRootPath()` | Get current base path                  |
+| Method                                            | When to use                                   |
+| ------------------------------------------------- | --------------------------------------------- |
+| `getPluginApi(router).matchPath()`                | Reverse operation — URL → state               |
+| `navigate()`                                      | Navigation (uses buildPath internally)        |
+| `getPluginApi(router).setRootPath()`              | Set base path                                 |
+| `getPluginApi(router).getRootPath()`              | Get current base path                         |
+| [`getPluginApi(router).addBuildPathInterceptor()`](./addBuildPathInterceptor) | Register param transformer for buildPath pipeline |
 
 ## 8. Behavior
 

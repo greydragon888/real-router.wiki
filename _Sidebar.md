@@ -103,6 +103,7 @@
 - [navigateToState](./navigateToState)
 - [addEventListener](./addEventListener)
 - [getOptions](./getOptions)
+- [addBuildPathInterceptor](./addBuildPathInterceptor)
 - [getTree](./getTree)
 
 ### SSR — `cloneRouter(router, deps?)`

@@ -254,6 +254,7 @@ const lifecycle = getLifecycleApi(router);
 - [navigateToState](./navigateToState) - Internal navigation method
 - [addEventListener](./addEventListener) - Add event listener
 - [getOptions](./getOptions) - Get router options
+- [addBuildPathInterceptor](./addBuildPathInterceptor) - Register buildPath param interceptor
 - [getTree](./getTree) - Get route tree structure
 
 #### SSR — `cloneRouter(router, deps?)`

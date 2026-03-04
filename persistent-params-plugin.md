@@ -87,7 +87,7 @@ The plugin implements the following hooks:
 | `onTransitionSuccess` | ✅          | Updates persistent parameters from new state |
 | `onTransitionError`   | ❌          |                                              |
 | `onTransitionCancel`  | ❌          |                                              |
-| `teardown`            | ✅          | Restores original router methods             |
+| `teardown`            | ✅          | Removes interceptor, restores forwardState and rootPath |
 
 ### Hook Implementation Details
 
@@ -112,29 +112,31 @@ onTransitionSuccess(toState) {
 
 On plugin detachment:
 
-1. Restores original methods: `buildPath`, `buildState`, `navigate`
-2. Restores original `rootPath`
-3. Clears change tracking (in development mode)
+1. Calls `removeBuildPathInterceptor()` to unregister buildPath interceptor
+2. Restores original `forwardState` function via `api.setForwardState()`
+3. Restores original `rootPath` via `api.setRootPath()`
 4. Removes initialization marker `PLUGIN_MARKER`
 
 ## 5. Router Interaction
 
-### Overridden Router Methods
+### Interception Mechanism
 
-| Method       | What Override Does                                            |
-| ------------ | ------------------------------------------------------------- |
-| `buildPath`  | Adds persistent parameters to created path                    |
-| `buildState` | Adds persistent parameters to created state                   |
-| `navigate`   | Merges persistent parameters with passed ones (all overloads) |
+The plugin uses two `PluginApi` interception points instead of monkey patching router methods:
+
+| Interception               | What It Does                                            |
+| -------------------------- | ------------------------------------------------------- |
+| `addBuildPathInterceptor`  | Injects persistent params into `buildPath` calls        |
+| `setForwardState`          | Injects persistent params into state building (navigate, buildState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method              | Purpose                                     |
-| ------------------- | ------------------------------------------- |
-| `getRootPath()`     | Getting current root path                   |
-| `setRootPath(path)` | Setting new root path with query parameters |
-| `getForwardState()` | Getting current forward state function      |
-| `setForwardState()` | Setting custom forward state function       |
+| Method                       | Purpose                                        |
+| ---------------------------- | ---------------------------------------------- |
+| `addBuildPathInterceptor()`  | Register buildPath param interceptor (returns unsubscribe) |
+| `getForwardState()`          | Get current forward state function             |
+| `setForwardState()`          | Set custom forward state function              |
+| `getRootPath()`              | Get current root path                          |
+| `setRootPath(path)`          | Set new root path with query parameters        |
 
 ### rootPath Modification
 
@@ -154,7 +156,8 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 
 ### Router Modification
 
-- Overrides three methods: `buildPath`, `buildState`, `navigate`
+- Registers a `buildPath` interceptor via `api.addBuildPathInterceptor()`
+- Replaces `forwardState` function via `api.setForwardState()`
 - Modifies router's `rootPath`
 - Adds Symbol marker for double initialization protection
 
@@ -194,7 +197,7 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 - **Immutability**: Internal state is always `Object.freeze()`
 - **Type safety**: Only primitive values (string, number, boolean)
 - **Security**: Prototype pollution protection
-- **Full teardown**: All router changes are reversible
+- **Full teardown**: All interceptions (buildPath interceptor, forwardState, rootPath) are reversible
 - **Reinitialization**: After `teardown` plugin can be connected again
 
 ### Development Mode
@@ -382,7 +385,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 
 - **teardown**:
   - Master: Absent
-  - Current: Full restoration of `buildPath`, `buildState`, `navigate`, `rootPath`
+  - Current: Full restoration — removes buildPath interceptor, restores forwardState, restores rootPath
 
 #### Fixed Issues
 
