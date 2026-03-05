@@ -104,6 +104,7 @@
 - [addEventListener](./addEventListener)
 - [getOptions](./getOptions)
 - [addBuildPathInterceptor](./addBuildPathInterceptor)
+- [extendRouter](./extendRouter)
 - [getTree](./getTree)
 
 ### SSR — `cloneRouter(router, deps?)`

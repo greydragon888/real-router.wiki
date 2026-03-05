@@ -253,12 +253,31 @@ See [addBuildPathInterceptor](./addBuildPathInterceptor) for details.
 
 ### When to use which
 
-| Mechanism                  | Affects                                      | Multiplicity           | Use for                                  |
-| -------------------------- | -------------------------------------------- | ---------------------- | ---------------------------------------- |
-| `setForwardState`          | Navigation, state building, matching         | Single (last writer)   | Param injection during navigation flow   |
-| `addBuildPathInterceptor`  | `buildPath` (URL construction)               | Multiple (FIFO)        | Param injection during URL building      |
+| Mechanism                 | Affects                              | Multiplicity         | Use for                                |
+| ------------------------- | ------------------------------------ | -------------------- | -------------------------------------- |
+| `setForwardState`         | Navigation, state building, matching | Single (last writer) | Param injection during navigation flow |
+| `addBuildPathInterceptor` | `buildPath` (URL construction)       | Multiple (FIFO)      | Param injection during URL building    |
 
 The [persistent-params-plugin](./persistent-params-plugin) uses both mechanisms: `setForwardState` to inject params during navigation, and `addBuildPathInterceptor` to inject params during URL building.
+
+## Router Extension
+
+Beyond observing events and intercepting methods, plugins can add new properties and methods to the router instance via [`extendRouter()`](./extendRouter):
+
+```typescript
+const api = getPluginApi(router);
+
+const removeExtensions = api.extendRouter({
+  buildUrl: (name, params) => origin + router.buildPath(name, params),
+  matchUrl: (url) => api.matchPath(new URL(url).pathname),
+});
+```
+
+`extendRouter` assigns properties directly to the router instance. It checks for conflicts first — if any key already exists, it throws `RouterError(PLUGIN_CONFLICT)` without assigning anything. The returned function removes all added properties, and is typically called in `teardown()`.
+
+For TypeScript support, combine with `declare module` augmentation so that `router.buildUrl(...)` type-checks without casts. See [extendRouter](./extendRouter) for the full API.
+
+The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, and `replaceHistoryState` to the router.
 
 ## Plugins vs Guards
 

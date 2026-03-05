@@ -319,6 +319,35 @@ router.navigate("route").catch((error) => {
 
 ---
 
+### PLUGIN_CONFLICT
+
+| Key               | Value               |
+| ----------------- | ------------------- |
+| `PLUGIN_CONFLICT` | `"PLUGIN_CONFLICT"` |
+
+**Description**: A plugin tried to extend the router instance with a property that already exists.
+
+**When thrown**: When `getPluginApi(router).extendRouter(extensions)` is called and one or more keys in `extensions` already exist on the router instance.
+
+**How to fix**: Ensure plugins don't add overlapping properties, or remove the previous extension before adding a new one.
+
+```typescript
+import { getPluginApi } from "@real-router/core";
+
+const api = getPluginApi(router);
+
+// ❌ This will throw PLUGIN_CONFLICT if buildUrl already exists
+api.extendRouter({ buildUrl: myBuildUrl });
+
+// ✅ Remove previous extension first
+removeExtensions(); // from previous extendRouter() call
+api.extendRouter({ buildUrl: myBuildUrl });
+```
+
+See [extendRouter](./extendRouter) for full documentation.
+
+---
+
 ## Special Constants
 
 ### UNKNOWN_ROUTE

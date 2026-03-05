@@ -82,15 +82,15 @@ The plugin performs runtime validation:
 
 The plugin implements the following hooks:
 
-| Hook                  | Implemented | Description                                           |
-| --------------------- | ----------- | ----------------------------------------------------- |
-| `onStart`             | ✅          | Subscribes to browser `popstate` events               |
-| `onStop`              | ✅          | Unsubscribes from `popstate` events                   |
-| `onTransitionStart`   | ❌          | Not used                                              |
-| `onTransitionSuccess` | ✅          | Updates `history.state` and browser URL               |
-| `onTransitionError`   | ❌          | Not used                                              |
-| `onTransitionCancel`  | ❌          | Not used                                              |
-| `teardown`            | ✅          | Cleans up listeners, restores original router methods |
+| Hook                  | Implemented | Description                                    |
+| --------------------- | ----------- | ---------------------------------------------- |
+| `onStart`             | ✅          | Subscribes to browser `popstate` events        |
+| `onStop`              | ✅          | Unsubscribes from `popstate` events            |
+| `onTransitionStart`   | ❌          | Not used                                       |
+| `onTransitionSuccess` | ✅          | Updates `history.state` and browser URL        |
+| `onTransitionError`   | ❌          | Not used                                       |
+| `onTransitionCancel`  | ❌          | Not used                                       |
+| `teardown`            | ✅          | Cleans up listeners, removes router extensions |
 
 ### Hook Implementation Details
 
@@ -102,7 +102,6 @@ The plugin implements the following hooks:
 
 #### onTransitionSuccess
 
-- Updates `router.lastKnownState`
 - Determines: `pushState` (new entry) or `replaceState` (replacement)
 - `replaceState` is used when:
   - First navigation (`fromState` is absent)
@@ -114,20 +113,19 @@ The plugin implements the following hooks:
 
 - Removes event listeners
 - Restores original `router.start`
-- Removes added methods and properties from router
+- Removes router extensions (`buildUrl`, `matchUrl`, `replaceHistoryState`) via `extendRouter` unsubscribe
 
 ## 5. Router Interaction
 
 ### Router Interface Extension
 
-The plugin adds the following methods and properties via module augmentation:
+The plugin adds the following methods to the router instance via [`extendRouter()`](./extendRouter) and `declare module` augmentation:
 
 | Method/Property       | Signature                                                 | Purpose                                     |
 | --------------------- | --------------------------------------------------------- | ------------------------------------------- |
 | `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL considering base and hash   |
 | `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
 | `replaceHistoryState` | `(name: string, params?: Params, title?: string) => void` | Replaces `history.state` without navigation |
-| `lastKnownState`      | `State \| undefined` (readonly)                           | Last known state (immutable)                |
 
 ### router.start Override
 
@@ -236,7 +234,6 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 ### Guarantees
 
-- **Immutability**: `lastKnownState` returns frozen object
 - **Race protection**: Popstate events are deferred during active transitions
 - **URL encoding**: Special characters are correctly encoded in URL
 - **Cleanup**: All listeners are correctly removed on stop/teardown
@@ -317,10 +314,6 @@ await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
 router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
-
-// Get last known state (immutable)
-const lastState = router.lastKnownState;
-// lastState is frozen, mutations will throw
 ```
 
 ### Hash-based Routing
@@ -447,7 +440,7 @@ if (!state) {
 | `onStop`              | Now sets `removePopStateListener = undefined` after call                               |
 | `onTransitionSuccess` | `preserveHash` logic changed: now also checks `fromState.path === toState.path`        |
 | `onPopState`          | Completely rewritten: added race condition protection, deferred events, error recovery |
-| `teardown`            | Now also removes `lastKnownState` from router                                          |
+| `teardown`            | Removes added methods from router                                                      |
 
 #### New Features
 
@@ -457,7 +450,6 @@ if (!state) {
 - **Options validation**: Runtime type validation with warnings
 - **Base path normalization**: Auto-adding `/` at start and removing `/` at end
 - **URL protocol validation**: Blocking `javascript:`, `data:`, `vbscript:` and other unsafe protocols
-- **Immutable lastKnownState**: Returns frozen object (Object.freeze)
 - **SSR fallback browser**: Improved SSR support with fallback implementation and warnings
 
 #### Fixed Bugs
@@ -471,7 +463,6 @@ if (!state) {
 
 - **RegExp caching**: Caching RegExp for hashPrefix and base
 - **Escaped string caching**: Caching escapeRegExp results
-- **lastKnownState caching**: Caching frozen state (not created on every get)
 
 ### 3. Dependency Changes
 

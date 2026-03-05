@@ -71,12 +71,16 @@ const myPlugin: PluginFactory<MyDeps> = (router, getDep) => {
 
 router.usePlugin(myPlugin);
 
-// Plugin extending router
+// Plugin extending router with new methods
 const extensionPlugin: PluginFactory = (router) => {
-  (router as any).myCustomMethod = () => console.log("Custom!");
+  const api = getPluginApi(router);
+  const removeExtensions = api.extendRouter({
+    myCustomMethod: () => console.log("Custom!"),
+  });
 
   return {
     onStart: () => console.log("Started"),
+    teardown: () => removeExtensions(),
   };
 };
 

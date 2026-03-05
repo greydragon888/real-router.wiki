@@ -68,6 +68,16 @@ See: [getDependency](./getDependency), [setDependency](./setDependency)
 
 ---
 
+## E
+
+### extendRouter
+
+A method on the [Plugin API](./plugin-architecture) that formally adds properties to the router instance. Performs conflict detection (throws `PLUGIN_CONFLICT` if a key already exists) and returns an unsubscribe function for cleanup. Used by the [browser-plugin](./browser-plugin) to add `buildUrl`, `matchUrl`, and `replaceHistoryState`.
+
+See: [extendRouter](./extendRouter), [Plugin Architecture](./plugin-architecture)
+
+---
+
 ## F
 
 ### Falsy Check
