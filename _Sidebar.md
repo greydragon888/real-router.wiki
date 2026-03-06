@@ -154,6 +154,10 @@
 
 - [@real-router/browser-plugin](./browser-plugin)
 
+### Hash Plugin
+
+- [@real-router/hash-plugin](./hash-plugin)
+
 ### Logger Plugin
 
 - [@real-router/logger-plugin](./logger-plugin)

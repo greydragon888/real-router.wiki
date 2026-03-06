@@ -5,7 +5,7 @@
 - **Name**: Browser Plugin
 - **Package**: `@real-router/browser-plugin`
 - **Purpose**: Integrates Real Router with Browser History API, synchronizing router state with browser URL and handling back/forward button navigation.
-- **Typical scenarios**: SPA applications where URL should reflect current router state; browser history support; hash-based routing for legacy browsers.
+- **Typical scenarios**: SPA applications where URL should reflect current router state; browser history support using the History API (`pushState`/`replaceState`).
 
 ## 2. Installation and Setup
 
@@ -25,58 +25,33 @@ router.usePlugin(browserPluginFactory(options));
 
 ## 3. Configuration Options
 
-The plugin uses **discriminated union** for type-safe configuration:
-
-- **Hash mode** (`useHash: true`): allows `hashPrefix`, disallows `preserveHash`
-- **History mode** (`useHash: false` or not specified): allows `preserveHash`, disallows `hashPrefix`
-
 | Option            | Type      | Default | Description                                                                  |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
-| `useHash`         | `boolean` | `false` | Use hash-based routing (`#/path`) instead of HTML5 History API               |
-| `hashPrefix`      | `string`  | `""`    | Prefix for hash (e.g., `"!"` for `#!/path`). Only for `useHash: true`        |
-| `preserveHash`    | `boolean` | `true`  | Preserve URL hash fragment during navigation. Only for `useHash: false`      |
 | `base`            | `string`  | `""`    | Base path for all routes (e.g., `"/app"`)                                    |
 | `forceDeactivate` | `boolean` | `true`  | Force deactivation of current route even if `canDeactivate` returned `false` |
-| `mergeState`      | `boolean` | `false` | Merge new state with existing `history.state`                                |
+
+> **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
 ### Configuration Examples
 
 ```typescript
-// Minimal configuration (History API)
+// Minimal configuration
 browserPluginFactory();
-
-// Hash-based routing
-browserPluginFactory({ useHash: true });
-
-// Hash with prefix (hashbang)
-browserPluginFactory({ useHash: true, hashPrefix: "!" });
-// URL: example.com/#!/users
 
 // With base path
 browserPluginFactory({ base: "/app" });
 // URL: example.com/app/users
 
-// Preserve hash fragment
-browserPluginFactory({ preserveHash: true });
-// URL: example.com/users#section preserves #section during navigation
-
-// Full configuration
-browserPluginFactory({
-  base: "/app",
-  useHash: true,
-  hashPrefix: "!",
-  forceDeactivate: false,
-  mergeState: true,
-});
+// Disable force deactivation (respect canDeactivate guards on back/forward)
+browserPluginFactory({ forceDeactivate: false });
 ```
 
 ### Options Validation
 
 The plugin performs runtime validation:
 
-- Warns about conflicting options (`preserveHash` in hash mode, `hashPrefix` in history mode)
-- Warns about incorrect types (string instead of boolean, etc.)
-- Uses default values on type errors
+- Validates option types against defaults (e.g., string for `base`, boolean for `forceDeactivate`)
+- Throws a plain `Error` with a descriptive message on type mismatch
 
 ## 4. Lifecycle Hooks
 
@@ -97,7 +72,6 @@ The plugin implements the following hooks:
 #### onStart
 
 - Subscribes to browser `popstate` event
-- For legacy IE (Trident) also subscribes to `hashchange`
 - Removes existing listener if plugin is restarted
 
 #### onTransitionSuccess
@@ -107,12 +81,12 @@ The plugin implements the following hooks:
   - First navigation (`fromState` is absent)
   - `replace: true` option
   - `reload: true` option with equal states
-- Preserves hash fragment if `preserveHash: true`
+- Preserves hash fragment when navigating to the same path
 
 #### teardown
 
 - Removes event listeners
-- Restores original `router.start`
+- Removes start interceptor
 - Removes router extensions (`buildUrl`, `matchUrl`, `replaceHistoryState`) via `extendRouter` unsubscribe
 
 ## 5. Router Interaction
@@ -123,7 +97,7 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method/Property       | Signature                                                 | Purpose                                     |
 | --------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL considering base and hash   |
+| `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL with base path              |
 | `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
 | `replaceHistoryState` | `(name: string, params?: Params, title?: string) => void` | Replaces `history.state` without navigation |
 
@@ -145,36 +119,25 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method            | Purpose                             |
-| ----------------- | ----------------------------------- |
-| `buildState`      | Building state from name and params |
-| `makeState`       | Creating full state object          |
-| `matchPath`       | Matching path to route              |
-| `navigateToState` | Internal navigation to state        |
-| `getOptions`      | Getting router options              |
+| Method       | Purpose                             |
+| ------------ | ----------------------------------- |
+| `buildState` | Building state from name and params |
+| `makeState`  | Creating full state object          |
+| `matchPath`  | Matching path to route              |
 
 ## 5a. Additional Exports
 
 ### Type Guard Functions
 
-The package exports two type guard utilities for runtime state validation:
-
-| Function         | Signature                                   | Description                                       |
-| ---------------- | ------------------------------------------- | ------------------------------------------------- |
-| `isState`        | `(value: unknown) => value is State`        | Returns `true` if value is a valid router `State` |
-| `isHistoryState` | `(value: unknown) => value is HistoryState` | Returns `true` if value is a valid `HistoryState` |
+| Function  | Signature                            | Description                                       |
+| --------- | ------------------------------------ | ------------------------------------------------- |
+| `isState` | `(value: unknown) => value is State` | Returns `true` if value is a valid router `State` |
 
 ```typescript
-import { isState, isHistoryState } from "@real-router/browser-plugin";
+import { isState } from "@real-router/browser-plugin";
 
-// Check if browser history.state contains a valid router state
-if (isHistoryState(history.state)) {
+if (isState(history.state)) {
   console.log("Valid router state in history:", history.state.name);
-}
-
-// Validate an arbitrary value before treating it as State
-if (isState(someValue)) {
-  console.log("Route name:", someValue.name);
 }
 ```
 
@@ -184,12 +147,11 @@ if (isState(someValue)) {
 
 - **History API**: `pushState`, `replaceState`, `history.state`
 - **Location**: `location.pathname`, `location.hash`, `location.search`, `location.origin`
-- **Events**: `addEventListener/removeEventListener` for `popstate` and `hashchange`
-- **Navigator**: `navigator.userAgent` for legacy IE detection
+- **Events**: `addEventListener/removeEventListener` for `popstate`
 
 ### Console
 
-- **Warnings**: Warnings about conflicting options, invalid types, URL parsing errors
+- **Warnings**: URL parsing errors
 - **Errors**: Critical errors in `popstate` handler
 
 ### SSR Compatibility
@@ -219,7 +181,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 ### Main Scenarios
 
-- **URL Building**: `buildUrl` correctly adds `base`, hash prefix
+- **URL Building**: `buildUrl` correctly adds `base` path
 - **URL Matching**: `matchUrl` parses URL via URL API, supports IPv6, Unicode
 - **Browser History**: `pushState` for new transitions, `replaceState` for replacement
 - **Popstate**: Handling back/forward buttons with full lifecycle transition
@@ -241,8 +203,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 ## 9. Limitations and Known Issues
 
-- **preserveHash vs useHash**: `preserveHash` doesn't work in hash mode (mutually exclusive options)
-- **Legacy IE**: Requires additional `hashchange` listener for correct operation
+- **Server configuration required**: All paths must fallback to `index.html`. For deployments without server config, use [`@real-router/hash-plugin`](./hash-plugin) instead.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
 
 ## 10. Usage Examples
@@ -302,7 +263,6 @@ router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(
   browserPluginFactory({
     base: "/app",
-    preserveHash: true,
     forceDeactivate: false,
   }),
 );
@@ -316,23 +276,13 @@ await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
 router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
 ```
 
-### Hash-based Routing
+---
 
-```typescript
-const router = createRouter(routes);
+## See Also
 
-router.usePlugin(
-  browserPluginFactory({
-    useHash: true,
-    hashPrefix: "!",
-  }),
-);
-
-await router.start();
-
-// URL will be: example.com/#!/users/view/123
-await router.navigate("users.view", { id: "123" });
-```
+- [@real-router/hash-plugin](./hash-plugin) — Hash-based routing (no server config needed)
+- [Plugin Architecture](./plugin-architecture) — How plugins work in Real Router
+- [Guards](./guards) — Navigation guards and `canDeactivate`
 
 ---
 

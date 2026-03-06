@@ -66,9 +66,12 @@ Metadata about the last transition, set after every successful navigation:
 
 ```typescript
 interface TransitionMeta {
+  readonly reload?: boolean; // true after navigate(..., { reload: true })
+  readonly redirected?: boolean; // true if navigation was redirected via forwardTo
   phase: TransitionPhase; // "deactivating" | "activating"
   from?: string; // Previous route name (undefined on first navigation)
   reason: TransitionReason; // "success" | "blocked" | "cancelled" | "error"
+  blocker?: string; // Guard name that blocked the transition (when reason is "blocked")
   segments: {
     deactivated: string[]; // Route segments that were deactivated (frozen)
     activated: string[]; // Route segments that were activated (frozen)
