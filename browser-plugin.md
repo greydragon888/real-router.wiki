@@ -288,15 +288,16 @@ router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
 
 ## 11. Migration from router5
 
-> Comparison of plugin versions (master → current).
+> Comparison of router5's browser plugin → Real-Router's browser-plugin + hash-plugin.
 
 ### Version Comparison
 
-|                       | Master                                  | Current                                      |
-| --------------------- | --------------------------------------- | -------------------------------------------- |
-| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?, browser?)`      |
-| **Options type**      | `BrowserPluginOptions` (flat interface) | `BrowserPluginOptions` (discriminated union) |
-| **Export**            | `export default`                        | `export { browserPluginFactory }`            |
+|                       | router5                                 | Real-Router                              |
+| --------------------- | --------------------------------------- | ---------------------------------------- |
+| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?)`            |
+| **Options type**      | `BrowserPluginOptions` (flat interface) | `BrowserPluginOptions` (flat, 2 options) |
+| **Export**            | `export default`                        | `export { browserPluginFactory }`        |
+| **Hash routing**      | `useHash: true` option                  | Separate `@real-router/hash-plugin`      |
 
 ### 1. Breaking Changes
 
@@ -309,21 +310,21 @@ router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
 
 #### Changes Table
 
-| Severity | What Changed        | Was                                   | Now                               | Impact                             |
-| -------- | ------------------- | ------------------------------------- | --------------------------------- | ---------------------------------- |
-| CRITICAL | Export method       | `export default browserPluginFactory` | `export { browserPluginFactory }` | Import will break                  |
-| MEDIUM   | `base` type         | `string \| null`                      | `string`                          | `base: null` will cause type error |
-| MEDIUM   | Options types       | Flat interface                        | Discriminated union               | Conflicting options now type error |
-| LOW      | `matchUrl` return   | `State \| null`                       | `State \| undefined`              | `=== null` checks won't work       |
-| LOW      | `transitionToState` | Used                                  | Replaced with `navigateToState`   | Internal router API change         |
+| Severity | What Changed      | Was                                   | Now                                 | Impact                                                     |
+| -------- | ----------------- | ------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| CRITICAL | Export method     | `export default browserPluginFactory` | `export { browserPluginFactory }`   | Import will break                                          |
+| CRITICAL | Hash mode removed | `useHash: true` option                | Separate `@real-router/hash-plugin` | Hash routing users must switch packages                    |
+| HIGH     | Invalid options   | Warning + silent fallback             | Throws `Error`                      | Unknown/invalid options now throw instead of being ignored |
+| MEDIUM   | `base` type       | `string \| null`                      | `string`                            | `base: null` will cause type error                         |
+| LOW      | `matchUrl` return | `State \| null`                       | `State \| undefined`                | `=== null` checks won't work                               |
 
-#### Options Changes
+#### Removed Options
 
-| Option         | Change                                         | Migration                    |
-| -------------- | ---------------------------------------------- | ---------------------------- |
-| `base`         | Type changed from `string \| null` to `string` | Replace `null` with `""`     |
-| `preserveHash` | Disallowed in hash mode (type error)           | Remove when `useHash: true`  |
-| `hashPrefix`   | Disallowed in history mode (type error)        | Remove when `useHash: false` |
+| Option         | Migration                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `useHash`      | Switch to `@real-router/hash-plugin`: `import { hashPluginFactory } from "@real-router/hash-plugin"` |
+| `hashPrefix`   | Moved to `@real-router/hash-plugin`: `hashPluginFactory({ hashPrefix: "!" })`                        |
+| `preserveHash` | Removed — hash fragment preservation is now always-on (when navigating to the same path)             |
 
 #### Examples
 
@@ -336,6 +337,15 @@ import { browserPluginFactory } from "@real-router/browser-plugin";
 ```
 
 ```typescript
+// ❌ Hash mode — removed from browser-plugin
+browserPluginFactory({ useHash: true, hashPrefix: "!" });
+
+// ✅ Switch to hash-plugin
+import { hashPluginFactory } from "@real-router/hash-plugin";
+router.usePlugin(hashPluginFactory({ hashPrefix: "!" }));
+```
+
+```typescript
 // ❌ Code that will break (base: null)
 browserPluginFactory({ base: null });
 
@@ -345,11 +355,11 @@ browserPluginFactory({ base: "" });
 ```
 
 ```typescript
-// ❌ Code that will cause type error
-browserPluginFactory({ useHash: true, preserveHash: true });
+// ❌ preserveHash option — removed
+browserPluginFactory({ preserveHash: true });
 
-// ✅ Code after migration (preserveHash unavailable in hash mode)
-browserPluginFactory({ useHash: true });
+// ✅ No action needed — hash preservation is always-on
+browserPluginFactory();
 ```
 
 ```typescript
@@ -368,17 +378,9 @@ if (!state) {
 
 ### 2. Implementation Changes
 
-#### New Options
-
-- None
-
-#### Removed Options
-
-- None
-
 #### Type Changes
 
-- **BrowserPluginOptions**: Converted to discriminated union (`HashModeOptions | HistoryModeOptions`) for type safety
+- **BrowserPluginOptions**: Simplified to flat interface `{ forceDeactivate?: boolean; base?: string }`
 - **Browser.getState()**: Returns `HistoryState | undefined` instead of `HistoryState`
 - **HistoryState**: Changed from `interface extends State` to `type = State & Record<string, unknown>`
 
@@ -386,18 +388,18 @@ if (!state) {
 
 | Hook                  | Change                                                                                 |
 | --------------------- | -------------------------------------------------------------------------------------- |
-| `onStart`             | Removed auto-detection of base for hash mode (`options.base = browser.getBase()`)      |
+| `onStart`             | Popstate subscription via shared `browser-env` helpers                                 |
 | `onStop`              | Now sets `removePopStateListener = undefined` after call                               |
-| `onTransitionSuccess` | `preserveHash` logic changed: now also checks `fromState.path === toState.path`        |
+| `onTransitionSuccess` | Hash preservation always-on; checks `fromState.path === toState.path`                  |
 | `onPopState`          | Completely rewritten: added race condition protection, deferred events, error recovery |
-| `teardown`            | Removes added methods from router                                                      |
+| `teardown`            | Removes added methods from router via `extendRouter` unsubscribe                       |
 
 #### New Features
 
 - **Race condition protection**: Popstate events are deferred during active transitions
 - **Deferred events**: Only last popstate event is processed (intermediate ones skipped)
 - **Error recovery**: On critical errors browser state is synchronized with router
-- **Options validation**: Runtime type validation with warnings
+- **Options validation**: Runtime type validation — throws `Error` on type mismatch
 - **Base path normalization**: Auto-adding `/` at start and removing `/` at end
 - **URL protocol validation**: Blocking `javascript:`, `data:`, `vbscript:` and other unsafe protocols
 - **SSR fallback browser**: Improved SSR support with fallback implementation and warnings
@@ -409,28 +411,24 @@ if (!state) {
 - **Memory leaks**: Correct listener removal on repeated start/stop
 - **Concurrent transitions**: Protection from simultaneous transitions
 
-#### Performance Improvements
-
-- **RegExp caching**: Caching RegExp for hashPrefix and base
-- **Escaped string caching**: Caching escapeRegExp results
-
 ### 3. Dependency Changes
 
-| Dependency          | Was             | Now                        |
-| ------------------- | --------------- | -------------------------- |
-| `@real-router/core` | peer dependency | `workspace:^`              |
-| `type-guards`       | absent          | `workspace:*` (new)        |
-| `logger`            | absent          | Used via import (internal) |
+| Dependency          | Was             | Now                          |
+| ------------------- | --------------- | ---------------------------- |
+| `@real-router/core` | peer dependency | `workspace:^`                |
+| `browser-env`       | absent          | `workspace:^` (new, private) |
+| `type-guards`       | absent          | `workspace:^` (new, private) |
 
 ### 4. Migration Guide
 
 #### Checklist
 
 - [ ] Update import: `import { browserPluginFactory } from "@real-router/browser-plugin"`
+- [ ] If using `useHash: true`: switch to `@real-router/hash-plugin`
+- [ ] Remove `preserveHash` option (behavior is now always-on)
+- [ ] Remove `hashPrefix` option (moved to hash-plugin)
 - [ ] Replace `base: null` with `base: ""`
-- [ ] Remove conflicting options (`preserveHash` when `useHash: true`)
 - [ ] Replace `=== null` checks with `!state` for `matchUrl`
-- [ ] Check compatibility with other plugins
 - [ ] Check SSR code for new warnings
 
 #### Step-by-Step Migration
@@ -445,25 +443,35 @@ if (!state) {
    import { browserPluginFactory } from "@real-router/browser-plugin";
    ```
 
-2. **Fix options**
+2. **Migrate hash routing to hash-plugin**
+
+   ```typescript
+   // Was
+   import browserPluginFactory from "@real-router/browser-plugin";
+   router.usePlugin(browserPluginFactory({ useHash: true, hashPrefix: "!" }));
+
+   // Now
+   import { hashPluginFactory } from "@real-router/hash-plugin";
+   router.usePlugin(hashPluginFactory({ hashPrefix: "!" }));
+   ```
+
+3. **Simplify options**
 
    ```typescript
    // Was
    browserPluginFactory({
      base: null,
-     useHash: true,
-     preserveHash: true, // Conflict!
+     preserveHash: true,
    });
 
    // Now
    browserPluginFactory({
      base: "",
-     useHash: true,
-     // preserveHash removed - unavailable in hash mode
+     // preserveHash removed — always-on
    });
    ```
 
-3. **Update matchUrl checks**
+4. **Update matchUrl checks**
 
    ```typescript
    // Was
@@ -472,26 +480,23 @@ if (!state) {
 
    // Now
    const state = router.matchUrl(url);
-   if (state === undefined) { ... }
-   // or better
    if (!state) { ... }
    ```
 
-4. **Check SSR code**
+5. **Check SSR code**
    - New fallback browser outputs warnings to console
    - This is expected behavior, but may require log suppression
 
 ### 5. Summary
 
-| Category         | Status                     |
-| ---------------- | -------------------------- |
-| Breaking Changes | CRITICAL (import)          |
-| New options      | ➖ None                    |
-| Removed options  | ➖ None                    |
-| Hook changes     | ✅ Significant             |
-| Optimizations    | ✅ RegExp/state caching    |
-| Security         | ✅ URL protocol validation |
-| SSR              | ✅ Improved fallback       |
-| Type safety      | ✅ Discriminated union     |
+| Category         | Status                                  |
+| ---------------- | --------------------------------------- |
+| Breaking Changes | CRITICAL (import, hash removal)         |
+| Removed options  | `useHash`, `hashPrefix`, `preserveHash` |
+| New options      | None                                    |
+| Hook changes     | Significant                             |
+| Security         | URL protocol validation                 |
+| SSR              | Improved fallback                       |
+| Type safety      | Flat interface (2 options)              |
 
-> **Maximum severity**: CRITICAL — Import change required
+> **Maximum severity**: CRITICAL — Import change and hash mode removal
