@@ -110,12 +110,13 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method              | Purpose                       |
-| ------------------- | ----------------------------- |
-| `buildPath`         | Building path from route name |
-| `navigateToDefault` | Navigation to default route   |
-| `areStatesEqual`    | State comparison              |
-| `getState`          | Getting current state         |
+| Method               | Purpose                                   |
+| -------------------- | ----------------------------------------- |
+| `buildPath`          | Building path from route name             |
+| `navigateToDefault`  | Navigation to default route               |
+| `navigateToNotFound` | Set not-found state on unmatched popstate |
+| `areStatesEqual`     | State comparison                          |
+| `getState`           | Getting current state                     |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -190,7 +191,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
-- **Missing state**: Navigation to `defaultRoute` when state is absent
+- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — falls back to `navigateToDefault()`.
 - **Invalid URL protocols**: Blocking `javascript:`, `data:`, `vbscript:` (only http/https)
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 

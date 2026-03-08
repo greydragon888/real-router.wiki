@@ -227,3 +227,20 @@ See: [core-concepts](./core-concepts)
 The calculated set of segments to deactivate and activate during a navigation. Computed from the current state and the target state by finding the [Transition Node](#transition-node-intersection) and walking the tree in both directions.
 
 See: [navigation-lifecycle](./navigation-lifecycle)
+
+---
+
+## U
+
+### UNKNOWN_ROUTE
+
+A special route name (`"@@router/UNKNOWN_ROUTE"`) used when the router cannot match a URL to any registered route.
+Unlike regular routes, UNKNOWN_ROUTE is not registered in the route tree.
+Set programmatically via `navigateToNotFound()` or automatically during `start()` / popstate when `allowNotFound: true`.
+Import the constant from `@real-router/core`:
+
+```typescript
+import { UNKNOWN_ROUTE } from "@real-router/core";
+```
+
+See: [navigateToNotFound](./navigateToNotFound), [State](./State)

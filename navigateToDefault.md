@@ -9,6 +9,8 @@
   - When resetting navigation to default state
   - After user logout
 
+> **Note**: For unknown URLs when `allowNotFound: true`, prefer `navigateToNotFound()` — it preserves the unmatched URL and sets UNKNOWN_ROUTE state. Use `navigateToDefault()` when you want to **redirect** to the default route (URL changes).
+
 ## 2. Signature
 
 ```typescript
@@ -113,6 +115,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | Method                                   | When to use                                                          |
 | ---------------------------------------- | -------------------------------------------------------------------- |
 | `navigate(name, params?, opts?)`         | For navigation to specific route with parameters                     |
+| `router.navigateToNotFound()`            | Set not-found state, preserving the URL                              |
 | `createRouter(routes, { defaultRoute })` | To set default route at creation time                                |
 | `getOptions()`                           | To get current settings including `defaultRoute` and `defaultParams` |
 | `isActive()`                             | To check if router is active                                         |

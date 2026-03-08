@@ -140,13 +140,14 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 
 ## 7. Related Methods
 
-| Method                                         | When to use                                      |
-| ---------------------------------------------- | ------------------------------------------------ |
-| `router.navigateToDefault()`                   | Navigate to default route (from router settings) |
-| `getLifecycleApi(router).addActivateGuard()`   | Register guard for route entry                   |
-| `getLifecycleApi(router).addDeactivateGuard()` | Register guard for route exit                    |
-| `router.stop()`                                | Stop router (cancels in-flight navigation)       |
-| `router.dispose()`                             | Permanently terminate router                     |
+| Method                                         | When to use                                             |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| `router.navigateToDefault()`                   | Navigate to default route (from router settings)        |
+| `router.navigateToNotFound()`                  | Set not-found state synchronously (e.g., after API 404) |
+| `getLifecycleApi(router).addActivateGuard()`   | Register guard for route entry                          |
+| `getLifecycleApi(router).addDeactivateGuard()` | Register guard for route exit                           |
+| `router.stop()`                                | Stop router (cancels in-flight navigation)              |
+| `router.dispose()`                             | Permanently terminate router                            |
 
 ## 8. Behavior
 
@@ -160,6 +161,7 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 
 ### Edge Cases
 
+- **Navigating from UNKNOWN_ROUTE**: When the current state is `UNKNOWN_ROUTE` (set by `navigateToNotFound()`), `navigate()` automatically forces `replace: true` even if not explicitly passed. This prevents the browser history from accumulating not-found entries that the user would cycle through with the back button.
 - **Parallel navigations**: When starting new navigation during async transition — previous transition is cancelled (`TRANSITION_CANCELLED`) and previous navigation's internal `AbortController` is aborted
 - **Calling `router.stop()` during guard**: Transition is cancelled with `TRANSITION_CANCELLED` and internal `AbortController` is aborted
 - **Pre-aborted signal**: If `opts.signal` is already aborted, navigation rejects immediately without starting a transition

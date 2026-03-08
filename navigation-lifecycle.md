@@ -68,6 +68,12 @@ flowchart TD
 
 **12. Success notification.** The `$$success` event fires, plugins receive `onTransitionSuccess(toState, fromState, opts)`, and all subscribers are called. The promise resolves with the new state.
 
+### Exception: `navigateToNotFound()`
+
+`navigateToNotFound()` bypasses the entire transition pipeline shown above. It does NOT emit `TRANSITION_START`, does NOT execute guards, and does NOT perform FSM transition. Only `TRANSITION_SUCCESS` is emitted directly. This is intentional — when application logic determines a resource doesn't exist, deactivation guards (e.g., "unsaved changes?") are meaningless.
+
+See: [navigateToNotFound](./navigateToNotFound)
+
 ---
 
 ## Transition Path

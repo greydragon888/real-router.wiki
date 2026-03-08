@@ -207,6 +207,8 @@ const router = createRouter(routes, {
 // instead of throwing ROUTE_NOT_FOUND error
 ```
 
+When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state via `navigateToNotFound()`. The unmatched URL is preserved. When `false`, these cases reject with `ROUTE_NOT_FOUND` or fall back to `navigateToDefault()`.
+
 ### rewritePathOnMatch
 
 | Property             | Type      | Default | Description                      |

@@ -152,7 +152,7 @@ New to Real Router? Start with the conceptual guides:
 | [`@real-router/logger-plugin`](./logger-plugin)                       | Logging plugin for debugging                                                                    |
 | [`@real-router/persistent-params-plugin`](./persistent-params-plugin) | Persist parameters across navigations                                                           |
 | [`@real-router/rx`](./rx-package)                                     | Reactive extensions — Observable API, `state$()`, operators                                     |
-| [`@real-router/route-utils`](./route-utils) | Route tree queries and segment testing utilities |
+| [`@real-router/route-utils`](./route-utils)                           | Route tree queries and segment testing utilities                                                |
 
 ## API Overview
 
@@ -173,6 +173,7 @@ Methods on the router instance — always available.
 
 - [navigate](./navigate) - Programmatic navigation (`Promise<State>`)
 - [navigateToDefault](./navigateToDefault) - Navigate to default route
+- [navigateToNotFound](./navigateToNotFound) - Set not-found state synchronously
 - [canNavigateTo](./canNavigateTo) - Check if navigation is allowed (sync)
 
 #### State

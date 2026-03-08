@@ -214,20 +214,14 @@ See [buildNavigationState](buildNavigationState) for full documentation.
 
 ### makeNotFoundState -- Removed
 
-Use `navigateToDefault()` or handle unknown routes via guards/plugins:
+Use `navigateToNotFound()` — synchronous method that sets UNKNOWN_ROUTE state with proper transition metadata. See [navigateToNotFound](navigateToNotFound).
 
 ```typescript
-// New -- use default route
-router.navigateToDefault({ replace: true });
+// New -- set not-found state synchronously
+router.navigateToNotFound();
 
-// Or handle in a plugin
-router.usePlugin((router) => ({
-  onTransitionError(toState, fromState, err) {
-    if (err.code === "ROUTE_NOT_FOUND") {
-      router.navigateToDefault({ replace: true });
-    }
-  },
-}));
+// Or with a specific path
+router.navigateToNotFound("/the/failed/path");
 ```
 
 ### setOption() -- Removed
@@ -918,8 +912,8 @@ import { getPluginApi } from "@real-router/core";
 
 const utils = getRouteUtils(getPluginApi(router).getTree());
 
-utils.getChain("users.profile");      // → ["users", "users.profile"]
-utils.getSiblings("users.profile");   // → ["users.settings"]
+utils.getChain("users.profile"); // → ["users", "users.profile"]
+utils.getSiblings("users.profile"); // → ["users.settings"]
 utils.isDescendantOf("users.profile", "users"); // → true
 ```
 
@@ -977,7 +971,7 @@ See [@real-router/route-utils](./route-utils) for full API reference.
 - [ ] `clearCanDeactivate()` -> `getLifecycleApi(router).removeDeactivateGuard()`
 - [ ] `useMiddleware()` -> removed entirely; use plugins (observe) and guards (block)
 - [ ] `skipTransition` option -> use `buildNavigationState()`
-- [ ] `makeNotFoundState()` -> use `navigateToDefault()` or plugins
+- [ ] `makeNotFoundState()` -> use `navigateToNotFound()` (see [navigateToNotFound](navigateToNotFound))
 - [ ] `areStatesDescendants()` -> use name comparison
 - [ ] `getPlugins()` -> track in application code
 - [ ] (Plugin authors) Internal access `rootNode.path` -> `getRootPath()`

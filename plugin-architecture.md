@@ -46,6 +46,8 @@ A few things worth noting:
 
 **`onTransitionSuccess` receives three arguments.** The third, `opts`, is the `NavigationOptions` object from the original `navigate()` call. The [browser-plugin](./browser-plugin) uses it to decide whether to push or replace the history entry.
 
+**`onTransitionSuccess` can fire without a preceding `onTransitionStart`.** When `navigateToNotFound()` is called, `onTransitionSuccess` fires directly — there is no `onTransitionStart` before it. Plugin authors should not assume that every `onTransitionSuccess` is preceded by `onTransitionStart`. The `opts` parameter will have `replace: true` and no `signal`.
+
 **`onTransitionError` receives `toState: State | undefined`.** If navigation fails because the route doesn't exist, there's no valid target state to report. Your error handler needs to account for that.
 
 **`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.

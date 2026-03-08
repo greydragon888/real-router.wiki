@@ -395,43 +395,65 @@ router.usePlugin((router) => ({
 
 The following methods have been removed from the Router instance:
 
-| Removed Method            | Replacement                                        |
-| ------------------------- | -------------------------------------------------- |
-| `addEventListener()`      | `getPluginApi(router).addEventListener()`          |
-| `removeEventListener()`   | Use unsubscribe function from `addEventListener()` |
-| `addRoute()`              | `getRoutesApi(router).add()`                       |
-| `removeRoute()`           | `getRoutesApi(router).remove()`                    |
-| `clearRoutes()`           | `getRoutesApi(router).clear()`                     |
-| `hasRoute()`              | `getRoutesApi(router).has()`                       |
-| `getRoute()`              | `getRoutesApi(router).get()`                       |
-| `getDependency()`         | `getDependenciesApi(router).get()`                 |
-| `setDependency()`         | `getDependenciesApi(router).set()`                 |
-| `setDependencies()`       | `getDependenciesApi(router).setAll()`              |
-| `getDependencies()`       | `getDependenciesApi(router).getAll()`              |
-| `hasDependency()`         | `getDependenciesApi(router).has()`                 |
-| `removeDependency()`      | `getDependenciesApi(router).remove()`              |
-| `resetDependencies()`     | `getDependenciesApi(router).reset()`               |
-| `canActivate()`           | `getLifecycleApi(router).addActivateGuard()`       |
-| `canDeactivate()`         | `getLifecycleApi(router).addDeactivateGuard()`     |
-| `clearCanActivate()`      | `getLifecycleApi(router).removeActivateGuard()`    |
-| `clearCanDeactivate()`    | `getLifecycleApi(router).removeDeactivateGuard()`  |
-| `addActivateGuard()`      | `getLifecycleApi(router).addActivateGuard()`       |
-| `addDeactivateGuard()`    | `getLifecycleApi(router).addDeactivateGuard()`     |
-| `removeActivateGuard()`   | `getLifecycleApi(router).removeActivateGuard()`    |
-| `removeDeactivateGuard()` | `getLifecycleApi(router).removeDeactivateGuard()`  |
-| `useMiddleware()`         | Removed. Use guards or plugins                     |
-| `clearMiddleware()`       | Removed. Use guards or plugins                     |
-| `forward()`               | Use `forwardTo` in route config or `updateRoute()` |
-| `isNavigating()`          | Track via plugins/events                           |
-| `makeNotFoundState()`     | `navigateToDefault()` or handle in plugin          |
-| `areStatesDescendants()`  | `state2.name.startsWith(state1.name + ".")`        |
-| `getPlugins()`            | Track in application code                          |
-| `getNavigator()`          | `getNavigator(router)` standalone function         |
-| `setOption()`             | Pass options to `createRouter()`                   |
+| Removed Method            | Replacement                                                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addEventListener()`      | `getPluginApi(router).addEventListener()`                                                                                                                  |
+| `removeEventListener()`   | Use unsubscribe function from `addEventListener()`                                                                                                         |
+| `addRoute()`              | `getRoutesApi(router).add()`                                                                                                                               |
+| `removeRoute()`           | `getRoutesApi(router).remove()`                                                                                                                            |
+| `clearRoutes()`           | `getRoutesApi(router).clear()`                                                                                                                             |
+| `hasRoute()`              | `getRoutesApi(router).has()`                                                                                                                               |
+| `getRoute()`              | `getRoutesApi(router).get()`                                                                                                                               |
+| `getDependency()`         | `getDependenciesApi(router).get()`                                                                                                                         |
+| `setDependency()`         | `getDependenciesApi(router).set()`                                                                                                                         |
+| `setDependencies()`       | `getDependenciesApi(router).setAll()`                                                                                                                      |
+| `getDependencies()`       | `getDependenciesApi(router).getAll()`                                                                                                                      |
+| `hasDependency()`         | `getDependenciesApi(router).has()`                                                                                                                         |
+| `removeDependency()`      | `getDependenciesApi(router).remove()`                                                                                                                      |
+| `resetDependencies()`     | `getDependenciesApi(router).reset()`                                                                                                                       |
+| `canActivate()`           | `getLifecycleApi(router).addActivateGuard()`                                                                                                               |
+| `canDeactivate()`         | `getLifecycleApi(router).addDeactivateGuard()`                                                                                                             |
+| `clearCanActivate()`      | `getLifecycleApi(router).removeActivateGuard()`                                                                                                            |
+| `clearCanDeactivate()`    | `getLifecycleApi(router).removeDeactivateGuard()`                                                                                                          |
+| `addActivateGuard()`      | `getLifecycleApi(router).addActivateGuard()`                                                                                                               |
+| `addDeactivateGuard()`    | `getLifecycleApi(router).addDeactivateGuard()`                                                                                                             |
+| `removeActivateGuard()`   | `getLifecycleApi(router).removeActivateGuard()`                                                                                                            |
+| `removeDeactivateGuard()` | `getLifecycleApi(router).removeDeactivateGuard()`                                                                                                          |
+| `useMiddleware()`         | Removed. Use guards or plugins                                                                                                                             |
+| `clearMiddleware()`       | Removed. Use guards or plugins                                                                                                                             |
+| `forward()`               | Use `forwardTo` in route config or `updateRoute()`                                                                                                         |
+| `isNavigating()`          | Track via plugins/events                                                                                                                                   |
+| `makeNotFoundState()`     | `navigateToNotFound()` — synchronous method that sets UNKNOWN_ROUTE state with proper transition metadata. See [navigateToNotFound](./navigateToNotFound). |
+| `areStatesDescendants()`  | `state2.name.startsWith(state1.name + ".")`                                                                                                                |
+| `getPlugins()`            | Track in application code                                                                                                                                  |
+| `getNavigator()`          | `getNavigator(router)` standalone function                                                                                                                 |
+| `setOption()`             | Pass options to `createRouter()`                                                                                                                           |
 
 Internal methods also removed: `invokeEventListeners`, `setState`, `hasListeners`, `getLifecycleFactories`, `getLifecycleFunctions`, `getMiddlewareFactories`, `getMiddlewareFunctions`.
 
 See [Migration Guide](migration-guide#removed-methods) for detailed migration instructions.
+
+### LOW: start() UNKNOWN_ROUTE params format changed
+
+When `allowNotFound: true` and the start path doesn't match any route, the UNKNOWN_ROUTE state
+now has `params: {}` instead of `params: { path: "/..." }`. The unmatched path is accessible via `state.path`.
+
+```typescript
+// Before
+const state = await router.start("/unknown");
+console.log(state.params.path); // "/unknown"
+
+// After
+const state = await router.start("/unknown");
+console.log(state.path); // "/unknown"
+console.log(state.params); // {}
+```
+
+### LOW: Popstate with allowNotFound uses navigateToNotFound
+
+When `allowNotFound: true` and a popstate event doesn't match any route, browser-plugin and hash-plugin
+now call `router.navigateToNotFound(browser.getLocation())` instead of `router.navigateToDefault()`.
+This preserves the unmatched URL instead of redirecting to the default route.
 
 ### LOW: New Logger Configuration
 

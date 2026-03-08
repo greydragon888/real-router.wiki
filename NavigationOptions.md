@@ -34,6 +34,8 @@ router.navigate("confirmation", {}, { replace: true });
 // User pressing back won't return to current page
 ```
 
+> **Auto-forced from UNKNOWN_ROUTE**: When navigating away from a not-found state (`UNKNOWN_ROUTE`), `replace: true` is automatically applied even if not explicitly passed. This prevents browser history pollution with 404 entries.
+
 ### reload
 
 | Property | Type      | Default | Description                                            |

@@ -34,6 +34,7 @@
 
 - [navigate](./navigate)
 - [navigateToDefault](./navigateToDefault)
+- [navigateToNotFound](./navigateToNotFound)
 - [canNavigateTo](./canNavigateTo)
 
 ### State

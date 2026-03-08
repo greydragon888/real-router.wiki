@@ -25,7 +25,7 @@ if (error.code === errorCodes.ROUTE_NOT_FOUND) {
 
 **Description**: Router hasn't been started yet.
 
-**When thrown**: When `navigate()` or other navigation methods are called before `router.start()`.
+**When thrown**: When `navigate()`, `navigateToDefault()`, `navigateToNotFound()`, or other navigation methods are called before `router.start()`.
 
 **How to fix**: Call `router.start()` before attempting navigation.
 

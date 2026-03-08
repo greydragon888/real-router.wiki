@@ -171,6 +171,33 @@ if (state?.meta) {
 }
 ```
 
+## UNKNOWN_ROUTE State
+
+When `navigateToNotFound()` is called or `start()` encounters an unmatched path with `allowNotFound: true`,
+the state has a special shape:
+
+| Property                          | Value                            | Description                                 |
+| --------------------------------- | -------------------------------- | ------------------------------------------- |
+| `name`                            | `"@@router/UNKNOWN_ROUTE"`       | Special constant, import as `UNKNOWN_ROUTE` |
+| `params`                          | `{}`                             | Always empty                                |
+| `path`                            | `"/failed/url"`                  | The URL that led to 404                     |
+| `transition.from`                 | `"previous.route"`               | Previous route name (if any)                |
+| `transition.segments.deactivated` | `["previous.route", "previous"]` | Segments that were left                     |
+| `transition.segments.activated`   | `["@@router/UNKNOWN_ROUTE"]`     | Always single-element                       |
+
+```typescript
+import { UNKNOWN_ROUTE } from "@real-router/core";
+
+const state = router.getState();
+if (state?.name === UNKNOWN_ROUTE) {
+  console.log(state.path); // "/items/10000" — the URL that failed
+  console.log(state.params); // {} — always empty
+  console.log(state.transition?.from); // "items.view" — where the user was
+}
+```
+
+See [navigateToNotFound](./navigateToNotFound) for full documentation.
+
 ## State Lifecycle
 
 1. **Creation**: States are created via `makeState()` or `buildState()`

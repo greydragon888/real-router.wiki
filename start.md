@@ -103,10 +103,11 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **`defaultRoute`**: Used when `path` is empty. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
 - **`defaultParams`**: Parameters for `defaultRoute`. Supports callback functions for dynamic resolution
-- **`allowNotFound`**: When `true`, unknown paths create `UNKNOWN_ROUTE` state
+- **`allowNotFound`**: When `true`, unknown paths produce UNKNOWN_ROUTE state via `navigateToNotFound(startPath)`. State has `params: {}` and unmatched path in `state.path`. When `false`, rejects with `ROUTE_NOT_FOUND`.
 
 ### Edge Cases
 
+- **Breaking (pre-1.0)**: When `allowNotFound: true` and the start path doesn't match any route, the resulting state now has `params: {}` instead of `params: { path: "/..." }`. The unmatched path is available via `state.path`.
 - **Repeated start**: Rejects with `ROUTER_ALREADY_STARTED` immediately
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`

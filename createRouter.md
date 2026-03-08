@@ -205,9 +205,9 @@ const router = createRouter(routes, {
 
 - **Type**: `Router<Dependencies>`
 - **Description**: Fully configured router instance
-- **Router methods** (15 public methods on the instance):
+- **Router methods** (16 public methods on the instance):
   - Lifecycle: `start()`, `stop()`, `dispose()`, `isActive()`
-  - Navigation: `navigate()`, `navigateToDefault()`, `canNavigateTo()`
+  - Navigation: `navigate()`, `navigateToDefault()`, `navigateToNotFound()`, `canNavigateTo()`
   - State: `getState()`, `getPreviousState()`, `areStatesEqual()`
   - Routes: `buildPath()`, `isActiveRoute()`, `shouldUpdateNode()`
   - Subscription: `subscribe()`
