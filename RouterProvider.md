@@ -89,13 +89,13 @@ Entire component tree that will have access to router context.
 
 ```tsx
 // Internal structure (simplified)
-<RouterContext value={router}>
-  <NavigatorContext value={navigator}>
-    <RouteContext value={{ navigator, route, previousRoute }}>
+<RouterContext.Provider value={router}>
+  <NavigatorContext.Provider value={navigator}>
+    <RouteContext.Provider value={{ navigator, route, previousRoute }}>
       {children}
-    </RouteContext>
-  </NavigatorContext>
-</RouterContext>
+    </RouteContext.Provider>
+  </NavigatorContext.Provider>
+</RouterContext.Provider>
 ```
 
 ### Provided Contexts

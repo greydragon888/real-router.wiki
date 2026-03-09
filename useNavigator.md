@@ -55,7 +55,7 @@ Hook accepts no parameters.
 
 ### Used Hooks
 
-- `use(NavigatorContext)` — getting navigator instance from context
+- `useContext(NavigatorContext)` — getting navigator instance from context
 
 ## 6. Re-render Behavior
 

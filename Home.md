@@ -144,15 +144,15 @@ New to Real Router? Start with the conceptual guides:
 
 ## Packages
 
-| Package                                                               | Description                                                                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `@real-router/core`                                                   | Core router implementation — see [createRouter](./createRouter)                                 |
-| `@real-router/react`                                                  | React bindings — see [RouterProvider](./RouterProvider), [useRoute](./useRoute), [Link](./Link) |
-| [`@real-router/browser-plugin`](./browser-plugin)                     | Browser history and URL synchronization                                                         |
-| [`@real-router/logger-plugin`](./logger-plugin)                       | Logging plugin for debugging                                                                    |
-| [`@real-router/persistent-params-plugin`](./persistent-params-plugin) | Persist parameters across navigations                                                           |
-| [`@real-router/rx`](./rx-package)                                     | Reactive extensions — Observable API, `state$()`, operators                                     |
-| [`@real-router/route-utils`](./route-utils)                           | Route tree queries and segment testing utilities                                                |
+| Package                                                               | Description                                                                                                                      |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `@real-router/core`                                                   | Core router implementation — see [createRouter](./createRouter)                                                                  |
+| `@real-router/react`                                                  | React 19.2+ bindings (`./legacy` for React 18+) — see [RouterProvider](./RouterProvider), [useRoute](./useRoute), [Link](./Link) |
+| [`@real-router/browser-plugin`](./browser-plugin)                     | Browser history and URL synchronization                                                                                          |
+| [`@real-router/logger-plugin`](./logger-plugin)                       | Logging plugin for debugging                                                                                                     |
+| [`@real-router/persistent-params-plugin`](./persistent-params-plugin) | Persist parameters across navigations                                                                                            |
+| [`@real-router/rx`](./rx-package)                                     | Reactive extensions — Observable API, `state$()`, operators                                                                      |
+| [`@real-router/route-utils`](./route-utils)                           | Route tree queries and segment testing utilities                                                                                 |
 
 ## API Overview
 
