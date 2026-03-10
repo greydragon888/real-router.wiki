@@ -132,6 +132,7 @@
 ### Components
 
 - [Link](./Link)
+- [RouteView](./RouteView)
 - [BaseLink](./BaseLink)
 - [ConnectedLink](./ConnectedLink)
 
