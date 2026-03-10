@@ -275,6 +275,7 @@ const lifecycle = getLifecycleApi(router);
 - [useRouteNode](./useRouteNode) - Optimized re-renders for route segments
 - [useNavigator](./useNavigator) - Access Navigator instance for programmatic navigation
 - [useRouteUtils](./useRouteUtils) - Access RouteUtils instance
+- [useRouterTransition](./useRouterTransition) - Track transition lifecycle (loading states)
 
 #### Components
 
