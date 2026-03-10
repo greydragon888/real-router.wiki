@@ -128,6 +128,8 @@ unsub2();
 
 Creates a source scoped to a specific route node. Only emits when the specified node is in the transition path — navigations in unrelated subtrees are silently skipped.
 
+Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode and `<Activity>` (keepAlive) — no subscription leaks on mount/unmount cycles.
+
 This is the key optimization primitive for nested layouts: a sidebar component observing `"users"` won't re-render when the user navigates between `"settings.profile"` and `"settings.security"`.
 
 **Signature:**
@@ -156,13 +158,13 @@ import { createRouteNodeSource } from "@real-router/sources";
 // Only updates when navigating within the "users" subtree
 const source = createRouteNodeSource(router, "users");
 
-source.subscribe(() => {
+const unsubscribe = source.subscribe(() => {
   const { route } = source.getSnapshot();
   console.log("Users section:", route?.name);
 });
 
-// Tear down when no longer needed
-source.destroy();
+// Later — automatically unsubscribes from router:
+unsubscribe();
 ```
 
 **Filtering logic:**
@@ -184,7 +186,7 @@ const rootSource = createRouteNodeSource(router, "");
 // but returns RouteNodeSnapshot instead of RouteSnapshot
 ```
 
-**Important:** Always call `source.destroy()` when the source is no longer needed. Unlike `createRouteSource`, this source subscribes to the router immediately at construction time (not lazily).
+**Note:** Like `createRouteSource`, this source uses a **lazy-connection pattern** — it subscribes to the router when the first listener attaches and unsubscribes when all listeners are removed. No manual `destroy()` is required, though `destroy()` is available for explicit teardown. On reconnection, the snapshot is reconciled with the current router state to handle Activity hide/show cycles.
 
 ---
 

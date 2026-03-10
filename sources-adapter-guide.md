@@ -31,11 +31,11 @@ This interface is intentionally simple. Every major UI framework has a mechanism
 
 ## Source Types and When to Use Each
 
-| Source                     | Snapshot Type       | Updates On                         | Use Case                              |
-| -------------------------- | ------------------- | ---------------------------------- | ------------------------------------- |
-| `createRouteSource`        | `RouteSnapshot`     | Every navigation                   | Root provider, global route display   |
-| `createRouteNodeSource`    | `RouteNodeSnapshot` | Node-relevant navigations only     | Nested layouts, scoped components     |
-| `createActiveRouteSource`  | `boolean`           | When route active state changes    | Navigation links, active indicators   |
+| Source                    | Snapshot Type       | Updates On                      | Use Case                            |
+| ------------------------- | ------------------- | ------------------------------- | ----------------------------------- |
+| `createRouteSource`       | `RouteSnapshot`     | Every navigation                | Root provider, global route display |
+| `createRouteNodeSource`   | `RouteNodeSnapshot` | Node-relevant navigations only  | Nested layouts, scoped components   |
+| `createActiveRouteSource` | `boolean`           | When route active state changes | Navigation links, active indicators |
 
 ### Choosing the right source
 
@@ -81,9 +81,7 @@ export const RouterProvider: FC<{ router: Router; children: ReactNode }> = ({
   return (
     <RouterContext value={router}>
       <NavigatorContext value={navigator}>
-        <RouteContext value={routeContextValue}>
-          {children}
-        </RouteContext>
+        <RouteContext value={routeContextValue}>{children}</RouteContext>
       </NavigatorContext>
     </RouterContext>
   );
@@ -147,9 +145,16 @@ export function createRouterState(router: Router) {
   });
 
   return {
-    get route() { return snapshot.route; },
-    get previousRoute() { return snapshot.previousRoute; },
-    destroy() { unsubscribe(); source.destroy(); },
+    get route() {
+      return snapshot.route;
+    },
+    get previousRoute() {
+      return snapshot.previousRoute;
+    },
+    destroy() {
+      unsubscribe();
+      source.destroy();
+    },
   };
 }
 ```
@@ -195,8 +200,8 @@ export function useRouteNode(nodeName: string): RouteContext {
 **Key points:**
 
 1. A new source is created for each unique `(router, nodeName)` pair. When `nodeName` changes (e.g., prop change), a fresh source is created.
-2. The source subscribes to the router immediately at construction — unlike `createRouteSource`, there is no lazy-connection. This means you should call `source.destroy()` when the component unmounts.
-3. In React, `useSyncExternalStore` handles the subscribe/unsubscribe lifecycle. The source's internal `BaseSource` manages listener tracking.
+2. Like `createRouteSource`, the source uses a **lazy-connection pattern** — it subscribes to the router when the first listener attaches and unsubscribes when all listeners are removed. No manual `destroy()` is required.
+3. In React, `useSyncExternalStore` handles the subscribe/unsubscribe lifecycle automatically. On reconnection (e.g., after Activity hide/show), the snapshot is reconciled with the current router state.
 
 ### Why `route` can be `undefined`
 
@@ -273,18 +278,20 @@ export function useIsActiveRoute(
 
 ### Source cleanup
 
-| Source                    | Cleanup required?                                      |
-| ------------------------- | ------------------------------------------------------ |
+| Source                    | Cleanup required?                                                     |
+| ------------------------- | --------------------------------------------------------------------- |
 | `createRouteSource`       | Optional — lazy-connection auto-cleans when all listeners are removed |
-| `createRouteNodeSource`   | **Required** — subscribes immediately, must call `destroy()` |
-| `createActiveRouteSource` | **Required** — subscribes immediately, must call `destroy()` |
+| `createRouteNodeSource`   | Optional — lazy-connection auto-cleans when all listeners are removed |
+| `createActiveRouteSource` | **Required** — subscribes immediately, must call `destroy()`          |
 
-In React, `useSyncExternalStore` handles listener unsubscription automatically. But `createRouteNodeSource` and `createActiveRouteSource` also hold a **direct router subscription** created at construction time (outside of `useSyncExternalStore`). When React's `useMemo` recreates the source on dependency change, the old source is replaced but `destroy()` is **not** called automatically — `useMemo` has no cleanup mechanism. The old source's router subscription remains active until the object is garbage collected. In practice this is harmless (the old source has no listeners, so its updates are no-ops), but for non-React frameworks you should always call `destroy()` explicitly.
+`createRouteSource` and `createRouteNodeSource` both use the **lazy-connection pattern**: they subscribe to the router when the first listener attaches and unsubscribe when all listeners are removed. In React, `useSyncExternalStore` handles this lifecycle automatically — no manual cleanup is needed.
 
-**For frameworks without automatic cleanup** (vanilla JS, jQuery, etc.), always call `destroy()`:
+`createActiveRouteSource` uses an **eager-connection pattern**: it subscribes to the router immediately at construction time. When React's `useMemo` recreates the source on dependency change, the old source is replaced but `destroy()` is **not** called automatically — `useMemo` has no cleanup mechanism. The old source's router subscription remains active until the object is garbage collected. In practice this is harmless (the old source has no listeners, so its updates are no-ops), but for non-React frameworks you should always call `destroy()` explicitly.
+
+**For frameworks without automatic cleanup** (vanilla JS, jQuery, etc.), always call `destroy()` on eager-connection sources:
 
 ```typescript
-const source = createRouteNodeSource(router, "users");
+const source = createActiveRouteSource(router, "users");
 const unsubscribe = source.subscribe(listener);
 
 // When tearing down:
