@@ -18,15 +18,11 @@ pnpm add @real-router/logger-plugin
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { loggerPluginFactory, loggerPlugin } from "@real-router/logger-plugin";
+import { loggerPluginFactory } from "@real-router/logger-plugin";
 
 const router = createRouter(routes);
 
-// Option 1: Using factory (recommended)
 router.usePlugin(loggerPluginFactory());
-
-// Option 2: Ready-made instance (for backward compatibility)
-router.usePlugin(loggerPlugin);
 ```
 
 ## 3. Configuration Options
@@ -60,9 +56,6 @@ interface LoggerPluginConfig {
 ```typescript
 // Minimal configuration (all default values)
 router.usePlugin(loggerPluginFactory());
-
-// With ready-made instance (backward compatibility)
-router.usePlugin(loggerPlugin);
 
 // With custom context for multiple routers
 router.usePlugin(
@@ -345,8 +338,11 @@ import { loggerPluginFactory } from "@real-router/logger-plugin";
 const router = createRouter(routes);
 
 // Performance marks visible in DevTools Performance tab
-router.usePlugin(loggerPluginFactory());
-// Note: usePerformanceMarks is enabled via DEFAULT_CONFIG
+router.usePlugin(
+  loggerPluginFactory({
+    usePerformanceMarks: true,
+  }),
+);
 
 await router.start();
 router.navigate("users");
@@ -361,35 +357,28 @@ router.stop();
 // - router:lifetime (measure)
 ```
 
-### Backward Compatibility
-
-```typescript
-import { loggerPlugin } from "@real-router/logger-plugin";
-
-// Ready-made instance with default configuration
-router.usePlugin(loggerPlugin);
-```
-
 ## 12. Internal Structure
 
 ### Modules
 
-| Module                          | Purpose                                              |
-| ------------------------------- | ---------------------------------------------------- |
-| `plugin.ts`                     | Main plugin logic                                    |
-| `types.ts`                      | TypeScript types                                     |
-| `constants.ts`                  | DEFAULT_CONFIG                                       |
-| `internal/console-groups.ts`    | Console.group management                             |
-| `internal/formatting.ts`        | Route names and timing formatting                    |
-| `internal/params-diff.ts`       | Calculating and logging params diff                  |
-| `internal/performance-marks.ts` | Performance API wrapper                              |
-| `internal/timing.ts`            | High-resolution timing (performance.now or Date.now) |
+| Module                          | Purpose                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| `factory.ts`                    | loggerPluginFactory: validates options, merges defaults, returns PluginFactory |
+| `plugin.ts`                     | LoggerPlugin class with getPlugin() pattern                                    |
+| `validation.ts`                 | validateOptions: level, context, boolean flags (TypeError)                     |
+| `types.ts`                      | TypeScript types                                                               |
+| `constants.ts`                  | DEFAULT_CONFIG, LOGGER_CONTEXT, ERROR_PREFIX                                   |
+| `internal/console-groups.ts`    | Console.group management                                                       |
+| `internal/formatting.ts`        | Route names and timing formatting                                              |
+| `internal/params-diff.ts`       | Calculating and logging params diff                                            |
+| `internal/performance-marks.ts` | Performance API wrapper                                                        |
+| `internal/timing.ts`            | High-resolution timing (performance.now or Date.now)                           |
 
 ### Exports
 
 ```typescript
 // Public API
-export { loggerPluginFactory, loggerPlugin } from "./plugin";
+export { loggerPluginFactory } from "./factory";
 export type { LoggerPluginConfig, LogLevel } from "./types";
 ```
 
@@ -401,12 +390,12 @@ export type { LoggerPluginConfig, LogLevel } from "./types";
 
 ### Version Comparison
 
-|                       | Master                                  | Current                                              |
-| --------------------- | --------------------------------------- | ---------------------------------------------------- |
-| **Factory signature** | `loggerPlugin` (constant PluginFactory) | `loggerPluginFactory()` + `loggerPlugin`             |
-| **Options**           | None                                    | `LoggerPluginConfig` (5 options)                     |
-| **Export**            | `export default loggerPlugin`           | `export { loggerPluginFactory, loggerPlugin }`       |
-| **Structure**         | Single file index.ts                    | Modular structure (plugin.ts, types.ts, internal/\*) |
+|                       | Master                                  | Current                                                          |
+| --------------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| **Factory signature** | `loggerPlugin` (constant PluginFactory) | `loggerPluginFactory(options?)`                                  |
+| **Options**           | None                                    | `LoggerPluginConfig` (5 options)                                 |
+| **Export**            | `export default loggerPlugin`           | `export { loggerPluginFactory }`                                 |
+| **Structure**         | Single file index.ts                    | Modular structure (factory.ts, plugin.ts, types.ts, internal/\*) |
 
 ### 1. Breaking Changes
 
@@ -421,7 +410,7 @@ export type { LoggerPluginConfig, LogLevel } from "./types";
 
 | Severity | What Changed   | Was                                                   | Now                                                | Impact                     |
 | -------- | -------------- | ----------------------------------------------------- | -------------------------------------------------- | -------------------------- |
-| CRITICAL | Export method  | `export default loggerPlugin`                         | `export { loggerPluginFactory, loggerPlugin }`     | Import will break          |
+| CRITICAL | Export method  | `export default loggerPlugin`                         | `export { loggerPluginFactory }`                   | Import will break          |
 | LOW      | Message format | `"Router started"`, `"Transition started from state"` | `"[logger-plugin] Router started"`, etc. (context) | Log appearance will change |
 
 #### Examples
@@ -431,8 +420,6 @@ export type { LoggerPluginConfig, LogLevel } from "./types";
 import loggerPlugin from "@real-router/logger-plugin";
 
 // ✅ Code after migration
-import { loggerPlugin } from "@real-router/logger-plugin";
-// or
 import { loggerPluginFactory } from "@real-router/logger-plugin";
 router.usePlugin(loggerPluginFactory());
 ```
@@ -494,11 +481,11 @@ router.usePlugin(loggerPluginFactory());
 
 #### Checklist
 
-- [ ] Update import: `import { loggerPlugin } from "@real-router/logger-plugin"`
-- [ ] Or use factory: `import { loggerPluginFactory } from "@real-router/logger-plugin"`
+- [ ] Update import: `import { loggerPluginFactory } from "@real-router/logger-plugin"`
+- [ ] Replace `router.usePlugin(loggerPlugin)` with `router.usePlugin(loggerPluginFactory())`
 - [ ] Account for log format change (context at message start)
 - [ ] Account for new timing messages
-- [ ] If Performance API needed, pass options
+- [ ] If Performance API needed, pass `usePerformanceMarks: true`
 
 #### Step-by-Step Migration
 
@@ -508,10 +495,7 @@ router.usePlugin(loggerPluginFactory());
    // Was
    import loggerPlugin from "@real-router/logger-plugin";
 
-   // Now (option 1 - minimal changes)
-   import { loggerPlugin } from "@real-router/logger-plugin";
-
-   // Now (option 2 - recommended)
+   // Now
    import { loggerPluginFactory } from "@real-router/logger-plugin";
    router.usePlugin(loggerPluginFactory());
    ```
@@ -530,9 +514,9 @@ router.usePlugin(loggerPluginFactory());
 
 3. **Use new features (optional)**
    ```typescript
-   // Performance marks now enabled by default in DEFAULT_CONFIG
-   // Timing shown by default
-   // Params diff shown by default
+   // Timing shown by default (showTiming: true)
+   // Params diff shown by default (showParamsDiff: true)
+   // Performance marks require explicit opt-in (usePerformanceMarks: true)
    ```
 
 ### 5. Summary

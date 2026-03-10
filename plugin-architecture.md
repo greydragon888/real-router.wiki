@@ -203,7 +203,7 @@ const pageTrackingPlugin: PluginFactory<AppDependencies> = (
 
 Three plugins ship with real-router, each demonstrating a different use of the lifecycle hooks:
 
-**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl` and `matchUrl` to the router instance.
+**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl`, `matchUrl`, and `replaceHistoryState` to the router instance.
 
 **[Logger Plugin](./logger-plugin)** (`@real-router/logger-plugin`) — Logs all router events to the console for debugging. Implements every hook to give a complete picture of what the router is doing during development.
 
@@ -211,56 +211,83 @@ Three plugins ship with real-router, each demonstrating a different use of the l
 
 ## Plugin Interception
 
-Beyond lifecycle hooks, plugins can intercept core router operations through two mechanisms provided by [`getPluginApi()`](./forwardState):
+Beyond lifecycle hooks, plugins can intercept core router operations through `addInterceptor()` on [`getPluginApi()`](./forwardState). This is a single, unified mechanism for wrapping any interceptable method.
 
-### forwardState — Function Replacement
+### addInterceptor
 
-`setForwardState()` replaces the function that resolves route names and params during navigation. Only one function exists at a time (last writer wins). Used for injecting or transforming params during state building.
+`addInterceptor(method, fn)` registers a wrapper around a core router method. Multiple interceptors per method execute in FIFO (registration) order, forming a chain. Each interceptor receives `next` (the next function in the chain) followed by the method's original arguments. Returns an `Unsubscribe` function.
 
 ```typescript
-const api = getPluginApi(router);
-const original = api.getForwardState();
+type InterceptorFn<M> = (
+  next: InterceptableMethodMap[M],
+  ...args: Parameters<InterceptableMethodMap[M]>
+) => ReturnType<InterceptableMethodMap[M]>;
 
-api.setForwardState((routeName, routeParams) => {
-  const result = original(routeName, routeParams);
-  return { ...result, params: { ...result.params, injected: true } };
-});
-
-// Restore on teardown
-api.setForwardState(original);
+addInterceptor<M extends keyof InterceptableMethodMap>(
+  method: M,
+  fn: InterceptorFn<M>,
+): Unsubscribe;
 ```
 
-This affects all methods that resolve routes internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
+Three methods are interceptable:
 
-See [forwardState](./forwardState) for details.
+| Method         | Signature                                                 | What it affects                                                           |
+| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names |
+| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                   |
+| `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
 
-### addBuildPathInterceptor — Pipeline
+### Intercepting forwardState
 
-`addBuildPathInterceptor()` registers a param transformer in the `buildPath` pipeline. Multiple interceptors execute in FIFO (registration) order. Each receives `(routeName, params)` and returns transformed `params`. Returns an `Unsubscribe` function.
+Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
 
 ```typescript
 const api = getPluginApi(router);
 
-const unsubscribe = api.addBuildPathInterceptor((routeName, params) => {
-  return { ...params, lang: getCurrentLang() };
-});
+const unsubscribe = api.addInterceptor(
+  "forwardState",
+  (next, routeName, routeParams) => {
+    const result = next(routeName, routeParams);
+    return { ...result, params: { ...result.params, injected: true } };
+  },
+);
 
 // Remove on teardown
 unsubscribe();
 ```
 
-This affects all `buildPath` calls — facade, wiring, and any code that uses `router.buildPath()`.
+### Intercepting buildPath
 
-See [addBuildPathInterceptor](./addBuildPathInterceptor) for details.
+Wrap `buildPath` to transform params before URL construction:
 
-### When to use which
+```typescript
+const api = getPluginApi(router);
 
-| Mechanism                 | Affects                              | Multiplicity         | Use for                                |
-| ------------------------- | ------------------------------------ | -------------------- | -------------------------------------- |
-| `setForwardState`         | Navigation, state building, matching | Single (last writer) | Param injection during navigation flow |
-| `addBuildPathInterceptor` | `buildPath` (URL construction)       | Multiple (FIFO)      | Param injection during URL building    |
+const unsubscribe = api.addInterceptor("buildPath", (next, route, params) =>
+  next(route, { ...params, lang: getCurrentLang() }),
+);
 
-The [persistent-params-plugin](./persistent-params-plugin) uses both mechanisms: `setForwardState` to inject params during navigation, and `addBuildPathInterceptor` to inject params during URL building.
+// Remove on teardown
+unsubscribe();
+```
+
+### Intercepting start
+
+Wrap `start` to make the path argument optional or inject a default. The [browser-plugin](./browser-plugin) uses this to read the current URL from the browser when no path is provided:
+
+```typescript
+const api = getPluginApi(router);
+
+const unsubscribe = api.addInterceptor("start", (next, path) =>
+  next(path ?? browser.getLocation()),
+);
+```
+
+### Chain behavior
+
+When multiple interceptors are registered for the same method, they compose into a chain. Each `next` call invokes the previous interceptor (or the original method if at the bottom of the chain). An interceptor can short-circuit by not calling `next`, or transform both inputs and outputs.
+
+The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
 
 ## Router Extension
 
