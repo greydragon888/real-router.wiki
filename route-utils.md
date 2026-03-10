@@ -216,8 +216,8 @@ function getRouteUtils(root: RouteTreeNode): RouteUtils;
 
 **Parameters:**
 
-| Parameter | Type        | Description                 |
-| --------- | ----------- | --------------------------- |
+| Parameter | Type            | Description                                                                                     |
+| --------- | --------------- | ----------------------------------------------------------------------------------------------- |
 | `root`    | `RouteTreeNode` | Root node of the route tree (structurally compatible with `RouteTree` from `@real-router/core`) |
 
 **Returns:** `RouteUtils` — cached instance for this root.

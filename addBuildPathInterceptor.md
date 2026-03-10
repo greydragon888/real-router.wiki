@@ -24,8 +24,8 @@ pluginApi.addBuildPathInterceptor(
 
 ### Parameters
 
-| Parameter | Type                                          | Required | Description                                                      |
-| --------- | --------------------------------------------- | -------- | ---------------------------------------------------------------- |
+| Parameter | Type                                            | Required | Description                                                                                              |
+| --------- | ----------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
 | `fn`      | `(routeName: string, params: Params) => Params` | Yes      | Interceptor function. Receives route name and current params, must return (possibly transformed) params. |
 
 ### Return Value
@@ -96,17 +96,17 @@ api.addBuildPathInterceptor(fn); // throws RouterError(DISPOSED)
 
 ## 4. Possible Errors
 
-| Condition        | Error             | Message                   |
-| ---------------- | ----------------- | ------------------------- |
-| Router disposed  | `RouterError`     | `ROUTER_DISPOSED`         |
+| Condition       | Error         | Message           |
+| --------------- | ------------- | ----------------- |
+| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
 
 ## 5. Related Methods
 
-| Method                                                   | Difference                                                     |
-| -------------------------------------------------------- | -------------------------------------------------------------- |
-| [buildPath](./buildPath)                                 | The facade method that the interceptor pipeline transforms     |
-| [setForwardState](./forwardState)                        | Intercepts state building (navigate, matchPath), not buildPath |
-| [getForwardState](./forwardState)                        | Gets current forwardState function                             |
+| Method                            | Difference                                                     |
+| --------------------------------- | -------------------------------------------------------------- |
+| [buildPath](./buildPath)          | The facade method that the interceptor pipeline transforms     |
+| [setForwardState](./forwardState) | Intercepts state building (navigate, matchPath), not buildPath |
+| [getForwardState](./forwardState) | Gets current forwardState function                             |
 
 ## 6. Example: Persistent Params Plugin
 

@@ -135,12 +135,12 @@ router.buildPath("user", { id: "abc" }); // "invalid format for id"
 
 ## 7. Related Methods
 
-| Method                                            | When to use                                   |
-| ------------------------------------------------- | --------------------------------------------- |
-| `getPluginApi(router).matchPath()`                | Reverse operation — URL → state               |
-| `navigate()`                                      | Navigation (uses buildPath internally)        |
-| `getPluginApi(router).setRootPath()`              | Set base path                                 |
-| `getPluginApi(router).getRootPath()`              | Get current base path                         |
+| Method                                                                        | When to use                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| `getPluginApi(router).matchPath()`                                            | Reverse operation — URL → state                   |
+| `navigate()`                                                                  | Navigation (uses buildPath internally)            |
+| `getPluginApi(router).setRootPath()`                                          | Set base path                                     |
+| `getPluginApi(router).getRootPath()`                                          | Get current base path                             |
 | [`getPluginApi(router).addBuildPathInterceptor()`](./addBuildPathInterceptor) | Register param transformer for buildPath pipeline |
 
 ## 8. Behavior

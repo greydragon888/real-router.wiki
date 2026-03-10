@@ -79,14 +79,14 @@ Objects, arrays and `null` are not supported.
 
 The plugin implements the following hooks:
 
-| Hook                  | Implemented | Description                                  |
-| --------------------- | ----------- | -------------------------------------------- |
-| `onStart`             | ❌          |                                              |
-| `onStop`              | ❌          |                                              |
-| `onTransitionStart`   | ❌          |                                              |
-| `onTransitionSuccess` | ✅          | Updates persistent parameters from new state |
-| `onTransitionError`   | ❌          |                                              |
-| `onTransitionCancel`  | ❌          |                                              |
+| Hook                  | Implemented | Description                                             |
+| --------------------- | ----------- | ------------------------------------------------------- |
+| `onStart`             | ❌          |                                                         |
+| `onStop`              | ❌          |                                                         |
+| `onTransitionStart`   | ❌          |                                                         |
+| `onTransitionSuccess` | ✅          | Updates persistent parameters from new state            |
+| `onTransitionError`   | ❌          |                                                         |
+| `onTransitionCancel`  | ❌          |                                                         |
 | `teardown`            | ✅          | Removes interceptor, restores forwardState and rootPath |
 
 ### Hook Implementation Details
@@ -123,20 +123,20 @@ On plugin detachment:
 
 The plugin uses two `PluginApi` interception points instead of monkey patching router methods:
 
-| Interception               | What It Does                                            |
-| -------------------------- | ------------------------------------------------------- |
-| `addBuildPathInterceptor`  | Injects persistent params into `buildPath` calls        |
-| `setForwardState`          | Injects persistent params into state building (navigate, buildState) |
+| Interception              | What It Does                                                         |
+| ------------------------- | -------------------------------------------------------------------- |
+| `addBuildPathInterceptor` | Injects persistent params into `buildPath` calls                     |
+| `setForwardState`         | Injects persistent params into state building (navigate, buildState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method                       | Purpose                                        |
-| ---------------------------- | ---------------------------------------------- |
-| `addBuildPathInterceptor()`  | Register buildPath param interceptor (returns unsubscribe) |
-| `getForwardState()`          | Get current forward state function             |
-| `setForwardState()`          | Set custom forward state function              |
-| `getRootPath()`              | Get current root path                          |
-| `setRootPath(path)`          | Set new root path with query parameters        |
+| Method                      | Purpose                                                    |
+| --------------------------- | ---------------------------------------------------------- |
+| `addBuildPathInterceptor()` | Register buildPath param interceptor (returns unsubscribe) |
+| `getForwardState()`         | Get current forward state function                         |
+| `setForwardState()`         | Set custom forward state function                          |
+| `getRootPath()`             | Get current root path                                      |
+| `setRootPath(path)`         | Set new root path with query parameters                    |
 
 ### rootPath Modification
 
