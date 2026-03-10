@@ -1,0 +1,301 @@
+# useRouterTransition
+
+## 1. Overview
+
+- **Name**: `useRouterTransition`
+- **Purpose**: Track the router's transition lifecycle — whether a navigation is in progress, and the source/target routes
+- **When to use**: When a component needs to show loading indicators, progress bars, or disable UI during async navigations (e.g., navigations with async guards)
+
+## 2. Signature
+
+```typescript
+function useRouterTransition(): RouterTransitionSnapshot;
+```
+
+### Basic Example
+
+```tsx
+function GlobalProgress() {
+  const { isTransitioning, toRoute, fromRoute } = useRouterTransition();
+
+  if (!isTransitioning) return null;
+
+  return (
+    <div className="progress-bar">
+      Navigating from {fromRoute?.name} to {toRoute?.name}…
+    </div>
+  );
+}
+```
+
+## 3. Parameters
+
+Hook accepts no parameters.
+
+## 4. Return Value
+
+- **Type**: `RouterTransitionSnapshot`
+- **Description**: Object representing the current transition state
+
+### Return Value Structure
+
+| Field             | Type            | Description                                                 |
+| ----------------- | --------------- | ----------------------------------------------------------- |
+| `isTransitioning` | `boolean`       | `true` while a navigation is in progress, `false` otherwise |
+| `toRoute`         | `State \| null` | Target route of the current transition, or `null` when idle |
+| `fromRoute`       | `State \| null` | Source route of the current transition, or `null` when idle |
+
+### Idle State (no transition in progress)
+
+```typescript
+{
+  isTransitioning: false,
+  toRoute: null,
+  fromRoute: null,
+}
+```
+
+### Active State (transition in progress)
+
+```typescript
+{
+  isTransitioning: true,
+  toRoute: { name: "users.profile", params: { id: "42" }, path: "/users/42" },
+  fromRoute: { name: "home", params: {}, path: "/" },
+}
+```
+
+### `State` Structure
+
+```typescript
+interface State {
+  name: string; // Route name (e.g.: "users.profile")
+  params: Params; // Route parameters
+  path: string; // URL path
+  meta?: StateMeta; // Navigation metadata
+}
+```
+
+## 5. Dependencies and Context
+
+### Required Providers
+
+| Provider         | Required | Description                            |
+| ---------------- | -------- | -------------------------------------- |
+| `RouterProvider` | Yes      | Must wrap the component using the hook |
+
+### Used Hooks
+
+- `useRouter()` — getting router instance
+- `useSyncExternalStore` — subscription to transition events
+- `useMemo` — memoizing the transition source per router instance
+
+### Underlying Source
+
+The hook uses `createTransitionSource(router)` from `@real-router/sources` internally. The source subscribes to four router events via `getPluginApi(router).addEventListener()`:
+
+- `TRANSITION_START` — sets `isTransitioning: true` with route data
+- `TRANSITION_SUCCESS` — resets to idle
+- `TRANSITION_ERROR` — resets to idle
+- `TRANSITION_CANCEL` — resets to idle
+
+## 6. Re-render Behavior
+
+- **Reference stability**: Returns the same frozen `IDLE_SNAPSHOT` object when idle — referentially stable across renders
+- **Update triggers**: Component re-renders when:
+  - A transition starts (`isTransitioning` becomes `true`)
+  - A transition completes, fails, or is cancelled (`isTransitioning` returns to `false`)
+- **Sync navigations**: When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. React may batch these updates, resulting in the component never seeing `isTransitioning: true`
+
+### When Re-render DOES Happen
+
+```tsx
+// Navigation with async guard:
+// 1. TRANSITION_START → { isTransitioning: true, toRoute: ..., fromRoute: ... }
+// 2. (async guard resolves)
+// 3. TRANSITION_SUCCESS → { isTransitioning: false, toRoute: null, fromRoute: null }
+```
+
+### When Re-render Does NOT Happen
+
+```tsx
+// Sync navigation (no async guards):
+// TRANSITION_START + TRANSITION_SUCCESS fire synchronously
+// React batches both → component may stay at isTransitioning: false
+```
+
+## 7. Possible Errors
+
+| Condition                            | Error                                              | How to Avoid                       |
+| ------------------------------------ | -------------------------------------------------- | ---------------------------------- |
+| Hook called outside `RouterProvider` | `"useRouter must be used within a RouterProvider"` | Wrap component in `RouterProvider` |
+
+## 8. Behavior
+
+### Main Scenarios
+
+- Returns `{ isTransitioning: false, toRoute: null, fromRoute: null }` when no transition is active
+- When a navigation starts (with async guards), `isTransitioning` becomes `true` with route data
+- When the navigation succeeds, errors, or is cancelled, state resets to idle
+- Concurrent navigation: if a new `navigate()` cancels a pending one, the hook processes `CANCEL` → `START` → `SUCCESS` in sequence
+
+### Edge Cases
+
+- **Router not started**: Hook returns idle state
+- **Sync guards only**: `isTransitioning` may never be observed as `true` due to React batching
+- **`navigateToNotFound()`**: Bypasses the transition pipeline — no `TRANSITION_START` is emitted, only `TRANSITION_SUCCESS`. Hook stays idle
+- **Mount mid-transition**: If a component mounts while a transition is already in progress, it will see `isTransitioning: false` because the `TRANSITION_START` event was already fired before the component subscribed. This is a known limitation of the event-based approach
+- **Multiple subscribers**: All components using `useRouterTransition` share the same snapshot values but each creates its own `TransitionSource` instance (one per `useMemo` per router)
+
+### Guarantees
+
+- Hook throws error if no provider (fail-fast)
+- State synchronized with router via `useSyncExternalStore`
+- Idle snapshot is referentially stable (same object reference)
+- Source is destroyed when router reference changes (via `useMemo` dependency)
+
+## 9. Related Hooks
+
+| Hook           | When to Use Instead                                             |
+| -------------- | --------------------------------------------------------------- |
+| `useRoute`     | When you need current route state, not transition status        |
+| `useRouteNode` | When you need subscription scoped to a specific route node      |
+| `useRouter`    | When you only need the router instance without any subscription |
+
+## 10. Usage Examples
+
+### Progress Bar
+
+```tsx
+import { useRouterTransition } from "@real-router/react";
+
+function ProgressBar() {
+  const { isTransitioning } = useRouterTransition();
+
+  return (
+    <div
+      className="progress-bar"
+      style={{ opacity: isTransitioning ? 1 : 0 }}
+    />
+  );
+}
+```
+
+### Loading Overlay
+
+```tsx
+import { useRouterTransition } from "@real-router/react";
+
+function LoadingOverlay() {
+  const { isTransitioning, toRoute } = useRouterTransition();
+
+  if (!isTransitioning) return null;
+
+  return (
+    <div className="overlay">
+      <p>Loading {toRoute?.name}…</p>
+      <Spinner />
+    </div>
+  );
+}
+```
+
+### Disable Navigation During Transition
+
+```tsx
+import { useRouterTransition } from "@real-router/react";
+import { useRouter } from "@real-router/react";
+
+function NavButton({
+  routeName,
+  children,
+}: {
+  routeName: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const { isTransitioning } = useRouterTransition();
+
+  return (
+    <button
+      disabled={isTransitioning}
+      onClick={() => void router.navigate(routeName)}
+    >
+      {children}
+    </button>
+  );
+}
+```
+
+### Transition Logging
+
+```tsx
+import { useRouterTransition } from "@real-router/react";
+import { useEffect, useRef } from "react";
+
+function TransitionLogger() {
+  const { isTransitioning, toRoute, fromRoute } = useRouterTransition();
+  const prevTransitioning = useRef(false);
+
+  useEffect(() => {
+    if (isTransitioning && !prevTransitioning.current) {
+      console.log(`Transition started: ${fromRoute?.name} → ${toRoute?.name}`);
+    }
+    if (!isTransitioning && prevTransitioning.current) {
+      console.log("Transition ended");
+    }
+    prevTransitioning.current = isTransitioning;
+  }, [isTransitioning, toRoute, fromRoute]);
+
+  return null;
+}
+```
+
+### Anti-patterns
+
+```tsx
+// Don't poll router state manually
+function Bad() {
+  const router = useRouter();
+  const [transitioning, setTransitioning] = useState(false);
+
+  useEffect(() => {
+    const api = getPluginApi(router);
+    const unsub = api.addEventListener(events.TRANSITION_START, () => {
+      setTransitioning(true); // Duplication of useRouterTransition
+    });
+    return unsub;
+  }, [router]);
+}
+
+// Use the hook instead
+function Good() {
+  const { isTransitioning } = useRouterTransition();
+  // Already subscribed to all transition events
+}
+```
+
+```tsx
+// Don't use useRoute to detect transitions
+function Bad() {
+  const { route, previousRoute } = useRoute();
+  const isTransitioning = route?.name !== previousRoute?.name;
+  // This doesn't track actual transition state — it compares post-navigation snapshots
+}
+
+// Use useRouterTransition for real-time transition tracking
+function Good() {
+  const { isTransitioning } = useRouterTransition();
+  // Tracks the actual TRANSITION_START → TRANSITION_SUCCESS lifecycle
+}
+```
+
+---
+
+## See Also
+
+- [createTransitionSource](./sources-package#createtransitionsourcerouter) — Underlying source factory in `@real-router/sources`
+- [useRoute](./useRoute) — Subscribe to all route changes
+- [useRouteNode](./useRouteNode) — Subscribe to specific route node changes
+- [Navigation Lifecycle](./navigation-lifecycle) — How transitions work in the router
+- [Guards](./guards) — Async guards that cause observable transitions

@@ -10,7 +10,7 @@ Framework-agnostic subscription layer for Real-Router. Provides minimal reactive
 2. **Change deduplication** — skip updates when the relevant state hasn't actually changed
 3. **Framework compatibility** — expose a `subscribe` / `getSnapshot` interface compatible with patterns like React's `useSyncExternalStore`
 
-The package provides three factory functions, each returning a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
+The package provides four factory functions, each returning a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
 
 ### Architecture Position
 
@@ -43,12 +43,14 @@ import {
   createRouteSource,
   createRouteNodeSource,
   createActiveRouteSource,
+  createTransitionSource,
 } from "@real-router/sources";
 
 import type {
   RouterSource,
   RouteSnapshot,
   RouteNodeSnapshot,
+  RouterTransitionSnapshot,
   ActiveRouteSourceOptions,
 } from "@real-router/sources";
 ```
@@ -71,8 +73,8 @@ function createRouteSource(router: Router): RouterSource<RouteSnapshot>;
 
 **Parameters:**
 
-| Parameter | Type     | Description                            |
-| --------- | -------- | -------------------------------------- |
+| Parameter | Type     | Description                           |
+| --------- | -------- | ------------------------------------- |
 | `router`  | `Router` | Router instance from `createRouter()` |
 
 **Returns:** `RouterSource<RouteSnapshot>`
@@ -139,9 +141,9 @@ function createRouteNodeSource(
 
 **Parameters:**
 
-| Parameter  | Type     | Description                                                              |
-| ---------- | -------- | ------------------------------------------------------------------------ |
-| `router`   | `Router` | Router instance                                                          |
+| Parameter  | Type     | Description                                                            |
+| ---------- | -------- | ---------------------------------------------------------------------- |
+| `router`   | `Router` | Router instance                                                        |
 | `nodeName` | `string` | Route node name to scope updates to. Use `""` (empty string) for root. |
 
 **Returns:** `RouterSource<RouteNodeSnapshot>`
@@ -167,12 +169,12 @@ source.destroy();
 
 The source uses `router.shouldUpdateNode(nodeName)` to determine whether a transition affects this node. Internally, this checks if the node lies on the path between the activated and deactivated segments of the transition.
 
-| Current route        | Navigation target     | Node `"users"` updates? |
-| -------------------- | --------------------- | ----------------------- |
-| `home`               | `users.list`          | Yes                     |
-| `users.list`         | `users.profile`       | Yes                     |
-| `users.list`         | `settings`            | Yes                     |
-| `settings.profile`   | `settings.security`   | No                      |
+| Current route      | Navigation target   | Node `"users"` updates? |
+| ------------------ | ------------------- | ----------------------- |
+| `home`             | `users.list`        | Yes                     |
+| `users.list`       | `users.profile`     | Yes                     |
+| `users.list`       | `settings`          | Yes                     |
+| `settings.profile` | `settings.security` | No                      |
 
 **Root node (`""`):**
 
@@ -205,12 +207,12 @@ function createActiveRouteSource(
 
 **Parameters:**
 
-| Parameter   | Type                       | Description                            |
-| ----------- | -------------------------- | -------------------------------------- |
-| `router`    | `Router`                   | Router instance                        |
-| `routeName` | `string`                   | Route name to check                    |
-| `params`    | `Params`                   | Optional params to match               |
-| `options`   | `ActiveRouteSourceOptions` | Matching options (see table below)     |
+| Parameter   | Type                       | Description                        |
+| ----------- | -------------------------- | ---------------------------------- |
+| `router`    | `Router`                   | Router instance                    |
+| `routeName` | `string`                   | Route name to check                |
+| `params`    | `Params`                   | Optional params to match           |
+| `options`   | `ActiveRouteSourceOptions` | Matching options (see table below) |
 
 **Options:**
 
@@ -261,9 +263,71 @@ const source = createActiveRouteSource(router, "users", undefined, {
 
 ---
 
+### `createTransitionSource(router)`
+
+Creates a source that tracks the router's transition lifecycle. Updates on `TRANSITION_START`, `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, and `TRANSITION_CANCEL` events. Returns a `RouterTransitionSnapshot` with the current transition state.
+
+Unlike `createRouteSource` (which uses lazy connection), this source subscribes to router events **immediately** at construction time — transition events are fire-and-forget, so lazy subscription would miss in-flight transitions.
+
+**Signature:**
+
+```typescript
+function createTransitionSource(
+  router: Router,
+): RouterSource<RouterTransitionSnapshot>;
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                           |
+| --------- | -------- | ------------------------------------- |
+| `router`  | `Router` | Router instance from `createRouter()` |
+
+**Returns:** `RouterSource<RouterTransitionSnapshot>`
+
+**Example:**
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { createTransitionSource } from "@real-router/sources";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "users", path: "/users" },
+]);
+
+const source = createTransitionSource(router);
+
+source.subscribe(() => {
+  const { isTransitioning, toRoute, fromRoute } = source.getSnapshot();
+  if (isTransitioning) {
+    console.log(`Navigating: ${fromRoute?.name} → ${toRoute?.name}`);
+  }
+});
+
+// Later:
+source.destroy();
+```
+
+**Transition lifecycle:**
+
+| Event                | `isTransitioning` | `toRoute`      | `fromRoute`               |
+| -------------------- | ----------------- | -------------- | ------------------------- |
+| (idle)               | `false`           | `null`         | `null`                    |
+| `TRANSITION_START`   | `true`            | target `State` | current `State` or `null` |
+| `TRANSITION_SUCCESS` | `false`           | `null`         | `null`                    |
+| `TRANSITION_ERROR`   | `false`           | `null`         | `null`                    |
+| `TRANSITION_CANCEL`  | `false`           | `null`         | `null`                    |
+
+**Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
+
+**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to router events immediately at construction time.
+
+---
+
 ### `RouterSource<T>` Interface
 
-All three factory functions return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system.
+All four factory functions return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system.
 
 ```typescript
 interface RouterSource<T> {
@@ -273,11 +337,11 @@ interface RouterSource<T> {
 }
 ```
 
-| Method        | Description                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------- |
-| `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.              |
+| Method        | Description                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.                                                                                                                                                                                |
 | `getSnapshot` | Returns the current snapshot synchronously. For `createRouteNodeSource` and `createActiveRouteSource`, returns the same reference if the state hasn't changed (referential stability). `createRouteSource` creates a new snapshot object on every transition. |
-| `destroy`     | Tears down the source and removes the router subscription. Idempotent — safe to call multiple times.           |
+| `destroy`     | Tears down the source and removes the router subscription. Idempotent — safe to call multiple times.                                                                                                                                                          |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
 
@@ -319,6 +383,24 @@ interface RouteNodeSnapshot {
 
 ---
 
+### `RouterTransitionSnapshot`
+
+Transition lifecycle state returned by `createTransitionSource`.
+
+```typescript
+interface RouterTransitionSnapshot {
+  isTransitioning: boolean;
+  toRoute: State | null;
+  fromRoute: State | null;
+}
+```
+
+- `isTransitioning` — `true` while a navigation is in progress, `false` otherwise
+- `toRoute` — target route of the current transition, or `null` when idle
+- `fromRoute` — source route of the current transition, or `null` when idle
+
+---
+
 ### `ActiveRouteSourceOptions`
 
 Options for `createActiveRouteSource`.
@@ -342,7 +424,11 @@ import { createRouteSource } from "@real-router/sources";
 
 const router = createRouter([
   { name: "home", path: "/" },
-  { name: "users", path: "/users", children: [{ name: "profile", path: "/:id" }] },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "profile", path: "/:id" }],
+  },
 ]);
 
 await router.start();
@@ -403,4 +489,5 @@ adminSource.subscribe(() => {
 - [subscribe](./subscribe) — Core router subscription
 - [shouldUpdateNode](./shouldUpdateNode) — Node-scoped update logic
 - [useRouteNode](./useRouteNode) — React hook built on `createRouteNodeSource`
+- [useRouterTransition](./useRouterTransition) — React hook built on `createTransitionSource`
 - [@real-router/rx](./rx-package) — Reactive Observable API (alternative to sources)

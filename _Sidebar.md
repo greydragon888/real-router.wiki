@@ -127,6 +127,7 @@
 - [useRouteNode](./useRouteNode)
 - [useNavigator](./useNavigator)
 - [useRouteUtils](./useRouteUtils)
+- [useRouterTransition](./useRouterTransition)
 
 ### Components
 
