@@ -91,11 +91,10 @@ Hook accepts no parameters.
 
 ## 9. Related Hooks
 
-| Hook               | When to Use Instead                                                       |
-| ------------------ | ------------------------------------------------------------------------- |
-| `useRoute`         | When you need current route access and automatic re-renders on navigation |
-| `useRouteNode`     | When you need subscription only to specific route node                    |
-| `useIsActiveRoute` | When you only need to check route activity with automatic updates         |
+| Hook           | When to Use Instead                                                       |
+| -------------- | ------------------------------------------------------------------------- |
+| `useRoute`     | When you need current route access and automatic re-renders on navigation |
+| `useRouteNode` | When you need subscription only to specific route node                    |
 
 ## 10. Usage Examples
 

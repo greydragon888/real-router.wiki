@@ -98,11 +98,10 @@ const userName = useMemo(() => route?.params?.name, [route?.params?.name]);
 
 ## 9. Related Hooks
 
-| Hook               | When to Use Instead                                     |
-| ------------------ | ------------------------------------------------------- |
-| `useRouter`        | When you only need router instance without subscription |
-| `useRouteNode`     | When you need subscription only to specific route node  |
-| `useIsActiveRoute` | When you only need to check route activity              |
+| Hook           | When to Use Instead                                     |
+| -------------- | ------------------------------------------------------- |
+| `useRouter`    | When you only need router instance without subscription |
+| `useRouteNode` | When you need subscription only to specific route node  |
 
 ## 10. Usage Examples
 

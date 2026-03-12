@@ -231,10 +231,10 @@ function UsersSection() {
 
 `createActiveRouteSource` provides an optimized boolean check for "is this route active?". It's used primarily for navigation links that need active styling.
 
-### How @real-router/react does it
+### How @real-router/react does it (internal hook used by Link)
 
 ```tsx
-// useIsActiveRoute.tsx
+// useIsActiveRoute.tsx (internal — not exported publicly)
 import { createActiveRouteSource } from "@real-router/sources";
 import { useMemo, useSyncExternalStore } from "react";
 
@@ -395,5 +395,4 @@ export function createActiveRouteStore(
 - [subscribe](./subscribe) — Core router subscription
 - [shouldUpdateNode](./shouldUpdateNode) — Node-scoped update logic
 - [useRouteNode](./useRouteNode) — React hook built on `createRouteNodeSource`
-- [useIsActiveRoute](./Link#active-state-detection) — React hook built on `createActiveRouteSource`
 - [RouterProvider](./RouterProvider) — React provider built on `createRouteSource`

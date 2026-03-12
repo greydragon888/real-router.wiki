@@ -149,11 +149,10 @@ const { route } = useRouteNode("users");
 
 ## 9. Related Hooks
 
-| Hook               | When to Use Instead                                     |
-| ------------------ | ------------------------------------------------------- |
-| `useRoute`         | When you need subscription to all route changes         |
-| `useRouter`        | When you only need router instance without subscription |
-| `useIsActiveRoute` | When you only need to check specific route activity     |
+| Hook        | When to Use Instead                                     |
+| ----------- | ------------------------------------------------------- |
+| `useRoute`  | When you need subscription to all route changes         |
+| `useRouter` | When you only need router instance without subscription |
 
 ## 10. Usage Examples
 

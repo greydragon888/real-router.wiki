@@ -248,13 +248,13 @@ a[data-active="true"] {
 
 ### Required Providers
 
-| Provider         | Required | Description                    |
-| ---------------- | -------- | ------------------------------ |
-| `RouterProvider` | Yes      | For `useIsActiveRoute` to work |
+| Provider         | Required | Description                        |
+| ---------------- | -------- | ---------------------------------- |
+| `RouterProvider` | Yes      | For active route detection to work |
 
 ### Used Hooks
 
-- `useIsActiveRoute` — route activity check
+- `useIsActiveRoute` — route activity check (internal hook)
 - `useStableValue` — object reference stabilization
 - `useMemo`, `useCallback` — render optimization
 
@@ -301,7 +301,7 @@ a[data-active="true"] {
 | Component/Hook     | Relationship                                          |
 | ------------------ | ----------------------------------------------------- |
 | `Link`             | Wrapper over BaseLink with automatic router retrieval |
-| `useIsActiveRoute` | Used for activity check                               |
+| `useIsActiveRoute` | Used for activity check (internal hook)               |
 | `useRouter`        | For getting router instance                           |
 
 ## 12. Usage Examples
@@ -432,7 +432,7 @@ function Bad() {
       Home
     </BaseLink>
   );
-  // useIsActiveRoute inside will throw error!
+  // Active route detection inside will throw error!
 }
 
 // Wrap in RouterProvider
@@ -560,7 +560,7 @@ a[data-active="true"] { /* New way via data attribute */ }
 - **Class → FC**: Transition from class component to functional
 - **memo**: Added memoization with custom comparator for render optimization
 - **useStableValue**: Reference stabilization for `routeParams` and `routeOptions`
-- **useIsActiveRoute**: Activity check logic extracted to separate hook
+- **useIsActiveRoute**: Activity check logic extracted to separate internal hook
 - **useMemo/useCallback**: Memoization of `href`, `className` and `handleClick`
 
 #### Typing Improvements
@@ -569,13 +569,13 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 ## 3. Dependency Changes
 
-| Dependency        | Was          | Now                              |
-| ----------------- | ------------ | -------------------------------- |
-| router5           | Yes          | No                               |
-| @real-router/core | No           | Yes                              |
-| React hooks       | Not used     | `useMemo`, `useCallback`, `memo` |
-| useIsActiveRoute  | Didn't exist | Used for activity check          |
-| useStableValue    | Didn't exist | Used for object stabilization    |
+| Dependency        | Was          | Now                                |
+| ----------------- | ------------ | ---------------------------------- |
+| router5           | Yes          | No                                 |
+| @real-router/core | No           | Yes                                |
+| React hooks       | Not used     | `useMemo`, `useCallback`, `memo`   |
+| useIsActiveRoute  | Didn't exist | Used for activity check (internal) |
+| useStableValue    | Didn't exist | Used for object stabilization      |
 
 ## 4. Migration Guide
 
