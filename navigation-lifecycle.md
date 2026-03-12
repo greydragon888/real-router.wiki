@@ -217,6 +217,27 @@ If you pass a signal that's already aborted, the navigation rejects immediately 
 
 ---
 
+## Transition Atomicity
+
+A navigation either fully completes or fully rolls back. There is no in-between state where the router has "left" one route but hasn't "arrived" at the next.
+
+This matters because the transition pipeline has two guard phases — deactivation and activation — that run sequentially. A common question is: "If `canDeactivate` passed, does that mean the route was left?" **No.** If a subsequent `canActivate` guard blocks navigation, the router stays on the original route as if nothing happened. The deactivation was tentative, not committed.
+
+```
+canDeactivate ✓  →  canActivate ✗  →  nothing changed, still on the original route
+canDeactivate ✓  →  canActivate ✓  →  state updated, route was actually left
+```
+
+The moment a route is truly "left" coincides with the moment the new route is truly "entered" — and that moment is `onTransitionSuccess`. There is no point in the pipeline where one has happened without the other.
+
+### Consequence: No Per-Route Leave Event in the Pipeline
+
+Because there is no discrete moment when a route is left but the transition hasn't completed, a per-route "leave" event cannot exist inside the transition pipeline. Any such event would fire prematurely — before it's known whether the full transition will succeed.
+
+The correct place for per-route leave (and enter) logic is `onTransitionSuccess`, where `toState.transition.segments` tells you exactly which segments were deactivated and activated. See [Plugin Architecture — Per-Route Reactions](./plugin-architecture#per-route-reactions) for an implementation pattern.
+
+---
+
 ## ForwardTo Redirects
 
 A route can declare a `forwardTo` property in its configuration. When the router resolves a navigation to that route, it transparently redirects to the target route instead.

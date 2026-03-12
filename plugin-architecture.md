@@ -160,6 +160,37 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 **Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
 
+**Reacting to specific routes leaving or entering** belongs in `onTransitionSuccess` too — but requires checking which segments actually changed. Every successful navigation includes a `transition.segments` object on the resulting state, with `deactivated` and `activated` arrays. This is the only correct place for per-route leave/enter logic, because transitions are atomic: a route is only "left" when the full transition succeeds. See [Navigation Lifecycle — Transition Atomicity](./navigation-lifecycle#transition-atomicity) for why.
+
+```typescript
+const routeReactionsPlugin: PluginFactory = (router) => {
+  const leaveHandlers = new Map<string, (toState: State, fromState?: State) => void>();
+  const enterHandlers = new Map<string, (toState: State, fromState?: State) => void>();
+
+  // Register per-route reactions
+  leaveHandlers.set("users.profile", (toState, fromState) => {
+    analytics.track("left_profile", { userId: fromState?.params.id });
+  });
+
+  enterHandlers.set("admin.dashboard", (toState) => {
+    dashboardStore.prefetch(toState.params);
+  });
+
+  return {
+    onTransitionSuccess(toState, fromState) {
+      const { deactivated, activated } = toState.transition.segments;
+
+      for (const segment of deactivated) {
+        leaveHandlers.get(segment)?.(toState, fromState);
+      }
+      for (const segment of activated) {
+        enterHandlers.get(segment)?.(toState, fromState);
+      }
+    },
+  };
+};
+```
+
 A minimal but complete example:
 
 ```typescript
