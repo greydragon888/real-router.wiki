@@ -28,6 +28,7 @@ interface Route<Dependencies> {
   path: string; // URL path pattern
   children?: Route<Dependencies>[]; // Nested routes
   canActivate?: GuardFnFactory<Dependencies>; // Activation guard
+  canDeactivate?: GuardFnFactory<Dependencies>; // Deactivation guard (e.g., unsaved changes)
   forwardTo?: string | ForwardToCallback<Dependencies>; // Redirect to another route (static or dynamic)
   encodeParams?: (params: Params) => Params;
   decodeParams?: (params: Params) => Params;
