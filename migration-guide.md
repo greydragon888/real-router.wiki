@@ -71,7 +71,8 @@ No direct replacement. Use plugins or events to track navigation state:
 
 ```typescript
 // Alternative: track via events
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 let isNavigating = false;
 const pluginApi = getPluginApi(router);
@@ -96,7 +97,8 @@ router.addEventListener("TRANSITION_SUCCESS", handler);
 router.removeEventListener("TRANSITION_SUCCESS", handler);
 
 // New
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const unsubscribe = pluginApi.addEventListener(
@@ -113,7 +115,7 @@ unsubscribe(); // To remove
 router.forward("old-route", "new-route");
 
 // New -- use forwardTo in route config
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 routesApi.add({ name: "old-route", path: "/old", forwardTo: "new-route" });
@@ -131,7 +133,7 @@ router.canActivate("admin", () => () => { ... });
 router.canDeactivate("form", () => () => { ... });
 
 // New
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", () => () => { ... });
@@ -150,7 +152,7 @@ router.clearCanActivate("route");
 router.clearCanDeactivate("route");
 
 // New
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.removeActivateGuard("route");
@@ -171,7 +173,7 @@ router.useMiddleware(() => (toState, fromState) => {
 });
 
 // New -- use guards for blocking navigation
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard(
@@ -204,7 +206,7 @@ Use `buildNavigationState()` for dry-run state building:
 router.navigate("route", params, { skipTransition: true });
 
 // New
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("route", params);
 console.log(state);
@@ -307,7 +309,8 @@ Real Router adds several new methods not available in router5. These are accesse
 Route management is accessed via `getRoutesApi(router)`:
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -385,7 +388,7 @@ See [getRoute](getRoute) and [hasRoute](hasRoute).
 ### getDependenciesApi() -- Dependency Management
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -400,7 +403,7 @@ See [getDependency](getDependency), [setDependency](setDependency), [getDependen
 ### getLifecycleApi() -- Guard Management
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -419,7 +422,8 @@ See [addActivateGuard](addActivateGuard), [addDeactivateGuard](addDeactivateGuar
 ### getPluginApi() -- Plugin API
 
 ```typescript
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -436,7 +440,7 @@ See [matchPath](matchPath), [forwardState](forwardState), [addEventListener](add
 Create a copy of router for SSR:
 
 ```typescript
-import { cloneRouter } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
 
 const serverRouter = cloneRouter(router, { token: req.headers.authorization });
 ```
@@ -560,9 +564,8 @@ For **plugin authors**, Real Router provides dedicated methods via `getPluginApi
 ### Example: Using Plugin Development API
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
-
 import type { PluginFactory } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 // Plugin that handles external navigation events
 export const myPlugin: PluginFactory = (router) => {
@@ -642,7 +645,7 @@ import {
   getLifecycleApi,
   getPluginApi,
   cloneRouter,
-} from "@real-router/core";
+} from "@real-router/core/api";
 
 // Route management
 const routesApi = getRoutesApi(router);
@@ -908,7 +911,7 @@ The new package also provides pre-computed route tree queries:
 
 ```typescript
 import { getRouteUtils } from "@real-router/route-utils";
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const utils = getRouteUtils(getPluginApi(router).getTree());
 

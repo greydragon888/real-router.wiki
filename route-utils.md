@@ -110,7 +110,7 @@ getChain(name: string): readonly string[] | undefined
 
 ```typescript
 import { getRouteUtils } from "@real-router/route-utils";
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const utils = getRouteUtils(getPluginApi(router).getTree());
 
@@ -226,7 +226,7 @@ function getRouteUtils(root: RouteTreeNode): RouteUtils;
 
 ```typescript
 import { getRouteUtils } from "@real-router/route-utils";
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const tree = getPluginApi(router).getTree();
 
@@ -601,7 +601,7 @@ startsWithSegment("route", "a".repeat(10_001)); // exceeds max length
 
 ```typescript
 import { getRouteUtils } from "@real-router/route-utils";
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const utils = getRouteUtils(getPluginApi(router).getTree());
 const chain = utils.getChain("users.profile.edit");
@@ -688,7 +688,7 @@ isEditPage("view"); // false
 
 ```typescript
 import { getRouteUtils } from "@real-router/route-utils";
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const utils = getRouteUtils(getPluginApi(router).getTree());
 

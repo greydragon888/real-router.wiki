@@ -153,7 +153,7 @@ router.canActivate("admin", () => (toState, fromState, done) => {
 });
 
 // ✅ New
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", () => (toState, fromState) => {
@@ -210,7 +210,7 @@ router.dispose(); // cancels active transition, router is permanently terminated
 router.addRoute(route1).addRoute(route2);
 
 // ✅ New - use standalone API
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routes = getRoutesApi(router);
 routes.add(route1);
@@ -227,7 +227,7 @@ router.addEventListener("TRANSITION_SUCCESS", handler);
 router.addEventListener("TRANSITION_SUCCESS", handler); // duplicates threw
 
 // ✅ New
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 pluginApi.addEventListener("TRANSITION_SUCCESS", handler);
@@ -294,7 +294,7 @@ router.canActivate("admin", () => () => { ... });
 router.canDeactivate("form", () => () => { ... });
 
 // ✅ New
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", () => () => { ... });
@@ -304,7 +304,7 @@ lifecycle.addDeactivateGuard("form", () => () => { ... });
 **Guard removal:**
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.removeActivateGuard("admin");
@@ -337,7 +337,7 @@ router.navigate("route", params, { skipTransition: true }, (err, state) => {
 });
 
 // ✅ New
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("route", params);
@@ -377,7 +377,7 @@ router.useMiddleware((router) => (toState, fromState, done) => {
 });
 
 // ✅ New — use guards for blocking logic
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("routeName", () => (toState, fromState) => {

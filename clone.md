@@ -12,7 +12,8 @@ It is also useful for:
 ## Signature
 
 ```typescript
-import { cloneRouter, createRouter } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
 
 const router = createRouter<Dependencies>(routes, options, dependencies);
 const clonedRouter = cloneRouter(router, newDependencies?);
@@ -127,7 +128,8 @@ cloneRouter(router, deps); // TypeError: Getters not allowed
 The route tree is immutable (deeply frozen), so it is shared between original and clone rather than rebuilt. This makes cloning fast.
 
 ```typescript
-import { cloneRouter, createRouter } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
 
 const router = createRouter(routes, options);
 const clone = cloneRouter(router);
@@ -143,11 +145,8 @@ router.buildPath("users.view", { id: "1" }) ===
 Each clone is independent -- navigation on one does not affect the other.
 
 ```typescript
-import {
-  cloneRouter,
-  createRouter,
-  getDependenciesApi,
-} from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { cloneRouter, getDependenciesApi } from "@real-router/core/api";
 
 // Returns new instance
 const router = createRouter(routes, options);
@@ -165,7 +164,8 @@ deps.get("baseUrl"); // "/api"     -- inherited from original
 ### Works Without Dependencies
 
 ```typescript
-import { cloneRouter, createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { cloneRouter, getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([{ name: "home", path: "/home" }]);
 const clone = cloneRouter(router);
@@ -178,7 +178,7 @@ getRoutesApi(clone).has("home"); // true
 Guards registered on the source router are re-registered on the clone. Adding guards to the clone does not affect the original.
 
 ```typescript
-import { cloneRouter, getLifecycleApi } from "@real-router/core";
+import { cloneRouter, getLifecycleApi } from "@real-router/core/api";
 
 // Guards from source are re-registered on clone
 const lifecycle = getLifecycleApi(router);
@@ -208,7 +208,7 @@ The API has changed from a router method to a standalone function:
 | Aspect     | Old (router5 / early versions)           | New                                               |
 | ---------- | ---------------------------------------- | ------------------------------------------------- |
 | **Call**   | `router.clone(deps?)`                    | `cloneRouter(router, deps?)`                      |
-| **Import** | Method on router instance                | `import { cloneRouter } from "@real-router/core"` |
+| **Import** | Method on router instance                | `import { cloneRouter } from "@real-router/core/api"` |
 | **Deps**   | Original deps NOT copied automatically   | Original deps shallow-copied, merged with new     |
 | **Config** | Some versions shared config by reference | Config copied independently (isolated)            |
 
@@ -219,7 +219,7 @@ The API has changed from a router method to a standalone function:
 const clone = router.clone({ api: mockApi });
 
 // New
-import { cloneRouter } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
 const clone = cloneRouter(router, { api: mockApi });
 ```
 
@@ -228,7 +228,7 @@ const clone = cloneRouter(router, { api: mockApi });
 const clone = router.clone(router.getDependencies());
 
 // New -- original dependencies are always inherited; pass overrides only
-import { cloneRouter } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
 const clone = cloneRouter(router); // inherits all original deps
 const clone2 = cloneRouter(router, { token: "override" }); // merges
 ```
