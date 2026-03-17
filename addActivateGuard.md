@@ -15,7 +15,7 @@ Use cases:
 ## Signature
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -25,7 +25,8 @@ lifecycle.addActivateGuard(name: string, handler: GuardFnFactory<Dependencies> |
 ### Types
 
 ```typescript
-import type { LifecycleApi, GuardFnFactory } from "@real-router/core";
+import type { GuardFnFactory } from "@real-router/core";
+import type { LifecycleApi } from "@real-router/core/api";
 
 type GuardFn = (
   toState: State,
@@ -42,7 +43,8 @@ type GuardFnFactory<Dependencies> = (
 ### Usage Examples
 
 ```typescript
-import { createRouter, getLifecycleApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const router = createRouter(routes, options);
 const lifecycle = getLifecycleApi(router);
@@ -271,7 +273,7 @@ router.addActivateGuard("admin", guardFactory);
 **After:**
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", guardFactory);

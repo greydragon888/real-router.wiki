@@ -144,7 +144,7 @@ See [Route](./Route) for the full route configuration reference.
 You can also register guards at runtime using the lifecycle API:
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -218,7 +218,7 @@ Guards often need access to services: an auth service, a store, an API client. T
 Register dependencies on the router:
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const deps = getDependenciesApi(router);
 deps.set("auth", authService);

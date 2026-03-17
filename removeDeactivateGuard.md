@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.removeDeactivateGuard(name: string): void

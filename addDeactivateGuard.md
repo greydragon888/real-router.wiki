@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -39,7 +39,7 @@ type GuardFn = (
 ### Usage Examples
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -149,7 +149,8 @@ lifecycle.addDeactivateGuard("document", (router) => {
 ### Test Examples
 
 ```typescript
-import { getLifecycleApi, errorCodes } from "@real-router/core";
+import { errorCodes } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 

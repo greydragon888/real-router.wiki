@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.removeActivateGuard(name: string): void
@@ -20,7 +20,7 @@ lifecycle.removeActivateGuard(name: string): void
 ### Usage Examples
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -94,7 +94,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 ### Test Examples
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 
@@ -169,7 +169,7 @@ router.removeActivateGuard("admin");
 **After:**
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 const lifecycle = getLifecycleApi(router);
 lifecycle.removeActivateGuard("admin");
