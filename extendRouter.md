@@ -13,7 +13,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -122,7 +122,7 @@ After this augmentation, `router.buildUrl(...)` will type-check without any cast
 ## 6. Example: Plugin with Router Extension
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 import type { PluginFactory } from "@real-router/core";
 
 const myPlugin: PluginFactory = (router) => {

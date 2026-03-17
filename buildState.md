@@ -11,9 +11,9 @@ This method is the primary way for plugins to verify route existence and obtain 
 ## Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
-import type { PluginApi } from "@real-router/core";
+import type { PluginApi } from "@real-router/core/api";
 import type { RouteTreeState } from "@real-router/core";
 
 const pluginApi: PluginApi = getPluginApi(router);
@@ -94,7 +94,7 @@ This tells plugins which parameters are URL-based vs query-based for each route 
 `buildState` calls `forwardState` internally before looking up the route. If the route has a `forwardTo` target, the returned state reflects the final target:
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 
 const routes = getRoutesApi(router);
 routes.update("old-users", { forwardTo: "users" });
@@ -119,7 +119,7 @@ const state = pluginApi.buildState("unknown.route", {});
 Plugins use `buildState` to validate and gather metadata, then `makeState` to create the final `State`:
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 import type { Router, PluginFactory } from "@real-router/core";
 
@@ -169,7 +169,7 @@ const myPlugin: PluginFactory = (router) => {
 const state = router.buildState("route", params);
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildState("route", params);

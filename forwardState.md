@@ -13,7 +13,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -70,7 +70,7 @@ With `noValidate: true`, validation is skipped.
 Resolves the entire `forwardTo` chain:
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 
 const routes = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
@@ -113,7 +113,7 @@ pluginApi.forwardState("landing", {});
 Plugins can replace the underlying forwarding function to inject or transform parameters:
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const original = pluginApi.getForwardState();
@@ -156,7 +156,7 @@ router.forwardState(routeName, routeParams);
 
 ```typescript
 // After — accessed via getPluginApi()
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 pluginApi.forwardState(routeName, routeParams);

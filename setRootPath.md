@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 api.setRootPath(rootPath: string): void
@@ -89,7 +89,7 @@ api.setRootPath(""); // Reset to default (no prefix)
 Plugins that modify root path **must** restore it in `teardown()`:
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const myPlugin = (router) => {
   const api = getPluginApi(router);

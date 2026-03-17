@@ -12,9 +12,9 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi, events } from "@real-router/core";
-
-import type { PluginApi } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
+import type { PluginApi } from "@real-router/core/api";
 
 const pluginApi: PluginApi = getPluginApi(router);
 
@@ -44,7 +44,8 @@ addEventListener<E extends EventName>(
 ### Usage Examples
 
 ```typescript
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -135,7 +136,8 @@ Validation order: disposed check runs first, then event name, then callback type
 ### Registration and Unsubscription
 
 ```typescript
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -232,7 +234,8 @@ const unsub = router.addEventListener(events.TRANSITION_SUCCESS, (toState) => {
 **After:**
 
 ```typescript
-import { getPluginApi, events } from "@real-router/core";
+import { events } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const unsub = pluginApi.addEventListener(

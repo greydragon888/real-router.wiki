@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -73,7 +73,7 @@ Validation is skipped when the router is created with `{ noValidate: true }`.
 If the matched route has `decodeParams`, it is applied to the matched parameters:
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 const routesApi = getRoutesApi(router);
@@ -104,7 +104,7 @@ api.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
 If the matched route has `forwardTo`, the returned state reflects the target route. Forwarding is resolved through the `forwardState` function on the router internals, so plugins that override `forwardState` (e.g., `persistent-params-plugin`) can intercept during path matching.
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 const routesApi = getRoutesApi(router);
@@ -143,7 +143,7 @@ The `matchPath` method moved from the router instance to the plugin API:
 const state = router.matchPath(path);
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 const state = api.matchPath(path);
@@ -152,7 +152,7 @@ const state = api.matchPath(path);
 ### Plugin Example
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 import type { PluginFactory } from "@real-router/core";
 

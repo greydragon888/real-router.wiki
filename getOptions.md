@@ -11,8 +11,8 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
 import type { Router, Options } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const options: Options = pluginApi.getOptions();
@@ -21,7 +21,8 @@ const options: Options = pluginApi.getOptions();
 ### Usage Examples
 
 ```typescript
-import { createRouter, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const router = createRouter(routes, {
   defaultRoute: "home",
@@ -40,9 +41,8 @@ console.log(options.allowNotFound); // false
 ### Using inside a plugin factory
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
-
 import type { PluginFactory } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const myPlugin: PluginFactory = (router) => {
   const api = getPluginApi(router);
@@ -122,7 +122,8 @@ Options are immutable after `createRouter()`. For dynamic behavior, use callback
 ### Test Examples
 
 ```typescript
-import { createRouter, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 // Returns a defined options object
 const router = createRouter(routes, { defaultRoute: "home" });
@@ -144,7 +145,7 @@ The `getOptions()` method has moved from the router instance to the Plugin API. 
 const opts = router.getOptions();
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const opts = pluginApi.getOptions();
@@ -160,7 +161,7 @@ const myPlugin: PluginFactory = (router) => {
 };
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const myPlugin: PluginFactory = (router) => {
   const api = getPluginApi(router);

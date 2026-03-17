@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 api.getRootPath(): string
@@ -84,7 +84,7 @@ console.log(api.getRootPath()); // "/admin"
 Every plugin that modifies root path should follow this pattern:
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const myPlugin = (router) => {
   const api = getPluginApi(router);

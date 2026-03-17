@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 pluginApi.buildNavigationState(name: string, params?: Params): State | undefined
@@ -71,7 +71,8 @@ With `noValidate: true`, validation is skipped and invalid input may return `und
 Forwarded routes are resolved automatically:
 
 ```typescript
-import { createRouter, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "old", path: "/old", forwardTo: "new" },
@@ -133,7 +134,8 @@ Unlike some other plugin API methods (e.g. `setRootPath`, `navigateToState`, `ad
 ### Works Before start()
 
 ```typescript
-import { createRouter, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const pluginApi = getPluginApi(router);
@@ -151,7 +153,7 @@ The method moved from the router facade to the plugin API:
 const state = router.buildNavigationState("route", params);
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("route", params);

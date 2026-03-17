@@ -10,9 +10,10 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
-import type { Router, PluginApi } from "@real-router/core";
+import type { Router } from "@real-router/core";
+import type { PluginApi } from "@real-router/core/api";
 
 const api: PluginApi = getPluginApi(router);
 
@@ -196,7 +197,7 @@ router.replaceHistoryState = (name, params = {}) => {
 router.makeState("home", {}, "/home", meta, forceId);
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 api.makeState("home", {}, "/home", meta, forceId);
