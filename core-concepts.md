@@ -223,17 +223,16 @@ See [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactiv
 
 ### Path syntax
 
-Route paths use a pattern syntax from [route-node](https://github.com/troch/route-node). The key patterns:
+Route paths use a pattern syntax built into Real Router's internal `path-matcher` engine. The key patterns:
 
-| Pattern        | Example              | Matches                         |
-| -------------- | -------------------- | ------------------------------- |
-| `:param`       | `/users/:id`         | Required URL segment            |
-| `:param?`      | `/users/:id?`        | Optional URL segment            |
-| `*splat`       | `/files/*path`       | Catch-all (any remaining path)  |
-| `?query`       | `/users?page&sort`   | Declared query parameters       |
-| `;matrix`      | `/products;category` | Matrix parameters               |
-| `~` prefix     | `~/absolute`         | Absolute path (ignores parent)  |
-| `<constraint>` | `/:id<\\d+>`         | Regex constraint on a parameter |
+| Pattern        | Example            | Matches                         |
+| -------------- | ------------------ | ------------------------------- |
+| `:param`       | `/users/:id`       | Required URL segment            |
+| `:param?`      | `/users/:id?`      | Optional URL segment            |
+| `*splat`       | `/files/*path`     | Catch-all (any remaining path)  |
+| `?query`       | `/users?page&sort` | Declared query parameters       |
+| `~` prefix     | `~/absolute`       | Absolute path (ignores parent)  |
+| `<constraint>` | `/:id<\\d+>`       | Regex constraint on a parameter |
 
 Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`.
 
