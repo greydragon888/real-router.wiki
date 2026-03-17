@@ -11,7 +11,7 @@
 ## Signature
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.getAll(): Partial<Dependencies>
@@ -20,7 +20,8 @@ depsApi.getAll(): Partial<Dependencies>
 ### Usage Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter(routes, options, { apiClient, analytics, store });
 const depsApi = getDependenciesApi(router);
@@ -105,7 +106,8 @@ const api = deps.api; // undefined if missing (no error)
 ### Test Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter([], {}, { foo: 1 });
 const depsApi = getDependenciesApi(router);
@@ -144,7 +146,7 @@ expect(deps).toStrictEqual({});
 
 |                   | router5                             | real-router                                              |
 | ----------------- | ----------------------------------- | -------------------------------------------------------- |
-| **Import**        | N/A (method on router)              | `import { getDependenciesApi } from "@real-router/core"` |
+| **Import**        | N/A (method on router)              | `import { getDependenciesApi } from "@real-router/core/api"` |
 | **Call**          | `router.getDependencies()`          | `getDependenciesApi(router).getAll()`                    |
 | **Return type**   | `Dependencies`                      | `Partial<Dependencies>`                                  |
 | **Return value**  | Direct reference to internal object | Shallow copy (`{ ...dependencies }`)                     |
@@ -157,7 +159,7 @@ expect(deps).toStrictEqual({});
 const deps = router.getDependencies();
 
 // real-router
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 const deps = depsApi.getAll();

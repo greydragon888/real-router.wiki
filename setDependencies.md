@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.setAll(deps: Dependencies): void
@@ -20,7 +20,8 @@ depsApi.setAll(deps: Dependencies): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const depsApi = getDependenciesApi(router);
@@ -103,7 +104,8 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 ### Error Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const depsApi = getDependenciesApi(router);
@@ -159,7 +161,8 @@ depsApi.setAll(hugeObjectWith101Keys);
 ### Test Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter(routes, {}, { foo: 1 });
 const depsApi = getDependenciesApi(router);

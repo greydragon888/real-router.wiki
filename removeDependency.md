@@ -11,7 +11,8 @@
 ## 2. Signature
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter<Dependencies>(routes, options, dependencies);
 const depsApi = getDependenciesApi(router);
@@ -22,7 +23,8 @@ depsApi.remove(name: keyof Dependencies): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface AppDependencies {
   apiClient: ApiClient;
@@ -155,7 +157,8 @@ if (depsApi.has("maybeNotExist")) {
 ### From Tests
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface Deps {
   foo?: number;
@@ -260,7 +263,7 @@ expect(warnSpy).toHaveBeenCalledTimes(2);
 router.removeDependency("tempService");
 
 // After (real-router)
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.remove("tempService");

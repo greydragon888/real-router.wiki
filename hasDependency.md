@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.has(name: keyof Dependencies): boolean
@@ -20,7 +20,7 @@ depsApi.has(name: keyof Dependencies): boolean
 ### Usage Examples
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -302,7 +302,7 @@ router.hasDependency(name);
 ### New API
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.has(name);

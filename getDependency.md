@@ -10,7 +10,8 @@
 ## 2. Signature
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter<Dependencies>(routes, options, dependencies);
 const depsApi = getDependenciesApi(router);
@@ -21,7 +22,8 @@ depsApi.get<K extends keyof Dependencies>(key: K): Dependencies[K]
 ### Usage Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface AppDependencies {
   api: ApiClient;
@@ -113,7 +115,8 @@ if (depsApi.has("maybeNotExist")) {
 ### From Tests
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface Deps {
   foo?: number;
@@ -156,7 +159,7 @@ Note: after `dispose()`, all dependencies are cleared by the cleanup sequence, s
 const api = router.getDependency("apiClient");
 
 // After (real-router)
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 const api = depsApi.get("apiClient");

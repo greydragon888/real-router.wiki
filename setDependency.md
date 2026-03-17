@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -24,7 +24,7 @@ depsApi.set<K extends keyof Dependencies & string>(
 ### Usage Examples
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -90,7 +90,7 @@ depsApi.set("version", "1.0.0"); // No warning
 ### Error Examples
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -135,7 +135,7 @@ depsApi.set("dep101", value);
 ### Test Examples
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 
@@ -259,7 +259,7 @@ router
 ### New API
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 

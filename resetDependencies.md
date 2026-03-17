@@ -11,7 +11,8 @@
 ## 2. Signature
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const router = createRouter<Dependencies>(routes, options, dependencies);
 const depsApi = getDependenciesApi(router);
@@ -22,7 +23,8 @@ depsApi.reset(): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface AppDependencies {
   api: ApiClient;
@@ -125,7 +127,8 @@ depsApi.reset();
 ### From Tests
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 interface Deps {
   foo?: number;
@@ -298,7 +301,7 @@ expect(depsApi.has("testDep2")).toBe(false);
 router.resetDependencies();
 
 // After (real-router)
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 const depsApi = getDependenciesApi(router);
 depsApi.reset();
