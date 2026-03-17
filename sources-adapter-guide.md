@@ -15,7 +15,7 @@ Your adapter package should depend on:
 }
 ```
 
-`@real-router/sources` provides three source factories. Each returns a `RouterSource<T>` — a minimal interface with `subscribe`, `getSnapshot`, and `destroy`:
+`@real-router/sources` provides four source factories. Each returns a `RouterSource<T>` — a minimal interface with `subscribe`, `getSnapshot`, and `destroy`:
 
 ```typescript
 interface RouterSource<T> {
@@ -31,11 +31,12 @@ This interface is intentionally simple. Every major UI framework has a mechanism
 
 ## Source Types and When to Use Each
 
-| Source                    | Snapshot Type       | Updates On                      | Use Case                            |
-| ------------------------- | ------------------- | ------------------------------- | ----------------------------------- |
-| `createRouteSource`       | `RouteSnapshot`     | Every navigation                | Root provider, global route display |
-| `createRouteNodeSource`   | `RouteNodeSnapshot` | Node-relevant navigations only  | Nested layouts, scoped components   |
-| `createActiveRouteSource` | `boolean`           | When route active state changes | Navigation links, active indicators |
+| Source                    | Snapshot Type              | Updates On                      | Use Case                            |
+| ------------------------- | -------------------------- | ------------------------------- | ----------------------------------- |
+| `createRouteSource`       | `RouteSnapshot`            | Every navigation                | Root provider, global route display |
+| `createRouteNodeSource`   | `RouteNodeSnapshot`        | Node-relevant navigations only  | Nested layouts, scoped components   |
+| `createActiveRouteSource` | `boolean`                  | When route active state changes | Navigation links, active indicators |
+| `createTransitionSource`  | `RouterTransitionSnapshot` | Transition start/end/cancel/error | Loading indicators, progress bars   |
 
 ### Choosing the right source
 
@@ -381,7 +382,7 @@ export function createActiveRouteStore(
 
 ### shouldUpdateNode caching
 
-`createRouteNodeSource` caches the `router.shouldUpdateNode(nodeName)` function per `(router, nodeName)` pair using a `WeakMap`. Multiple sources for the same node on the same router share a single filter function.
+`createRouteNodeSource` caches the filter function per `(router, nodeName)` pair. Multiple sources for the same node on the same router share a single filter function.
 
 ### areRoutesRelated optimization
 

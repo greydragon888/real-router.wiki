@@ -112,10 +112,9 @@ onTransitionSuccess(toState) {
 
 On plugin detachment:
 
-1. Calls `removeBuildPathInterceptor()` to unregister buildPath interceptor
-2. Restores original `forwardState` function via `api.setForwardState()`
-3. Restores original `rootPath` via `api.setRootPath()`
-4. Removes initialization marker `PLUGIN_MARKER`
+1. Calls unsubscribe functions returned by `addInterceptor("buildPath", fn)` and `addInterceptor("forwardState", fn)`
+2. Restores original `rootPath` via `api.setRootPath()`
+3. Removes initialization marker `PLUGIN_MARKER`
 
 ## 5. Router Interaction
 
@@ -123,20 +122,19 @@ On plugin detachment:
 
 The plugin uses two `PluginApi` interception points instead of monkey patching router methods:
 
-| Interception              | What It Does                                                         |
-| ------------------------- | -------------------------------------------------------------------- |
-| `addBuildPathInterceptor` | Injects persistent params into `buildPath` calls                     |
-| `setForwardState`         | Injects persistent params into state building (navigate, buildState) |
+| Interception                         | What It Does                                                         |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| `addInterceptor("buildPath", fn)`    | Injects persistent params into `buildPath` calls                     |
+| `addInterceptor("forwardState", fn)` | Injects persistent params into state building (navigate, buildState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method                      | Purpose                                                    |
-| --------------------------- | ---------------------------------------------------------- |
-| `addBuildPathInterceptor()` | Register buildPath param interceptor (returns unsubscribe) |
-| `getForwardState()`         | Get current forward state function                         |
-| `setForwardState()`         | Set custom forward state function                          |
-| `getRootPath()`             | Get current root path                                      |
-| `setRootPath(path)`         | Set new root path with query parameters                    |
+| Method                               | Purpose                                                              |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| `addInterceptor("buildPath", fn)`    | Intercept buildPath to inject persistent params (returns unsubscribe) |
+| `addInterceptor("forwardState", fn)` | Intercept forwardState to inject persistent params (returns unsubscribe) |
+| `getRootPath()`                      | Get current root path                                                |
+| `setRootPath(path)`                  | Set new root path with query parameters                              |
 
 ### rootPath Modification
 
@@ -156,8 +154,8 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 
 ### Router Modification
 
-- Registers a `buildPath` interceptor via `api.addBuildPathInterceptor()`
-- Replaces `forwardState` function via `api.setForwardState()`
+- Registers a `buildPath` interceptor via `api.addInterceptor("buildPath", fn)`
+- Registers a `forwardState` interceptor via `api.addInterceptor("forwardState", fn)`
 - Modifies router's `rootPath`
 - Adds Symbol marker for double initialization protection
 
