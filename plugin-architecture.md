@@ -246,7 +246,7 @@ Beyond lifecycle hooks, plugins can intercept core router operations through `ad
 
 ### addInterceptor
 
-`addInterceptor(method, fn)` registers a wrapper around a core router method. Multiple interceptors per method execute in FIFO (registration) order, forming a chain. Each interceptor receives `next` (the next function in the chain) followed by the method's original arguments. Returns an `Unsubscribe` function.
+`addInterceptor(method, fn)` registers a wrapper around a core router method. Multiple interceptors per method execute in LIFO order (last-registered wraps first), forming an onion-layer chain. Each interceptor receives `next` (the next function in the chain) followed by the method's original arguments. Returns an `Unsubscribe` function.
 
 ```typescript
 type InterceptorFn<M> = (

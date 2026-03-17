@@ -24,9 +24,9 @@ See: [addActivateGuard](./addActivateGuard), [Guards](./guards)
 
 ### BuildPath Interceptor
 
-A function registered via `addBuildPathInterceptor()` that transforms params in the `buildPath` pipeline. Multiple interceptors execute in FIFO order. Used by plugins to inject or modify URL parameters without monkey patching.
+A function registered via `addInterceptor("buildPath", fn)` on the [Plugin API](./plugin-architecture) that transforms params in the `buildPath` pipeline. Multiple interceptors execute in LIFO order (last-registered wraps first). Used by plugins to inject or modify URL parameters without monkey patching.
 
-See: [addBuildPathInterceptor](./addBuildPathInterceptor), [Plugin Architecture](./plugin-architecture)
+See: [Plugin Architecture — Plugin Interception](./plugin-architecture#plugin-interception)
 
 ### Browser Plugin
 
@@ -40,7 +40,7 @@ See: [browser-plugin](./browser-plugin), [Plugin Architecture](./plugin-architec
 
 ### Cancellation
 
-The act of aborting an in-flight navigation before it completes. Triggered by starting a new `navigate()` call while one is already running, calling `stop()`, or passing an `AbortSignal` that fires. The cancelled transition resolves with a `NAVIGATION_CANCELLED` error code.
+The act of aborting an in-flight navigation before it completes. Triggered by starting a new `navigate()` call while one is already running, calling `stop()`, or passing an `AbortSignal` that fires. The cancelled transition rejects with a `TRANSITION_CANCELLED` error code.
 
 See: [navigation-lifecycle](./navigation-lifecycle), [error-codes](./error-codes)
 
@@ -124,7 +124,7 @@ See: [plugin-architecture](./plugin-architecture)
 
 ### NavigationOptions
 
-The options object passed as the second argument to `navigate()`. Controls behavior like `replace` (replace history entry instead of push), `reload` (force re-navigation to the current route), `force` (skip guard checks), and `signal` (AbortSignal for cancellation).
+The options object passed as the second argument to `navigate()`. Controls behavior like `replace` (replace history entry instead of push), `reload` (force re-navigation to the current route), `force` (bypass same-state check), `forceDeactivate` (skip canDeactivate guards), and `signal` (AbortSignal for cancellation).
 
 See: [NavigationOptions](./NavigationOptions)
 
@@ -174,7 +174,7 @@ See: [core-concepts](./core-concepts)
 
 ### RouterError
 
-The error object returned when a navigation fails or is blocked. Contains an `error` code (string) and a `redirect` field when the failure involves a redirect. Use the [error-codes](./error-codes) reference to handle specific failure cases.
+The error object thrown when a navigation fails or is blocked. Contains a `code` field (string) and optional fields like `segment`, `path`, and `redirect`. Use the [error-codes](./error-codes) reference to handle specific failure cases.
 
 See: [RouterError](./RouterError), [error-codes](./error-codes)
 
