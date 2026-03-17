@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -21,7 +21,8 @@ routesApi.clear(): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -89,7 +90,8 @@ Method takes no parameters.
 | Navigation in progress | `console.error()`, operation blocked, returns without clearing |
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -144,7 +146,8 @@ routesApi.clear();
 ### Test Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([{ name: "home", path: "/home" }]);
 const routesApi = getRoutesApi(router);
@@ -189,12 +192,12 @@ expect(routesApi.has("protected")).toBe(false);
 ### Preserves Non-Route State
 
 ```typescript
+import { createRouter } from "@real-router/core";
 import {
-  createRouter,
   getRoutesApi,
   getPluginApi,
   getDependenciesApi,
-} from "@real-router/core";
+} from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -310,7 +313,8 @@ const newRouter = createRouter([], options, dependencies);
 ### Typical Usage Scenarios
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);

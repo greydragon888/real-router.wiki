@@ -15,7 +15,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 import type { RouteTree } from "route-tree";
 // RouteTree is also re-exported from @real-router/core for convenience:
 import type { RouteTree } from "@real-router/core";
@@ -69,7 +69,7 @@ The `getTree()` method does **not** throw errors. It always returns the current 
 The returned tree is a hierarchical structure where each node represents a route segment:
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 
 const routes = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
@@ -89,7 +89,7 @@ const tree = pluginApi.getTree();
 Walk the tree to inspect all routes:
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const tree = pluginApi.getTree();
@@ -125,6 +125,8 @@ tree.name = "modified"; // TypeError: Cannot assign to read only property 'name'
 The tree is rebuilt when routes are added, updated, or removed:
 
 ```typescript
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
+
 const pluginApi = getPluginApi(router);
 const routes = getRoutesApi(router);
 
@@ -150,7 +152,7 @@ tree.fullName === ""; // Root has empty fullName
 ## 6. Plugin Example
 
 ```typescript
-import { getPluginApi, getRoutesApi } from "@real-router/core";
+import { getPluginApi, getRoutesApi } from "@real-router/core/api";
 import type { PluginFactory, RouteTree } from "@real-router/core";
 
 const routeInspectorPlugin: PluginFactory = (router) => {
@@ -193,7 +195,7 @@ The `getTree()` method moved from the router instance to the plugin API:
 const tree = router.getTree();
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 const tree = pluginApi.getTree();

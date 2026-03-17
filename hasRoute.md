@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -22,7 +22,8 @@ routesApi.has(name: string): boolean
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -94,7 +95,7 @@ Route name validation is performed when `noValidate` is `false` (the default). W
 | Special characters       | `TypeError` | does not match pattern          |
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -143,7 +144,8 @@ routesApi.has("user profile"); // TypeError: space
 ### Test Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([{ name: "home", path: "/home" }]);
 const routesApi = getRoutesApi(router);
@@ -235,7 +237,8 @@ expect(routesApi.has("routeV2")).toBe(true);
 ### noValidate Mode
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 // With noValidate: true, name validation is skipped
 const router = createRouter(routes, { noValidate: true });

@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -22,7 +22,8 @@ routesApi.replace(routes: Route<Dependencies> | Route<Dependencies>[]): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -147,7 +148,8 @@ router.getState(); // undefined — "users.profile" no longer exists
 `replace()` distinguishes between **definition guards** (from route config `canActivate`/`canDeactivate`) and **external guards** (added via `getLifecycleApi()`):
 
 ```typescript
-import { createRouter, getRoutesApi, getLifecycleApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi, getLifecycleApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "admin", path: "/admin", canActivate: roleGuard }, // definition guard
@@ -169,7 +171,8 @@ routesApi.replace([
 
 ```typescript
 // router.ts
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 import routes from "./routes";
 
 export const router = createRouter(routes);
@@ -186,7 +189,8 @@ if (module.hot) {
 
 ```typescript
 // router.ts
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 import routes from "./routes";
 
 export const router = createRouter(routes);

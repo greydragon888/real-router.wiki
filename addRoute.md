@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -25,7 +25,8 @@ routesApi.add(
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -164,7 +165,8 @@ routesApi.add({
 ### Error Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -227,7 +229,8 @@ routesApi.add({ name: "x", path: "/x" });
 ### Test Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([]);
 const routesApi = getRoutesApi(router);

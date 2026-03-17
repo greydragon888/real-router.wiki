@@ -13,7 +13,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -38,7 +38,8 @@ interface RouteConfigUpdate<Dependencies> {
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -186,7 +187,8 @@ routesApi.update("dashboard", {
 ### Error Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -227,7 +229,8 @@ routesApi.update("home", {}); // RouterError: ROUTER_DISPOSED
 ### forwardTo
 
 ```typescript
-import { createRouter, getRoutesApi, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "source", path: "/source" },

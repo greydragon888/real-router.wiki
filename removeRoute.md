@@ -12,7 +12,7 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -22,7 +22,8 @@ routesApi.remove(name: string): void
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -111,7 +112,7 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 ### Examples
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 
@@ -156,7 +157,8 @@ routesApi.remove("home"); // throws RouterError(ROUTER_DISPOSED)
 Removed routes are no longer matched by `matchPath` and `buildPath` throws for them. Routes can be re-added after removal.
 
 ```typescript
-import { createRouter, getRoutesApi, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "home", path: "/home" },
@@ -222,7 +224,7 @@ expect(pluginApi.matchPath("/category/remove")).toBeUndefined(); // removed
 Guards registered on a route (via `canActivate` or `canDeactivate`) are cleaned up when the route is removed. Guards on child routes are also cleaned up when a parent is removed.
 
 ```typescript
-import { getRoutesApi, getLifecycleApi } from "@real-router/core";
+import { getRoutesApi, getLifecycleApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 const lifecycleApi = getLifecycleApi(router);

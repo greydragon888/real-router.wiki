@@ -16,9 +16,9 @@
 ## 2. Signature
 
 ```typescript
-import { getRoutesApi } from "@real-router/core";
-
-import type { Router, RoutesApi, Route } from "@real-router/core";
+import type { Router, Route } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
+import type { RoutesApi } from "@real-router/core/api";
 
 const routesApi: RoutesApi = getRoutesApi(router);
 
@@ -32,7 +32,8 @@ routesApi.getConfig(name: string): Record<string, unknown> | undefined
 ### Usage Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
@@ -185,7 +186,8 @@ routesApi.getConfig("nonexistent"); // undefined
 | Consecutive dots          | `TypeError` | does not match pattern          |
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([]);
 const routesApi = getRoutesApi(router);
@@ -236,7 +238,8 @@ routesApi.get("маршрут"); // TypeError: Unicode
 ### Test Examples
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([]);
 const routesApi = getRoutesApi(router);
@@ -279,7 +282,8 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ### Configuration Properties
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([]);
 const routesApi = getRoutesApi(router);
@@ -371,7 +375,8 @@ expect(route?.children?.[0]?.canActivate).toBe(childGuard);
 ### Custom Config (`getConfig`)
 
 ```typescript
-import { createRouter, getRoutesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "home", path: "/", title: "Home" } as never,
@@ -526,7 +531,7 @@ const freshParent = routesApi.get("parent");
 const routeNode = router.rootNode.getNodeByName("users");
 
 // After
-import { getRoutesApi } from "@real-router/core";
+import { getRoutesApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 const route = routesApi.get("users");
