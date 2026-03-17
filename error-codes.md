@@ -332,7 +332,7 @@ router.navigate("route").catch((error) => {
 **How to fix**: Ensure plugins don't add overlapping properties, or remove the previous extension before adding a new one.
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
 
@@ -374,7 +374,7 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 ### Global Error Handler
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 getPluginApi(router).addEventListener(
   "TRANSITION_ERROR",

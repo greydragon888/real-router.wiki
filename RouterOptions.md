@@ -52,7 +52,8 @@ await router.start("");
 ```
 
 ```typescript
-import { createRouter, getDependenciesApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 
 // Dynamic callback — resolved at point of use (start, navigateToDefault)
 const router = createRouter<MyDependencies>(routes, {
@@ -394,7 +395,7 @@ const router = createRouter(routes, {
 ### Reading Options
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 // Get all options (returns a copy)
 const options = getPluginApi(router).getOptions();

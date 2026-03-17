@@ -35,7 +35,7 @@ type Params = Record<string, unknown>;
 ### Usage Examples
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // Basic comparison — query parameters are ignored
 const state1 = pluginApi.makeState("users", { id: "1", page: "1" }, "/users/1");
@@ -155,7 +155,7 @@ router.areStatesEqual(undefined, state); // OK → false
 ### Test Examples
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // true for same name and params
 const s1 = pluginApi.makeState("home", { id: 1 }, "/home");
@@ -186,7 +186,7 @@ expect(router.areStatesEqual(undefined, state)).toBe(false);
 ### ignoreQueryParams=false
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // With ignoreQueryParams=false ALL parameters are compared
 const s1 = pluginApi.makeState("home", { foo: "bar", q: "1" }, "/home");
@@ -200,7 +200,7 @@ expect(router.areStatesEqual(s1, s3, false)).toBe(false);
 ### Non-existent Routes
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // For non-existent routes getUrlParams returns []
 const s1 = pluginApi.makeState("unknown.route", { x: 1 }, "/unknown");

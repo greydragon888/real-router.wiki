@@ -13,7 +13,7 @@
 ## 2. Signature
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
@@ -162,7 +162,7 @@ await api.navigateToState(state, router.getState(), {});
 
 ```typescript
 // Browser plugin handling popstate
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 import type { PluginFactory } from "@real-router/core";
 
@@ -224,7 +224,7 @@ The method moved from the router instance to the plugin API:
 router.navigateToState(toState, fromState, opts);
 
 // After
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 pluginApi.navigateToState(toState, fromState, opts);

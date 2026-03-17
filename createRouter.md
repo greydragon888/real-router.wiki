@@ -275,7 +275,7 @@ const router = createRouter([
 expect(router.buildPath("home.dashboard")).toBe("/home/dashboard");
 
 // Options override
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 const router = createRouter([], { defaultRoute: "home" });
 expect(getPluginApi(router).getOptions().defaultRoute).toBe("home");
 ```
@@ -307,7 +307,8 @@ expect(() => router.buildPath("not-found")).toThrowError();
 ### Options Inheritance
 
 ```typescript
-import { createRouter, getPluginApi } from "@real-router/core";
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 // Options are merged with defaults
 const router = createRouter([], {

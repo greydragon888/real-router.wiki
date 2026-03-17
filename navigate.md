@@ -258,7 +258,7 @@ router.dispose();
 #### Redirects from Guards (CRITICAL)
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 // Code that will break (router5)
 router.canActivate("protected", () => (toState, fromState, done) => {
   if (!isAuthenticated) {
@@ -289,7 +289,7 @@ const routes = [
 #### Guard Registration API (HIGH)
 
 ```typescript
-import { getLifecycleApi } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
 
 // Code that will break (router5 / old Real Router)
 router.canActivate("route", guardFn);
@@ -304,7 +304,7 @@ lifecycle.addDeactivateGuard("route", guardFn);
 #### transitionToState Method (HIGH)
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 // Code that will break (router5)
 router.transitionToState(toState, fromState, opts, callback);

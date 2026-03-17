@@ -228,7 +228,7 @@ try {
 ### Event Listeners
 
 ```typescript
-import { getPluginApi } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 getPluginApi(router).addEventListener("TRANSITION_ERROR", ({ error }) => {
   // Log error for monitoring

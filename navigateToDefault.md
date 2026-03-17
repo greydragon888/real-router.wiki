@@ -21,7 +21,7 @@ router.navigateToDefault(opts: NavigationOptions): Promise<State>;
 ### Usage Examples
 
 ```typescript
-import { getDependenciesApi } from "@real-router/core";
+import { getDependenciesApi } from "@real-router/core/api";
 // Basic example - just navigate to default route
 await router.navigateToDefault();
 
