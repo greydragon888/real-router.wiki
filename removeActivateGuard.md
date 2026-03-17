@@ -152,7 +152,7 @@ lifecycle.removeActivateGuard("route"); // Still no error
 
 - Removal is immediate and synchronous
 - No error thrown for non-existent guards
-- Guard is completely removed from internal storage (not just disabled)
+- Guard is completely removed (not just disabled)
 - Subsequent navigations will not execute the removed guard
 - Method is idempotent (can be called multiple times safely)
 

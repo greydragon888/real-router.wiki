@@ -81,8 +81,8 @@ useEffect(() => {
 
 ## 5. Side Effects
 
-- **Listener registration**: Internally calls `addEventListener(TRANSITION_SUCCESS, ...)`
-- **Callback wrapping**: Creates an internal wrapper function that transforms event arguments to `{ route, previousRoute }` object
+- **Listener registration**: Subscribes to successful transitions
+- **Callback format**: The listener receives a `{ route, previousRoute }` object on each successful transition
 
 ## 6. Possible Errors
 

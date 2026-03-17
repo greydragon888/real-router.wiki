@@ -357,34 +357,7 @@ router.stop();
 // - router:lifetime (measure)
 ```
 
-## 12. Internal Structure
-
-### Modules
-
-| Module                          | Purpose                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------ |
-| `factory.ts`                    | loggerPluginFactory: validates options, merges defaults, returns PluginFactory |
-| `plugin.ts`                     | LoggerPlugin class with getPlugin() pattern                                    |
-| `validation.ts`                 | validateOptions: level, context, boolean flags (TypeError)                     |
-| `types.ts`                      | TypeScript types                                                               |
-| `constants.ts`                  | DEFAULT_CONFIG, LOGGER_CONTEXT, ERROR_PREFIX                                   |
-| `internal/console-groups.ts`    | Console.group management                                                       |
-| `internal/formatting.ts`        | Route names and timing formatting                                              |
-| `internal/params-diff.ts`       | Calculating and logging params diff                                            |
-| `internal/performance-marks.ts` | Performance API wrapper                                                        |
-| `internal/timing.ts`            | High-resolution timing (performance.now or Date.now)                           |
-
-### Exports
-
-```typescript
-// Public API
-export { loggerPluginFactory } from "./factory";
-export type { LoggerPluginConfig, LogLevel } from "./types";
-```
-
----
-
-## 13. Migration from router5
+## 12. Migration from router5
 
 > Comparison of plugin versions (master → current).
 

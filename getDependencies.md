@@ -2,7 +2,7 @@
 
 ## Overview
 
-- **What it does**: Returns a shallow copy of all registered dependencies. Each call creates a new object to protect internal state from structural mutations.
+- **What it does**: Returns a shallow copy of all registered dependencies. Each call creates a new object — modifying the returned object does not affect the router.
 - **When to use**:
   - For retrieving all dependencies in one call
   - For debugging and inspecting state

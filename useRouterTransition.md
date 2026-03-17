@@ -92,7 +92,7 @@ interface State {
 
 ### Underlying Source
 
-The hook uses `createTransitionSource(router)` from `@real-router/sources` internally. The source subscribes to four router events via `getPluginApi(router).addEventListener()`:
+The hook tracks four router events:
 
 - `TRANSITION_START` — sets `isTransitioning: true` with route data
 - `TRANSITION_SUCCESS` — resets to idle

@@ -438,60 +438,14 @@ router.shouldUpdateNode("users.list")(newState, oldState); // true on deactivati
 
 ---
 
-## 5. Dependency: `getTransitionPath`
+## 5. Performance
 
-The `shouldUpdateNode` method uses internal function `getTransitionPath` to compute `intersection`, `toActivate` and `toDeactivate`. This function has been significantly optimized.
+The transition path computation is optimized for common cases:
 
-### Optimizations
-
-| Aspect         | Master                             | Current                                | Improvement                          |
-| -------------- | ---------------------------------- | -------------------------------------- | ------------------------------------ |
-| **Validation** | None — any object accepted         | `validateState()` with detailed errors | Early error detection                |
-| **Fast paths** | None — always full algorithm       | 4 fast paths for common cases          | **Up to 5M ops/sec** for initial nav |
-| **Meta bug**   | `!hasMetaParams` checked existence | Checks `meta?.params !== undefined`    | Bug fixed                            |
-| **Algorithm**  | One path for all cases             | Optimized paths for typical cases      | Significant speedup                  |
-
-### Fast Paths in Current Version
-
-1. **Fast Path 1**: Initial navigation (no fromState) — **5M ops/sec**
-
-   ```typescript
-   if (!fromState)
-     return {
-       intersection: "",
-       toActivate: nameToIDs(toState.name),
-       toDeactivate: [],
-     };
-   ```
-
-2. **Fast Path 2**: Force reload (`opts.reload: true`) — skips parameter comparison
-
-3. **Fast Path 3**: Both states without meta.params — full reload without analysis
-
-4. **Fast Path 4**: Same routes with empty params — no transition
-   ```typescript
-   if (toState.name === fromState.name && bothEmptyParams)
-     return { intersection: toState.name, toActivate: [], toDeactivate: [] };
-   ```
-
-### Fixed Bugs
-
-| Bug                         | Master                                    | Current                                          |
-| --------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| **meta.params check**       | `!hasMetaParams(state)` — incorrect check | `state.meta?.params !== undefined` — exact check |
-| **undefined in params**     | Not handled                               | Explicitly skipped in `extractSegmentParams`     |
-| **Complex types in params** | Silently broke                            | Warning in log + skip                            |
-| **Route name validation**   | None                                      | Format check via `validateState`                 |
-
-### Internal: `nameToIDs`
-
-The `getTransitionPath` function uses the internal `nameToIDs` function (no longer exported) to convert route name to array of identifiers.
-
-| Aspect           | Master                                           | Current                                      | Improvement                 |
-| ---------------- | ------------------------------------------------ | -------------------------------------------- | --------------------------- |
-| **Algorithm**    | `split()` + `reduce()` with string concatenation | Fast paths (1-4 segments) + `slice()` for 5+ | **65-81% faster**           |
-| **Complexity**   | O(n²) — string concatenation on each iteration   | O(n) — slice from original string            | Linear instead of quadratic |
-| **Empty string** | Bug: `['']` → `[]` after reduce                  | Correct: `['']` (root route)                 | Bug fixed                   |
+- **Initial navigation** (no previous state) — fast path, no comparison needed
+- **Force reload** (`reload: true`) — skips parameter comparison
+- **Same route with no params** — detected without full analysis
+- **Typical 1-4 segment routes** — optimized path splitting
 
 ### Impact on shouldUpdateNode
 

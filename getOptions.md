@@ -113,7 +113,7 @@ Options are immutable after `createRouter()`. For dynamic behavior, use callback
 
 ### Key Properties
 
-- **Read-only**: Returns a reference to the internal options object. This is a cheap operation -- no cloning or object allocation.
+- **Read-only**: Returns the frozen options object. This is a cheap operation — no cloning or object allocation.
 - **No disposed check**: `getOptions()` does not check whether the router has been disposed. It is a read-only accessor that simply returns the stored reference.
 - **No validation**: No argument validation is performed (the method takes no arguments).
 - **Options are immutable**: Set at creation time via `createRouter()`, cannot be changed afterwards.

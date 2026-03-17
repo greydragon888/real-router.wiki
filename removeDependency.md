@@ -78,7 +78,7 @@ depsApi.get("tempService"); // ReferenceError
 
 ## 5. Side Effects
 
-- **Dependency removal**: Dependency is removed from internal storage via `delete`
+- **Dependency removal**: Dependency is removed from the router's dependency store
 - **Warning**: `console.warn` when attempting to remove non-existent dependency
   - Format: `[router.removeDependency] Attempted to remove non-existent dependency: "{type}"`
 

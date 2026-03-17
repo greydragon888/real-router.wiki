@@ -24,7 +24,7 @@ Route tree queries and segment testing utilities. Pre-computed lookups for ances
 
 ### getRouteUtils factory
 
-`getRouteUtils(root)` is a WeakMap-cached factory — the same root reference always returns the same `RouteUtils` instance. Use this instead of `new RouteUtils()` in most cases.
+`getRouteUtils(root)` is a cached factory — the same root reference always returns the same `RouteUtils` instance. Use this instead of `new RouteUtils()` in most cases.
 
 ---
 
@@ -206,7 +206,7 @@ utils.isDescendantOf("admin", "users");
 
 ### `getRouteUtils(root)`
 
-WeakMap-cached factory for `RouteUtils`. The same root reference always returns the same instance — no redundant pre-computation.
+Cached factory for `RouteUtils`. The same root reference always returns the same instance — no redundant pre-computation.
 
 **Signature:**
 

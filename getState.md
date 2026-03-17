@@ -106,7 +106,7 @@ The method takes no parameters.
 
 - Returned state is **frozen** (deeply frozen) — modification attempts will throw error in strict mode
 - This is a **cached** value — repeated calls return the same object without overhead
-- State is updated only through `setState()` (internal method)
+- State is updated only as a result of successful navigation or `navigateToNotFound()`
 
 ## 5. Side Effects
 

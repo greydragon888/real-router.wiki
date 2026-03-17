@@ -116,7 +116,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 
 ## Side Effects
 
-- The handler is saved in the lifecycle namespace and compiled for use during navigation.
+- The guard is registered and will be called during navigation when the route activates.
 - If a guard for the same route name already exists, it is overwritten.
 
 ## Possible Errors

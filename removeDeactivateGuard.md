@@ -63,7 +63,7 @@ lifecycle.addDeactivateGuard("form", newGuardFactory);
 
 ## 5. Side Effects
 
-- **Guard removal**: Handler is removed from internal Map storage
+- **Guard removal**: Handler is removed from the router's guard registry
 - **Silent operation**: No warning if guard doesn't exist
 - **Subsequent navigations**: Route can be left without guard check after removal
 
@@ -192,7 +192,7 @@ lifecycle.removeDeactivateGuard("home"); // Throws RouterError(ROUTER_DISPOSED)
 
 - Removal is immediate and synchronous
 - No error thrown for non-existent guards
-- Guard is completely removed from internal storage (not just disabled)
+- Guard is completely removed (not just disabled)
 - Subsequent navigations will not execute the removed guard
 - Method is idempotent (can be called multiple times safely)
 - Does not affect activate guards for the same route
