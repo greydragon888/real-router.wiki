@@ -76,10 +76,10 @@ if (canNavigateTo('admin')) {
   navigate('admin');
 }
 
-// Each call returns a new frozen instance
+// Cached — same router always returns the same instance
 const nav1 = getNavigator(router);
 const nav2 = getNavigator(router);
-console.log(nav1 === nav2); // false
+console.log(nav1 === nav2); // true
 ```
 
 ## 3. Parameters
@@ -94,11 +94,11 @@ console.log(nav1 === nav2); // false
 - **Type**: `Navigator`
 - **Properties**: Frozen object with 5 methods (see table above)
 - **Frozen**: `Object.isFrozen(navigator) === true`
-- **Pure**: Returns a new instance on each call (use `useMemo` in React for memoization)
+- **Cached**: Same router always returns the same Navigator instance
 
 ## 5. Side Effects
 
-- **No caching**: Returns a new frozen object on each call
+- **Caching**: First call creates and freezes a Navigator for the given router. Subsequent calls return the same instance.
 - **No state change**: Does not modify router state
 
 ## 6. Possible Errors
@@ -121,10 +121,11 @@ All 5 Navigator methods are documented separately:
 
 ### Main Scenarios
 
-- **Each call**: Creates a new Navigator object and freezes it
+- **First call**: Creates a new Navigator object and freezes it
+- **Subsequent calls**: Returns the same cached instance (same reference)
 - **Frozen object**: Cannot be modified (`Object.freeze()`)
 - **Method binding**: All methods are bound to the router instance (can be destructured safely)
-- **Works with cloned routers**: `getNavigator(cloneRouter(router))` works correctly
+- **Works with cloned routers**: `getNavigator(cloneRouter(router))` creates a separate cached instance for the clone
 
 ### Test Examples
 
@@ -144,9 +145,9 @@ expect(typeof nav.subscribe).toBe("function");
 // Navigator is frozen
 expect(Object.isFrozen(nav)).toBe(true);
 
-// Each call returns a new instance
+// Same router returns same cached instance
 const nav2 = getNavigator(router);
-expect(nav).not.toBe(nav2);
+expect(nav).toBe(nav2);
 
 // Methods work correctly
 await nav.navigate("users");
@@ -167,9 +168,9 @@ expect(nav.isActiveRoute("users")).toBe(true);
 Extracting `getNavigator` from the Router class provides:
 
 - **Tree-shaking**: Applications that don't use Navigator don't pay for it in bundle size
-- **Pure function**: No internal state or caching, predictable behavior
+- **Caching**: One frozen Navigator per router instance, automatically cleaned up when the router is garbage-collected
 - **Testability**: Easy to mock and test independently
-- **Memoization control**: Consumers choose their own caching strategy (e.g., `useMemo` in React)
+- **Stable identity**: Same router always returns the same Navigator reference — no need for external memoization
 
 ### Why Only 5 Methods?
 
@@ -200,15 +201,15 @@ nav.navigate = () => {}; // TypeError in strict mode
 nav.customMethod = () => {}; // TypeError in strict mode
 ```
 
-### Memoization in React
+### React Usage
 
-Since `getNavigator` returns a new instance on each call, wrap it in `useMemo` for React:
+`getNavigator` returns the same cached instance for the same router, so no `useMemo` wrapper is needed:
 
 ```typescript
-// Correct usage in React
-const navigator = useMemo(() => getNavigator(router), [router]);
+// Safe — returns cached instance, no extra allocation
+const navigator = getNavigator(router);
 
-// RouterProvider and useRouteNode do this automatically
+// RouterProvider passes this to NavigatorContext automatically
 ```
 
 ## Use Cases
@@ -363,17 +364,17 @@ const navigator = getNavigator(router);
 
 ### Key differences:
 
-| Aspect       | Before (method)               | After (standalone)     |
-| ------------ | ----------------------------- | ---------------------- |
-| Call syntax  | `router.getNavigator()`       | `getNavigator(router)` |
-| Caching      | Cached on router instance     | New instance each call |
-| Tree-shaking | Always in bundle              | Only if imported       |
-| React usage  | Could skip `useMemo` (cached) | Must use `useMemo`     |
+| Aspect       | Before (method)               | After (standalone)              |
+| ------------ | ----------------------------- | ------------------------------- |
+| Call syntax  | `router.getNavigator()`       | `getNavigator(router)`          |
+| Caching      | Cached on router instance     | Cached per router instance      |
+| Tree-shaking | Always in bundle              | Only if imported                |
+| React usage  | No `useMemo` needed           | No `useMemo` needed (cached)   |
 
 ## Notes
 
 - Navigator is **frozen** — cannot be modified
-- Navigator is **pure** — new instance on each call (memoize externally if needed)
+- Navigator is **cached** — one instance per router, stable identity across calls
 - Navigator methods are **bound** — can be destructured safely
 - Navigator is **UI-safe** — no dangerous configuration methods
 - Navigator is **framework-agnostic** — works with React, Vue, Angular, vanilla JS
