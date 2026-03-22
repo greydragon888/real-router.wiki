@@ -12,6 +12,18 @@
 function useRouter(): Router;
 ```
 
+```tsx
+import { useRouter } from "@real-router/react";
+// or
+import { useRouter } from "@real-router/preact";
+// or
+import { useRouter } from "@real-router/solid";
+// or
+import { useRouter } from "@real-router/vue";
+// or
+import { useRouter } from "@real-router/svelte";
+```
+
 ### Basic Example
 
 ```tsx

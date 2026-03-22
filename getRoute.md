@@ -4,39 +4,41 @@
 
 - **What it does**: Retrieves route configuration by name. Two complementary methods:
   - `.get(name)` -- returns the full enriched `Route` object (name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate, canDeactivate)
-  - `.getConfig(name)` -- returns only the custom (non-standard) fields attached to a route
+  - `pluginApi.getRouteConfig(name)` -- returns only the custom (non-standard) fields attached to a route (moved to Plugin API, see [getPluginApi])
 - **When to use**:
   - Inspecting full route configuration at runtime
   - Debugging routing setup
   - Checking route existence with details (prefer [`.has`](hasRoute) for existence-only checks)
   - Getting children information
-  - Reading custom metadata attached to routes (`.getConfig`)
+  - Reading custom metadata attached to routes (`pluginApi.getRouteConfig`, via [getPluginApi])
   - Accessing route config from plugins (e.g. in `onTransitionSuccess`)
 
 ## 2. Signature
 
 ```typescript
 import type { Router, Route } from "@real-router/core";
-import { getRoutesApi } from "@real-router/core/api";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 import type { RoutesApi } from "@real-router/core/api";
 
 const routesApi: RoutesApi = getRoutesApi(router);
+const pluginApi = getPluginApi(router);
 
 // Full route object
 routesApi.get(name: string): Route<Dependencies> | undefined
 
-// Custom config fields only
-routesApi.getConfig(name: string): Record<string, unknown> | undefined
+// Custom config fields only (Plugin API)
+pluginApi.getRouteConfig(name: string): Record<string, unknown> | undefined
 ```
 
 ### Usage Examples
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { getRoutesApi } from "@real-router/core/api";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
+const pluginApi = getPluginApi(router);
 
 // Getting a simple route
 const homeRoute = routesApi.get("home");
@@ -72,8 +74,8 @@ if (route) {
   console.log(`Route exists: ${route.path}`);
 }
 
-// Getting custom config fields
-const config = routesApi.getConfig("dashboard");
+// Getting custom config fields (Plugin API)
+const config = pluginApi.getRouteConfig("dashboard");
 // { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
 ```
 
@@ -144,13 +146,19 @@ const config = routesApi.getConfig("dashboard");
 }
 ```
 
-### getConfig
+### getRouteConfig (Plugin API)
+
+> `getRouteConfig` has moved from `getRoutesApi` to `getPluginApi`. Use `getPluginApi(router).getRouteConfig(name)` to read custom route fields.
 
 - **Type**: `Record<string, unknown> | undefined`
 - **`undefined`**: Route not found, or route has no custom fields
 - **Object**: Only the non-standard fields (everything except `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`)
 
 ```typescript
+import { getPluginApi } from "@real-router/core/api";
+
+const pluginApi = getPluginApi(router);
+
 // Route added with custom fields
 routesApi.add({
   name: "dashboard",
@@ -159,15 +167,15 @@ routesApi.add({
   abortRequest: [{ url: "api/**" }],
 } as never);
 
-routesApi.getConfig("dashboard");
+pluginApi.getRouteConfig("dashboard");
 // { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Route with only standard fields
 routesApi.add({ name: "basic", path: "/basic" });
-routesApi.getConfig("basic"); // undefined
+pluginApi.getRouteConfig("basic"); // undefined
 
 // Non-existent route
-routesApi.getConfig("nonexistent"); // undefined
+pluginApi.getRouteConfig("nonexistent"); // undefined
 ```
 
 ## 5. Possible Errors
@@ -203,9 +211,9 @@ routesApi.get("123users"); // TypeError: starts with digit
 routesApi.get("маршрут"); // TypeError: Unicode
 ```
 
-### `.getConfig(name)` -- no validation, no errors
+### `pluginApi.getRouteConfig(name)` -- no validation, no errors
 
-`getConfig` does not validate the route name and never throws. It returns `undefined` for any name that does not correspond to an existing route with custom fields.
+`getRouteConfig` does not validate the route name and never throws. It returns `undefined` for any name that does not correspond to an existing route with custom fields.
 
 ## 6. Related Methods
 
@@ -217,10 +225,11 @@ routesApi.get("маршрут"); // TypeError: Unicode
 | [`getRoutesApi().update`](updateRoute) | Updating route configuration            |
 | [`getRoutesApi().clear`](clearRoutes)  | Removing all routes                     |
 
-### Comparison: `.get()` vs `.has()` vs `.getConfig()`
+### Comparison: `.get()` vs `.has()` vs `.getRouteConfig()`
 
-| Aspect         | `.get()`               | `.has()`        | `.getConfig()`         |
+| Aspect         | `.get()`               | `.has()`        | `.getRouteConfig()`         |
 | -------------- | ---------------------- | --------------- | ---------------------- |
+| API            | RoutesApi              | RoutesApi       | PluginApi              |
 | Return type    | `Route \| undefined`   | `boolean`       | `Record \| undefined`  |
 | Validates name | Yes                    | Yes             | No                     |
 | Performance    | Creates new object     | O(1) lookup     | O(1) lookup            |
@@ -372,19 +381,22 @@ expect(route?.children?.[0]?.canActivate).toBe(childGuard);
 // Deep nesting (10 levels) works correctly
 ```
 
-### Custom Config (`getConfig`)
+### Custom Config (`getRouteConfig`)
+
+> `getRouteConfig` is now part of **Plugin API**. Use `getPluginApi(router)` to access it.
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { getRoutesApi } from "@real-router/core/api";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const router = createRouter([
   { name: "home", path: "/", title: "Home" } as never,
 ]);
 const routesApi = getRoutesApi(router);
+const pluginApi = getPluginApi(router);
 
 // Custom fields from initial routes
-routesApi.getConfig("home");
+pluginApi.getRouteConfig("home");
 // { title: "Home" }
 
 // Custom fields from dynamically added routes
@@ -394,7 +406,7 @@ routesApi.add({
   title: "Dashboard",
   abortRequest: [{ url: "api/**" }],
 } as never);
-routesApi.getConfig("dashboard");
+pluginApi.getRouteConfig("dashboard");
 // { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Nested route custom fields use dot-notation
@@ -403,26 +415,26 @@ routesApi.add({
   path: "/users",
   children: [{ name: "profile", path: "/:id", title: "Profile" } as never],
 } as never);
-routesApi.getConfig("users.profile");
+pluginApi.getRouteConfig("users.profile");
 // { title: "Profile" }
 
 // Preserved after updateRoute
 routesApi.update("dashboard", { defaultParams: { lang: "en" } });
-routesApi.getConfig("dashboard");
+pluginApi.getRouteConfig("dashboard");
 // { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Cleared after removeRoute
 routesApi.remove("dashboard");
-routesApi.getConfig("dashboard"); // undefined
+pluginApi.getRouteConfig("dashboard"); // undefined
 
 // Cleared after clearRoutes
 routesApi.clear();
-routesApi.getConfig("home"); // undefined
+pluginApi.getRouteConfig("home"); // undefined
 
 // Accessing config from a plugin
 router.usePlugin(() => ({
   onTransitionSuccess: (toState) => {
-    const config = routesApi.getConfig(toState.name);
+    const config = getPluginApi(router).getRouteConfig(toState.name);
     if (config?.title) {
       document.title = config.title as string;
     }
@@ -433,7 +445,7 @@ router.usePlugin(() => ({
 ### Isolation (Sanitization)
 
 ```typescript
-// Custom properties are NOT returned by .get() — use .getConfig() for those
+// Custom properties are NOT returned by .get() — use pluginApi.getRouteConfig() for those
 routesApi.add({
   name: "custom",
   path: "/custom",
@@ -446,8 +458,8 @@ expect(route).toStrictEqual({ name: "custom", path: "/custom" });
 expect((route as any).customField).toBeUndefined();
 expect((route as any).meta).toBeUndefined();
 
-// Custom fields are available via getConfig
-const config = routesApi.getConfig("custom");
+// Custom fields are available via getRouteConfig (Plugin API)
+const config = getPluginApi(router).getRouteConfig("custom");
 expect(config).toStrictEqual({ customField: "value", meta: { auth: true } });
 ```
 
@@ -487,7 +499,7 @@ const freshParent = routesApi.get("parent");
 - **During navigation**: Works correctly during active navigation
 - **After `routesApi.remove()`**: Returns `undefined`
 - **After `routesApi.clear()`**: Returns `undefined`
-- **After `router.dispose()`**: `getConfig` returns `undefined`; `get` returns `undefined`
+- **After `router.dispose()`**: `getRouteConfig` returns `undefined`; `get` returns `undefined`
 
 ### Guarantees
 
@@ -496,8 +508,8 @@ const freshParent = routesApi.get("parent");
 - Mutating the returned object does not affect router
 - Includes all registered configurations (defaultParams, decoders, encoders, guards, forwardTo)
 - Children are recursively enriched with their configurations
-- Custom properties are not returned by `.get()` (sanitization) -- use `.getConfig()` instead
-- `.getConfig()` does not throw on any input
+- Custom properties are not returned by `.get()` (sanitization) -- use `pluginApi.getRouteConfig()` instead
+- `pluginApi.getRouteConfig()` does not throw on any input
 
 ---
 
@@ -508,7 +520,7 @@ const freshParent = routesApi.get("parent");
 |                         | router5 (master)                                 | Real Router (current)                  |
 | ----------------------- | ------------------------------------------------ | -------------------------------------- |
 | **Get route**           | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`       |
-| **Get custom config**   | Not available                                    | `getRoutesApi(router).getConfig(name)` |
+| **Get custom config**   | Not available                                    | `getPluginApi(router).getRouteConfig(name)` |
 | **Return value**        | `RouteNode \| undefined`                         | `Route \| undefined`                   |
 | **Data completeness**   | Basic only (no decoders/encoders/guards)         | Full configuration                     |
 | **Children enrichment** | No                                               | Recursive enrichment                   |
@@ -522,7 +534,7 @@ const freshParent = routesApi.get("parent");
 | -------- | ------------- | -------------------------------------------- | ---------------------------------- | ---------------------- |
 | CRITICAL | API access    | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`       | Change all call sites  |
 | HIGH     | Return type   | `RouteNode \| undefined`                     | `Route<Dependencies> \| undefined` | Update type references |
-| NEW      | Custom config | Not available                                | `getRoutesApi(router).getConfig()` | New capability         |
+| NEW      | Custom config | Not available                                | `getPluginApi(router).getRouteConfig()` | New capability         |
 
 ### Migration Example
 
@@ -531,11 +543,12 @@ const freshParent = routesApi.get("parent");
 const routeNode = router.rootNode.getNodeByName("users");
 
 // After
-import { getRoutesApi } from "@real-router/core/api";
+import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const routesApi = getRoutesApi(router);
 const route = routesApi.get("users");
 
-// For custom metadata
-const config = routesApi.getConfig("users");
+// For custom metadata (Plugin API)
+const pluginApi = getPluginApi(router);
+const config = pluginApi.getRouteConfig("users");
 ```

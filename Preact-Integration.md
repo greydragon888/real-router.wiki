@@ -1,0 +1,383 @@
+# Preact Integration
+
+`@real-router/preact` — Preact adapter for Real-Router. Mirrors the React API — same hooks, same components, no legacy/modern split.
+
+```bash
+npm install @real-router/preact @real-router/core @real-router/browser-plugin
+```
+
+**Peer dependency:** `preact` >= 10.0.0
+
+---
+
+## Quick Start
+
+```tsx
+import { createRouter } from "@real-router/core";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import {
+  RouterProvider,
+  RouteView,
+  Link,
+  useRouteNode,
+} from "@real-router/preact";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "list", path: "/list" },
+      { name: "profile", path: "/:id" },
+    ],
+  },
+]);
+
+router.usePlugin(browserPluginFactory());
+router.start();
+
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="users">Users</Link>
+      </nav>
+      <RouteView nodeName="">
+        <RouteView.Match segment="home">
+          <HomePage />
+        </RouteView.Match>
+        <RouteView.Match segment="users">
+          <UsersLayout />
+        </RouteView.Match>
+        <RouteView.NotFound>
+          <NotFoundPage />
+        </RouteView.NotFound>
+      </RouteView>
+    </RouterProvider>
+  );
+}
+
+function UsersLayout() {
+  const { route } = useRouteNode("users");
+  if (!route) return null;
+  return <div>Active: {route.name}</div>;
+}
+```
+
+---
+
+## Key Differences from React
+
+The Preact adapter mirrors the React API closely. Most React code works without changes. The differences are internal implementation details.
+
+### 1. `useSyncExternalStore` Polyfill
+
+React 18+ ships `useSyncExternalStore` natively. Preact has no native equivalent. The Preact adapter ships a custom polyfill built on `useState` + `useEffect`:
+
+```typescript
+// Internal — not exported
+function useSyncExternalStore<T>(
+  subscribe: (onStoreChange: () => void) => () => void,
+  getSnapshot: () => T,
+): T {
+  const [state, setState] = useState(getSnapshot);
+  useEffect(() => {
+    setState(getSnapshot());
+    return subscribe(() => setState(getSnapshot()));
+  }, [subscribe, getSnapshot]);
+  return state;
+}
+```
+
+**Impact:** Behavior is equivalent for router use cases, but does not support concurrent rendering (Preact has no Concurrent Mode).
+
+### 2. `Context.Provider` Syntax
+
+Preact uses the standard `<Context.Provider value={...}>` syntax. React 19 introduced a shorthand `<Context value={...}>`. The Preact adapter uses the explicit `.Provider` form for compatibility:
+
+```tsx
+// React 19 shorthand (not available in Preact)
+<RouteContext value={routeState}>...</RouteContext>
+
+// Preact — explicit Provider
+<RouteContext.Provider value={routeState}>...</RouteContext.Provider>
+```
+
+This is an internal implementation detail — the public API is identical.
+
+### 3. `memo()`, `toChildArray`, `Suspense`
+
+React utilities come from their respective packages:
+
+| Utility              | React   | Preact                  |
+| -------------------- | ------- | ----------------------- |
+| `memo(Component)`    | `react` | `preact/compat`         |
+| `Children.toArray()` | `react` | `toChildArray` (preact) |
+| `Suspense`, `lazy`   | `react` | `preact/compat`         |
+
+All are used internally. No impact on public API usage.
+
+### 4. No `keepAlive`
+
+Preact has no equivalent of React 19's `<Activity>` API. `RouteView.Match` does not accept a `keepAlive` prop — components unmount completely when navigating away:
+
+```tsx
+// React — keepAlive preserves component state
+<RouteView.Match segment="users" keepAlive>
+  <UsersPage /> {/* State preserved when navigating away */}
+</RouteView.Match>
+
+// Preact — no keepAlive, component always unmounts
+<RouteView.Match segment="users">
+  <UsersPage /> {/* State lost when navigating away */}
+</RouteView.Match>
+```
+
+### 5. Experimental `fallback` / Suspense
+
+React's `Suspense` and `lazy` are stable. Preact's equivalents from `preact/compat` are experimental — test thoroughly before shipping to production. See [Lazy Loading with Suspense](#lazy-loading-with-suspense-experimental) below.
+
+### 6. Single Entry Point
+
+React ships two entry points: main (React 19.2+) and `./legacy` (React 18+). Preact has a single entry point — `@real-router/preact` — that works with all supported Preact 10+ versions.
+
+```tsx
+// React — two entry points
+import { RouteView } from "@real-router/react"; // React 19.2+
+import { useRoute } from "@real-router/react/legacy"; // React 18+
+
+// Preact — single entry point
+import { RouteView, useRoute } from "@real-router/preact";
+```
+
+---
+
+## `useSyncExternalStore` — Internal Polyfill
+
+The polyfill (`src/useSyncExternalStore.ts`) is the primitive used by all reactive hooks. It converts the standard `useSyncExternalStore` contract into `useState` + `useEffect` subscriptions, making the `@real-router/sources` subscription layer work with Preact.
+
+**Note:** Unlike React's native `useSyncExternalStore`, this polyfill fires subscriptions asynchronously via `useEffect`. Navigation-triggered re-renders are deferred one microtask. This is expected behavior for Preact.
+
+---
+
+## RouteView: Same Pattern as React
+
+The Preact `RouteView` is functionally identical to the React version (minus `keepAlive`). Child identification uses the same `child.type === Match` check via `toChildArray` from Preact:
+
+```tsx
+// Same API in React and Preact (except no keepAlive in Preact)
+<RouteView nodeName="">
+  <RouteView.Match segment="users">
+    <UsersPage />
+  </RouteView.Match>
+  <RouteView.NotFound>
+    <NotFoundPage />
+  </RouteView.NotFound>
+</RouteView>
+```
+
+---
+
+## Build: tsup
+
+Same as the Vue adapter — tsup with `createIsomorphicConfig()`. Single entry, dual ESM/CJS output:
+
+```
+dist/
+├── esm/
+│   ├── index.mjs
+│   └── index.d.mts
+└── cjs/
+    ├── index.js
+    └── index.d.ts
+```
+
+---
+
+## Complete API Reference
+
+### Provider
+
+| Export                               | Description                                                        |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`. |
+
+`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+
+```tsx
+<RouterProvider router={router} announceNavigation>
+  <App />
+</RouterProvider>
+```
+
+### Hooks
+
+| Export                                           | Returns                                   | Description                                       |
+| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------- |
+| [`useRouter()`](./useRouter)                     | `Router`                                  | Router instance (stable)                          |
+| [`useNavigator()`](./useNavigator)               | `Navigator`                               | Navigator for `navigate()`, `getState()` (stable) |
+| [`useRoute()`](./useRoute)                       | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive)          |
+| [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)           |
+| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                     |
+| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, toRoute, fromRoute }` | Transition state (reactive)                       |
+
+### Components
+
+| Export                     | Description                                 |
+| -------------------------- | ------------------------------------------- |
+| [`Link`](./Link)           | Navigation link with active state detection |
+| [`RouteView`](./RouteView) | Declarative route matching (no `keepAlive`) |
+
+### Contexts
+
+| Export             | Description                                              |
+| ------------------ | -------------------------------------------------------- |
+| `RouterContext`    | Raw `Router` — for advanced use                          |
+| `NavigatorContext` | `Navigator` — for advanced use                           |
+| `RouteContext`     | `{ navigator, route, previousRoute }` — for advanced use |
+
+### Types
+
+| Export                     | Description                             |
+| -------------------------- | --------------------------------------- |
+| `RouteState`               | `{ route, previousRoute }`              |
+| `LinkProps`                | Props for `<Link>`                      |
+| `RouteViewProps`           | Props for `<RouteView>`                 |
+| `MatchProps`               | Props for `<RouteView.Match>`           |
+| `Navigator`                | Re-exported from `@real-router/core`    |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` |
+
+---
+
+## Patterns
+
+### Reading Route Parameters
+
+```tsx
+function UserProfile() {
+  const { route } = useRouteNode("users.profile");
+  return <h1>User: {route?.params.id}</h1>;
+}
+```
+
+### Conditional Rendering
+
+```tsx
+function ProtectedRoute() {
+  const { route } = useRoute();
+  if (!route) return <div>Loading...</div>;
+  return <div>Page: {route.name}</div>;
+}
+```
+
+### Navigation
+
+```tsx
+function BackButton() {
+  const navigator = useNavigator();
+  return <button onClick={() => navigator.navigate("home")}>Back</button>;
+}
+```
+
+### Transition Progress Bar
+
+```tsx
+function GlobalProgress() {
+  const { isTransitioning } = useRouterTransition();
+  if (!isTransitioning) return null;
+  return <div class="progress-bar" />;
+}
+```
+
+### Watching Route Changes
+
+```tsx
+import { useEffect } from "preact/hooks";
+import { useRouteNode } from "@real-router/preact";
+
+function UsersPage() {
+  const { route } = useRouteNode("users");
+
+  useEffect(() => {
+    if (route) {
+      document.title = `Users — ${route.params.id ?? "list"}`;
+    }
+  }, [route]);
+
+  return <div>{route?.name}</div>;
+}
+```
+
+### Nested RouteView
+
+```tsx
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <RouteView nodeName="">
+        <RouteView.Match segment="users">
+          <UsersLayout />
+        </RouteView.Match>
+      </RouteView>
+    </RouterProvider>
+  );
+}
+
+function UsersLayout() {
+  return (
+    <>
+      <h1>Users</h1>
+      <RouteView nodeName="users">
+        <RouteView.Match segment="list">
+          <UsersList />
+        </RouteView.Match>
+        <RouteView.Match segment="profile">
+          <UserProfile />
+        </RouteView.Match>
+      </RouteView>
+    </>
+  );
+}
+```
+
+---
+
+## Lazy Loading with Suspense (Experimental)
+
+Preact's `lazy` and `Suspense` come from `preact/compat`. Support is experimental — test thoroughly before shipping to production:
+
+```tsx
+import { lazy } from "preact/compat";
+import { RouteView } from "@real-router/preact";
+
+const LazyDashboard = lazy(() => import("./Dashboard"));
+
+<RouteView nodeName="">
+  <RouteView.Match segment="dashboard" fallback={<Spinner />}>
+    <LazyDashboard />
+  </RouteView.Match>
+</RouteView>;
+```
+
+The `fallback` prop on `Match` displays while the lazy component loads. Combine with explicit `<Suspense>` from `preact/compat` for more control:
+
+```tsx
+import { Suspense } from "preact/compat";
+
+<Suspense fallback={<Spinner />}>
+  <LazyDashboard />
+</Suspense>;
+```
+
+> **Warning:** Preact's lazy loading support is experimental. If you encounter issues, file a bug against `preact` or use dynamic imports with manual loading state instead.
+
+---
+
+## See Also
+
+- [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)
+- [useRouter](./useRouter) · [useRoute](./useRoute) · [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouteUtils](./useRouteUtils) · [useRouterTransition](./useRouterTransition)
+- [@real-router/sources](./sources-package) — subscription layer used internally
+- [Building a Framework Adapter](./sources-adapter-guide) — how adapters work

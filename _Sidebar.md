@@ -119,6 +119,7 @@
 
 ## React / Preact / Solid / Vue / Svelte Integration
 
+- [**Preact Integration Guide**](./Preact-Integration)
 - [**Solid Integration Guide**](./Solid-Integration)
 - [**Vue Integration Guide**](./Vue-Integration)
 - [**Svelte Integration Guide**](./Svelte-Integration)

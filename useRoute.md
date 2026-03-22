@@ -12,6 +12,22 @@
 function useRoute(): RouteContext;
 ```
 
+```tsx
+import { useRoute } from "@real-router/react";
+// or
+import { useRoute } from "@real-router/preact";
+// or
+import { useRoute } from "@real-router/solid";
+// or
+import { useRoute } from "@real-router/vue";
+// or
+import { useRoute } from "@real-router/svelte";
+```
+
+> **Solid.js note**: In Solid, `useRoute()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRoute(); routeState().route?.name`
+>
+> **Vue note**: In Vue, `useRoute()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRoute(); route.value?.name`
+
 ### Basic Example
 
 ```tsx

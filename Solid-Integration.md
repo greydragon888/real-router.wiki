@@ -1,0 +1,432 @@
+# Solid Integration
+
+`@real-router/solid` — Solid.js adapter for Real-Router with signal-based reactivity.
+
+```bash
+npm install @real-router/solid @real-router/core @real-router/browser-plugin
+```
+
+**Peer dependency:** `solid-js` >= 1.7.0
+
+---
+
+## Quick Start
+
+```tsx
+import { createRouter } from "@real-router/core";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import {
+  RouterProvider,
+  RouteView,
+  Link,
+  useRouteNode,
+} from "@real-router/solid";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "list", path: "/list" },
+      { name: "profile", path: "/:id" },
+    ],
+  },
+]);
+
+router.usePlugin(browserPluginFactory());
+router.start();
+
+function App() {
+  return (
+    <RouterProvider router={router}>
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="users">Users</Link>
+      </nav>
+      <RouteView nodeName="">
+        <RouteView.Match segment="home">
+          <HomePage />
+        </RouteView.Match>
+        <RouteView.Match segment="users">
+          <UsersLayout />
+        </RouteView.Match>
+        <RouteView.NotFound>
+          <NotFoundPage />
+        </RouteView.NotFound>
+      </RouteView>
+    </RouterProvider>
+  );
+}
+
+function UsersLayout() {
+  const routeState = useRouteNode("users");
+
+  return (
+    <Show when={routeState().route}>
+      {(route) => <div>Active: {route().name}</div>}
+    </Show>
+  );
+}
+```
+
+---
+
+## Key Differences from React / Preact
+
+The Solid adapter is **not a 1:1 port** — it's designed around Solid's reactive model. Understanding these differences is essential.
+
+### 1. Hooks Return Accessors, Not Values
+
+In React/Preact, hooks return values directly. In Solid, reactive hooks return `Accessor<T>` — a function you call to read the current value.
+
+```tsx
+// React / Preact
+const { route, previousRoute } = useRoute();
+return <div>{route?.name}</div>;
+
+// Solid — call the accessor
+const routeState = useRoute();
+return <div>{routeState().route?.name}</div>;
+//                      ^^
+//              call it to read
+```
+
+**Which hooks return Accessors?**
+
+| Hook                    | React / Preact             | Solid                                  |
+| ----------------------- | -------------------------- | -------------------------------------- |
+| `useRouter()`           | `Router`                   | `Router` (same — stable, not reactive) |
+| `useNavigator()`        | `Navigator`                | `Navigator` (same — stable)            |
+| `useRoute()`            | `RouteContext`             | `Accessor<RouteState>`                 |
+| `useRouteNode(name)`    | `RouteContext`             | `Accessor<RouteState>`                 |
+| `useRouteUtils()`       | `RouteUtils`               | `RouteUtils` (same — stable)           |
+| `useRouterTransition()` | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>`   |
+
+**Rule:** If it subscribes to changes → `Accessor<T>`. If it's a stable reference → plain value.
+
+### 2. Never Destructure Props
+
+Solid props are reactive getters. Destructuring kills reactivity:
+
+```tsx
+// WRONG — loses reactivity
+function UserCard({ routeName, routeParams }: LinkProps) {
+  return <Link routeName={routeName} routeParams={routeParams} />;
+}
+
+// CORRECT — access via props
+function UserCard(props: LinkProps) {
+  return <Link routeName={props.routeName} routeParams={props.routeParams} />;
+}
+```
+
+### 3. Two Contexts Instead of Three
+
+React and Preact use 3 contexts (Router, Navigator, Route). Solid uses **2**:
+
+| Context         | Contains                                                 |
+| --------------- | -------------------------------------------------------- |
+| `RouterContext` | `{ router: Router, navigator: Navigator }` — both stable |
+| `RouteContext`  | `Accessor<RouteState>` — reactive signal                 |
+
+Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together.
+
+### 4. No Memoization Primitives
+
+React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these exist in Solid — components execute once, and signals handle granular updates automatically.
+
+### 5. No keepAlive
+
+Solid has no equivalent of React 19's `<Activity>` API. RouteView renders only the active match — the previous component disposes completely on navigation.
+
+---
+
+## `createSignalFromSource` — Public Primitive
+
+Unique to the Solid adapter. Bridges `@real-router/sources` `RouterSource<T>` → Solid `Accessor<T>`:
+
+```tsx
+import { createSignalFromSource } from "@real-router/solid";
+import {
+  createRouteSource,
+  createTransitionSource,
+} from "@real-router/sources";
+
+// Create a custom signal from any RouterSource
+function useCustomRouteSignal(router: Router) {
+  const source = createRouteSource(router);
+  return createSignalFromSource(source);
+}
+```
+
+This is the building block used internally by `useRoute`, `useRouteNode`, `useRouterTransition`, and `Link`. Exported for advanced use cases — building custom hooks, integrating with other Solid primitives, or creating framework adapters on top.
+
+**Important:** Must be called inside a reactive owner (component body, `createRoot`, `createEffect`). Uses `onCleanup` for subscription teardown.
+
+---
+
+## RouteView: Marker Object Pattern
+
+React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid doesn't have element types in the same way — components execute once and return DOM nodes.
+
+The Solid adapter uses **Symbol-based markers**: `Match` and `NotFound` return plain objects with a `$$type` Symbol property. `RouteView` collects these via `children()` and matches them.
+
+This is an internal implementation detail — the JSX API is identical across all three adapters:
+
+```tsx
+// Same API in React, Preact, and Solid
+<RouteView nodeName="">
+  <RouteView.Match segment="users">
+    <UsersPage />
+  </RouteView.Match>
+  <RouteView.NotFound>
+    <NotFoundPage />
+  </RouteView.NotFound>
+</RouteView>
+```
+
+---
+
+## Build: rollup + babel-preset-solid
+
+Unlike the React and Preact adapters (which use tsup/esbuild), the Solid adapter uses **rollup** with **babel-preset-solid** for JSX compilation. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass.
+
+Output structure matches the monorepo convention:
+
+```
+dist/
+├── esm/
+│   ├── index.mjs
+│   └── index.d.mts
+└── cjs/
+    ├── index.js
+    └── index.d.ts
+```
+
+---
+
+## Complete API Reference
+
+### Provider
+
+| Export                               | Description                        |
+| ------------------------------------ | ---------------------------------- |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
+
+`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+
+```tsx
+<RouterProvider router={router} announceNavigation>
+  <App />
+</RouterProvider>
+```
+
+### Hooks
+
+| Export                                           | Returns                              | Description                                       |
+| ------------------------------------------------ | ------------------------------------ | ------------------------------------------------- |
+| [`useRouter()`](./useRouter)                     | `Router`                             | Router instance (stable)                          |
+| [`useNavigator()`](./useNavigator)               | `Navigator`                          | Navigator for `navigate()`, `getState()` (stable) |
+| [`useRoute()`](./useRoute)                       | `Accessor<RouteState>`               | Current route + previousRoute (reactive)          |
+| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node (reactive)           |
+| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                     |
+| [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                       |
+
+### Components
+
+| Export                     | Description                                 |
+| -------------------------- | ------------------------------------------- |
+| [`Link`](./Link)           | Navigation link with active state detection |
+| [`RouteView`](./RouteView) | Declarative route matching (no keepAlive)   |
+
+### Directives
+
+| Export | Description                                    |
+| ------ | ---------------------------------------------- |
+| `link` | Directive to add navigation to any DOM element |
+
+### Primitives
+
+| Export                   | Description                              |
+| ------------------------ | ---------------------------------------- |
+| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge |
+
+### Contexts
+
+| Export          | Description                                |
+| --------------- | ------------------------------------------ |
+| `RouterContext` | `{ router, navigator }` — for advanced use |
+| `RouteContext`  | `Accessor<RouteState>` — for advanced use  |
+
+### Types
+
+| Export                     | Description                             |
+| -------------------------- | --------------------------------------- |
+| `RouteState`               | `{ route, previousRoute }`              |
+| `LinkProps`                | Props for `<Link>`                      |
+| `LinkDirectiveOptions`     | Options for `use:link` directive        |
+| `RouteViewProps`           | Props for `<RouteView>`                 |
+| `Navigator`                | Re-exported from `@real-router/core`    |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` |
+
+---
+
+## Patterns
+
+### Reading Route Parameters
+
+```tsx
+function UserProfile() {
+  const routeState = useRouteNode("users.profile");
+
+  // Access inside JSX — auto-tracked by Solid
+  return <h1>User: {routeState().route?.params.id}</h1>;
+}
+```
+
+### Conditional Rendering with `<Show>`
+
+```tsx
+function ProtectedRoute() {
+  const routeState = useRoute();
+
+  return (
+    <Show when={routeState().route} fallback={<div>Loading...</div>}>
+      {(route) => <div>Page: {route().name}</div>}
+    </Show>
+  );
+}
+```
+
+### Navigation
+
+```tsx
+function BackButton() {
+  const navigator = useNavigator();
+  return <button onClick={() => navigator.navigate("home")}>Back</button>;
+}
+```
+
+### Transition Progress Bar
+
+```tsx
+function GlobalProgress() {
+  const transition = useRouterTransition();
+
+  return (
+    <Show when={transition().isTransitioning}>
+      <div class="progress-bar" />
+    </Show>
+  );
+}
+```
+
+### Using `createSignalFromSource` Directly
+
+```tsx
+import { createSignalFromSource } from "@real-router/solid";
+import { createActiveRouteSource } from "@real-router/sources";
+
+function CustomActiveIndicator(props: { routeName: string }) {
+  const router = useRouter();
+  const isActive = createSignalFromSource(
+    createActiveRouteSource(router, props.routeName, {}),
+  );
+
+  return <span classList={{ active: isActive() }}>{props.children}</span>;
+}
+```
+
+---
+
+## Lazy Loading with Suspense
+
+Use Solid's `lazy()` to code-split route components with automatic fallback rendering:
+
+```tsx
+import { lazy } from "solid-js";
+import { RouteView } from "@real-router/solid";
+
+const LazyDashboard = lazy(() => import("./Dashboard"));
+const Spinner = () => <div>Loading...</div>;
+
+<RouteView nodeName="">
+  <RouteView.Match segment="dashboard" fallback={<Spinner />}>
+    <LazyDashboard />
+  </RouteView.Match>
+</RouteView>;
+```
+
+The `fallback` prop on `Match` displays while the lazy component loads. Combine with `<Suspense>` for more control:
+
+```tsx
+import { Suspense } from "solid-js";
+
+<Suspense fallback={<Spinner />}>
+  <LazyDashboard />
+</Suspense>;
+```
+
+---
+
+## `use:link` Directive
+
+Solid directive to turn any element into a router link without wrapping in a `<Link>` component:
+
+```tsx
+import { link } from "@real-router/solid";
+
+<button use:link={{ routeName: "home", activeClassName: "active" }}>
+  Home
+</button>
+
+<li use:link={{ routeName: "users.profile", routeParams: { id: "123" } }}>
+  View Profile
+</li>
+```
+
+### LinkDirectiveOptions
+
+| Option              | Type                               | Description                                                      |
+| ------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| `routeName`         | `string`                           | Route name to navigate to (required)                             |
+| `routeParams`       | `Record<string, string \| number>` | Route parameters (optional)                                      |
+| `routeOptions`      | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional)       |
+| `activeClassName`   | `string`                           | CSS class applied when route is active (optional)                |
+| `activeStrict`      | `boolean`                          | Require exact match for active state (default: `false`)          |
+| `ignoreQueryParams` | `boolean`                          | Ignore query params when checking active state (default: `true`) |
+
+---
+
+## Store-Based Granular Route State
+
+`useRouteStore()` and `useRouteNodeStore()` use `createStore` + `reconcile` for property-level reactivity. A component reading `state.route?.params.id` won't re-run when `state.route?.params.page` changes:
+
+```tsx
+import { useRouteStore } from "@real-router/solid";
+import { createEffect } from "solid-js";
+
+const state = useRouteStore();
+
+createEffect(() => {
+  console.log(state.route?.params.id);
+});
+```
+
+Signal-based hooks (`useRoute`, `useRouteNode`) remain available for simpler use cases where full-object reactivity is acceptable.
+
+## O(1) Active Route Detection
+
+`RouterProvider` creates a shared `createSelector` with prefix-based route name matching. `Link` components use this selector instead of per-link subscriptions — on navigation, only the previously-active and newly-active links update (2 instead of n).
+
+Links with `activeStrict: true`, custom `routeParams`, or `ignoreQueryParams: false` fall back to per-link `createActiveRouteSource` subscriptions.
+
+---
+
+## See Also
+
+- [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)
+- [useRouter](./useRouter) · [useRoute](./useRoute) · [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouteUtils](./useRouteUtils) · [useRouterTransition](./useRouterTransition)
+- [@real-router/sources](./sources-package) — subscription layer used internally
+- [Building a Framework Adapter](./sources-adapter-guide) — how adapters work

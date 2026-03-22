@@ -12,6 +12,22 @@
 function useRouterTransition(): RouterTransitionSnapshot;
 ```
 
+```tsx
+import { useRouterTransition } from "@real-router/react";
+// or
+import { useRouterTransition } from "@real-router/preact";
+// or
+import { useRouterTransition } from "@real-router/solid";
+// or
+import { useRouterTransition } from "@real-router/vue";
+// or
+import { useRouterTransition } from "@real-router/svelte";
+```
+
+> **Solid.js note**: In Solid, `useRouterTransition()` returns reactive state as `Accessor<RouterTransitionSnapshot>`. Call the accessor to read: `const transition = useRouterTransition(); transition().isTransitioning`
+>
+> **Vue note**: In Vue, `useRouterTransition()` returns `{ isTransitioning: Ref, toRoute: Ref, fromRoute: Ref }`. Access refs via `.value`: `const { isTransitioning } = useRouterTransition(); isTransitioning.value`
+
 ### Basic Example
 
 ```tsx

@@ -240,6 +240,77 @@ Three plugins ship with real-router, each demonstrating a different use of the l
 
 **[Persistent Params](./persistent-params-plugin)** (`@real-router/persistent-params-plugin`) — Automatically carries specified query parameters across navigations. Useful for locale, theme, or debug flags that should survive route changes without being passed manually every time.
 
+## Config-Driven Plugins
+
+Real-Router preserves all custom fields from route definitions. Plugins access them via `getRouteConfig()` on the Plugin API, enabling a powerful pattern: **the route config becomes the single source of truth** for data loading, titles, permissions, and any other concern.
+
+### getRouteConfig
+
+```typescript
+import { getPluginApi } from "@real-router/core/api";
+
+const { getRouteConfig } = getPluginApi(router);
+
+getRouteConfig(routeName: string): Record<string, unknown> | undefined
+```
+
+Returns the custom (non-standard) fields for a route. Standard fields (`name`, `path`, `canActivate`, `canDeactivate`, `forwardTo`, `defaultParams`, `encodeParams`, `decodeParams`, `children`) are excluded — only your custom fields are returned.
+
+Returns `undefined` if the route does not exist or has no custom fields.
+
+### Example: Route Config as Application Blueprint
+
+```typescript
+const routes = [
+  { name: "dashboard", path: "/dashboard",
+    title: "Dashboard",
+    loadData: (params, api) => api.getDashboardStats(),
+    cleanup: (store) => store.dashboard.reset(),
+    requiredRole: "user",
+  },
+  { name: "admin", path: "/admin",
+    title: "Admin Panel",
+    loadData: (params, api) => api.getAdminData(),
+    requiredRole: "admin",
+  },
+];
+
+// Generic data loading plugin — no hardcoded route names
+const dataPlugin: PluginFactory = (router, getDep) => {
+  const { getRouteConfig } = getPluginApi(router);
+
+  return {
+    onTransitionSuccess(toState, fromState) {
+      if (fromState) getRouteConfig(fromState.name)?.cleanup?.(getDep("store"));
+      getRouteConfig(toState.name)?.loadData?.(toState.params, getDep("api"));
+    },
+  };
+};
+
+// Generic title plugin
+const titlePlugin: PluginFactory = (router) => {
+  const { getRouteConfig } = getPluginApi(router);
+
+  return {
+    onTransitionSuccess(toState) {
+      document.title = (getRouteConfig(toState.name)?.title as string) ?? "App";
+    },
+  };
+};
+
+// Generic auth guard
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
+  const { getRouteConfig } = getPluginApi(router);
+  const required = getRouteConfig(toState.name)?.requiredRole as string | undefined;
+  return !required || getDep("auth").hasRole(required);
+});
+```
+
+Adding a new route with data loading, title, and access control is a single config entry — no plugin code changes needed.
+
+See [Recipes — Config-Driven Plugins](./recipes#config-driven-plugins) for more examples.
+
 ## Plugin Interception
 
 Beyond lifecycle hooks, plugins can intercept core router operations through `addInterceptor()` on [`getPluginApi()`](./forwardState). This is a single, unified mechanism for wrapping any interceptable method.

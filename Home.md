@@ -134,6 +134,7 @@ function Content() {
 
 New to Real Router? Start with the conceptual guides:
 
+- **[View-Agnostic Design](./view-agnostic-design)** — Why routing has nothing to do with UI, and what you get from separating them
 - **[Core Concepts](./core-concepts)** — Route tree, state, transitions, and the router lifecycle
 - **[Navigation Lifecycle](./navigation-lifecycle)** — What happens step-by-step when you call `navigate()`
 - **[Guards](./guards)** — How activation and deactivation guards control navigation flow
@@ -220,7 +221,6 @@ const lifecycle = getLifecycleApi(router);
 - [has (hasRoute)](./hasRoute) - Check if route exists
 - [update (updateRoute)](./updateRoute) - Update route configuration
 - [replace (replaceRoutes)](./replaceRoutes) - Atomically replace all routes
-- [getConfig](./getRoute#getconfig) - Get route config object
 
 #### Dependencies — `getDependenciesApi(router)`
 
@@ -254,6 +254,7 @@ const lifecycle = getLifecycleApi(router);
 - [getRootPath](./getRootPath) - Get current root path
 - [navigateToState](./navigateToState) - Internal navigation method
 - [addEventListener](./addEventListener) - Add event listener
+- [getRouteConfig](./getRoute#getrouteconfig) - Get custom route config fields
 - [getOptions](./getOptions) - Get router options
 - [addBuildPathInterceptor](./addBuildPathInterceptor) - Register buildPath param interceptor
 - [getTree](./getTree) - Get route tree structure

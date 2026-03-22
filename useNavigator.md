@@ -12,6 +12,18 @@
 function useNavigator(): Navigator;
 ```
 
+```tsx
+import { useNavigator } from "@real-router/react";
+// or
+import { useNavigator } from "@real-router/preact";
+// or
+import { useNavigator } from "@real-router/solid";
+// or
+import { useNavigator } from "@real-router/vue";
+// or
+import { useNavigator } from "@real-router/svelte";
+```
+
 ### Basic Example
 
 ```tsx

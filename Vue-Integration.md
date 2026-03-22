@@ -1,0 +1,526 @@
+# Vue Integration
+
+`@real-router/vue` — Vue 3 adapter for Real-Router with proxy-based reactive refs.
+
+```bash
+npm install @real-router/vue @real-router/core @real-router/browser-plugin
+```
+
+**Peer dependency:** `vue` >= 3.3.0
+
+---
+
+## Quick Start
+
+```vue
+<template>
+  <RouterProvider :router="router">
+    <nav>
+      <Link routeName="home">Home</Link>
+      <Link routeName="users">Users</Link>
+    </nav>
+    <RouteView nodeName="">
+      <RouteView.Match segment="home">
+        <HomePage />
+      </RouteView.Match>
+      <RouteView.Match segment="users">
+        <UsersLayout />
+      </RouteView.Match>
+      <RouteView.NotFound>
+        <NotFoundPage />
+      </RouteView.NotFound>
+    </RouteView>
+  </RouterProvider>
+</template>
+
+<script setup lang="ts">
+import { createRouter } from "@real-router/core";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { RouterProvider, RouteView, Link } from "@real-router/vue";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "list", path: "/list" },
+      { name: "profile", path: "/:id" },
+    ],
+  },
+]);
+
+router.usePlugin(browserPluginFactory());
+router.start();
+</script>
+```
+
+Or with `defineComponent` + `h()` (no SFC required):
+
+```typescript
+import { defineComponent, h } from "vue";
+import {
+  RouterProvider,
+  RouteView,
+  Link,
+  useRouteNode,
+} from "@real-router/vue";
+
+const App = defineComponent({
+  setup() {
+    return () =>
+      h(
+        RouterProvider,
+        { router },
+        {
+          default: () => [
+            h("nav", [
+              h(Link, { routeName: "home" }, { default: () => "Home" }),
+              h(Link, { routeName: "users" }, { default: () => "Users" }),
+            ]),
+            h(
+              RouteView,
+              { nodeName: "" },
+              {
+                default: () => [
+                  h(
+                    RouteView.Match,
+                    { segment: "home" },
+                    { default: () => h(HomePage) },
+                  ),
+                  h(
+                    RouteView.Match,
+                    { segment: "users" },
+                    { default: () => h(UsersLayout) },
+                  ),
+                  h(RouteView.NotFound, null, {
+                    default: () => h(NotFoundPage),
+                  }),
+                ],
+              },
+            ),
+          ],
+        },
+      );
+  },
+});
+```
+
+---
+
+## Key Differences from React / Preact / Solid
+
+### 1. Composables Return Refs, Not Plain Values
+
+In React/Preact, hooks return values directly. In Solid, they return `Accessor<T>`. In Vue, reactive composables return `ShallowRef<T>` — read `.value` in script, auto-unwrapped in templates.
+
+```typescript
+// React / Preact
+const { route, previousRoute } = useRoute();
+return <div>{route?.name}</div>;
+
+// Solid — call the accessor
+const routeState = useRoute();
+return <div>{routeState().route?.name}</div>;
+
+// Vue — read .value in script, auto-unwrapped in templates
+const { route, previousRoute } = useRoute();
+console.log(route.value?.name);  // in script
+// <div>{{ route?.name }}</div>   — in template (auto-unwrapped)
+```
+
+**Which composables return Refs?**
+
+| Composable              | React / Preact             | Solid                                | Vue                                             |
+| ----------------------- | -------------------------- | ------------------------------------ | ----------------------------------------------- |
+| `useRouter()`           | `Router`                   | `Router` (stable)                    | `Router` (stable)                               |
+| `useNavigator()`        | `Navigator`                | `Navigator` (stable)                 | `Navigator` (stable)                            |
+| `useRoute()`            | `RouteContext`             | `Accessor<RouteState>`               | `{ navigator, route: Ref, previousRoute: Ref }` |
+| `useRouteNode(name)`    | `RouteContext`             | `Accessor<RouteState>`               | `{ navigator, route: Ref, previousRoute: Ref }` |
+| `useRouteUtils()`       | `RouteUtils`               | `RouteUtils` (stable)                | `RouteUtils` (stable)                           |
+| `useRouterTransition()` | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>` | `ShallowRef<RouterTransitionSnapshot>`          |
+
+**Rule:** If it subscribes to changes → `ShallowRef<T>`. If it's a stable reference → plain value.
+
+### 2. Destructurable Unlike Solid
+
+Vue Refs are plain objects — you can destructure safely:
+
+```typescript
+// Vue — destructuring works!
+const { navigator, route, previousRoute } = useRoute();
+// route and previousRoute are ShallowRef — reactivity preserved
+
+// Solid — destructuring BREAKS reactivity
+const routeState = useRoute(); // must use routeState().route
+```
+
+### 3. Three Contexts (InjectionKey)
+
+Vue uses 3 `InjectionKey` contexts via `provide/inject`:
+
+| InjectionKey   | Value                                                         |
+| -------------- | ------------------------------------------------------------- |
+| `RouterKey`    | `Router` — stable, never reactive                             |
+| `NavigatorKey` | `Navigator` — stable                                          |
+| `RouteKey`     | `{ navigator, route: ShallowRef, previousRoute: ShallowRef }` |
+
+### 4. No Memoization Primitives
+
+React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these are needed in Vue — its proxy-based reactivity system tracks dependencies automatically with fine-grained precision.
+
+### 5. Native keepAlive
+
+Vue's built-in `<KeepAlive>` component is used internally by RouteView. Pass the `keepAlive` prop to preserve component state across navigations:
+
+```vue
+<RouteView nodeName="" keepAlive>
+  <RouteView.Match segment="users">
+    <UsersPage /> <!-- State preserved when navigating away and back -->
+  </RouteView.Match>
+  <RouteView.Match segment="settings">
+    <SettingsPage />
+  </RouteView.Match>
+</RouteView>
+```
+
+Components can use `onActivated` / `onDeactivated` lifecycle hooks when kept alive.
+
+### 6. Pure TypeScript — No JSX Required
+
+All components are plain `.ts` files using `defineComponent` + `h()`. The adapter works with both SFC templates and render functions — no JSX transform needed, build stays simple (tsup).
+
+---
+
+## `useRefFromSource` — Internal Primitive
+
+Bridges `@real-router/sources` `RouterSource<T>` → Vue `ShallowRef<T>`:
+
+```typescript
+// Internal implementation (not exported)
+function useRefFromSource<T>(source: RouterSource<T>): ShallowRef<T> {
+  const ref = shallowRef(source.getSnapshot());
+  const unsub = source.subscribe(() => {
+    ref.value = source.getSnapshot();
+  });
+  onScopeDispose(unsub);
+  return ref;
+}
+```
+
+Uses `shallowRef` because source snapshots are frozen immutable objects — Vue won't try to proxy their properties. Uses `onScopeDispose` for automatic cleanup when the component unmounts.
+
+This is the building block used internally by `useRoute`, `useRouteNode`, `useRouterTransition`, and `useIsActiveRoute`.
+
+---
+
+## RouteView: VNode Type Checking
+
+React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid uses Symbol-based markers (`$$type`).
+
+Vue uses the same approach as React/Preact — `Match` and `NotFound` are real `defineComponent` instances that render `null`. RouteView reads `slots.default?.()` and checks `vnode.type === Match` to identify markers:
+
+```typescript
+// Same API across React, Preact, Solid, and Vue
+<RouteView nodeName="">
+  <RouteView.Match segment="users">
+    <UsersPage />
+  </RouteView.Match>
+  <RouteView.NotFound>
+    <NotFoundPage />
+  </RouteView.NotFound>
+</RouteView>
+```
+
+### keepAlive Implementation
+
+When `keepAlive` is enabled, RouteView creates a wrapper component per segment using `defineComponent` + `markRaw()`. The `markRaw` prevents Vue from proxying the component definition. Wrappers are cached in a `Map<string, Component>` — created once and reused. Vue's native `<KeepAlive>` caches the wrapper instances, preserving state when switching segments.
+
+---
+
+## Build: tsup
+
+Same as the Preact adapter — tsup with `createIsomorphicConfig()`. No Vue-specific build transform needed since all files are pure `.ts`.
+
+Output structure:
+
+```
+dist/
+├── esm/
+│   ├── index.mjs
+│   └── index.d.mts
+└── cjs/
+    ├── index.js
+    └── index.d.ts
+```
+
+---
+
+## Complete API Reference
+
+### Provider
+
+| Export                               | Description                        |
+| ------------------------------------ | ---------------------------------- |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
+
+`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+
+```vue
+<RouterProvider :router="router" announceNavigation>
+  <App />
+</RouterProvider>
+```
+
+### Composables
+
+| Export                                           | Returns                                         | Description                                       |
+| ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------- |
+| [`useRouter()`](./useRouter)                     | `Router`                                        | Router instance (stable)                          |
+| [`useNavigator()`](./useNavigator)               | `Navigator`                                     | Navigator for `navigate()`, `getState()` (stable) |
+| [`useRoute()`](./useRoute)                       | `{ navigator, route: Ref, previousRoute: Ref }` | Current route state (reactive)                    |
+| [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route: Ref, previousRoute: Ref }` | Route state filtered by node (reactive)           |
+| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                                    | Route tree utilities (stable)                     |
+| [`useRouterTransition()`](./useRouterTransition) | `ShallowRef<RouterTransitionSnapshot>`          | Transition state (reactive)                       |
+
+### Components
+
+| Export                     | Description                                        |
+| -------------------------- | -------------------------------------------------- |
+| [`Link`](./Link)           | Navigation link with active state detection        |
+| [`RouteView`](./RouteView) | Declarative route matching with native `keepAlive` |
+
+### Directives
+
+| Export  | Description                                    |
+| ------- | ---------------------------------------------- |
+| `vLink` | Directive to add navigation to any DOM element |
+
+### Contexts
+
+| Export         | Description                                     |
+| -------------- | ----------------------------------------------- |
+| `RouterKey`    | `InjectionKey<Router>` — for advanced use       |
+| `NavigatorKey` | `InjectionKey<Navigator>` — for advanced use    |
+| `RouteKey`     | `InjectionKey<RouteContext>` — for advanced use |
+
+### Types
+
+| Export                     | Description                                     |
+| -------------------------- | ----------------------------------------------- |
+| `RouteContext`             | `{ navigator, route: Ref, previousRoute: Ref }` |
+| `LinkProps`                | Props for `<Link>`                              |
+| `LinkDirectiveValue`       | Value for `v-link` directive                    |
+| `RouteViewProps`           | Props for `<RouteView>`                         |
+| `RouteViewMatchProps`      | Props for `<RouteView.Match>`                   |
+| `RouteViewNotFoundProps`   | Props for `<RouteView.NotFound>`                |
+| `Navigator`                | Re-exported from `@real-router/core`            |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`         |
+
+---
+
+## Patterns
+
+### Reading Route Parameters
+
+```vue
+<template>
+  <h1>User: {{ route?.params.id }}</h1>
+</template>
+
+<script setup lang="ts">
+import { useRouteNode } from "@real-router/vue";
+const { route } = useRouteNode("users.profile");
+</script>
+```
+
+### Watching Route Changes
+
+```typescript
+import { watch } from "vue";
+import { useRouteNode } from "@real-router/vue";
+
+const { route } = useRouteNode("users");
+
+watch(route, (newRoute) => {
+  if (newRoute) {
+    document.title = `Users — ${newRoute.params.id ?? "list"}`;
+  }
+});
+```
+
+### Navigation
+
+```vue
+<template>
+  <button @click="navigator.navigate('home')">Back</button>
+</template>
+
+<script setup lang="ts">
+import { useNavigator } from "@real-router/vue";
+const navigator = useNavigator();
+</script>
+```
+
+### Transition Progress Bar
+
+```vue
+<template>
+  <div v-if="transition.isTransitioning" class="progress-bar" />
+</template>
+
+<script setup lang="ts">
+import { useRouterTransition } from "@real-router/vue";
+const transition = useRouterTransition();
+</script>
+```
+
+### Nested RouteView
+
+```vue
+<template>
+  <RouterProvider :router="router">
+    <RouteView nodeName="">
+      <RouteView.Match segment="users">
+        <UsersLayout />
+      </RouteView.Match>
+    </RouteView>
+  </RouterProvider>
+</template>
+
+<!-- UsersLayout.vue -->
+<template>
+  <h1>Users</h1>
+  <RouteView nodeName="users">
+    <RouteView.Match segment="list">
+      <UsersList />
+    </RouteView.Match>
+    <RouteView.Match segment="profile">
+      <UserProfile />
+    </RouteView.Match>
+  </RouteView>
+</template>
+```
+
+### keepAlive with Lifecycle Hooks
+
+```vue
+<template>
+  <RouteView nodeName="" keepAlive>
+    <RouteView.Match segment="users">
+      <UsersPage />
+    </RouteView.Match>
+    <RouteView.Match segment="settings">
+      <SettingsPage />
+    </RouteView.Match>
+  </RouteView>
+</template>
+
+<!-- UsersPage.vue — state preserved across navigations -->
+<script setup lang="ts">
+import { onActivated, onDeactivated, ref } from "vue";
+
+const scrollPosition = ref(0);
+
+onActivated(() => {
+  window.scrollTo(0, scrollPosition.value);
+});
+
+onDeactivated(() => {
+  scrollPosition.value = window.scrollY;
+});
+</script>
+```
+
+---
+
+## Lazy Loading with Suspense
+
+Use Vue's `defineAsyncComponent` to code-split route components with automatic fallback rendering:
+
+```vue
+<template>
+  <RouterProvider :router="router">
+    <RouteView nodeName="">
+      <RouteView.Match segment="dashboard" :fallback="Spinner">
+        <LazyDashboard />
+      </RouteView.Match>
+    </RouteView>
+  </RouterProvider>
+</template>
+
+<script setup lang="ts">
+import { defineAsyncComponent } from "vue";
+import { RouterProvider, RouteView } from "@real-router/vue";
+
+const LazyDashboard = defineAsyncComponent(() => import("./Dashboard.vue"));
+const Spinner = defineAsyncComponent(() => import("./Spinner.vue"));
+</script>
+```
+
+The `fallback` prop on `Match` displays while the async component loads. Combine with `<Suspense>` for more control:
+
+```vue
+<template>
+  <Suspense>
+    <template #default>
+      <LazyDashboard />
+    </template>
+    <template #fallback>
+      <Spinner />
+    </template>
+  </Suspense>
+</template>
+```
+
+---
+
+## `v-link` Directive
+
+Vue custom directive to turn any element into a router link without wrapping in a `<Link>` component:
+
+```vue
+<template>
+  <button v-link="{ name: 'home' }">Home</button>
+  <li v-link="{ name: 'users.profile', params: { id: '123' } }">
+    View Profile
+  </li>
+</template>
+
+<script setup lang="ts">
+import { vLink } from "@real-router/vue";
+</script>
+```
+
+### LinkDirectiveValue
+
+| Property  | Type                               | Description                                                |
+| --------- | ---------------------------------- | ---------------------------------------------------------- |
+| `name`    | `string`                           | Route name to navigate to (required)                       |
+| `params`  | `Record<string, string \| number>` | Route parameters (optional)                                |
+| `options` | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional) |
+
+---
+
+## `createRouterPlugin` — Plugin Installation
+
+Standard `app.use()` pattern as an alternative to `<RouterProvider>`:
+
+```typescript
+import { createApp } from "vue";
+import { createRouterPlugin } from "@real-router/vue";
+
+const app = createApp(App);
+app.use(createRouterPlugin(router));
+```
+
+All composables, the `v-link` directive, and `<RouteView>` work identically — `app.provide()` resolves the same way as component-level `provide()`. `<RouterProvider>` remains available for advanced cases (multiple routers, scoped routing, testing).
+
+---
+
+## See Also
+
+- [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)
+- [useRouter](./useRouter) · [useRoute](./useRoute) · [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouteUtils](./useRouteUtils) · [useRouterTransition](./useRouterTransition)
+- [@real-router/sources](./sources-package) — subscription layer used internally
+- [Building a Framework Adapter](./sources-adapter-guide) — how adapters work

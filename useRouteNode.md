@@ -12,6 +12,22 @@
 function useRouteNode(nodeName: string): RouteContext;
 ```
 
+```tsx
+import { useRouteNode } from "@real-router/react";
+// or
+import { useRouteNode } from "@real-router/preact";
+// or
+import { useRouteNode } from "@real-router/solid";
+// or
+import { useRouteNode } from "@real-router/vue";
+// or
+import { useRouteNode } from "@real-router/svelte";
+```
+
+> **Solid.js note**: In Solid, `useRouteNode()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRouteNode("users"); routeState().route?.name`
+>
+> **Vue note**: In Vue, `useRouteNode()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRouteNode("users"); route.value?.name`
+
 ### Basic Example
 
 ```tsx

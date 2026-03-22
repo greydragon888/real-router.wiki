@@ -5,12 +5,20 @@
 - **Name**: `RouteView`
 - **Purpose**: Declarative route matching component with optional state preservation via `keepAlive`
 - **When to use**: For rendering content based on the active route segment without manual `switch/case`
-- **Availability**: React 19.2+ only (main entry point `@real-router/react`). Not available in `/legacy`.
+- **Availability**: All 5 framework adapters — `@real-router/react` (React 19.2+ for `keepAlive` via Activity), `@real-router/preact` (without `keepAlive`), `@real-router/solid` (without `keepAlive`), `@real-router/vue` (with `keepAlive` via native `<KeepAlive>`), and `@real-router/svelte` (named snippets pattern instead of `<Match>`/`<NotFound>`). Not available in `@real-router/react/legacy`.
 
 ## 2. Import and Basic Usage
 
 ```tsx
 import { RouteView } from "@real-router/react";
+// or
+import { RouteView } from "@real-router/preact";
+// or
+import { RouteView } from "@real-router/solid";
+// or
+import { RouteView } from "@real-router/vue";
+// or
+import { RouteView } from "@real-router/svelte";
 
 function App() {
   return (
@@ -45,6 +53,7 @@ function App() {
 | `segment`   | `string`    | Yes      | —       | Route segment to match against                             |
 | `exact`     | `boolean`   | No       | `false` | Exact match only (no descendants)                          |
 | `keepAlive` | `boolean`   | No       | `false` | Preserve component state when deactivated (React Activity) |
+| `fallback`  | `ReactNode` | No       | —       | Fallback UI while content is loading (wrapped in Suspense) |
 | `children`  | `ReactNode` | Yes      | —       | Content to render when matched                             |
 
 ### `<RouteView.NotFound>`
@@ -71,6 +80,42 @@ function App() {
   </>
 </RouteView>
 ```
+
+## 4.1. Fallback Prop (Suspense Integration)
+
+The `fallback` prop wraps matched content in a `<Suspense>` boundary, enabling async component loading:
+
+**React/Preact:**
+
+```tsx
+<RouteView.Match segment="users" fallback={<Spinner />}>
+  <UsersPage /> {/* Wrapped in <Suspense fallback={<Spinner />}> */}
+</RouteView.Match>
+```
+
+**Solid:**
+
+```tsx
+<Match segment="users" fallback={<Spinner />}>
+  <UsersPage /> {/* Wrapped in <Suspense fallback={<Spinner />}> */}
+</Match>
+```
+
+**Vue:**
+
+```vue
+<RouteView.Match segment="users" :fallback="Spinner">
+  <UsersPage /> <!-- Wrapped in <Suspense> -->
+</RouteView.Match>
+```
+
+**Svelte:**
+
+```svelte
+<Lazy loader={async () => (await import('./UsersPage')).default} fallback={Spinner} />
+```
+
+Svelte uses a different pattern — `<Lazy>` component inside snippets instead of a `fallback` prop.
 
 ## 5. Rendering
 

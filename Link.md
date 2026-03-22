@@ -10,6 +10,14 @@
 
 ```tsx
 import { Link } from "@real-router/react";
+// or
+import { Link } from "@real-router/preact";
+// or
+import { Link } from "@real-router/solid";
+// or
+import { Link } from "@real-router/vue";
+// or
+import { Link } from "@real-router/svelte";
 
 function Navigation() {
   return (
@@ -163,6 +171,16 @@ function Navigation() {
 | `BaseLink`       | Internal component used for rendering |
 | `useRouter`      | Used for getting router               |
 | `RouterProvider` | Required provider                     |
+
+## 11.1. See Also: Directive Alternatives
+
+For applying navigation to any element without using `Link`, framework-specific directives are available:
+
+- **Solid**: `use:link` directive
+- **Vue**: `v-link` directive
+- **Svelte**: `createLinkAction` factory
+
+These provide low-level navigation control for custom elements.
 
 ## 12. Usage Examples
 
