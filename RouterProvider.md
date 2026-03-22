@@ -10,6 +10,15 @@
 
 ```tsx
 import { RouterProvider } from "@real-router/react";
+// or
+import { RouterProvider } from "@real-router/preact";
+// or
+import { RouterProvider } from "@real-router/solid";
+// or
+import { RouterProvider } from "@real-router/vue";
+// or
+import { RouterProvider } from "@real-router/svelte";
+
 import { createRouter } from "@real-router/core";
 
 const router = createRouter([
@@ -28,10 +37,11 @@ function App() {
 
 ## 3. Props
 
-| Prop       | Type        | Required | Default | Description                              |
-| ---------- | ----------- | -------- | ------- | ---------------------------------------- |
-| `router`   | `Router`    | Yes      | —       | Router instance from `@real-router/core` |
-| `children` | `ReactNode` | Yes      | —       | Application child components             |
+| Prop                 | Type        | Required | Default | Description                                                                                             |
+| -------------------- | ----------- | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `router`             | `Router`    | Yes      | —       | Router instance from `@real-router/core`                                                                |
+| `children`           | `ReactNode` | Yes      | —       | Application child components                                                                            |
+| `announceNavigation` | `boolean`   | No       | `false` | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility) |
 
 ### Props Details
 
@@ -67,6 +77,23 @@ Entire component tree that will have access to router context.
   <Footer />
 </RouterProvider>
 ```
+
+#### announceNavigation
+
+When `true`, creates a WCAG-compliant screen reader announcer that:
+
+- Announces each route change via a visually hidden `aria-live="assertive"` region
+- Moves focus to the first `<h1>` on the new page (`preventScroll: true`)
+- Skips the initial page load (no focus steal on first render)
+- Auto-clears announcement text after 7 seconds
+
+```tsx
+<RouterProvider router={router} announceNavigation>
+  <App />
+</RouterProvider>
+```
+
+See [Accessibility](./Accessibility) for full details, customization options, and design decisions.
 
 ## 4. Children
 

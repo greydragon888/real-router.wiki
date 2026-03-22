@@ -6,10 +6,13 @@
 
 ## Concepts
 
+- [View-Agnostic Design](./view-agnostic-design)
 - [Core Concepts](./core-concepts)
 - [Navigation Lifecycle](./navigation-lifecycle)
 - [Guards](./guards)
 - [Plugin Architecture](./plugin-architecture)
+- [Accessibility (A11y)](./Accessibility)
+- [Server-Side Rendering](./ssr)
 - [Glossary](./glossary)
 
 ---
@@ -69,7 +72,6 @@
 - [get (getRoute)](./getRoute)
 - [has (hasRoute)](./hasRoute)
 - [update (updateRoute)](./updateRoute)
-- [getConfig](./getRoute#getConfig)
 
 ### Dependencies — `getDependenciesApi(router)`
 
@@ -103,6 +105,7 @@
 - [getRootPath](./getRootPath)
 - [navigateToState](./navigateToState)
 - [addEventListener](./addEventListener)
+- [getRouteConfig](./getRoute#getRouteConfig)
 - [getOptions](./getOptions)
 - [addBuildPathInterceptor](./addBuildPathInterceptor)
 - [extendRouter](./extendRouter)
@@ -114,7 +117,11 @@
 
 ---
 
-## React Integration (@real-router/react)
+## React / Preact / Solid / Vue / Svelte Integration
+
+- [**Solid Integration Guide**](./Solid-Integration)
+- [**Vue Integration Guide**](./Vue-Integration)
+- [**Svelte Integration Guide**](./Svelte-Integration)
 
 ### Provider
 
@@ -168,6 +175,10 @@
 ### Persistent Params
 
 - [@real-router/persistent-params-plugin](./persistent-params-plugin)
+
+### SSR Data
+
+- [@real-router/ssr-data-plugin](./ssr-data-plugin)
 
 ### Utilities
 
