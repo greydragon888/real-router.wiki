@@ -126,14 +126,18 @@ announcer.destroy();
 
 Based on research from [@reach/router](https://reach.tech/router/accessibility), [Gatsby RouteAnnouncer](https://www.gatsbyjs.com/blog/2020-02-10-accessible-client-side-routing-improvements/) (Fable Tech Labs user research, 2019), and [@react-aria LiveAnnouncer](https://react-spectrum.adobe.com/react-aria/):
 
-| Decision         | Choice      | Rationale                                                   |
-| ---------------- | ----------- | ----------------------------------------------------------- |
-| Live region mode | `assertive` | Route change is a context switch, not a background update   |
-| Focus target     | `<h1>`      | Fable user research: "Best experience — saves time"         |
-| Singleton        | One per app | Multiple live regions cause duplicated/racing announcements |
-| Timing           | Double rAF  | Ensures framework has committed DOM before reading `<h1>`   |
-| Initial load     | Skipped     | Preserves standard browser behavior on first render         |
-| Auto-clear       | 7 seconds   | Prevents stale re-reads (@react-aria pattern)               |
+| Decision         | Choice           | Rationale                                                       |
+| ---------------- | ---------------- | --------------------------------------------------------------- |
+| Live region mode | `assertive`      | Route change is a context switch, not a background update       |
+| No `role`        | Omitted          | `role="log"` has implicit `polite`, conflicts with `assertive`  |
+| Focus target     | `<h1>`           | Fable user research: "Best experience — saves time"             |
+| Focus timing     | With announce    | Focus only moves when announcement happens — not on dedup/delay |
+| Singleton        | Single element   | No wrapper div — one `<div>` with sr-only styles + aria-live    |
+| Timing           | Double rAF       | Ensures framework has committed DOM before reading `<h1>`       |
+| Initial load     | Skipped          | Preserves standard browser behavior on first render             |
+| Auto-clear       | 7s + dedup reset | Clears text AND resets dedup — same text re-announces after 7s  |
+| Destroy safety   | `isDestroyed`    | Pending rAF callbacks don't execute after `destroy()`           |
+| Internal routes  | Filtered         | `@@router/UNKNOWN_ROUTE` → falls through to `location.pathname` |
 
 ## Comparison with Other Routers
 
