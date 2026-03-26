@@ -6,7 +6,7 @@
 - **When to use**:
   - For initial setup of multiple dependencies
   - For batch updating dependencies
-  - For conditional configuration: `depsApi.setAll({ analytics: isDev ? mockAnalytics : undefined })`
+  - For conditional configuration: `depsApi.setAll({ analytics: __DEV__ ? mockAnalytics : undefined })`
 
 ## 2. Signature
 
@@ -36,7 +36,7 @@ depsApi.setAll({
 // Conditional configuration (undefined ignored)
 depsApi.setAll({
   cache: hasCache ? cacheService : undefined,
-  devTools: isDev ? devToolsInstance : undefined,
+  devTools: __DEV__ ? devToolsInstance : undefined,
   analytics: analyticsService,
 });
 

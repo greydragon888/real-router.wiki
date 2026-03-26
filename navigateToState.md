@@ -80,7 +80,7 @@ try {
 }
 ```
 
-With `noValidate: true`, `TypeError` validation is skipped.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, `TypeError` validation is skipped.
 
 ### Async Errors (Promise rejection)
 

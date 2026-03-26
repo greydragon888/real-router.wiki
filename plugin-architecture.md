@@ -26,6 +26,16 @@ router.usePlugin(analyticsPlugin);
 
 Plugins are global — they receive events for every navigation, regardless of which route is involved. That's the right tool for cross-cutting concerns. For per-route logic, use guards instead.
 
+Falsy values (`undefined`, `null`, `false`) are silently skipped, so conditional registration works inline:
+
+```typescript
+router.usePlugin(
+  browserPluginFactory(),
+  __DEV__ && validationPlugin(),
+  hasConsent && analyticsPlugin(),
+);
+```
+
 See [usePlugin](./usePlugin) for registration details, limits, and error handling.
 
 ## Plugin Lifecycle Hooks
@@ -164,8 +174,14 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 ```typescript
 const routeReactionsPlugin: PluginFactory = (router) => {
-  const leaveHandlers = new Map<string, (toState: State, fromState?: State) => void>();
-  const enterHandlers = new Map<string, (toState: State, fromState?: State) => void>();
+  const leaveHandlers = new Map<
+    string,
+    (toState: State, fromState?: State) => void
+  >();
+  const enterHandlers = new Map<
+    string,
+    (toState: State, fromState?: State) => void
+  >();
 
   // Register per-route reactions
   leaveHandlers.set("users.profile", (toState, fromState) => {
@@ -262,13 +278,17 @@ Returns `undefined` if the route does not exist or has no custom fields.
 
 ```typescript
 const routes = [
-  { name: "dashboard", path: "/dashboard",
+  {
+    name: "dashboard",
+    path: "/dashboard",
     title: "Dashboard",
     loadData: (params, api) => api.getDashboardStats(),
     cleanup: (store) => store.dashboard.reset(),
     requiredRole: "user",
   },
-  { name: "admin", path: "/admin",
+  {
+    name: "admin",
+    path: "/admin",
     title: "Admin Panel",
     loadData: (params, api) => api.getAdminData(),
     requiredRole: "admin",
@@ -302,7 +322,9 @@ const titlePlugin: PluginFactory = (router) => {
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   const { getRouteConfig } = getPluginApi(router);
-  const required = getRouteConfig(toState.name)?.requiredRole as string | undefined;
+  const required = getRouteConfig(toState.name)?.requiredRole as
+    | string
+    | undefined;
   return !required || getDep("auth").hasRole(required);
 });
 ```

@@ -55,6 +55,13 @@ const unsubscribe = router.usePlugin(
   authPlugin,
 );
 
+// Conditional registration — falsy values (undefined, null, false) are silently skipped
+router.usePlugin(
+  browserPluginFactory(),
+  __DEV__ && validationPlugin(),
+  hasConsent && analyticsPlugin(),
+);
+
 // Plugin factory with dependency access
 const myPlugin: PluginFactory<MyDeps> = (router, getDep) => {
   const analytics = getDep("analytics");

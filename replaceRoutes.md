@@ -271,7 +271,7 @@ routesApi.replace([{ name: "home", path: "/" }]);
 - **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
 - **During navigation**: Silent no-op with `logger.error`
 - **Nested routes**: Fully supported via `children`
-- **noValidate mode**: External guards are preserved regardless of validation mode
+- **Validation**: Requires [@real-router/validation-plugin](./validation-plugin). External guards are preserved regardless of validation mode
 
 ### Guarantees
 

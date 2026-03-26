@@ -117,6 +117,33 @@ The cost appears later. Routing logic leaks into components (`useParams()` + `us
 
 Real Router pays the design cost upfront: a clean separation between routing (data) and rendering (view). The result is a router that is simpler to reason about, simpler to test, and works everywhere.
 
+### The compensation tax of URL → Component
+
+When the router owns rendering, it must solve a cascade of problems that don't exist in URL → Data. Each solution adds runtime code, memory overhead, and API surface — a "compensation tax."
+
+Consider how TanStack Router (the most complete URL → Component implementation) addresses these:
+
+**Problem: how to pass data from the router to a component?**
+The router decides what to render, but the component needs params, search state, loader data, and context. The router can't pass props (it doesn't control the JSX). Solution: a per-route mini-store with four separate slots (`params`, `search`, `loaderData`, `context`) and four hooks to subscribe to them (`useParams`, `useSearch`, `useLoaderData`, `useRouteContext`).
+
+**Problem: how to avoid unnecessary re-renders with four data slots?**
+Each slot changes independently. A component that reads `params` shouldn't re-render when `search` changes. Solution: each hook accepts a `select` function for granular subscriptions, plus structural comparison to stabilize object references.
+
+**Problem: how to inject dependencies into loaders (outside the React tree)?**
+Loaders run before rendering — they have no access to React Context. Solution: Route Context — a two-level DI system where `createRouter({ context })` seeds global services and `beforeLoad()` adds per-route computed values, inherited by children.
+
+**Problem: how to notify a component that params changed but the route is the same?**
+The router decided the component stays mounted, but the data changed. Solution: an `onStay` lifecycle hook — a callback that fires when the route name is unchanged but params differ.
+
+In Real Router, none of these problems exist:
+
+- **Data passing?** The developer controls rendering via `<RouteView.Match>` — pass props, use context, use any store.
+- **Granular subscriptions?** One `useRouteNode(name)` returns `{ route, previousRoute }`. The developer decides what to do.
+- **Dependency injection?** Components are in the React tree — `useContext` works. For non-React code, the router has a built-in DI container.
+- **Param-change detection?** `route.name === previousRoute?.name` — one line of JavaScript.
+
+An architecture that doesn't create problems doesn't need solutions.
+
 ---
 
 ## See Also

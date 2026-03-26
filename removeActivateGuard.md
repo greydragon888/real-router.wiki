@@ -89,7 +89,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 - **Removing existing guard**: Guard is removed from storage, subsequent navigations proceed without check
 - **Removing non-existent guard**: Silent operation, no error thrown (safe to call even if no guard was registered)
 - **Re-adding after removal**: Can add a new guard with same route name after removal
-- **noValidate mode**: When router is created with `{ noValidate: true }`, route name validation is skipped
+- **Validation**: Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed
 
 ### Test Examples
 
@@ -117,11 +117,6 @@ router.dispose();
 expect(() => {
   lifecycle.removeActivateGuard("home");
 }).toThrowError("ROUTER_DISPOSED");
-
-// noValidate skips validation
-const noValidateRouter = createRouter(routes, { noValidate: true });
-const nvLifecycle = getLifecycleApi(noValidateRouter);
-nvLifecycle.removeActivateGuard("route/name"); // No error despite invalid name
 ```
 
 ### Edge Cases

@@ -180,7 +180,7 @@ pluginApi.getRouteConfig("nonexistent"); // undefined
 
 ## 5. Possible Errors
 
-### `.get(name)` -- validates route name format (when `noValidate` is `false`)
+### `.get(name)` -- validates route name format (requires [@real-router/validation-plugin](./validation-plugin))
 
 | Condition                 | Error       | Message                         |
 | ------------------------- | ----------- | ------------------------------- |
@@ -227,7 +227,7 @@ routesApi.get("маршрут"); // TypeError: Unicode
 
 ### Comparison: `.get()` vs `.has()` vs `.getRouteConfig()`
 
-| Aspect         | `.get()`               | `.has()`        | `.getRouteConfig()`         |
+| Aspect         | `.get()`               | `.has()`        | `.getRouteConfig()`    |
 | -------------- | ---------------------- | --------------- | ---------------------- |
 | API            | RoutesApi              | RoutesApi       | PluginApi              |
 | Return type    | `Route \| undefined`   | `boolean`       | `Record \| undefined`  |
@@ -517,23 +517,23 @@ const freshParent = routesApi.get("parent");
 
 ### Version Comparison
 
-|                         | router5 (master)                                 | Real Router (current)                  |
-| ----------------------- | ------------------------------------------------ | -------------------------------------- |
-| **Get route**           | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`       |
+|                         | router5 (master)                                 | Real Router (current)                       |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------- |
+| **Get route**           | `router.rootNode.getNodeByName(name)` (internal) | `getRoutesApi(router).get(name)`            |
 | **Get custom config**   | Not available                                    | `getPluginApi(router).getRouteConfig(name)` |
-| **Return value**        | `RouteNode \| undefined`                         | `Route \| undefined`                   |
-| **Data completeness**   | Basic only (no decoders/encoders/guards)         | Full configuration                     |
-| **Children enrichment** | No                                               | Recursive enrichment                   |
-| **Immutability**        | Returned reference                               | New object each time                   |
-| **Sanitization**        | No                                               | Official fields only                   |
-| **TypeScript**          | No                                               | Full typing                            |
+| **Return value**        | `RouteNode \| undefined`                         | `Route \| undefined`                        |
+| **Data completeness**   | Basic only (no decoders/encoders/guards)         | Full configuration                          |
+| **Children enrichment** | No                                               | Recursive enrichment                        |
+| **Immutability**        | Returned reference                               | New object each time                        |
+| **Sanitization**        | No                                               | Official fields only                        |
+| **TypeScript**          | No                                               | Full typing                                 |
 
 ### Breaking Changes
 
-| Severity | What Changed  | Was                                          | Now                                | Impact                 |
-| -------- | ------------- | -------------------------------------------- | ---------------------------------- | ---------------------- |
-| CRITICAL | API access    | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`       | Change all call sites  |
-| HIGH     | Return type   | `RouteNode \| undefined`                     | `Route<Dependencies> \| undefined` | Update type references |
+| Severity | What Changed  | Was                                          | Now                                     | Impact                 |
+| -------- | ------------- | -------------------------------------------- | --------------------------------------- | ---------------------- |
+| CRITICAL | API access    | `router.rootNode.getNodeByName()` (internal) | `getRoutesApi(router).get()`            | Change all call sites  |
+| HIGH     | Return type   | `RouteNode \| undefined`                     | `Route<Dependencies> \| undefined`      | Update type references |
 | NEW      | Custom config | Not available                                | `getPluginApi(router).getRouteConfig()` | New capability         |
 
 ### Migration Example

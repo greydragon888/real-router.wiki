@@ -45,7 +45,7 @@ Error messages include `"buildNavigationState"` for easy identification:
 [router.buildNavigationState] Invalid routeParams: string. Expected plain object.
 ```
 
-With `noValidate: true`, validation is skipped and invalid input may return `undefined` instead of throwing.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, invalid input may return `undefined` instead of throwing.
 
 ## 4. Related Methods
 

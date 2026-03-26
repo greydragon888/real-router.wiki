@@ -80,7 +80,7 @@ if (routesApi.has(targetRoute)) {
 
 ## 5. Possible Errors
 
-Route name validation is performed when `noValidate` is `false` (the default). When `noValidate` is `true`, validation is skipped entirely.
+Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 | Condition                | Error       | Message                         |
 | ------------------------ | ----------- | ------------------------------- |
@@ -234,19 +234,9 @@ expect(routesApi.has("user123")).toBe(true);
 expect(routesApi.has("routeV2")).toBe(true);
 ```
 
-### noValidate Mode
+### Validation
 
-```typescript
-import { createRouter } from "@real-router/core";
-import { getRoutesApi } from "@real-router/core/api";
-
-// With noValidate: true, name validation is skipped
-const router = createRouter(routes, { noValidate: true });
-const routesApi = getRoutesApi(router);
-
-expect(routesApi.has("home")).toBe(true);
-expect(routesApi.has("nonexistent")).toBe(false);
-```
+Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 ### Edge Cases
 

@@ -254,6 +254,27 @@ router.start();
 
 Related removals: `lock()`, `unlock()`, `isLocked()` lifecycle methods are also removed (no longer needed with immutable options).
 
+### HIGH: Validation Model Changed
+
+The `noValidate` option has been **removed** from `RouterOptions`. Validation is now opt-in via `@real-router/validation-plugin`.
+
+**Before:**
+
+```typescript
+const router = createRouter(routes, { noValidate: true });
+```
+
+**After:**
+
+```typescript
+import { validationPlugin } from "@real-router/validation-plugin";
+
+const router = createRouter(routes);
+router.usePlugin(validationPlugin()); // opt in for development
+```
+
+**Migration:** Remove `noValidate` from your router options. For runtime validation in development, install and register `@real-router/validation-plugin` before `router.start()`.
+
 ### LOW: Listener Storage Changed
 
 Internal change from Array to Set-based storage. Only affects code that relied on listener ordering or Array-specific behavior.

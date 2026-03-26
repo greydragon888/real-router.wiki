@@ -85,7 +85,6 @@ Method takes no parameters.
 | `rewritePathOnMatch` | `boolean`                                        | `true`                                    | Rewrite path on successful match               |
 | `logger`             | `Partial<LoggerConfig>`                          | `undefined`                               | Logger configuration                           |
 | `limits`             | `Partial<LimitsConfig>`                          | See [RouterOptions](RouterOptions#limits) | Resource limits configuration                  |
-| `noValidate`         | `boolean`                                        | `false`                                   | Disable argument validation for performance    |
 
 ### `queryParams` Default Value
 

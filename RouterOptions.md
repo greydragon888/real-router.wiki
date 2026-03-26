@@ -19,7 +19,6 @@ interface Options {
   rewritePathOnMatch: boolean;
   logger?: Partial<LoggerConfig>;
   limits?: Partial<LimitsConfig>;
-  noValidate?: boolean;
 }
 
 type DefaultRouteCallback<Dependencies = object> = (
@@ -350,45 +349,11 @@ createRouter(routes, {
 
 ---
 
-## noValidate
+### ~~noValidate~~ (removed)
 
-Disables runtime argument validation for production performance. When `true`, ~40 validation calls per navigation cycle are skipped.
+This option has been removed. Validation is now opt-in via [@real-router/validation-plugin](./validation-plugin).
 
-```typescript
-// Development (default) — all validations enabled
-const router = createRouter(routes);
-
-// Production — skip validations for performance
-const router = createRouter(routes, {
-  noValidate: process.env.NODE_ENV === "production",
-});
-```
-
-| Property     | Type      | Default | Description                 |
-| ------------ | --------- | ------- | --------------------------- |
-| `noValidate` | `boolean` | `false` | Disable argument validation |
-
-### What is skipped
-
-- Type checks on method arguments (`navigate`, `buildPath`, route API methods, etc.)
-- Range/format validation on params, options, route names
-- ~10-30% improvement on hot navigation paths
-
-### What is NOT skipped
-
-- Constructor options validation (to validate `noValidate` itself)
-- Async `forwardTo` callback rejection (always enforced)
-- Route tree structural validation
-
-### When to use
-
-All skipped validations protect against **developer errors** (wrong argument types, invalid options), not user input. In production with tested code, these checks add overhead without benefit.
-
-```typescript
-const router = createRouter(routes, {
-  noValidate: process.env.NODE_ENV === "production",
-});
-```
+See [Migration from noValidate](./validation-plugin#migration-from-novalidate) for details.
 
 ---
 

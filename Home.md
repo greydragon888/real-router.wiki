@@ -291,6 +291,7 @@ const lifecycle = getLifecycleApi(router);
 - **[Browser Plugin](./browser-plugin)** - URL synchronization with browser history
 - **[Logger Plugin](./logger-plugin)** - Debug logging for transitions
 - **[Persistent Params](./persistent-params-plugin)** - Persist parameters across navigations
+- **[Validation Plugin](./validation-plugin)** - Opt-in runtime argument validation for development
 
 ## Migration from router5
 

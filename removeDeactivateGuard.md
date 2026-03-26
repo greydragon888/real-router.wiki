@@ -149,17 +149,9 @@ lifecycle.removeDeactivateGuard("route\0"); // TypeError: null byte
 lifecycle.removeDeactivateGuard("route🚀"); // TypeError: emoji
 ```
 
-### noValidate Mode
+### Validation
 
-When the router is created with `{ noValidate: true }`, route name validation is skipped:
-
-```typescript
-const router = createRouter(routes, { noValidate: true });
-const lifecycle = getLifecycleApi(router);
-
-// Normally invalid names are accepted without error
-lifecycle.removeDeactivateGuard("route/name"); // No error
-```
+Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 ### Atomicity and Consistency
 

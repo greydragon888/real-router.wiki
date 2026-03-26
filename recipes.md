@@ -29,19 +29,23 @@ import type { Params, PluginFactory } from "@real-router/core";
 
 // 1. Route config with custom fields
 const routes = [
-  { name: "home", path: "/",
-    title: "Home",
-  },
-  { name: "users", path: "/users",
+  { name: "home", path: "/", title: "Home" },
+  {
+    name: "users",
+    path: "/users",
     title: "Users",
     loadData: (params: Params, api: ApiClient) => api.getUsers(params),
     cleanup: (store: Store) => store.users.clear(),
   },
-  { name: "users.profile", path: "/:id",
+  {
+    name: "users.profile",
+    path: "/:id",
     title: "User Profile",
     loadData: (params: Params, api: ApiClient) => api.getUser(params.id),
   },
-  { name: "settings", path: "/settings",
+  {
+    name: "settings",
+    path: "/settings",
     title: "Settings",
     // no loadData — plugin simply skips this route
   },
@@ -104,21 +108,28 @@ declare module "@real-router/core" {
 
 ```typescript
 const routes = [
-  { name: "dashboard", path: "/dashboard",
+  {
+    name: "dashboard",
+    path: "/dashboard",
     title: "Dashboard",
     loadData: (params, api) => api.getDashboardStats(),
     cleanup: (store) => store.dashboard.reset(),
     abortOnLeave: true,
   },
-  { name: "users", path: "/users?page&sort",
+  {
+    name: "users",
+    path: "/users?page&sort",
     title: "Users",
-    loadData: (params, api) => api.getUsers({
-      page: params.page ?? 1,
-      sort: params.sort ?? "name",
-    }),
+    loadData: (params, api) =>
+      api.getUsers({
+        page: params.page ?? 1,
+        sort: params.sort ?? "name",
+      }),
     cleanup: (store) => store.users.clear(),
   },
-  { name: "users.profile", path: "/:id",
+  {
+    name: "users.profile",
+    path: "/:id",
     title: "User Profile",
     loadData: (params, api) => api.getUser(params.id),
     cleanup: (store) => store.users.clearProfile(),
@@ -168,7 +179,8 @@ const titlePlugin: PluginFactory = (router) => {
   const { getRouteConfig } = getPluginApi(router);
   return {
     onTransitionSuccess(toState) {
-      document.title = (getRouteConfig(toState.name)?.title as string) ?? "My App";
+      document.title =
+        (getRouteConfig(toState.name)?.title as string) ?? "My App";
     },
   };
 };
@@ -250,9 +262,9 @@ import type { Params, PluginFactory, State } from "@real-router/core";
 type Loader = (params: Params) => Promise<void>;
 
 const loaders: Record<string, Loader> = {
-  "users":         (params) => store.users.fetchList(params),
+  users: (params) => store.users.fetchList(params),
   "users.profile": (params) => store.users.fetchProfile(params.id),
-  "dashboard":     ()       => store.dashboard.fetchStats(),
+  dashboard: () => store.dashboard.fetchStats(),
 };
 
 const dataPlugin: PluginFactory = () => ({
@@ -320,7 +332,7 @@ type Cleanup = () => void;
 
 const cleanups: Record<string, Cleanup> = {
   "users.profile": () => store.users.clearProfile(),
-  "dashboard":     () => store.dashboard.clearStats(),
+  dashboard: () => store.dashboard.clearStats(),
 };
 
 const cleanupPlugin: PluginFactory = () => ({
@@ -382,9 +394,9 @@ async function handleLogin(credentials: Credentials) {
 
 ```typescript
 const roles: Record<string, string[]> = {
-  "admin":           ["admin"],
-  "admin.users":     ["admin"],
-  "settings":        ["admin", "manager"],
+  admin: ["admin"],
+  "admin.users": ["admin"],
+  settings: ["admin", "manager"],
 };
 
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
@@ -471,9 +483,32 @@ router.usePlugin(
 ```
 
 Each plugin:
+
 - Runs independently — no shared state between plugins
 - Can be removed at any time — `usePlugin()` returns an unsubscribe function
 - Is testable in isolation — just call hook methods with mock states
 - Accesses shared services via `getDependency()` — no imports, no globals
 
 See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interception, and extension APIs.
+
+## Runnable Examples
+
+68 standalone Vite apps demonstrating every feature across all 5 frameworks:
+
+| Feature                        | React                                                                | Preact                                                                | Solid                                                                | Vue                                                                | Svelte                                                                |
+| ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Basic routing                  | [basic](../tree/master/examples/react/basic)                         | [basic](../tree/master/examples/preact/basic)                         | [basic](../tree/master/examples/solid/basic)                         | [basic](../tree/master/examples/vue/basic)                         | [basic](../tree/master/examples/svelte/basic)                         |
+| Nested routes + breadcrumbs    | [nested-routes](../tree/master/examples/react/nested-routes)         | [nested-routes](../tree/master/examples/preact/nested-routes)         | [nested-routes](../tree/master/examples/solid/nested-routes)         | [nested-routes](../tree/master/examples/vue/nested-routes)         | [nested-routes](../tree/master/examples/svelte/nested-routes)         |
+| Auth guards + route tree swap  | [auth-guards](../tree/master/examples/react/auth-guards)             | [auth-guards](../tree/master/examples/preact/auth-guards)             | [auth-guards](../tree/master/examples/solid/auth-guards)             | [auth-guards](../tree/master/examples/vue/auth-guards)             | [auth-guards](../tree/master/examples/svelte/auth-guards)             |
+| Plugin-based data loading      | [data-loading](../tree/master/examples/react/data-loading)           | [data-loading](../tree/master/examples/preact/data-loading)           | [data-loading](../tree/master/examples/solid/data-loading)           | [data-loading](../tree/master/examples/vue/data-loading)           | [data-loading](../tree/master/examples/svelte/data-loading)           |
+| Code splitting                 | [lazy-loading](../tree/master/examples/react/lazy-loading)           | [lazy-loading](../tree/master/examples/preact/lazy-loading)           | [lazy-loading](../tree/master/examples/solid/lazy-loading)           | [lazy-loading](../tree/master/examples/vue/lazy-loading)           | [lazy-loading](../tree/master/examples/svelte/lazy-loading)           |
+| Async guards + AbortController | [async-guards](../tree/master/examples/react/async-guards)           | [async-guards](../tree/master/examples/preact/async-guards)           | [async-guards](../tree/master/examples/solid/async-guards)           | [async-guards](../tree/master/examples/vue/async-guards)           | [async-guards](../tree/master/examples/svelte/async-guards)           |
+| Hash-based URLs                | [hash-routing](../tree/master/examples/react/hash-routing)           | [hash-routing](../tree/master/examples/preact/hash-routing)           | [hash-routing](../tree/master/examples/solid/hash-routing)           | [hash-routing](../tree/master/examples/vue/hash-routing)           | [hash-routing](../tree/master/examples/svelte/hash-routing)           |
+| Persistent query params        | [persistent-params](../tree/master/examples/react/persistent-params) | [persistent-params](../tree/master/examples/preact/persistent-params) | [persistent-params](../tree/master/examples/solid/persistent-params) | [persistent-params](../tree/master/examples/vue/persistent-params) | [persistent-params](../tree/master/examples/svelte/persistent-params) |
+| Error handling                 | [error-handling](../tree/master/examples/react/error-handling)       | [error-handling](../tree/master/examples/preact/error-handling)       | [error-handling](../tree/master/examples/solid/error-handling)       | [error-handling](../tree/master/examples/vue/error-handling)       | [error-handling](../tree/master/examples/svelte/error-handling)       |
+| Dynamic route management       | [dynamic-routes](../tree/master/examples/react/dynamic-routes)       | [dynamic-routes](../tree/master/examples/preact/dynamic-routes)       | [dynamic-routes](../tree/master/examples/solid/dynamic-routes)       | [dynamic-routes](../tree/master/examples/vue/dynamic-routes)       | [dynamic-routes](../tree/master/examples/svelte/dynamic-routes)       |
+| All features combined          | [combined](../tree/master/examples/react/combined)                   | [combined](../tree/master/examples/preact/combined)                   | [combined](../tree/master/examples/solid/combined)                   | [combined](../tree/master/examples/vue/combined)                   | [combined](../tree/master/examples/svelte/combined)                   |
+
+**Framework-specific:** [React keepAlive](../tree/master/examples/react/keep-alive) · [Vue keepAlive](../tree/master/examples/vue/keep-alive) · [Vue plugin-installation](../tree/master/examples/vue/plugin-installation) · [Solid store-based-state](../tree/master/examples/solid/store-based-state) · [Svelte snippets-routing](../tree/master/examples/svelte/snippets-routing) · [Svelte reactive-source](../tree/master/examples/svelte/reactive-source)
+
+Run any example: `cd examples/react/basic && pnpm dev`

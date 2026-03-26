@@ -190,7 +190,7 @@ expect(state.name).toBe("home"); // Passes
 - **Boolean shorthand**: `true`/`false` are converted to functions
 - **Guards cannot redirect**: Returning a State object causes `CANNOT_DEACTIVATE`
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
-- **noValidate mode**: Skips route name and handler validation
+- **Validation**: Route name and handler validation requires [@real-router/validation-plugin](./validation-plugin)
 
 ### Route Name Validation
 

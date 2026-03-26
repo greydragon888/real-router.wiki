@@ -72,7 +72,7 @@ interface StateMetaInput<P extends Params = Params> {
 | `path` is not a string (when provided)         | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
 | `forceId` is not a number (when provided)      | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.`      |
 
-Validation is skipped when the router is created with `noValidate: true`.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 ## 5. Related Methods
 

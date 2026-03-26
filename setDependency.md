@@ -5,7 +5,7 @@
 - **What it does**: Sets one router dependency by name. `undefined` value is silently ignored (feature for conditional configuration). Warns when overwriting an existing dependency with a different value.
 - **When to use**:
   - For adding a single dependency (service, API client, analytics)
-  - For conditional configuration: `depsApi.set("analytics", isDev ? mockAnalytics : undefined)`
+  - For conditional configuration: `depsApi.set("analytics", __DEV__ ? mockAnalytics : undefined)`
   - For updating an existing dependency (with warning)
 
 ## 2. Signature
@@ -32,7 +32,7 @@ const depsApi = getDependenciesApi(router);
 depsApi.set("apiClient", new ApiClient());
 
 // Conditional configuration (undefined ignored)
-depsApi.set("devTools", isDev ? devToolsInstance : undefined);
+depsApi.set("devTools", __DEV__ ? devToolsInstance : undefined);
 
 // Update existing dependency (outputs warning)
 depsApi.set("config", newConfig); // console.warn

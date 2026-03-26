@@ -181,6 +181,10 @@
 
 - [@real-router/ssr-data-plugin](./ssr-data-plugin)
 
+### Validation
+
+- [@real-router/validation-plugin](./validation-plugin)
+
 ### Utilities
 
 - [@real-router/route-utils](./route-utils)

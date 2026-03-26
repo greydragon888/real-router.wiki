@@ -130,7 +130,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 | Name exceeds 10,000 chars       | `TypeError`   | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...`                            |
 | Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
 
-In `noValidate` mode (router created with `{ noValidate: true }`), name and handler validation is skipped entirely. The disposed check still applies.
+Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies).
 
 ## Related Methods
 
@@ -235,17 +235,9 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
 });
 ```
 
-### noValidate Mode
+### Validation
 
-When the router is created with `{ noValidate: true }`, name and handler validation is skipped. This allows registering guards with names that would normally fail validation:
-
-```typescript
-const router = createRouter(routes, { noValidate: true });
-const lifecycle = getLifecycleApi(router);
-
-// Would throw TypeError in normal mode, but succeeds in noValidate mode
-lifecycle.addActivateGuard("route/name", true);
-```
+Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies).
 
 ### Disposed Router
 

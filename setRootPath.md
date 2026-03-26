@@ -45,7 +45,7 @@ api.setRootPath(rootPath: string): void
 | Router is disposed         | `RouterError` | `ROUTER_DISPOSED`                                            |
 | `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
 
-With `noValidate: true`, the `TypeError` validation is skipped. The disposed check always runs.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The disposed check always runs.
 
 ## 6. Related Methods
 

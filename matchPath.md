@@ -53,7 +53,7 @@ pluginApi.matchPath<P extends Params = Params, MP extends Params = Params>(
 | `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
 | Decoder throws      | Error propagated (not suppressed)                                       |
 
-Validation is skipped when the router is created with `{ noValidate: true }`.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 `matchPath` does **not** check disposed state — it works even after `router.dispose()`.
 

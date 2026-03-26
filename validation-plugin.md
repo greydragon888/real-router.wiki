@@ -1,0 +1,157 @@
+# @real-router/validation-plugin
+
+## 1. Overview
+
+- **Name**: Validation Plugin
+- **Package**: `@real-router/validation-plugin`
+- **Purpose**: Opt-in runtime validation for all router operations. Adds descriptive error messages, argument shape checks, and structural consistency verification.
+- **Typical scenarios**: Development builds where descriptive errors catch mistakes early; CI/test environments; any setup where runtime DX matters more than bundle size.
+
+## 2. Installation and Setup
+
+```bash
+npm install @real-router/validation-plugin
+# or
+pnpm add @real-router/validation-plugin
+```
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { validationPlugin } from "@real-router/validation-plugin";
+
+const router = createRouter(routes);
+router.usePlugin(validationPlugin()); // register BEFORE start()
+await router.start("/");
+```
+
+For production, skip the plugin:
+
+```typescript
+const router = createRouter(routes);
+
+if (process.env.NODE_ENV !== "production") {
+  router.usePlugin(validationPlugin());
+}
+
+await router.start("/");
+```
+
+## 3. What It Validates
+
+| Namespace     | Validated operations                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes        | `buildPath`, `matchPath`, `isActiveRoute`, `shouldUpdateNode`, `addRoute`, `removeRoute`, `updateRoute`, `forwardTo` targets and cycles                 |
+| Options       | `limits` object shape, individual limit values                                                                                                          |
+| Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                      |
+| Plugins       | Plugin count vs `maxPlugins` limit, `addInterceptor` args (method enum + function type)                                                                 |
+| Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                |
+| Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation |
+| State         | `makeState` args, `areStatesEqual` args                                                                                                                 |
+| Event bus     | Event name format, listener args                                                                                                                        |
+| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency                           |
+
+## 4. Error Message Format
+
+All error messages follow a consistent format:
+
+```
+[router.METHOD] descriptive message, got ${typeDescription}
+```
+
+Examples:
+
+```
+[router.navigate] params must be a plain object, got string
+[router.buildPath] route must be a non-empty string, got undefined
+[router.addEventListener] Invalid event name: "badEvent". Must be one of: $start, $stop, $$start, $$cancel, $$success, $$error
+[router.updateRoute] Route "nonexistent" does not exist
+```
+
+### Error Types
+
+| Error type       | Semantics                                                          |
+| ---------------- | ------------------------------------------------------------------ |
+| `TypeError`      | Wrong argument type or structure                                   |
+| `ReferenceError` | Resource not found (route, dependency)                             |
+| `RangeError`     | Limit exceeded (maxPlugins, maxLifecycleHandlers, maxDependencies) |
+
+Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`.
+
+## 5. Retrospective Validation
+
+When you register the plugin, it immediately validates the current state of the router:
+
+```typescript
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "home", path: "/duplicate" }, // duplicate name
+]);
+
+router.usePlugin(validationPlugin()); // throws here — duplicate route caught
+```
+
+The retrospective pass validates:
+
+- Existing route tree integrity (duplicates, structure)
+- `forwardTo` target existence and param compatibility
+- Decoder/encoder types (must be sync functions)
+- Dependency store structure
+- Limits consistency
+
+If the pass fails, the plugin rolls back cleanly (`ctx.validator = null`), and the error propagates to your code.
+
+## 6. Core Invariant Guards
+
+Even **without** this plugin, core has two invariant guards that always run:
+
+- **`subscribe(listener)`** — throws `TypeError` if listener is not a function. Includes hint: "For Observable pattern use @real-router/rx package".
+- **`navigateToNotFound(path)`** — throws `TypeError` if path is provided but not a string. Prevents silent state corruption (`state.path = 42`).
+
+Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
+
+**No argument validation exists for navigation methods** (`navigate`, `buildPath`, `start`, etc.) without this plugin. Invalid arguments will produce native JavaScript errors.
+
+## 7. Migration from noValidate
+
+The `noValidate` option has been **removed** from `RouterOptions`. It does not exist in current versions.
+
+**Before:**
+
+```typescript
+// Old: validation was on by default, noValidate disabled it
+const router = createRouter(routes, { noValidate: true });
+```
+
+**After:**
+
+```typescript
+// New: validation is off by default, plugin enables it
+const router = createRouter(routes);
+router.usePlugin(validationPlugin()); // opt in
+```
+
+## 8. API
+
+### `validationPlugin()`
+
+```typescript
+function validationPlugin(): PluginFactory;
+```
+
+Returns a `PluginFactory` to pass to `router.usePlugin()`. Takes no arguments.
+
+Throws `RouterError("VALIDATION_PLUGIN_AFTER_START")` if the router is already active. Always register before `router.start()`.
+
+### `RouterValidator` type
+
+```typescript
+import type { RouterValidator } from "@real-router/validation-plugin";
+```
+
+The full validator interface that core calls into. Namespaced by concern: `routes`, `navigation`, `state`, `lifecycle`, `dependencies`, `plugins`, `options`, `eventBus`. Useful for building custom validators or testing.
+
+## See Also
+
+- [RouterOptions](./RouterOptions) — Router configuration
+- [Plugin Architecture](./plugin-architecture) — How plugins work
+- [Breaking Changes](./breaking-changes) — Migration notes

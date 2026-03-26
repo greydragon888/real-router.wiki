@@ -47,7 +47,7 @@ interface Options {
   rewritePathOnMatch: boolean; // Default: false
   logger?: Partial<LoggerConfig>; // Logger configuration
   limits?: Partial<LimitsConfig>; // Resource limits
-  noValidate?: boolean; // Default: false — skip validation in production
+  // noValidate option removed — use @real-router/validation-plugin instead
 }
 
 // Logger configuration

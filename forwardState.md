@@ -50,7 +50,7 @@ interface SimpleState<P extends Params = Params> {
 | `routeName` is not a string         | `TypeError: [router.forwardState] Invalid routeName: {type}. Expected string.`         |
 | `routeParams` is not a plain object | `TypeError: [router.forwardState] Invalid routeParams: {type}. Expected plain object.` |
 
-With `noValidate: true`, validation is skipped.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
 **Note**: `forwardState` does NOT check disposed state. It can be called even after `router.dispose()`.
 
