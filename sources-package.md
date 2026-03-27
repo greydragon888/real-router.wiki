@@ -44,6 +44,7 @@ import {
   createRouteNodeSource,
   createActiveRouteSource,
   createTransitionSource,
+  createErrorSource,
 } from "@real-router/sources";
 
 import type {
@@ -52,6 +53,7 @@ import type {
   RouteNodeSnapshot,
   RouterTransitionSnapshot,
   ActiveRouteSourceOptions,
+  RouterErrorSnapshot,
 } from "@real-router/sources";
 ```
 
@@ -327,6 +329,67 @@ source.destroy();
 
 ---
 
+### `createErrorSource(router)`
+
+Creates a source that tracks navigation errors. Updates on `TRANSITION_ERROR` events and resets on `TRANSITION_SUCCESS`. Returns a `RouterErrorSnapshot` with the current error state.
+
+Like `createTransitionSource`, this source subscribes to router events **immediately** at construction time — error events are fire-and-forget, so lazy subscription would miss errors that occur before the first listener attaches.
+
+**Signature:**
+
+```typescript
+function createErrorSource(router: Router): RouterSource<RouterErrorSnapshot>;
+```
+
+**Parameters:**
+
+| Parameter | Type     | Description                           |
+| --------- | -------- | ------------------------------------- |
+| `router`  | `Router` | Router instance from `createRouter()` |
+
+**Returns:** `RouterSource<RouterErrorSnapshot>`
+
+**Example:**
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { createErrorSource } from "@real-router/sources";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "protected", path: "/protected" },
+]);
+
+const source = createErrorSource(router);
+
+source.subscribe(() => {
+  const { error, toRoute, fromRoute } = source.getSnapshot();
+  if (error) {
+    console.error(`Navigation failed: ${error.code}`, {
+      to: toRoute?.name,
+      from: fromRoute?.name,
+    });
+  }
+});
+
+// Later:
+source.destroy();
+```
+
+**Error lifecycle:**
+
+| Event                | `error`       | `toRoute`                | `fromRoute`               | `version`  |
+| -------------------- | ------------- | ------------------------ | ------------------------- | ---------- |
+| (idle)               | `null`        | `null`                   | `null`                    | `0`        |
+| `TRANSITION_ERROR`   | `RouterError` | target `State` or `null` | current `State` or `null` | increments |
+| `TRANSITION_SUCCESS` | `null`        | `null`                   | `null`                    | unchanged  |
+
+The `version` field increments on every error, even when the same `RouterError` instance is reused. This allows consumers to detect repeated errors of the same type (e.g., clicking the same blocked link twice after dismissing the first error).
+
+**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to router events immediately at construction time.
+
+---
+
 ### `RouterSource<T>` Interface
 
 All four factory functions return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system.
@@ -416,6 +479,26 @@ interface ActiveRouteSourceOptions {
 
 ---
 
+### `RouterErrorSnapshot`
+
+Error state returned by `createErrorSource`.
+
+```typescript
+interface RouterErrorSnapshot {
+  error: RouterError | null;
+  toRoute: State | null;
+  fromRoute: State | null;
+  version: number;
+}
+```
+
+- `error` — the `RouterError` from the failed navigation, or `null` when no error is active
+- `toRoute` — the target route of the failed navigation, or `null` if the route was not found
+- `fromRoute` — the source route at the time of failure, or `null` on the first navigation
+- `version` — monotonically increasing counter. Increments on every `TRANSITION_ERROR` event, even when the same error instance is reused. Use this to detect repeated errors of the same type.
+
+---
+
 ## Usage Examples
 
 ### Vanilla JavaScript
@@ -488,6 +571,7 @@ adminSource.subscribe(() => {
 ## See Also
 
 - [Building a Framework Adapter](./sources-adapter-guide) — Step-by-step guide for creating UI bindings with `@real-router/sources`
+- [RouterErrorBoundary](./RouterErrorBoundary) — React component built on `createErrorSource`
 - [subscribe](./subscribe) — Core router subscription
 - [shouldUpdateNode](./shouldUpdateNode) — Node-scoped update logic
 - [useRouteNode](./useRouteNode) — React hook built on `createRouteNodeSource`

@@ -272,6 +272,59 @@ Client (once):
 
 ---
 
+## Static Site Generation (SSG)
+
+SSG is SSR at build time — instead of rendering per request, you pre-render all routes once and deploy static HTML files. Real-router provides `getStaticPaths()` in `@real-router/core/utils` to enumerate all leaf routes:
+
+```typescript
+import { getStaticPaths } from "@real-router/core/utils";
+
+const paths = await getStaticPaths(router, {
+  "users.profile": async () => [{ id: "1" }, { id: "2" }, { id: "3" }],
+});
+// → ["/", "/users", "/users/1", "/users/2", "/users/3"]
+```
+
+`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes (`:id`), you provide an `entries` map that returns the parameter sets to pre-render.
+
+### SSG Build Script
+
+The build script is a loop over `getStaticPaths` output — typically ~30 lines:
+
+```typescript
+const paths = await getStaticPaths(router, entries);
+
+for (const url of paths) {
+  const ssgRouter = cloneRouter(baseRouter);
+  ssgRouter.usePlugin(ssrDataPluginFactory(loaders));
+
+  await ssgRouter.start(url);
+  const html = renderToString(<RouterProvider router={ssgRouter}><App /></RouterProvider>);
+
+  writeFileSync(`dist${url === "/" ? "/index.html" : `${url}/index.html`}`, html);
+  ssgRouter.dispose();
+}
+```
+
+### Client Hydration
+
+Client entry detects SSG content and hydrates instead of fresh-rendering:
+
+```typescript
+const rootElement = document.querySelector("#root")!;
+const app = <RouterProvider router={router}><App /></RouterProvider>;
+
+if (rootElement.firstElementChild) {
+  hydrateRoot(rootElement, app);   // SSG build — hydrate
+} else {
+  createRoot(rootElement).render(app); // dev mode — fresh render
+}
+```
+
+See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssg) for a complete working setup with React + Vite.
+
+---
+
 ## See Also
 
 - [Core Concepts](./core-concepts) — Route tree, state, transitions
@@ -280,4 +333,5 @@ Client (once):
 - [cloneRouter](./clone) — Per-request router cloning
 - [ssr-data-plugin](./ssr-data-plugin) — Per-route data loading API
 - [start](./start) — Router start method
-- [SSR Example](https://github.com/greydragon888/real-router/tree/master/examples/ssr-react) — Full working example with React + Vite + Express
+- [SSR Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssr) — Full working SSR example with React + Vite + Express
+- [SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssg) — Full working SSG example with React + Vite

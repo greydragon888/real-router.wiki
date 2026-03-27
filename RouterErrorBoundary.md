@@ -1,0 +1,282 @@
+# RouterErrorBoundary
+
+## 1. Overview
+
+- **Name**: `RouterErrorBoundary`
+- **Purpose**: Declarative error handling for navigation errors. Shows a fallback **alongside** children (not instead of) when a navigation error occurs.
+- **When to use**: When you want to display navigation errors (guard rejections, route not found, and other transition errors) without imperative `try/catch` around every `router.navigate()` call.
+- **Availability**: `@real-router/react` (React 18+). Also available in `@real-router/react/legacy`.
+
+Unlike React's built-in `ErrorBoundary`, `RouterErrorBoundary` catches **asynchronous** navigation errors that don't propagate through the render tree — promise rejections from `router.navigate()` and guard failures that happen outside the component lifecycle.
+
+## 2. Import and Basic Usage
+
+```tsx
+import { RouterErrorBoundary } from "@real-router/react";
+
+// React 18+ (legacy entry)
+import { RouterErrorBoundary } from "@real-router/react/legacy";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div className="toast">
+          Navigation failed: {error.code}
+          <button onClick={resetError}>Dismiss</button>
+        </div>
+      )}
+    >
+      <Link routeName="protected">Go to Protected</Link>
+      <Link routeName="dashboard">Go to Dashboard</Link>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+When a `<Link>` triggers a navigation that fails (e.g., a guard returns `false`), the fallback appears alongside the links. The links remain interactive.
+
+## 3. Props
+
+| Prop       | Type                                                                             | Required | Description                                                                           |
+| ---------- | -------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
+| `children` | `ReactNode`                                                                      | Yes      | Content to render. Remains visible even when an error occurs.                         |
+| `fallback` | `(error: RouterError, resetError: () => void) => ReactNode`                      | Yes      | Renders error UI alongside children. Receives the error and a function to dismiss it. |
+| `onError`  | `(error: RouterError, toRoute: State \| null, fromRoute: State \| null) => void` | No       | Side-effect callback for logging or analytics. Called once per error occurrence.      |
+
+## 4. Children
+
+- **Type**: `ReactNode`
+- **Description**: Any content — links, forms, navigation menus. Children remain mounted and interactive when an error is showing. The fallback renders in addition to children, not instead of them.
+
+```tsx
+<RouterErrorBoundary fallback={(error) => <Toast message={error.code} />}>
+  <nav>
+    <Link routeName="home">Home</Link>
+    <Link routeName="admin">Admin</Link>
+  </nav>
+</RouterErrorBoundary>
+```
+
+## 5. Behavior
+
+### Auto-Reset on Successful Navigation
+
+The error clears automatically on the next successful navigation:
+
+1. User clicks "Go to Protected" — guard rejects — fallback appears
+2. User clicks "Go to Dashboard" — navigation succeeds — fallback disappears
+
+No manual intervention needed for the common case.
+
+### Manual Reset
+
+The `resetError` callback lets users dismiss the error without navigating:
+
+```tsx
+fallback={(error, resetError) => (
+  <div className="alert">
+    {error.code}
+    <button onClick={resetError}>×</button>
+  </div>
+)}
+```
+
+After dismissal, the same error type can appear again (e.g., clicking the same protected link). This works correctly even with cached error instances thanks to version-based tracking.
+
+### onError Callback
+
+Use `onError` for side-effects that should not affect the UI:
+
+```tsx
+<RouterErrorBoundary
+  fallback={(error) => <Toast message={error.code} />}
+  onError={(error, toRoute, fromRoute) => {
+    analytics.track("navigation_error", {
+      code: error.code,
+      to: toRoute?.name,
+      from: fromRoute?.name,
+    });
+  }}
+>
+  {children}
+</RouterErrorBoundary>
+```
+
+`onError` fires once per error occurrence, not on every re-render. The callback reference can be an inline arrow function — it's stored in a `useRef` internally to avoid stale closures.
+
+**StrictMode note:** In development, React calls effects twice on mount. `onError` may fire twice for the same error in development mode. This does not happen in production.
+
+## 6. Events Captured
+
+`RouterErrorBoundary` subscribes to `onTransitionError` events from the router:
+
+| Error Code             | Trigger                               | Captured?        |
+| ---------------------- | ------------------------------------- | ---------------- |
+| `CANNOT_ACTIVATE`      | Guard returns `false` or throws       | Yes              |
+| `CANNOT_DEACTIVATE`    | Deactivation guard rejects            | Yes              |
+| `ROUTE_NOT_FOUND`      | Navigate to unknown route name        | Yes              |
+| `SAME_STATES`          | Navigate to current route             | Yes              |
+| `TRANSITION_CANCELLED` | New navigation replaces in-flight one | No (normal flow) |
+
+## 7. Scope
+
+All `RouterErrorBoundary` components on a page share the same error source — they all react to the same router events. There is no scoping to "only errors from `<Link>` components inside me."
+
+This is an architectural property of the router: navigation is global, so navigation errors are global. If you need per-action error handling, use imperative `try/catch` with `router.navigate()`.
+
+## 8. Dependencies and Context
+
+### Required Providers
+
+| Provider         | Required | Description                                   |
+| ---------------- | -------- | --------------------------------------------- |
+| `RouterProvider` | Yes      | For accessing the router instance via context |
+
+### Internal Mechanism
+
+`RouterErrorBoundary` uses `createErrorSource` from `@real-router/sources` to subscribe to `onTransitionError` and `onTransitionSuccess` events. The source subscribes eagerly at construction time — no events are missed between mount and the first render.
+
+## 9. Usage Examples
+
+### Basic: Toast on Guard Rejection
+
+```tsx
+import { RouterErrorBoundary, Link } from "@real-router/react";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div className="error-toast">
+          {error.code} <button onClick={resetError}>×</button>
+        </div>
+      )}
+    >
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+### With Analytics
+
+```tsx
+<RouterErrorBoundary
+  fallback={(error, resetError) => (
+    <div className="toast">
+      Navigation failed: {error.code}
+      <button onClick={resetError}>Dismiss</button>
+    </div>
+  )}
+  onError={(error, toRoute, fromRoute) => {
+    analytics.track("navigation_error", {
+      code: error.code,
+      to: toRoute?.name,
+      from: fromRoute?.name,
+    });
+  }}
+>
+  <AppNavigation />
+</RouterErrorBoundary>
+```
+
+### Inline Error Display
+
+```tsx
+function ProtectedSection() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error) => (
+        <p className="error-message">Cannot navigate: {error.code}</p>
+      )}
+    >
+      <Link routeName="protected.dashboard">Dashboard</Link>
+      <Link routeName="protected.settings">Settings</Link>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+### Anti-patterns
+
+```tsx
+// Don't use RouterErrorBoundary outside RouterProvider
+function Bad() {
+  return (
+    <RouterErrorBoundary fallback={(err) => <div>{err.code}</div>}>
+      <Link routeName="home">Home</Link>
+    </RouterErrorBoundary>
+  ); // Error: requires RouterProvider
+}
+
+// Wrap in RouterProvider
+function Good() {
+  return (
+    <RouterProvider router={router}>
+      <RouterErrorBoundary fallback={(err) => <div>{err.code}</div>}>
+        <Link routeName="home">Home</Link>
+      </RouterErrorBoundary>
+    </RouterProvider>
+  );
+}
+```
+
+```tsx
+// Don't expect RouterErrorBoundary to scope errors to its children
+// All instances on the page receive the same navigation errors
+function Bad() {
+  return (
+    <>
+      <RouterErrorBoundary fallback={(err) => <div>Section A: {err.code}</div>}>
+        <Link routeName="a">Section A</Link>
+      </RouterErrorBoundary>
+      <RouterErrorBoundary fallback={(err) => <div>Section B: {err.code}</div>}>
+        <Link routeName="b">Section B</Link>
+      </RouterErrorBoundary>
+      {/* Both fallbacks show when any navigation fails */}
+    </>
+  );
+}
+
+// For per-action error handling, use router.navigate() directly
+function Good() {
+  const router = useRouter();
+  const [error, setError] = useState(null);
+
+  const handleClick = async () => {
+    try {
+      await router.navigate("protected");
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  return (
+    <>
+      {error && <div>{error.code}</div>}
+      <button onClick={handleClick}>Go to Protected</button>
+    </>
+  );
+}
+```
+
+## 10. Related Components
+
+| Component/Hook   | Relationship                                                            |
+| ---------------- | ----------------------------------------------------------------------- |
+| `Link`           | Navigation component that triggers errors `RouterErrorBoundary` catches |
+| `RouterProvider` | Required provider                                                       |
+| `useRouter`      | Alternative: imperative navigation with `try/catch`                     |
+
+## 11. See Also
+
+- [Link](./Link) — Navigation component that works with RouterErrorBoundary
+- [RouterError](./RouterError) — Error class with typed codes
+- [Error Codes Reference](./error-codes) — Full list of error codes
+- [createErrorSource](./sources-package#createerrorsourcerouter) — Underlying subscription source
+- [navigate](./navigate) — Imperative navigation with `try/catch` as an alternative
+- [guards](./guards) — Guard rejections are the most common trigger for navigation errors

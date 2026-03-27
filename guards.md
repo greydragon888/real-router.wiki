@@ -329,6 +329,8 @@ This is intentional. Guards are a binary gate: allow or block. Redirect logic be
 
 See [Route](./Route) for `forwardTo` documentation, [error-codes](./error-codes) for the full list of error codes, and [navigate](./navigate) for navigation options.
 
+Guard rejections (`CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`) can be handled declaratively with [RouterErrorBoundary](./RouterErrorBoundary) — no `try/catch` needed.
+
 ## navigateToNotFound() Bypasses All Guards
 
 `navigateToNotFound()` bypasses all guards. Neither `canActivate` nor `canDeactivate` guards are executed. This is intentional — when the application determines a resource doesn't exist, guard logic is irrelevant. If you need guarded navigation, use `navigate()` instead.

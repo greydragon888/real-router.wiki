@@ -111,9 +111,11 @@
 - [extendRouter](./extendRouter)
 - [getTree](./getTree)
 
-### SSR — `cloneRouter(router, deps?)`
+### SSR / SSG
 
+- [Server-Side Rendering](./ssr)
 - [cloneRouter (clone)](./clone)
+- [getStaticPaths](./ssr#static-site-generation-ssg)
 
 ---
 
@@ -141,6 +143,7 @@
 
 - [Link](./Link)
 - [RouteView](./RouteView)
+- [RouterErrorBoundary](./RouterErrorBoundary)
 - [BaseLink](./BaseLink)
 - [ConnectedLink](./ConnectedLink)
 

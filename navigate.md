@@ -138,6 +138,8 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 | Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                                                                |
 | Invalid params (NaN/Infinity)          | —                      | **Promise rejects with TypeError**          | Use finite numbers                                                              |
 
+For declarative error handling without `try/catch`, see [RouterErrorBoundary](./RouterErrorBoundary).
+
 ## 7. Related Methods
 
 | Method                                         | When to use                                             |

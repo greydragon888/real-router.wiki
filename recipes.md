@@ -12,6 +12,7 @@ Practical patterns for using Real-Router as a **data provider** — loading data
 - [Route-Driven Data Loading](#route-driven-data-loading)
 - [Route-Level Cleanup](#route-level-cleanup)
 - [Auth Guard with Redirect](#auth-guard-with-redirect)
+- [Declarative Error Handling with RouterErrorBoundary](#declarative-error-handling-with-routererrorboundary)
 - [Loading Indicator](#loading-indicator)
 - [Scroll Restoration](#scroll-restoration)
 - [Combining Recipes](#combining-recipes)
@@ -405,6 +406,34 @@ lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   return !allowed || allowed.includes(user.role);
 });
 ```
+
+## Declarative Error Handling with RouterErrorBoundary
+
+Show navigation errors as a toast without imperative `try/catch`:
+
+```tsx
+import { RouterErrorBoundary, Link } from "@real-router/react";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div className="error-toast">
+          {error.code} <button onClick={resetError}>×</button>
+        </div>
+      )}
+      onError={(error) => console.error("Nav error:", error.code)}
+    >
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+Auto-resets on successful navigation. See [RouterErrorBoundary](./RouterErrorBoundary) for details.
 
 ## Loading Indicator
 

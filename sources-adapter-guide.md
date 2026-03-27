@@ -31,18 +31,20 @@ This interface is intentionally simple. Every major UI framework has a mechanism
 
 ## Source Types and When to Use Each
 
-| Source                    | Snapshot Type              | Updates On                      | Use Case                            |
-| ------------------------- | -------------------------- | ------------------------------- | ----------------------------------- |
-| `createRouteSource`       | `RouteSnapshot`            | Every navigation                | Root provider, global route display |
-| `createRouteNodeSource`   | `RouteNodeSnapshot`        | Node-relevant navigations only  | Nested layouts, scoped components   |
-| `createActiveRouteSource` | `boolean`                  | When route active state changes | Navigation links, active indicators |
-| `createTransitionSource`  | `RouterTransitionSnapshot` | Transition start/end/cancel/error | Loading indicators, progress bars   |
+| Source                    | Snapshot Type              | Updates On                        | Use Case                              |
+| ------------------------- | -------------------------- | --------------------------------- | ------------------------------------- |
+| `createRouteSource`       | `RouteSnapshot`            | Every navigation                  | Root provider, global route display   |
+| `createRouteNodeSource`   | `RouteNodeSnapshot`        | Node-relevant navigations only    | Nested layouts, scoped components     |
+| `createActiveRouteSource` | `boolean`                  | When route active state changes   | Navigation links, active indicators   |
+| `createTransitionSource`  | `RouterTransitionSnapshot` | Transition start/end/cancel/error | Loading indicators, progress bars     |
+| `createErrorSource`       | `RouterErrorSnapshot`      | Navigation error occurs           | Error boundaries, toast notifications |
 
 ### Choosing the right source
 
 - **"Show the current route"** → `createRouteSource`
 - **"Update this section only when its routes change"** → `createRouteNodeSource`
 - **"Is this link active?"** → `createActiveRouteSource`
+- **"Show navigation errors to the user"** → `createErrorSource`
 
 ---
 
