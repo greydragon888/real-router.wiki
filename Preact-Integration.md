@@ -375,6 +375,54 @@ import { Suspense } from "preact/compat";
 
 ---
 
+## RouterErrorBoundary
+
+Declarative error handling for navigation errors. Shows a fallback alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
+
+```tsx
+import { RouterErrorBoundary, Link } from "@real-router/preact";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div class="error-toast">
+          {error.code} <button onClick={resetError}>×</button>
+        </div>
+      )}
+    >
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+The fallback renders **alongside** children — links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
+
+Use `onError` for logging or analytics without affecting the UI:
+
+```tsx
+<RouterErrorBoundary
+  fallback={(error, resetError) => (
+    <div class="toast">
+      {error.code} <button onClick={resetError}>Dismiss</button>
+    </div>
+  )}
+  onError={(error, toRoute, fromRoute) => {
+    analytics.track("navigation_error", { code: error.code });
+  }}
+>
+  <AppNavigation />
+</RouterErrorBoundary>
+```
+
+See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
 ## See Also
 
 - [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)

@@ -454,6 +454,62 @@ Use cases: custom active route indicators, domain-specific composables, integrat
 
 ---
 
+## RouterErrorBoundary
+
+Declarative error handling for navigation errors. Shows a fallback alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
+
+Svelte uses a named `{#snippet fallback(error, resetError)}` to define the error UI:
+
+```svelte
+<script lang="ts">
+  import { RouterErrorBoundary, Link } from "@real-router/svelte";
+</script>
+
+<RouterErrorBoundary>
+  {#snippet fallback(error, resetError)}
+    <div class="error-toast">
+      {error.code}
+      <button onclick={resetError}>×</button>
+    </div>
+  {/snippet}
+
+  <nav>
+    <Link routeName="home">Home</Link>
+    <Link routeName="admin">Admin (guarded)</Link>
+  </nav>
+</RouterErrorBoundary>
+```
+
+The fallback renders **alongside** children — links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
+
+Use the `onError` prop for logging or analytics without affecting the UI:
+
+```svelte
+<script lang="ts">
+  import { RouterErrorBoundary, Link } from "@real-router/svelte";
+  import type { RouterError } from "@real-router/core";
+
+  function handleError(error: RouterError) {
+    analytics.track("navigation_error", { code: error.code });
+  }
+</script>
+
+<RouterErrorBoundary onError={handleError}>
+  {#snippet fallback(error, resetError)}
+    <div class="toast">
+      {error.code}
+      <button onclick={resetError}>Dismiss</button>
+    </div>
+  {/snippet}
+
+  <AppNavigation />
+</RouterErrorBoundary>
+```
+
+See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
 ## See Also
 
 - [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)

@@ -12,10 +12,28 @@ Unlike React's built-in `ErrorBoundary`, `RouterErrorBoundary` catches **asynchr
 ## 2. Import and Basic Usage
 
 ```tsx
+// React
 import { RouterErrorBoundary } from "@real-router/react";
-
-// React 18+ (legacy entry)
+// React 18+
 import { RouterErrorBoundary } from "@real-router/react/legacy";
+
+// Preact
+import { RouterErrorBoundary } from "@real-router/preact";
+
+// Solid
+import { RouterErrorBoundary } from "@real-router/solid";
+
+// Vue
+import { RouterErrorBoundary } from "@real-router/vue";
+
+// Svelte
+import { RouterErrorBoundary } from "@real-router/svelte";
+```
+
+### Basic Usage (React / Preact)
+
+```tsx
+import { RouterErrorBoundary } from "@real-router/react";
 
 function Navigation() {
   return (
@@ -272,7 +290,154 @@ function Good() {
 | `RouterProvider` | Required provider                                                       |
 | `useRouter`      | Alternative: imperative navigation with `try/catch`                     |
 
-## 11. See Also
+## 11. Framework Examples
+
+### React and Preact
+
+JSX with a `fallback` render prop:
+
+```tsx
+import { RouterErrorBoundary, Link } from "@real-router/react";
+// or: import { RouterErrorBoundary, Link } from "@real-router/preact";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div className="error-toast">
+          {error.code} <button onClick={resetError}>×</button>
+        </div>
+      )}
+    >
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+### Solid
+
+JSX with `props.fallback` — remember not to destructure props:
+
+```tsx
+import { RouterErrorBoundary, Link } from "@real-router/solid";
+
+function Navigation() {
+  return (
+    <RouterErrorBoundary
+      fallback={(error, resetError) => (
+        <div class="error-toast">
+          {error.code} <button onClick={resetError}>×</button>
+        </div>
+      )}
+    >
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </RouterErrorBoundary>
+  );
+}
+```
+
+### Vue
+
+With `h()` and slots:
+
+```typescript
+import { defineComponent, h } from "vue";
+import { RouterErrorBoundary, Link } from "@real-router/vue";
+
+const Navigation = defineComponent({
+  setup() {
+    return () =>
+      h(
+        RouterErrorBoundary,
+        {
+          onError: (error, toRoute, fromRoute) => {
+            console.error(error.code, toRoute?.name, fromRoute?.name);
+          },
+        },
+        {
+          default: () => [
+            h(Link, { routeName: "home" }, { default: () => "Home" }),
+            h(Link, { routeName: "admin" }, { default: () => "Admin" }),
+          ],
+          fallback: ({
+            error,
+            resetError,
+          }: {
+            error: RouterError;
+            resetError: () => void;
+          }) =>
+            h("div", { class: "error-toast" }, [
+              error.code,
+              h("button", { onClick: resetError }, "×"),
+            ]),
+        },
+      );
+  },
+});
+```
+
+SFC template:
+
+```vue
+<template>
+  <RouterErrorBoundary :onError="handleError">
+    <template #default>
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </template>
+    <template #fallback="{ error, resetError }">
+      <div class="error-toast">
+        {{ error.code }}
+        <button @click="resetError">×</button>
+      </div>
+    </template>
+  </RouterErrorBoundary>
+</template>
+
+<script setup lang="ts">
+import { RouterErrorBoundary, Link } from "@real-router/vue";
+import type { RouterError } from "@real-router/core";
+
+function handleError(error: RouterError) {
+  console.error("Navigation error:", error.code);
+}
+</script>
+```
+
+### Svelte
+
+Named snippet `{#snippet fallback(error, resetError)}`:
+
+```svelte
+<script lang="ts">
+  import { RouterErrorBoundary, Link } from "@real-router/svelte";
+</script>
+
+<RouterErrorBoundary>
+  {#snippet fallback(error, resetError)}
+    <div class="error-toast">
+      {error.code}
+      <button onclick={resetError}>×</button>
+    </div>
+  {/snippet}
+
+  <nav>
+    <Link routeName="home">Home</Link>
+    <Link routeName="admin">Admin (guarded)</Link>
+  </nav>
+</RouterErrorBoundary>
+```
+
+## 12. See Also
 
 - [Link](./Link) — Navigation component that works with RouterErrorBoundary
 - [RouterError](./RouterError) — Error class with typed codes

@@ -518,6 +518,81 @@ All composables, the `v-link` directive, and `<RouteView>` work identically — 
 
 ---
 
+## RouterErrorBoundary
+
+Declarative error handling for navigation errors. Shows a fallback alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
+
+SFC template with named slots:
+
+```vue
+<template>
+  <RouterErrorBoundary :onError="handleError">
+    <template #default>
+      <nav>
+        <Link routeName="home">Home</Link>
+        <Link routeName="admin">Admin (guarded)</Link>
+      </nav>
+    </template>
+    <template #fallback="{ error, resetError }">
+      <div class="error-toast">
+        {{ error.code }}
+        <button @click="resetError">×</button>
+      </div>
+    </template>
+  </RouterErrorBoundary>
+</template>
+
+<script setup lang="ts">
+import { RouterErrorBoundary, Link } from "@real-router/vue";
+import type { RouterError } from "@real-router/core";
+
+function handleError(error: RouterError) {
+  analytics.track("navigation_error", { code: error.code });
+}
+</script>
+```
+
+With `h()` and slots:
+
+```typescript
+import { defineComponent, h } from "vue";
+import { RouterErrorBoundary, Link } from "@real-router/vue";
+import type { RouterError } from "@real-router/core";
+
+const Navigation = defineComponent({
+  setup() {
+    return () =>
+      h(
+        RouterErrorBoundary,
+        {},
+        {
+          default: () => [
+            h(Link, { routeName: "home" }, { default: () => "Home" }),
+            h(Link, { routeName: "admin" }, { default: () => "Admin" }),
+          ],
+          fallback: ({
+            error,
+            resetError,
+          }: {
+            error: RouterError;
+            resetError: () => void;
+          }) =>
+            h("div", { class: "error-toast" }, [
+              error.code,
+              h("button", { onClick: resetError }, "×"),
+            ]),
+        },
+      );
+  },
+});
+```
+
+The fallback renders **alongside** children — links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
+
+See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
 ## See Also
 
 - [RouterProvider](./RouterProvider) · [Link](./Link) · [RouteView](./RouteView)
