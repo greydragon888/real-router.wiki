@@ -12,7 +12,7 @@ This guide explains the mental model behind Real Router. Read it before diving i
 | **Route Tree**      | The hierarchical structure of all registered routes, organized by dot-separated names.                                                            |
 | **Segment**         | A single node in the route tree. `users.profile` has two segments: `users` and `users.profile`.                                                   |
 | **Node**            | Synonym for segment. Used especially in the context of view subscriptions (`useRouteNode`).                                                       |
-| **State**           | An immutable snapshot of the current router location: name, params, path, and metadata.                                                           |
+| **State**           | An immutable snapshot of the current router location: name, params, and path.                                                                     |
 | **Transition**      | The process of moving from one state to another, including guard execution and segment activation/deactivation.                                   |
 | **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched.       |
 | **Guard**           | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block.                                  |
@@ -86,7 +86,6 @@ const state = router.getState();
 state.name; // "users.profile" — the active route name
 state.params; // { id: "42" } — URL and query parameters
 state.path; // "/users/42" — the resolved URL path
-state.meta; // internal metadata (param ownership per segment)
 ```
 
 Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.

@@ -2,16 +2,15 @@
 
 ## Overview
 
-The `State` interface represents the current navigation state of the router. It contains information about the active route, its parameters, the computed URL path, and optional metadata about the navigation.
+The `State` interface represents the current navigation state of the router. It contains information about the active route, its parameters, and the computed URL path.
 
 ## Type Definition
 
 ```typescript
-interface State<P extends Params = Params, MP extends Params = Params> {
+interface State<P extends Params = Params> {
   name: string;
   params: P;
   path: string;
-  meta?: StateMeta<MP> | undefined;
   transition?: TransitionMeta | undefined;
 }
 ```
@@ -23,7 +22,6 @@ interface State<P extends Params = Params, MP extends Params = Params> {
 | `name`       | `string`           | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
 | `params`     | `P extends Params` | Yes      | Route parameters extracted from URL and query string                  |
 | `path`       | `string`           | Yes      | Computed URL path for this state                                      |
-| `meta`       | `StateMeta<MP>`    | No       | Optional metadata about the navigation                                |
 | `transition` | `TransitionMeta`   | No       | Transition details after successful navigation (deeply frozen)        |
 
 ## Related Types
@@ -46,17 +44,6 @@ interface Params {
     | Record<string, string | number | boolean>
     | null
     | undefined;
-}
-```
-
-### StateMeta
-
-Metadata about the navigation state:
-
-```typescript
-interface StateMeta<P extends Params = Params> {
-  id: number; // Auto-generated unique ID
-  params: P; // Meta parameters
 }
 ```
 
@@ -99,7 +86,7 @@ console.log(state.transition);
 
 ### SimpleState
 
-A simplified state without path/meta, used for creating states:
+A simplified state without path, used for creating states:
 
 ```typescript
 interface SimpleState<P extends Params = Params> {
@@ -161,16 +148,6 @@ const state: State<UserParams> = {
 };
 ```
 
-### Checking State Metadata
-
-```typescript
-const state = router.getState();
-
-if (state?.meta) {
-  console.log("Navigation ID:", state.meta.id);
-}
-```
-
 ## UNKNOWN_ROUTE State
 
 When `navigateToNotFound()` is called or `start()` encounters an unmatched path with `allowNotFound: true`,
@@ -203,7 +180,7 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 1. **Creation**: States are created via `makeState()` or `buildState()`
 2. **Validation**: Route existence is verified
 3. **Path Building**: URL path is computed from route pattern and params
-4. **Metadata**: Meta object is added with unique ID and navigation info
+4. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
 5. **Freezing**: State object is frozen for immutability
 6. **Storage**: State becomes the router's current state after successful navigation
 
@@ -212,7 +189,6 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 - State objects are **immutable** (frozen via `Object.freeze`)
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern
-- `meta.id` is auto-incremented for each navigation
 
 ## Related Methods
 
