@@ -127,7 +127,7 @@ After replacing routes, the current state is revalidated using `matchPath(curren
 ```typescript
 await router.start("/users/123");
 
-// Route exists in new set — state preserved with updated meta
+// Route exists in new set — state revalidated via matchPath
 routesApi.replace([
   {
     name: "users",

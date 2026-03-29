@@ -184,9 +184,16 @@ expect(router.shouldUpdateNode("a.b.c.d")(toState, fromState)).toBe(true);
 
 ```typescript
 // With reload: true all nodes update
-const toState = makeState("a.b.c", { p1: 1, p2: 2 }, meta.params, {
-  reload: true,
-});
+const state = api.makeState("a.b.c", { p1: 1, p2: 2 });
+const toState = {
+  ...state,
+  transition: {
+    reload: true,
+    phase: "activating",
+    reason: "success",
+    segments: { deactivated: [], activated: [], intersection: "" },
+  },
+};
 
 expect(router.shouldUpdateNode("a.b.c")(toState)).toBe(true);
 expect(router.shouldUpdateNode("a")(toState)).toBe(true);

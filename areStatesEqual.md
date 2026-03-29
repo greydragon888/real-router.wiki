@@ -26,7 +26,6 @@ interface State<P extends Params = Params> {
   name: string;
   params: P;
   path: string;
-  meta?: StateMeta;
 }
 
 type Params = Record<string, unknown>;
