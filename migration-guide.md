@@ -551,15 +551,15 @@ For **plugin authors**, Real Router provides dedicated methods via `getPluginApi
 
 ### Methods for Plugin Authors
 
-| Method                                      | Purpose                                                      |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| [getPluginApi().matchPath](matchPath)       | Match URL path to route (for popstate handling)              |
-| [makeState](makeState)                      | Create State with custom `meta.id` (for history restoration) |
-| [buildState](buildState)                    | Validate route and get segment metadata                      |
-| [getPluginApi().forwardState](forwardState) | Intercept parameter normalization                            |
-| [navigateToState](navigateToState)          | Navigate with pre-built State object                         |
-| [setRootPath](setRootPath)                  | Dynamically modify router base path                          |
-| [getRootPath](getRootPath)                  | Read current base path                                       |
+| Method                                      | Purpose                                         |
+| ------------------------------------------- | ----------------------------------------------- |
+| [getPluginApi().matchPath](matchPath)       | Match URL path to route (for popstate handling) |
+| [makeState](makeState)                      | Create State for plugin operations              |
+| [buildState](buildState)                    | Validate route and get segment metadata         |
+| [getPluginApi().forwardState](forwardState) | Intercept parameter normalization               |
+| [navigateToState](navigateToState)          | Navigate with pre-built State object            |
+| [setRootPath](setRootPath)                  | Dynamically modify router base path             |
+| [getRootPath](getRootPath)                  | Read current base path                          |
 
 ### Example: Using Plugin Development API
 

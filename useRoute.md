@@ -52,7 +52,7 @@ Hook accepts no parameters.
 | Field           | Type                 | Description                                        |
 | --------------- | -------------------- | -------------------------------------------------- |
 | `navigator`     | `Navigator`          | Navigator instance for navigation and state access |
-| `route`         | `State \| undefined` | Current route state (name, params, path, meta)     |
+| `route`         | `State \| undefined` | Current route state (name, params, path)           |
 | `previousRoute` | `State \| undefined` | Previous route state                               |
 
 ### `route` Structure
@@ -62,7 +62,6 @@ interface State {
   name: string; // Route name (e.g.: "users.profile")
   params: Params; // Route parameters
   path: string; // URL path
-  meta?: StateMeta; // Navigation metadata
 }
 ```
 

@@ -88,7 +88,6 @@ interface State {
   name: string; // Route name (e.g.: "users.profile")
   params: Params; // Route parameters
   path: string; // URL path
-  meta?: StateMeta; // Navigation metadata
 }
 ```
 
