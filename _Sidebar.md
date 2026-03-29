@@ -13,6 +13,8 @@
 - [Plugin Architecture](./plugin-architecture)
 - [Accessibility (A11y)](./Accessibility)
 - [Server-Side Rendering](./ssr)
+- [Data Loading](./Data-Loading)
+- [Testing](./Testing)
 - [Glossary](./glossary)
 
 ---
