@@ -142,7 +142,6 @@ const myPlugin: PluginFactory = (router) => {
         router.buildPath(treeState.name, treeState.params),
         {
           params: treeState.meta,
-          options: {},
         },
       );
     },
@@ -152,13 +151,12 @@ const myPlugin: PluginFactory = (router) => {
 
 ### Comparison with Other State-Building Methods
 
-| Aspect                | `buildState`                  | `makeState`     | `forwardState` |
-| --------------------- | ----------------------------- | --------------- | -------------- |
-| Route existence check | Yes                           | No              | No             |
-| Forwarding resolution | Yes                           | No              | Yes            |
-| Segment metadata      | Yes                           | No              | No             |
-| Custom meta.id        | No                            | Yes (`forceId`) | No             |
-| Returns               | `RouteTreeState \| undefined` | `State`         | `SimpleState`  |
+| Aspect                | `buildState`                  | `makeState`       | `forwardState` |
+| --------------------- | ----------------------------- | ----------------- | -------------- |
+| Route existence check | Yes                           | No                | No             |
+| Forwarding resolution | Yes                           | No                | Yes            |
+| Segment metadata      | Yes (in return value)         | Stores in WeakMap | No             |
+| Returns               | `RouteTreeState \| undefined` | `State`           | `SimpleState`  |
 
 ## Migration
 

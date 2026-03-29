@@ -16,9 +16,9 @@ import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
-pluginApi.matchPath<P extends Params = Params, MP extends Params = Params>(
+pluginApi.matchPath<P extends Params = Params>(
   path: string
-): State<P, MP> | undefined
+): State<P> | undefined
 ```
 
 ### Parameters
@@ -38,12 +38,8 @@ pluginApi.matchPath<P extends Params = Params, MP extends Params = Params>(
   name: "users.profile",        // Route name
   params: { id: "123" },        // Decoded parameters
   path: "/users/123",           // URL path (possibly rewritten)
-  meta: {
-    id: 1,                      // Auto-generated unique ID
-    params: { id: "123" },      // Parameter metadata
-    options: {}                 // Navigation options (empty object)
-  }
 }
+// Segment parameter metadata is stored internally (WeakMap), not on the State object
 ```
 
 ## 3. Possible Errors

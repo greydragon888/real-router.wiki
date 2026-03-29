@@ -49,12 +49,12 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ## 4. Related Methods
 
-| Method                         | Difference                                                          |
-| ------------------------------ | ------------------------------------------------------------------- |
-| [makeState](./makeState)       | Low-level State factory with custom `meta.id` -- for plugin authors |
-| [buildState](./buildState)     | Returns route info (name, params, meta) -- no path, no frozen State |
-| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }`       |
-| [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                  |
+| Method                         | Difference                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| [makeState](./makeState)       | Low-level State factory -- for plugin authors                                   |
+| [buildState](./buildState)     | Returns route info (name, params, segment metadata) -- no path, no frozen State |
+| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }`                   |
+| [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                              |
 
 ## 5. Behavior
 
@@ -107,14 +107,10 @@ The returned state contains:
   name: 'users.view',         // Resolved route name
   params: { id: '123' },      // Merged params
   path: '/users/view/123',    // Built URL path
-  meta: {
-    id: 5,                    // Unique state ID
-    params: { users: {}, 'users.view': { id: 'url' } },
-    options: {},               // Always empty (no navigation options)
-    redirected: false          // Always false (no actual redirect)
-  }
 }
 ```
+
+Segment parameter metadata (which params came from URL vs query for each segment) is stored internally in a WeakMap — not visible on the State object.
 
 ### Frozen
 
