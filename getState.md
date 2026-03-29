@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Returns the current router state. The state contains route name, parameters, path, and metadata.
+- **What it does**: Returns the current router state. The state contains route name, parameters, and path.
 - **When to use**:
   - To get information about the current route
   - To check current route parameters
@@ -12,23 +12,16 @@
 ## 2. Signature
 
 ```typescript
-router.getState<P extends Params = Params, MP extends Params = Params>(): State<P, MP> | undefined
+router.getState<P extends Params = Params>(): State<P> | undefined
 ```
 
 ### Types
 
 ```typescript
-type State<P extends Params = Params, MP extends Params = Params> = {
+type State<P extends Params = Params> = {
   name: string;
   params: P;
   path: string;
-  meta?: StateMeta<MP>;
-};
-
-type StateMeta<MP extends Params = Params> = {
-  id: number;
-  params: MP;
-  options: NavigationOptions;
 };
 
 type Params = Record<string, unknown>;
@@ -82,25 +75,23 @@ The method takes no parameters.
 
 ### Generic Types
 
-| Parameter | Default  | Description                          |
-| --------- | -------- | ------------------------------------ |
-| `P`       | `Params` | Route parameters type                |
-| `MP`      | `Params` | meta.params type (parameter sources) |
+| Parameter | Default  | Description           |
+| --------- | -------- | --------------------- |
+| `P`       | `Params` | Route parameters type |
 
 ## 4. Return Value
 
-- **Type**: `State<P, MP> | undefined`
+- **Type**: `State<P> | undefined`
 - **`undefined`**: If router is not started or was stopped
 - **`State`**: If router is started and has current state
 
 ### State Structure
 
-| Field    | Type             | Description                |
-| -------- | ---------------- | -------------------------- |
-| `name`   | `string`         | Route name (dot-separated) |
-| `params` | `P`              | Route parameters           |
-| `path`   | `string`         | URL path                   |
-| `meta`   | `StateMeta<MP>?` | Metadata (id, params)      |
+| Field    | Type     | Description                |
+| -------- | -------- | -------------------------- |
+| `name`   | `string` | Route name (dot-separated) |
+| `params` | `P`      | Route parameters           |
+| `path`   | `string` | URL path                   |
 
 ### Characteristics
 
@@ -203,7 +194,7 @@ expect(state1).toBe(state2); // Referential equality
 - Returned state is immutable (deeply frozen)
 - Repeated calls return same object (caching)
 - `undefined` when router is not active
-- Typing through generics `P` and `MP`
+- Typing through generic `P`
 - Has no side effects
 
 ---
@@ -212,13 +203,13 @@ expect(state1).toBe(state2); // Referential equality
 
 ### Version Comparison
 
-|                         | router5 (master)      | Real Router (current)                    |
-| ----------------------- | --------------------- | ---------------------------------------- |
-| **Signature**           | `() => State \| null` | `<P, MP>() => State<P, MP> \| undefined` |
-| **Return when absent**  | `null`                | `undefined`                              |
-| **Immutability**        | No                    | Deeply frozen                            |
-| **Caching**             | No (direct access)    | Cached frozen state                      |
-| **TypeScript generics** | No                    | `P` and `MP` parameter types             |
+|                         | router5 (master)      | Real Router (current)            |
+| ----------------------- | --------------------- | -------------------------------- |
+| **Signature**           | `() => State \| null` | `<P>() => State<P> \| undefined` |
+| **Return when absent**  | `null`                | `undefined`                      |
+| **Immutability**        | No                    | Deeply frozen                    |
+| **Caching**             | No (direct access)    | Cached frozen state              |
+| **TypeScript generics** | No                    | `P` parameter type               |
 
 ### Breaking Changes
 
@@ -239,7 +230,7 @@ if (state === null) {
 **Real Router (new):**
 
 ```typescript
-router.getState = (): State<P, MP> | undefined => frozenState;
+router.getState = (): State<P> | undefined => frozenState;
 
 // Check for undefined
 const state = router.getState();
@@ -334,5 +325,5 @@ interface MyParams {
   filter?: string;
 }
 const state = router.getState<MyParams>();
-const id = state?.params.id; // Typed as string
+const id = state?.params.id; // Typed as string (P = MyParams)
 ```

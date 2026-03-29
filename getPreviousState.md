@@ -12,17 +12,16 @@
 ## 2. Signature
 
 ```typescript
-router.getPreviousState<P extends Params = Params, MP extends Params = Params>(): State<P, MP> | undefined
+router.getPreviousState<P extends Params = Params>(): State<P> | undefined
 ```
 
 ### Types
 
 ```typescript
-type State<P extends Params = Params, MP extends Params = Params> = {
+type State<P extends Params = Params> = {
   name: string;
   params: P;
   path: string;
-  meta?: StateMeta<MP>;
 };
 
 type Params = Record<string, unknown>;
@@ -67,14 +66,13 @@ The method takes no parameters.
 
 ### Generic Types
 
-| Parameter | Default  | Description                          |
-| --------- | -------- | ------------------------------------ |
-| `P`       | `Params` | Route parameters type                |
-| `MP`      | `Params` | meta.params type (parameter sources) |
+| Parameter | Default  | Description           |
+| --------- | -------- | --------------------- |
+| `P`       | `Params` | Route parameters type |
 
 ## 4. Return Value
 
-- **Type**: `State<P, MP> | undefined`
+- **Type**: `State<P> | undefined`
 - **`undefined`**: If no navigation occurred yet or router just started
 - **`State`**: Previous state before last `setState()`
 
@@ -158,7 +156,7 @@ expect(Object.isFrozen(previousState)).toBe(true);
 - Returned state is immutable (deeply frozen)
 - State corresponds to what was before the last navigation
 - `undefined` when navigation history is empty
-- Typing through generics `P` and `MP`
+- Typing through generic `P`
 - Has no side effects
 
 ---
@@ -176,7 +174,7 @@ expect(Object.isFrozen(previousState)).toBe(true);
 | **Availability**            | Not available    | Implemented             |
 | **Tracking previous state** | No               | Automatic on navigation |
 | **Immutability**            | N/A              | Deeply frozen           |
-| **TypeScript generics**     | N/A              | `<P, MP>`               |
+| **TypeScript generics**     | N/A              | `<P>`                   |
 
 ### Reasons for Addition
 
@@ -204,7 +202,7 @@ console.log(previous?.name); // 'settings'
 interface MyParams {
   id: string;
 }
-const typedPrev = router.getPreviousState<MyParams>();
+const typedPrev = router.getPreviousState<MyParams>(); // P = MyParams
 ```
 
 ### Migration
