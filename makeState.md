@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-- **What it does**: Creates a frozen `State` object with full control over all fields, including `meta.id`
+- **What it does**: Creates a frozen `State` object with full control over all fields
 - **Access**: `getPluginApi(router).makeState(...)` -- a plugin/infrastructure API, not available on the router instance directly
-- **Primary use case**: Reconstructing `State` objects from serialized data (e.g., `history.state`) where the original `meta.id` must be preserved
+- **Primary use case**: Reconstructing `State` objects from serialized data (e.g., `history.state`) or building states for plugin operations
 - **Does NOT**: Check disposed state, validate route existence, resolve forwarding, run guards, or trigger navigation
 
 ## 2. Signature
@@ -17,24 +17,22 @@ import type { PluginApi } from "@real-router/core/api";
 
 const api: PluginApi = getPluginApi(router);
 
-api.makeState<P extends Params = Params, MP extends Params = Params>(
+api.makeState<P extends Params = Params>(
   name: string,
   params?: P,
   path?: string,
-  meta?: StateMetaInput<MP>,
-  forceId?: number,
-): State<P, MP>
+  meta?: StateMetaInput,
+): State<P>
 ```
 
 ### Parameters
 
-| Parameter | Type                 | Required | Description                                            |
-| --------- | -------------------- | -------- | ------------------------------------------------------ |
-| `name`    | `string`             | Yes      | Route name (e.g. `"users.view"`)                       |
-| `params`  | `P`                  | No       | Route parameters (merged with route's `defaultParams`) |
-| `path`    | `string`             | No       | URL path. Auto-generated via `buildPath` if omitted    |
-| `meta`    | `StateMetaInput<MP>` | No       | State metadata (without `id` -- added automatically)   |
-| `forceId` | `number`             | No       | Force a specific `meta.id` instead of auto-increment   |
+| Parameter | Type             | Required | Description                                            |
+| --------- | ---------------- | -------- | ------------------------------------------------------ |
+| `name`    | `string`         | Yes      | Route name (e.g. `"users.view"`)                       |
+| `params`  | `P`              | No       | Route parameters (merged with route's `defaultParams`) |
+| `path`    | `string`         | No       | URL path. Auto-generated via `buildPath` if omitted    |
+| `meta`    | `StateMetaInput` | No       | Segment parameter metadata (stored internally)         |
 
 ### StateMetaInput Structure
 
@@ -44,11 +42,11 @@ interface StateMetaInput<P extends Params = Params> {
 }
 ```
 
-`StateMetaInput` is `StateMeta` with the `id` field omitted -- `id` is assigned by `makeState` itself.
+`StateMetaInput` wraps segment parameter metadata. The `params` field maps each route segment to a record of its parameter sources (e.g., `"url"` or `"query"`).
 
 ## 3. Return Value
 
-- **Type**: `State<P, MP>` -- always returns a State object (never `undefined`)
+- **Type**: `State<P>` -- always returns a State object (never `undefined`)
 - **Frozen**: The returned State is deeply frozen via `Object.freeze()`
 
 ```typescript
@@ -56,10 +54,7 @@ interface StateMetaInput<P extends Params = Params> {
   name: "users.view",
   params: { id: "123" },
   path: "/users/123",
-  meta: {                          // present only if `meta` argument was provided
-    id: 5,                         // auto-incremented or `forceId`
-    params: { "users.view": { id: "url" } },
-  },
+  // meta is stored internally (WeakMap) — not visible on the State object
 }
 ```
 
@@ -70,7 +65,6 @@ interface StateMetaInput<P extends Params = Params> {
 | `name` is not a string                         | `TypeError: [router.makeState] Invalid name: {type}. Expected string.`         |
 | `params` is not a plain object (when provided) | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
 | `path` is not a string (when provided)         | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
-| `forceId` is not a number (when provided)      | `TypeError: [router.makeState] Invalid forceId: {type}. Expected number.`      |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
 
@@ -82,7 +76,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                                                            |
 | [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined`                                  |
 
-**Typical plugin workflow**: `buildState()` to validate and get segment metadata, then `makeState()` to assemble the final frozen State with custom `meta.id`.
+**Typical plugin workflow**: `buildState()` to validate and get segment metadata, then `makeState()` to assemble the final frozen State.
 
 ## 6. Behavior
 
@@ -105,22 +99,16 @@ api.makeState("users.view", { id: "123" });
 // state.path = "/users/123" (auto-generated)
 ```
 
-### ID Assignment
+### Meta Storage
 
-The `meta.id` field is only present when the `meta` argument is provided:
+When the `meta` argument is provided, segment parameter metadata is stored in a module-level `WeakMap<State, Params>` inside `@real-router/core` — it is not visible on the returned State object:
 
 ```typescript
-// Auto-increment (meta provided, no forceId)
-api.makeState("home", {}, "/", { params: {} });
-// state.meta.id = 1 (increments on each call)
+// With meta — params stored internally in WeakMap
+api.makeState("home", {}, "/", { params: { home: {} } });
 
-// Forced ID (for history restoration)
-api.makeState("home", {}, "/", { params: {} }, 999);
-// state.meta.id = 999
-
-// No meta = no ID
+// No meta = nothing stored
 api.makeState("home", {}, "/");
-// state.meta = undefined
 ```
 
 ### No Disposed Check
@@ -129,7 +117,7 @@ Unlike `navigateToState`, `setRootPath`, and `addEventListener`, `makeState` doe
 
 ### Real-World Usage: browser-plugin
 
-**Reconstructing state from `popstate` event** -- the `meta.id` from `history.state` must be preserved exactly:
+**Reconstructing state from `popstate` event**:
 
 ```typescript
 // packages/browser-plugin/src/utils.ts
@@ -140,21 +128,12 @@ function createStateFromEvent(evt, api, browser, options) {
     return api.matchPath(browser.getLocation(options));
   }
 
-  // Reconstruct State with exact meta.id from history
-  return api.makeState(
-    evt.state.name,
-    evt.state.params,
-    evt.state.path,
-    {
-      ...evt.state.meta,
-      params: evt.state.meta?.params ?? {},
-    },
-    evt.state.meta?.id, // forceId: preserve original ID
-  );
+  // Reconstruct State from history.state
+  return api.makeState(evt.state.name, evt.state.params, evt.state.path);
 }
 ```
 
-**Replacing history state** -- creating a State with a controlled `meta.id`:
+**Replacing history state**:
 
 ```typescript
 // packages/browser-plugin/src/plugin.ts
@@ -172,7 +151,6 @@ router.replaceHistoryState = (name, params = {}) => {
     {
       params: state.meta,
     },
-    1, // forceId: constant ID for replace operations
   );
 
   updateBrowserState(builtState, url, true, browser, options);
@@ -183,8 +161,8 @@ router.replaceHistoryState = (name, params = {}) => {
 
 | Scenario                                  | Use makeState?                                     |
 | ----------------------------------------- | -------------------------------------------------- |
-| Reconstructing State from `history.state` | Yes -- need exact `meta.id`                        |
-| Creating State for history replacement    | Yes -- need controlled `meta.id`                   |
+| Reconstructing State from `history.state` | Yes                                                |
+| Creating State for history replacement    | Yes                                                |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
 | Checking route existence                  | No -- use `buildState()`                           |
 
@@ -194,16 +172,16 @@ router.replaceHistoryState = (name, params = {}) => {
 
 ```typescript
 // Before
-router.makeState("home", {}, "/home", meta, forceId);
+router.makeState("home", {}, "/home", meta);
 
 // After
 import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
-api.makeState("home", {}, "/home", meta, forceId);
+api.makeState("home", {}, "/home", meta);
 ```
 
-The method signature and behavior are unchanged. Only the access path has changed.
+The access path has changed, and the `forceId` parameter has been removed. The `State` object no longer carries a `meta` field — segment parameter metadata is stored internally in a WeakMap.
 
 ## See Also
 
