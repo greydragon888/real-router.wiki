@@ -55,6 +55,8 @@ Hook accepts no parameters.
 | `start()`                           | Start router                     |
 | `stop()`                            | Stop router                      |
 | `subscribe(listener)`               | Subscribe to changes (low-level) |
+| `subscribeLeave(listener)`          | Subscribe to confirmed departures |
+| `isLeaveApproved()`                 | True in LEAVE_APPROVED phase     |
 | `getState()`                        | Get current state                |
 | `buildPath(name, params?)`          | Build URL for route              |
 | `isActive(name, params?, options?)` | Check if route is active         |
@@ -157,6 +159,27 @@ function FormComponent() {
   };
 
   return <form onSubmit={handleSubmit}>...</form>;
+}
+```
+
+### Auto-Save on Confirmed Departure
+
+```tsx
+function EditorComponent() {
+  const router = useRouter();
+
+  useEffect(() => {
+    // Auto-save form draft when leaving (only if departure confirmed)
+    const unsub = router.subscribeLeave(({ route }) => {
+      if (route.name === "editor") {
+        localStorage.setItem("editor:draft", getEditorContent());
+      }
+    });
+
+    return unsub;
+  }, [router]);
+
+  return <textarea placeholder="Edit content..." />;
 }
 ```
 

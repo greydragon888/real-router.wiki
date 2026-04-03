@@ -91,8 +91,9 @@ Method takes no parameters.
 ```typescript
 {
   arrayFormat: "none",
-  booleanFormat: "none",
+  booleanFormat: "auto",
   nullFormat: "default",
+  numberFormat: "auto",
 }
 ```
 

@@ -26,18 +26,19 @@ flowchart TD
     H --> I[Calculate transition path\ntoDeactivate / toActivate / intersection]
     I --> J{Has segments\nto deactivate?}
     J -- Yes --> K[Run deactivation guards\nreverse order: deepest first]
-    J -- No --> L{Has segments\nto activate?}
+    J -- No --> LA[FSM: TRANSITIONING → LEAVE_APPROVED\nEmit TRANSITION_LEAVE_APPROVE\nNotify plugins: onTransitionLeaveApprove\nFire subscribeLeave callbacks]
     K --> KCHECK{Guard passed?}
     KCHECK -- No --> ERR4([Reject: CANNOT_DEACTIVATE\nEmit TRANSITION_ERROR\nonTransitionError])
     KCHECK -- Cancelled? --> ERR5([Reject: TRANSITION_CANCELLED\nEmit TRANSITION_CANCEL\nonTransitionCancel])
-    KCHECK -- Yes --> L
+    KCHECK -- Yes --> LA
+    LA --> L{Has segments\nto activate?}
     L -- Yes --> M[Run activation guards\nforward order: shallowest first]
     L -- No --> N[Update state\nObject.freeze]
     M --> MCHECK{Guard passed?}
     MCHECK -- No --> ERR6([Reject: CANNOT_ACTIVATE\nEmit TRANSITION_ERROR\nonTransitionError])
     MCHECK -- Cancelled? --> ERR5
     MCHECK -- Yes --> N
-    N --> O[FSM: TRANSITIONING → READY]
+    N --> O[FSM: LEAVE_APPROVED → READY]
     O --> P[Emit TRANSITION_SUCCESS\nNotify plugins: onTransitionSuccess\nNotify subscribers]
     P --> Q([Promise resolves with new State])
 ```
@@ -60,11 +61,13 @@ flowchart TD
 
 **8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard returns a falsy value, navigation stops with `CANNOT_DEACTIVATE`.
 
+**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITIONING to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. This is the safe window for side-effects: saving scroll positions, aborting fetch requests, tracking analytics.
+
 **9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard returns a falsy value, navigation stops with `CANNOT_ACTIVATE`.
 
 **10. State update.** The new state is frozen with `Object.freeze` and stored as the current state. The previous state is preserved for subscribers.
 
-**11. FSM transition back.** The state machine moves from TRANSITIONING to READY.
+**11. FSM transition back.** The state machine moves from LEAVE_APPROVED to READY.
 
 **12. Success notification.** The `$$success` event fires, plugins receive `onTransitionSuccess(toState, fromState, opts)`, and all subscribers are called. The promise resolves with the new state.
 
@@ -219,22 +222,42 @@ If you pass a signal that's already aborted, the navigation rejects immediately 
 
 ## Transition Atomicity
 
-A navigation either fully completes or fully rolls back. There is no in-between state where the router has "left" one route but hasn't "arrived" at the next.
-
-This matters because the transition pipeline has two guard phases — deactivation and activation — that run sequentially. A common question is: "If `canDeactivate` passed, does that mean the route was left?" **No.** If a subsequent `canActivate` guard blocks navigation, the router stays on the original route as if nothing happened. The deactivation was tentative, not committed.
+**State change is atomic** — `router.getState()` updates in one step inside `completeTransition`. A navigation either fully commits or fully rolls back. If `canDeactivate` passes but a subsequent `canActivate` guard blocks, the router stays on the original route as if nothing happened.
 
 ```
 canDeactivate ✓  →  canActivate ✗  →  nothing changed, still on the original route
 canDeactivate ✓  →  canActivate ✓  →  state updated, route was actually left
 ```
 
-The moment a route is truly "left" coincides with the moment the new route is truly "entered" — and that moment is `onTransitionSuccess`. There is no point in the pipeline where one has happened without the other.
+However, the transition pipeline now has a named intermediate phase: after all `canDeactivate` guards pass, the FSM enters `LEAVE_APPROVED`. At this point the current route has not yet changed, but departure is confirmed.
 
-### Consequence: No Per-Route Leave Event in the Pipeline
+This is the safe window for side-effects: `router.subscribeLeave()` callbacks fire here, giving code a chance to save scroll positions, abort fetch requests, and track analytics — with the guarantee that these effects only run when the user has genuinely left.
 
-Because there is no discrete moment when a route is left but the transition hasn't completed, a per-route "leave" event cannot exist inside the transition pipeline. Any such event would fire prematurely — before it's known whether the full transition will succeed.
+### The LEAVE_APPROVED Phase
 
-The correct place for per-route leave (and enter) logic is `onTransitionSuccess`, where `toState.transition.segments` tells you exactly which segments were deactivated and activated. See [Plugin Architecture — Per-Route Reactions](./plugin-architecture#per-route-reactions) for an implementation pattern.
+`LEAVE_APPROVED` sits between deactivation and activation in the pipeline:
+
+```
+canDeactivate ✓  →  FSM: LEAVE_APPROVED  →  subscribeLeave() fires  →  canActivate runs
+```
+
+`router.getState()` still returns the current route during this phase. The state hasn't changed yet. But `router.isLeaveApproved()` returns `true`, and any `subscribeLeave()` listener can safely read the current DOM, scroll position, or form state before the new route activates.
+
+If a `canActivate` guard then blocks the navigation, the side-effects in `subscribeLeave()` already ran — but that's fine. Saving a scroll position or aborting a fetch is idempotent. The user stays on the same page, and the saved data is simply not used.
+
+### Per-Route Leave Logic
+
+`router.subscribeLeave()` and the `onTransitionLeaveApprove` plugin hook are the correct tools for per-route departure logic. Both fire after deactivation is confirmed, before activation begins:
+
+```typescript
+router.subscribeLeave(({ route, nextRoute }) => {
+  if (route.name === "users.profile") {
+    analytics.track("left_profile", { userId: route.params.id });
+  }
+});
+```
+
+For enter logic, `onTransitionSuccess` remains the right place — `toState.transition.segments` tells you exactly which segments were activated. See [Plugin Architecture — Per-Route Reactions](./plugin-architecture#per-route-reactions) and [subscribeLeave()](./leave) for full documentation.
 
 ---
 

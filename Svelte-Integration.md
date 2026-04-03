@@ -213,7 +213,7 @@ This is the building block used internally by `useRoute`, `useRouteNode`, `useRo
 
 ## Build: svelte-package
 
-Unlike the React, Preact, and Vue adapters (which use tsup) and Solid (which uses rollup), the Svelte adapter uses **`svelte-package`** (`@sveltejs/package`). This is the standard build tool for Svelte libraries.
+Unlike the React, Preact, and Vue adapters (which use tsdown) and Solid (which uses rollup), the Svelte adapter uses **`svelte-package`** (`@sveltejs/package`). This is the standard build tool for Svelte libraries.
 
 Output: individual files (not a bundle) — `.svelte` components copied as-is, `.svelte.ts` compiled to `.svelte.js`, `.ts` transpiled to `.js`, plus `.d.ts` declarations. The consumer's bundler handles tree-shaking and final compilation.
 
@@ -321,6 +321,36 @@ dist/
   });
 </script>
 ```
+
+### Subscribing to Confirmed Departures
+
+`subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. In Svelte 5, return the unsubscribe function directly from `$effect` — Svelte treats the return value as the cleanup:
+
+```svelte
+<script lang="ts">
+  import { useNavigator } from "@real-router/svelte";
+
+  const navigator = useNavigator();
+  let displayName = $state("");
+
+  $effect(() => {
+    return navigator.subscribeLeave(({ route }) => {
+      if (route.name === "settings" && displayName) {
+        localStorage.setItem("settings:draft", displayName);
+      }
+    });
+  });
+</script>
+
+<input
+  value={displayName}
+  oninput={(e) => { displayName = e.currentTarget.value; }}
+/>
+```
+
+The `$effect` runs once on mount and the returned unsubscribe function runs on unmount. No explicit cleanup call needed — Svelte's rune system handles it.
+
+**Key difference from `$effect` on route state:** A `$effect` watching `route.current` fires on every navigation. `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
 
 ### Navigation
 

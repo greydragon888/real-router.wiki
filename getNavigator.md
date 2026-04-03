@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Returns a frozen Navigator interface with 5 safe methods for UI components
+- **What it does**: Returns a frozen Navigator interface with 7 safe methods for UI components
 - **When to use**:
   - For passing router functionality to UI components (React, Vue, Angular)
   - For implementing the principle of least privilege (components get only what they need)
@@ -35,18 +35,22 @@ interface Navigator {
   ) => boolean;
   canNavigateTo: (name: string, params?: Params) => boolean;
   subscribe: (listener: SubscribeFn) => Unsubscribe;
+  subscribeLeave: (listener: LeaveFn) => Unsubscribe;
+  isLeaveApproved: () => boolean;
 }
 ```
 
 ### Navigator Methods
 
-| Method          | Description                                 |
-| --------------- | ------------------------------------------- |
-| `navigate`      | Programmatic navigation to routes           |
-| `getState`      | Get current route state                     |
-| `isActiveRoute` | Check if route is currently active          |
-| `canNavigateTo` | Check if navigation would be allowed (RBAC) |
-| `subscribe`     | Subscribe to successful route transitions   |
+| Method                      | Returns       | Description                                     |
+| --------------------------- | ------------- | ----------------------------------------------- |
+| `navigate`                  | `Promise`     | Programmatic navigation to routes               |
+| `getState`                  | `State`       | Get current route state                         |
+| `isActiveRoute`             | `boolean`     | Check if route is currently active              |
+| `canNavigateTo`             | `boolean`     | Check if navigation would be allowed (RBAC)     |
+| `subscribe`                 | `Unsubscribe` | Subscribe to successful route transitions       |
+| `subscribeLeave(listener)`  | `Unsubscribe` | Subscribe to confirmed route departures         |
+| `isLeaveApproved()`         | `boolean`     | True when deactivation guards have passed       |
 
 ### Usage Examples
 
@@ -80,6 +84,12 @@ if (canNavigateTo('admin')) {
 const nav1 = getNavigator(router);
 const nav2 = getNavigator(router);
 console.log(nav1 === nav2); // true
+
+// Subscribe to confirmed route departures
+const navigator = getNavigator(router);
+const unsub = navigator.subscribeLeave(({ route, nextRoute }) => {
+  console.log(`Leaving ${route.name} → ${nextRoute.name}`);
+});
 ```
 
 ## 3. Parameters
@@ -92,7 +102,7 @@ console.log(nav1 === nav2); // true
 ## 4. Return Value
 
 - **Type**: `Navigator`
-- **Properties**: Frozen object with 5 methods (see table above)
+- **Properties**: Frozen object with 7 methods (see table above)
 - **Frozen**: `Object.isFrozen(navigator) === true`
 - **Cached**: Same router always returns the same Navigator instance
 
@@ -107,15 +117,17 @@ This function does **not** throw errors.
 
 ## 7. Related Methods
 
-All 5 Navigator methods are documented separately:
+All 7 Navigator methods are documented separately:
 
-| Method                      | Documentation                           |
-| --------------------------- | --------------------------------------- |
-| `navigator.navigate()`      | See [navigate](./navigate.md)           |
-| `navigator.getState()`      | See [getState](./getState.md)           |
-| `navigator.isActiveRoute()` | See [isActiveRoute](./isActiveRoute.md) |
-| `navigator.canNavigateTo()` | See [canNavigateTo](./canNavigateTo.md) |
-| `navigator.subscribe()`     | See [subscribe](./subscribe.md)         |
+| Method                          | Documentation                                   |
+| ------------------------------- | ----------------------------------------------- |
+| `navigator.navigate()`          | See [navigate](./navigate.md)                   |
+| `navigator.getState()`          | See [getState](./getState.md)                   |
+| `navigator.isActiveRoute()`     | See [isActiveRoute](./isActiveRoute.md)         |
+| `navigator.canNavigateTo()`     | See [canNavigateTo](./canNavigateTo.md)         |
+| `navigator.subscribe()`         | See [subscribe](./subscribe.md)                 |
+| `navigator.subscribeLeave()`    | See [subscribeLeave](./subscribeLeave.md)       |
+| `navigator.isLeaveApproved()`   | See [isLeaveApproved](./isLeaveApproved.md)     |
 
 ## 8. Behavior
 
@@ -135,12 +147,14 @@ import { getNavigator } from "@real-router/core";
 // Get Navigator
 const nav = getNavigator(router);
 
-// Navigator has 5 methods
+// Navigator has 7 methods
 expect(typeof nav.navigate).toBe("function");
 expect(typeof nav.getState).toBe("function");
 expect(typeof nav.isActiveRoute).toBe("function");
 expect(typeof nav.canNavigateTo).toBe("function");
 expect(typeof nav.subscribe).toBe("function");
+expect(typeof nav.subscribeLeave).toBe("function");
+expect(typeof nav.isLeaveApproved).toBe("function");
 
 // Navigator is frozen
 expect(Object.isFrozen(nav)).toBe(true);
@@ -172,7 +186,7 @@ Extracting `getNavigator` from the Router class provides:
 - **Testability**: Easy to mock and test independently
 - **Stable identity**: Same router always returns the same Navigator reference — no need for external memoization
 
-### Why Only 5 Methods?
+### Why Only 7 Methods?
 
 The Router interface has 15 methods, plus standalone API functions (`getRoutesApi`, `getDependenciesApi`, `getLifecycleApi`, `getPluginApi`, `cloneRouter`). Most are not needed (and potentially dangerous) for UI components:
 
@@ -187,9 +201,10 @@ getRoutesApi(router).add([...]);              // Never needed in UI
 Navigator provides **only** what UI needs:
 
 - **Navigation**: `navigate()` — trigger route changes
-- **State inspection**: `getState()`, `isActiveRoute()` — read current route
+- **State inspection**: `getState()`, `isActiveRoute()`, `isLeaveApproved()` — read current route and departure status
 - **Access control**: `canNavigateTo()` — RBAC checks for conditional rendering
 - **Reactivity**: `subscribe()` — react to route changes
+- **Departure hooks**: `subscribeLeave()` — react to confirmed route departures
 
 ### Why Frozen?
 
@@ -341,7 +356,7 @@ The following Router methods and standalone APIs are **intentionally excluded** 
 ## Benefits
 
 1. **Safety** — UI cannot break router configuration
-2. **Simplicity** — 5 methods instead of 15+ (Router) plus standalone APIs
+2. **Simplicity** — 7 methods instead of 15+ (Router) plus standalone APIs
 3. **Clarity** — Immediately clear what UI can do
 4. **Better TypeScript DX** — Clean autocomplete
 5. **Easier testing** — Simple interface to mock
@@ -378,6 +393,8 @@ const navigator = getNavigator(router);
 - Navigator methods are **bound** — can be destructured safely
 - Navigator is **UI-safe** — no dangerous configuration methods
 - Navigator is **framework-agnostic** — works with React, Vue, Angular, vanilla JS
+- `subscribeLeave()` fires during the `LEAVE_APPROVED` FSM phase, after deactivation guards pass
+- `isLeaveApproved()` returns `true` only while the router is in the `LEAVE_APPROVED` phase
 
 ## See Also
 

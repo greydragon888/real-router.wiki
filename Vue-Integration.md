@@ -188,7 +188,7 @@ Components can use `onActivated` / `onDeactivated` lifecycle hooks when kept ali
 
 ### 6. Pure TypeScript — No JSX Required
 
-All components are plain `.ts` files using `defineComponent` + `h()`. The adapter works with both SFC templates and render functions — no JSX transform needed, build stays simple (tsup).
+All components are plain `.ts` files using `defineComponent` + `h()`. The adapter works with both SFC templates and render functions — no JSX transform needed, build stays simple (tsdown).
 
 ---
 
@@ -238,9 +238,9 @@ When `keepAlive` is enabled, RouteView creates a wrapper component per segment u
 
 ---
 
-## Build: tsup
+## Build: tsdown
 
-Same as the Preact adapter — tsup with `createIsomorphicConfig()`. No Vue-specific build transform needed since all files are pure `.ts`.
+Same as the Preact adapter — tsdown with `createIsomorphicConfig()`. No Vue-specific build transform needed since all files are pure `.ts`.
 
 Output structure:
 
@@ -348,6 +348,33 @@ watch(route, (newRoute) => {
   }
 });
 ```
+
+### Subscribing to Confirmed Departures
+
+`subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. Use `watchEffect` with `onCleanup` to subscribe and automatically unsubscribe when the component unmounts:
+
+```vue
+<script setup lang="ts">
+import { ref, watchEffect } from "vue";
+import { useNavigator } from "@real-router/vue";
+
+const displayName = ref("");
+const navigator = useNavigator();
+
+watchEffect((onCleanup) => {
+  const unsub = navigator.subscribeLeave(({ route }) => {
+    if (route.name === "settings" && displayName.value) {
+      localStorage.setItem("settings:draft", displayName.value);
+    }
+  });
+  onCleanup(unsub);
+});
+</script>
+```
+
+`watchEffect` runs immediately and re-runs when reactive dependencies change. The `onCleanup` callback receives the unsubscribe function — Vue calls it before the next run and on unmount.
+
+**Key difference from `watch(route, ...)`:** `watch` fires on every route change. `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
 
 ### Navigation
 

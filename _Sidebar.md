@@ -57,6 +57,7 @@
 ### Events
 
 - [subscribe](./subscribe)
+- [leave](./leave)
 - [usePlugin](./usePlugin)
 
 ---

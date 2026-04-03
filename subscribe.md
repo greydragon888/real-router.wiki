@@ -210,6 +210,35 @@ observable(router).subscribe({
 
 ---
 
+## Symmetric Pair: subscribeLeave()
+
+`subscribe()` and `subscribeLeave()` are symmetric — one for arrivals, one for departures:
+
+| | `subscribe()` | `subscribeLeave()` |
+|--|---|---|
+| Event | TRANSITION_SUCCESS | TRANSITION_LEAVE_APPROVE |
+| Timing | After state changes | Before state changes |
+| `router.getState()` | New route | Still current route |
+| Use for | Arrival side-effects | Departure side-effects |
+
+```typescript
+// subscribe: "I arrived here"
+router.subscribe(({ route, previousRoute }) => {
+  analytics.trackPageView(route.name);
+});
+
+// subscribeLeave: "I'm leaving here"
+router.subscribeLeave(({ route, nextRoute }) => {
+  sessionStorage.setItem("scroll:" + route.name, String(window.scrollY));
+});
+```
+
+`subscribeLeave()` only fires when departure is confirmed — after all `canDeactivate` guards pass. If a guard blocks the navigation, the callback never runs.
+
+See [leave.md](leave.md) for `subscribeLeave()` full documentation.
+
+---
+
 ## Migration from router5
 
 ### Version Comparison

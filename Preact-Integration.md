@@ -180,9 +180,9 @@ The Preact `RouteView` is functionally identical to the React version (minus `ke
 
 ---
 
-## Build: tsup
+## Build: tsdown
 
-Same as the Vue adapter — tsup with `createIsomorphicConfig()`. Single entry, dual ESM/CJS output:
+Same as the Vue adapter — tsdown with `createIsomorphicConfig()`. Single entry, dual ESM/CJS output:
 
 ```
 dist/
@@ -309,6 +309,36 @@ function UsersPage() {
   return <div>{route?.name}</div>;
 }
 ```
+
+### Subscribing to Confirmed Departures
+
+`subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. Use it for side effects that should run on departure, not on every navigation attempt.
+
+```tsx
+import { useEffect } from "preact/hooks";
+import { useNavigator } from "@real-router/preact";
+
+function Settings() {
+  const navigator = useNavigator();
+
+  useEffect(
+    () =>
+      navigator.subscribeLeave(({ route }) => {
+        if (route.name === "settings") {
+          const draft = document.querySelector<HTMLInputElement>("#display-name")?.value;
+          if (draft) localStorage.setItem("settings:draft", draft);
+        }
+      }),
+    [navigator],
+  );
+
+  return <div>{/* settings form */}</div>;
+}
+```
+
+The `useEffect` returns the unsubscribe function directly — Preact calls it on unmount. The deps array contains only `[navigator]` because the navigator reference is stable.
+
+**Key difference from `subscribe`:** `subscribe` fires on every successful navigation (including navigations that don't involve this route). `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
 
 ### Nested RouteView
 

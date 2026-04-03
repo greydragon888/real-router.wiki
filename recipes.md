@@ -15,6 +15,10 @@ Practical patterns for using Real-Router as a **data provider** — loading data
 - [Declarative Error Handling with RouterErrorBoundary](#declarative-error-handling-with-routererrorboundary)
 - [Loading Indicator](#loading-indicator)
 - [Scroll Restoration](#scroll-restoration)
+- [Custom Parameter Serialization](#custom-parameter-serialization)
+- [Scroll Preservation Without keepAlive](#scroll-preservation-without-keepalive)
+- [Form Draft Auto-Save](#form-draft-auto-save)
+- [Analytics: Time on Page](#analytics-time-on-page)
 - [Combining Recipes](#combining-recipes)
 
 ## Config-Driven Plugins
@@ -495,6 +499,303 @@ const scrollPlugin: PluginFactory = () => ({
   },
 });
 ```
+
+## Custom Parameter Serialization
+
+Use `encodeParams` / `decodeParams` on a route to transform parameters between application state and URL representation. Both functions receive **all params** (path + query) and run during `buildPath` / `matchPath` respectively.
+
+> **Key rule:** params are frozen — always return a new object (`{ ...params }`), never mutate.
+
+### Typed Params: Numbers and Booleans
+
+URL params are always strings. Use `decodeParams` to coerce them to the types your application expects:
+
+```typescript
+{
+  name: "users",
+  path: "/users?page&limit&active",
+  defaultParams: { page: "1", limit: "20" },
+  decodeParams: (params) => ({
+    ...params,
+    page: Number(params.page),
+    limit: Number(params.limit),
+    active: params.active === "true",
+  }),
+  encodeParams: (params) => ({
+    ...params,
+    page: String(params.page),
+    limit: String(params.limit),
+    active: String(params.active),
+  }),
+}
+
+// URL: /users?page=2&limit=50&active=true
+// State params: { page: 2, limit: 50, active: true }  (number, number, boolean)
+```
+
+### Dates
+
+```typescript
+{
+  name: "events",
+  path: "/events?from&to",
+  decodeParams: (params) => ({
+    ...params,
+    from: params.from ? new Date(params.from as string) : undefined,
+    to: params.to ? new Date(params.to as string) : undefined,
+  }),
+  encodeParams: (params) => ({
+    ...params,
+    from: params.from instanceof Date
+      ? params.from.toISOString().slice(0, 10)   // "2024-03-15"
+      : params.from,
+    to: params.to instanceof Date
+      ? params.to.toISOString().slice(0, 10)
+      : params.to,
+  }),
+}
+
+// navigate("events", { from: new Date(2024, 2, 15), to: new Date(2024, 2, 30) })
+// URL: /events?from=2024-03-15&to=2024-03-30
+```
+
+### JSON-Encoded Objects in Query Params
+
+When you need to pass an object (e.g., a filter) as a single query parameter:
+
+```typescript
+{
+  name: "catalog",
+  path: "/catalog?filter",
+  decodeParams: (params) => ({
+    ...params,
+    filter: params.filter ? JSON.parse(params.filter as string) : {},
+  }),
+  encodeParams: (params) => ({
+    ...params,
+    filter: params.filter ? JSON.stringify(params.filter) : undefined,
+  }),
+}
+
+// navigate("catalog", { filter: { status: "active", category: "tools" } })
+// URL: /catalog?filter=%7B%22status%22%3A%22active%22%2C%22category%22%3A%22tools%22%7D
+// State params: { filter: { status: "active", category: "tools" } }
+```
+
+> **Trade-off:** JSON in URL is compact and self-contained but produces long, hard-to-read URLs. Good for internal state; poor for URLs shared with users.
+
+### Nested Objects with `qs` (Bracket Notation)
+
+For human-readable nested params (`?filter[status]=active&filter[role]=admin`), use a third-party library like [`qs`](https://github.com/ljharb/qs):
+
+```typescript
+import qs from "qs";
+
+{
+  name: "catalog",
+  path: "/catalog",  // no query params declared — qs handles them
+  decodeParams: (params) => {
+    // Extract the raw query string from the URL and parse with qs
+    const parsed = qs.parse(location.search, { ignoreQueryPrefix: true });
+    return { ...params, ...parsed };
+  },
+  encodeParams: (params) => {
+    // qs flattens nested objects into bracket notation
+    const { filter, ...rest } = params;
+    return {
+      ...rest,
+      // qs.stringify produces "filter[status]=active&filter[role]=admin"
+      // but we need individual params, so use a wrapper approach
+      ...(filter ? qs.parse(qs.stringify({ filter })) : {}),
+    };
+  },
+}
+```
+
+A simpler alternative — combine JSON encoding with `qs` only for specific params:
+
+```typescript
+import qs from "qs";
+
+// Helper: reusable encoder/decoder for a set of object params
+function qsParams(...keys: string[]) {
+  const keySet = new Set(keys);
+
+  return {
+    decodeParams: (params: Params) => {
+      const result = { ...params };
+      for (const key of keySet) {
+        if (typeof result[key] === "string") {
+          result[key] = qs.parse(result[key] as string);
+        }
+      }
+      return result;
+    },
+    encodeParams: (params: Params) => {
+      const result = { ...params };
+      for (const key of keySet) {
+        if (result[key] && typeof result[key] === "object") {
+          result[key] = qs.stringify(result[key] as Record<string, unknown>);
+        }
+      }
+      return result;
+    },
+  };
+}
+
+// Usage
+{
+  name: "catalog",
+  path: "/catalog?filter&sort",
+  ...qsParams("filter"),  // only "filter" goes through qs; "sort" stays as-is
+}
+```
+
+### Reusable Encoder/Decoder Factory
+
+If many routes need the same type coercion, extract a factory:
+
+```typescript
+import type { Params } from "@real-router/core";
+
+interface ParamSchema {
+  [key: string]: "number" | "boolean" | "date" | "json";
+}
+
+function typedParams(schema: ParamSchema) {
+  return {
+    decodeParams: (params: Params) => {
+      const result = { ...params };
+      for (const [key, type] of Object.entries(schema)) {
+        const raw = result[key];
+        if (raw == null) continue;
+
+        switch (type) {
+          case "number":
+            result[key] = Number(raw);
+            break;
+          case "boolean":
+            result[key] = raw === "true";
+            break;
+          case "date":
+            result[key] = new Date(raw as string);
+            break;
+          case "json":
+            result[key] = JSON.parse(raw as string);
+            break;
+        }
+      }
+      return result;
+    },
+    encodeParams: (params: Params) => {
+      const result = { ...params };
+      for (const [key, type] of Object.entries(schema)) {
+        const val = result[key];
+        if (val == null) continue;
+
+        switch (type) {
+          case "number":
+          case "boolean":
+            result[key] = String(val);
+            break;
+          case "date":
+            result[key] =
+              val instanceof Date ? val.toISOString().slice(0, 10) : val;
+            break;
+          case "json":
+            result[key] =
+              typeof val === "object" ? JSON.stringify(val) : val;
+            break;
+        }
+      }
+      return result;
+    },
+  };
+}
+
+// Usage
+const routes = [
+  {
+    name: "users",
+    path: "/users?page&limit&active",
+    ...typedParams({ page: "number", limit: "number", active: "boolean" }),
+  },
+  {
+    name: "events",
+    path: "/events?from&to",
+    ...typedParams({ from: "date", to: "date" }),
+  },
+  {
+    name: "catalog",
+    path: "/catalog?filter",
+    ...typedParams({ filter: "json" }),
+  },
+];
+```
+
+## Scroll Preservation Without keepAlive
+
+When `keepAlive` isn't available (Preact, Solid, Svelte) or you prefer explicit control, use `subscribeLeave` to save scroll position on confirmed departure and `subscribe` to restore it on arrival:
+
+```typescript
+// Save when leaving (fires only after canDeactivate approves)
+router.subscribeLeave(({ route }) => {
+  if (route.name === "products") {
+    sessionStorage.setItem("products:scroll", String(window.scrollY));
+  }
+});
+
+// Restore when entering
+router.subscribe(({ route }) => {
+  if (route.name === "products") {
+    const saved = sessionStorage.getItem("products:scroll");
+    if (saved) {
+      requestAnimationFrame(() => window.scrollTo(0, Number(saved)));
+    }
+  }
+});
+```
+
+`requestAnimationFrame` defers the scroll until after the DOM has updated. Without it, the page may not have rendered yet and `scrollTo` would have no effect.
+
+## Form Draft Auto-Save
+
+Auto-save form drafts only when the user confirms leaving — not on every navigation attempt that gets blocked by a guard:
+
+```typescript
+router.subscribeLeave(({ route }) => {
+  if (route.name === "settings") {
+    const draft = document.querySelector<HTMLInputElement>("#display-name")?.value;
+    if (draft) localStorage.setItem("settings:draft", draft);
+  }
+});
+```
+
+This pairs naturally with `canDeactivate` — the guard asks the user to confirm, and `subscribeLeave` saves the draft only if they do. If the user cancels, the draft stays in the form and nothing is written to storage.
+
+## Analytics: Time on Page
+
+Track accurate time-on-page. Because `subscribeLeave` fires only on confirmed departures, the duration reflects actual time spent — not aborted navigation attempts:
+
+```typescript
+const pageEnterTime = new Map<string, number>();
+
+router.subscribe(({ route }) => {
+  pageEnterTime.set(route.name, Date.now());
+});
+
+router.subscribeLeave(({ route }) => {
+  const enter = pageEnterTime.get(route.name);
+  if (enter) {
+    analytics.track("page_time", {
+      page: route.name,
+      duration: Date.now() - enter,
+    });
+  }
+});
+```
+
+`subscribe` records the entry time on every successful navigation. `subscribeLeave` computes the duration when the user actually leaves. If a `canDeactivate` guard blocks the departure, the timer keeps running — the user is still on the page.
 
 ## Combining Recipes
 

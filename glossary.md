@@ -112,9 +112,27 @@ See: [Guards](./guards), [addActivateGuard](./addActivateGuard), [addDeactivateG
 
 ## L
 
+### LEAVE_APPROVED
+
+An FSM state entered after all `canDeactivate` guards pass and before `canActivate` guards run. The route has not yet changed, but departure is confirmed. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire during this phase.
+
+See: [core-concepts](./core-concepts), [subscribeLeave](./subscribeLeave)
+
+### LeaveFn
+
+The callback type for `subscribeLeave()`. Signature: `(state: LeaveState) => void`.
+
+See: [subscribeLeave](./subscribeLeave), [LeaveState](#leavestate)
+
+### LeaveState
+
+The argument passed to [LeaveFn](#leavefn) callbacks. Shape: `{ route: State; nextRoute: State }`, where `route` is the route being left and `nextRoute` is the destination.
+
+See: [subscribeLeave](./subscribeLeave)
+
 ### Lifecycle Hook
 
-A method on a plugin object that the router calls at specific points in its lifecycle. Available hooks include `onStart`, `onStop`, `onTransitionStart`, `onTransitionSuccess`, `onTransitionError`, and `onTransitionCancel`.
+A method on a plugin object that the router calls at specific points in its lifecycle. Available hooks include `onStart`, `onStop`, `onTransitionStart`, `onTransitionSuccess`, `onTransitionError`, `onTransitionCancel`, and `onTransitionLeaveApprove`.
 
 See: [plugin-architecture](./plugin-architecture)
 
@@ -133,6 +151,16 @@ See: [NavigationOptions](./NavigationOptions)
 A synonym for [Segment](#segment). Used especially in the context of view subscriptions with `useRouteNode`, where you subscribe a component to a specific node in the route tree.
 
 See: [useRouteNode](./useRouteNode), [core-concepts](./core-concepts)
+
+---
+
+## O
+
+### onTransitionLeaveApprove
+
+A plugin lifecycle hook that fires during the [LEAVE_APPROVED](#leave_approved) phase. Use it for plugin-level side effects tied to confirmed route departure — for example, flushing analytics or releasing locks before the new route activates.
+
+See: [plugin-architecture](./plugin-architecture), [LEAVE_APPROVED](#leave_approved)
 
 ---
 
@@ -200,6 +228,12 @@ A callback registered with `subscribe()` that is called after every successful n
 
 See: [subscribe](./subscribe)
 
+### subscribeLeave
+
+`router.subscribeLeave(listener: LeaveFn): Unsubscribe` — Subscribe to confirmed route departures. The callback fires during the [LEAVE_APPROVED](#leave_approved) phase, after `canDeactivate` guards pass and before `canActivate` guards run. Returns an unsubscribe function.
+
+See: [subscribeLeave](./subscribeLeave), [LeaveFn](#leavefn), [LeaveState](#leavestate)
+
 ---
 
 ## T
@@ -227,6 +261,12 @@ See: [core-concepts](./core-concepts)
 The calculated set of segments to deactivate and activate during a navigation. Computed from the current state and the target state by finding the [Transition Node](#transition-node-intersection) and walking the tree in both directions.
 
 See: [navigation-lifecycle](./navigation-lifecycle)
+
+### TRANSITION_LEAVE_APPROVE
+
+The internal event name (`"$$leaveApprove"`) for the router event fired when [LEAVE_APPROVED](#leave_approved) is entered. Listen via `getPluginApi(router).addEventListener(events.TRANSITION_LEAVE_APPROVE, ...)`.
+
+See: [addEventListener](./addEventListener), [LEAVE_APPROVED](#leave_approved)
 
 ---
 

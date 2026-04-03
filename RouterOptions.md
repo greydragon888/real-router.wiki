@@ -170,8 +170,9 @@ type QueryParamsMode = "default" | "strict" | "loose";
 ```typescript
 interface QueryParamsOptions {
   arrayFormat?: "none" | "brackets" | "index" | "comma";
-  booleanFormat?: "none" | "string" | "empty-true";
+  booleanFormat?: "none" | "auto" | "empty-true";
   nullFormat?: "default" | "hidden";
+  numberFormat?: "none" | "auto";
 }
 ```
 
@@ -188,9 +189,27 @@ interface QueryParamsOptions {
 
 | Value          | Example URL  | Parsed Result      |
 | -------------- | ------------ | ------------------ |
+| `"auto"`       | `?flag=true` | `{ flag: true }`   |
 | `"none"`       | `?flag=true` | `{ flag: "true" }` |
-| `"string"`     | `?flag=true` | `{ flag: true }`   |
 | `"empty-true"` | `?flag`      | `{ flag: true }`   |
+
+#### numberFormat
+
+| Value    | Example URL | Parsed Result    |
+| -------- | ----------- | ---------------- |
+| `"none"` | `?page=1`   | `{ page: "1" }`  |
+| `"auto"` | `?page=1`   | `{ page: 1 }`    |
+
+Detects integers and decimals (e.g., `42`, `12.5`). Non-numeric strings are unaffected. No encoding change — numbers are serialized identically regardless of format.
+
+```typescript
+const router = createRouter(routes, {
+  queryParams: { numberFormat: "auto" },
+});
+
+// /users?page=3&limit=20&sort=name
+// → state.params: { page: 3, limit: 20, sort: "name" }
+```
 
 ### allowNotFound
 
@@ -282,8 +301,9 @@ const router = createRouter(routes, {
   queryParamsMode: "loose",
   queryParams: {
     arrayFormat: "brackets",
-    booleanFormat: "string",
+    booleanFormat: "auto",
     nullFormat: "hidden",
+    numberFormat: "auto",
   },
   allowNotFound: true,
   rewritePathOnMatch: false,

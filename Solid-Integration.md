@@ -190,7 +190,7 @@ This is an internal implementation detail — the JSX API is identical across al
 
 ## Build: rollup + babel-preset-solid
 
-Unlike the React and Preact adapters (which use tsup/esbuild), the Solid adapter uses **rollup** with **babel-preset-solid** for JSX compilation. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass.
+Unlike the React and Preact adapters (which use tsdown), the Solid adapter uses **rollup** with **babel-preset-solid** for JSX compilation. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass.
 
 Output structure matches the monorepo convention:
 
@@ -307,6 +307,40 @@ function BackButton() {
   return <button onClick={() => navigator.navigate("home")}>Back</button>;
 }
 ```
+
+### Subscribing to Confirmed Departures
+
+`subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. Use `createEffect` + `onCleanup` to subscribe and automatically unsubscribe when the component disposes:
+
+```tsx
+import { createEffect, createSignal, onCleanup } from "solid-js";
+import { useNavigator } from "@real-router/solid";
+
+function Settings() {
+  const navigator = useNavigator();
+  const [displayName, setDisplayName] = createSignal("");
+
+  createEffect(() => {
+    const unsub = navigator.subscribeLeave(({ route }) => {
+      if (route.name === "settings" && displayName()) {
+        localStorage.setItem("settings:draft", displayName());
+      }
+    });
+    onCleanup(unsub);
+  });
+
+  return (
+    <input
+      value={displayName()}
+      onInput={(e) => setDisplayName(e.target.value)}
+    />
+  );
+}
+```
+
+Note that `displayName()` inside the `subscribeLeave` callback is called at the time the listener fires — not at subscription time. This is correct Solid signal usage: the callback closes over the signal accessor, not a snapshot.
+
+**Key difference from `createEffect` on route state:** A `createEffect` watching route state fires on every navigation. `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
 
 ### Transition Progress Bar
 

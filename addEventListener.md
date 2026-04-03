@@ -5,7 +5,7 @@
 - **What it does**: Registers a callback function to listen for router events. Returns an unsubscribe function to remove the listener. Available exclusively through the Plugin API.
 - **When to use**:
   - For subscribing to router lifecycle events (`ROUTER_START`, `ROUTER_STOP`)
-  - For subscribing to transition events (`TRANSITION_START`, `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, `TRANSITION_CANCEL`)
+  - For subscribing to transition events (`TRANSITION_START`, `TRANSITION_LEAVE_APPROVE`, `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, `TRANSITION_CANCEL`)
   - In plugins for tracking router state
   - For integration with logging and analytics systems
 
@@ -32,14 +32,15 @@ addEventListener<E extends EventName>(
 
 ### Event Types and Their Callback Signatures
 
-| Event Constant              | Event Name    | Plugin Method         | Callback Signature                                                                       |
-| --------------------------- | ------------- | --------------------- | ---------------------------------------------------------------------------------------- |
-| `events.ROUTER_START`       | `"$start"`    | `onStart`             | `() => void`                                                                             |
-| `events.ROUTER_STOP`        | `"$stop"`     | `onStop`              | `() => void`                                                                             |
-| `events.TRANSITION_START`   | `"$$start"`   | `onTransitionStart`   | `(toState: State, fromState?: State) => void`                                            |
-| `events.TRANSITION_CANCEL`  | `"$$cancel"`  | `onTransitionCancel`  | `(toState: State, fromState?: State) => void`                                            |
-| `events.TRANSITION_SUCCESS` | `"$$success"` | `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       |
-| `events.TRANSITION_ERROR`   | `"$$error"`   | `onTransitionError`   | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
+| Event Constant                      | Event Name         | Plugin Method                | Callback Signature                                                                       |
+| ----------------------------------- | ------------------ | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `events.ROUTER_START`               | `"$start"`         | `onStart`                    | `() => void`                                                                             |
+| `events.ROUTER_STOP`                | `"$stop"`          | `onStop`                     | `() => void`                                                                             |
+| `events.TRANSITION_START`           | `"$$start"`        | `onTransitionStart`          | `(toState: State, fromState?: State) => void`                                            |
+| `events.TRANSITION_LEAVE_APPROVE`   | `"$$leaveApprove"` | `onTransitionLeaveApprove`   | `(toState: State, fromState?: State) => void`                                            |
+| `events.TRANSITION_CANCEL`          | `"$$cancel"`       | `onTransitionCancel`         | `(toState: State, fromState?: State) => void`                                            |
+| `events.TRANSITION_SUCCESS`         | `"$$success"`      | `onTransitionSuccess`        | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       |
+| `events.TRANSITION_ERROR`           | `"$$error"`        | `onTransitionError`          | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
 
 ### Usage Examples
 
@@ -87,6 +88,7 @@ pluginApi.addEventListener(events.TRANSITION_SUCCESS, transitionLogger);
   - `events.ROUTER_START` — emitted when `router.start()` succeeds
   - `events.ROUTER_STOP` — emitted when `router.stop()` is called
   - `events.TRANSITION_START` — emitted when navigation begins
+  - `events.TRANSITION_LEAVE_APPROVE` — emitted after `canDeactivate` guards pass (before `canActivate` guards run)
   - `events.TRANSITION_SUCCESS` — emitted when navigation completes successfully
   - `events.TRANSITION_ERROR` — emitted when navigation fails
   - `events.TRANSITION_CANCEL` — emitted when navigation is cancelled

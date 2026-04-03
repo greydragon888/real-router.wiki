@@ -42,19 +42,22 @@ See [usePlugin](./usePlugin) for registration details, limits, and error handlin
 
 All seven hooks are optional. Implement only what you need.
 
-| Hook                  | Signature                                                                                | When it fires                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `onStart`             | `() => void`                                                                             | Once, when `router.start()` completes                                         |
-| `onStop`              | `() => void`                                                                             | When `router.stop()` is called                                                |
-| `onTransitionStart`   | `(toState: State, fromState?: State) => void`                                            | At the beginning of navigation, before guards run                             |
-| `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                            |
-| `onTransitionError`   | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason                                          |
-| `onTransitionCancel`  | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                       |
-| `teardown`            | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()` |
+| Hook                         | Signature                                                                                | When it fires                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `onStart`                    | `() => void`                                                                             | Once, when `router.start()` completes                                         |
+| `onStop`                     | `() => void`                                                                             | When `router.stop()` is called                                                |
+| `onTransitionStart`          | `(toState: State, fromState?: State) => void`                                            | At the beginning of navigation, before guards run                             |
+| `onTransitionLeaveApprove`   | `(toState: State, fromState?: State) => void`                                            | After deactivation guards pass, before activation guards run (LEAVE_APPROVED phase) |
+| `onTransitionSuccess`        | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                            |
+| `onTransitionError`          | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason                                          |
+| `onTransitionCancel`         | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                       |
+| `teardown`                   | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()` |
 
 A few things worth noting:
 
 **`onTransitionSuccess` receives three arguments.** The third, `opts`, is the `NavigationOptions` object from the original `navigate()` call. The [browser-plugin](./browser-plugin) uses it to decide whether to push or replace the history entry.
+
+**`onTransitionLeaveApprove` fires between deactivation and activation.** It's the right place for departure side-effects — scroll saving, fetch abort, analytics. `router.getState()` still returns the current route at this point. If a subsequent `canActivate` guard blocks the navigation, the side-effects already ran, but that's fine: saving a scroll position is idempotent. See [subscribeLeave()](./leave) for the public API equivalent.
 
 **`onTransitionSuccess` can fire without a preceding `onTransitionStart`.** When `navigateToNotFound()` is called, `onTransitionSuccess` fires directly — there is no `onTransitionStart` before it. Plugin authors should not assume that every `onTransitionSuccess` is preceded by `onTransitionStart`. The `opts` parameter will have `replace: true` and no `signal`.
 
@@ -78,8 +81,11 @@ sequenceDiagram
     App->>Router: router.navigate("users.profile", params)
     Router->>Plugin: onTransitionStart(toState, fromState)
     Router->>Guards: run deactivation guards
+    Guards-->>Router: deactivation passed
+    Router->>Plugin: onTransitionLeaveApprove(toState, fromState)
+    Note over Router,Plugin: LEAVE_APPROVED phase — departure confirmed,<br/>state not yet changed, subscribeLeave() fires here
     Router->>Guards: run activation guards
-    Guards-->>Router: all passed
+    Guards-->>Router: activation passed
     Router->>Router: setState(toState)
     Router->>Plugin: onTransitionSuccess(toState, fromState, opts)
     Router-->>App: Promise resolves with toState
@@ -170,7 +176,13 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 **Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
 
-**Reacting to specific routes leaving or entering** belongs in `onTransitionSuccess` too — but requires checking which segments actually changed. Every successful navigation includes a `transition.segments` object on the resulting state, with `deactivated` and `activated` arrays. This is the only correct place for per-route leave/enter logic, because transitions are atomic: a route is only "left" when the full transition succeeds. See [Navigation Lifecycle — Transition Atomicity](./navigation-lifecycle#transition-atomicity) for why.
+**Reacting to specific routes leaving or entering** requires choosing the right hook for each direction:
+
+**Leave logic** belongs in `onTransitionLeaveApprove(toState, fromState?)` or `router.subscribeLeave()`. Both fire after deactivation guards pass but before activation guards run — guaranteeing the callback only executes when departure is confirmed. At this point `router.getState()` still returns the current route, so scroll positions, form state, and DOM are all intact.
+
+**Enter logic** belongs in `onTransitionSuccess(toState, fromState?)`. By that point the state has changed and `toState.transition.segments` tells you exactly which segments were activated.
+
+This separation means side-effects only run when departure is guaranteed — no more mixing decision and side-effect in a single guard function.
 
 ```typescript
 const routeReactionsPlugin: PluginFactory = (router) => {
@@ -193,12 +205,19 @@ const routeReactionsPlugin: PluginFactory = (router) => {
   });
 
   return {
-    onTransitionSuccess(toState, fromState) {
-      const { deactivated, activated } = toState.transition.segments;
-
+    onTransitionLeaveApprove(toState, fromState) {
+      // Departure confirmed — safe to run leave side-effects
+      const deactivated = fromState
+        ? getDeactivatedSegments(fromState, toState)
+        : [];
       for (const segment of deactivated) {
         leaveHandlers.get(segment)?.(toState, fromState);
       }
+    },
+
+    onTransitionSuccess(toState, fromState) {
+      // State has changed — run enter side-effects
+      const { activated } = toState.transition.segments;
       for (const segment of activated) {
         enterHandlers.get(segment)?.(toState, fromState);
       }

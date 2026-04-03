@@ -129,6 +129,40 @@ it("blocks leaving settings with unsaved changes", async () => {
 });
 ```
 
+### Testing subscribeLeave
+
+`subscribeLeave` fires only after a confirmed departure — after all `canDeactivate` guards approve. Test both the happy path (callback fires) and the blocked path (callback does not fire):
+
+```typescript
+it("subscribeLeave fires after canDeactivate approves", async () => {
+  const router = createRouter({ routes, plugins: [] });
+  await router.start();
+
+  const calls: string[] = [];
+  router.subscribeLeave(({ route }) => calls.push(route.name));
+
+  await router.navigate("about");
+  expect(calls).toEqual(["home"]);
+});
+
+it("subscribeLeave does NOT fire when canDeactivate blocks", async () => {
+  const routes = [
+    { name: "home", path: "/", canDeactivate: () => false },
+    { name: "about", path: "/about" },
+  ];
+  const router = createRouter({ routes, plugins: [] });
+  await router.start();
+
+  const calls: string[] = [];
+  router.subscribeLeave(({ route }) => calls.push(route.name));
+
+  await router.navigate("about").catch(() => {});
+  expect(calls).toEqual([]); // blocked — no departure
+});
+```
+
+The second test uses `.catch(() => {})` because a blocked navigation rejects with `CANNOT_DEACTIVATE`. The assertion on `calls` being empty is the key: `subscribeLeave` must not fire when the guard blocks.
+
 ### Testing custom plugins
 
 ```ts

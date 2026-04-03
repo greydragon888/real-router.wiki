@@ -56,6 +56,8 @@ Hook accepts no parameters.
 | `isActiveRoute(name, params?, strict?)` | Check if route is active        |
 | `canNavigateTo(name, params?)`          | Check if navigation is possible |
 | `subscribe(listener)`                   | Subscribe to state changes      |
+| `subscribeLeave(listener)`              | Subscribe to confirmed departures |
+| `isLeaveApproved()`                     | True in LEAVE_APPROVED phase    |
 
 ## 5. Dependencies and Context
 
