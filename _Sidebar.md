@@ -175,6 +175,10 @@
 
 - [@real-router/hash-plugin](./hash-plugin)
 
+### Lifecycle Plugin
+
+- [@real-router/lifecycle-plugin](./lifecycle-plugin)
+
 ### Logger Plugin
 
 - [@real-router/logger-plugin](./logger-plugin)
