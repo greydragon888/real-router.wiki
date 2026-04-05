@@ -179,6 +179,10 @@
 
 - [@real-router/lifecycle-plugin](./lifecycle-plugin)
 
+### Preload Plugin
+
+- [@real-router/preload-plugin](./preload-plugin)
+
 ### Logger Plugin
 
 - [@real-router/logger-plugin](./logger-plugin)
