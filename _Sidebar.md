@@ -175,6 +175,10 @@
 
 - [@real-router/hash-plugin](./hash-plugin)
 
+### Memory Plugin
+
+- [@real-router/memory-plugin](./memory-plugin)
+
 ### Lifecycle Plugin
 
 - [@real-router/lifecycle-plugin](./lifecycle-plugin)
@@ -198,6 +202,10 @@
 ### Validation
 
 - [@real-router/validation-plugin](./validation-plugin)
+
+### Search Schema
+
+- [@real-router/search-schema-plugin](./search-schema-plugin)
 
 ### Utilities
 
