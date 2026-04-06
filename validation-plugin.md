@@ -7,6 +7,15 @@
 - **Purpose**: Opt-in runtime validation for all router operations. Adds descriptive error messages, argument shape checks, and structural consistency verification.
 - **Typical scenarios**: Development builds where descriptive errors catch mistakes early; CI/test environments; any setup where runtime DX matters more than bundle size.
 
+> **Clarification — two different kinds of validation:**
+>
+> | Plugin                              | What it validates                                                                                                                                                     | When it runs                                     |
+> | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+> | `@real-router/validation-plugin`    | Router **API call arguments** — guards that `navigate()` receives a string, `buildPath()` receives valid params, etc. Structural consistency of the route tree.       | **Development only** — skip in production builds |
+> | `@real-router/search-schema-plugin` | **URL search parameter content** — validates the values at `state.params` against a Standard Schema V1 object on each route config. Strips or repairs invalid params. | **Both development and production**              |
+>
+> Use both together: `validation-plugin` catches developer mistakes at call sites; `search-schema-plugin` handles malformed URLs from real users at runtime.
+
 ## 2. Installation and Setup
 
 ```bash
@@ -154,4 +163,5 @@ The full validator interface that core calls into. Namespaced by concern: `route
 
 - [RouterOptions](./RouterOptions) — Router configuration
 - [Plugin Architecture](./plugin-architecture) — How plugins work
+- [search-schema-plugin](./search-schema-plugin) — Runtime URL search param validation (runs in production)
 - [Breaking Changes](./breaking-changes) — Migration notes

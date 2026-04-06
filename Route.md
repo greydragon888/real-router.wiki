@@ -21,22 +21,25 @@ interface Route<
   encodeParams?: (stateParams: Params) => Params;
   decodeParams?: (pathParams: Params) => Params;
   defaultParams?: Params;
+  // Extended by @real-router/search-schema-plugin:
+  searchSchema?: StandardSchemaV1;
 }
 ```
 
 ## Properties
 
-| Property        | Type                          | Required | Description                                   |
-| --------------- | ----------------------------- | -------- | --------------------------------------------- |
-| `name`          | `string`                      | Yes      | Route name (dot-separated for nested routes)  |
-| `path`          | `string`                      | Yes      | URL path pattern for this route               |
-| `canActivate`   | `GuardFnFactory`              | No       | Factory function returning activation guard   |
-| `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard |
-| `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic) |
-| `children`      | `Route[]`                     | No       | Nested child routes                           |
-| `encodeParams`  | `(params) => Params`          | No       | Encode state params to URL params             |
-| `decodeParams`  | `(params) => Params`          | No       | Decode URL params to state params             |
-| `defaultParams` | `Params`                      | No       | Default parameters for this route             |
+| Property        | Type                          | Required | Description                                                                                                      |
+| --------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `name`          | `string`                      | Yes      | Route name (dot-separated for nested routes)                                                                     |
+| `path`          | `string`                      | Yes      | URL path pattern for this route                                                                                  |
+| `canActivate`   | `GuardFnFactory`              | No       | Factory function returning activation guard                                                                      |
+| `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard                                                                    |
+| `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic)                                                                    |
+| `children`      | `Route[]`                     | No       | Nested child routes                                                                                              |
+| `encodeParams`  | `(params) => Params`          | No       | Encode state params to URL params                                                                                |
+| `decodeParams`  | `(params) => Params`          | No       | Decode URL params to state params                                                                                |
+| `defaultParams` | `Params`                      | No       | Default parameters for this route                                                                                |
+| `searchSchema`  | `StandardSchemaV1`            | No       | Standard Schema V1 object for runtime search parameter validation (requires `@real-router/search-schema-plugin`) |
 
 ## Path Pattern Syntax
 

@@ -42,16 +42,16 @@ See [usePlugin](./usePlugin) for registration details, limits, and error handlin
 
 All seven hooks are optional. Implement only what you need.
 
-| Hook                         | Signature                                                                                | When it fires                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `onStart`                    | `() => void`                                                                             | Once, when `router.start()` completes                                         |
-| `onStop`                     | `() => void`                                                                             | When `router.stop()` is called                                                |
-| `onTransitionStart`          | `(toState: State, fromState?: State) => void`                                            | At the beginning of navigation, before guards run                             |
-| `onTransitionLeaveApprove`   | `(toState: State, fromState?: State) => void`                                            | After deactivation guards pass, before activation guards run (LEAVE_APPROVED phase) |
-| `onTransitionSuccess`        | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                            |
-| `onTransitionError`          | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason                                          |
-| `onTransitionCancel`         | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                       |
-| `teardown`                   | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()` |
+| Hook                       | Signature                                                                                | When it fires                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `onStart`                  | `() => void`                                                                             | Once, when `router.start()` completes                                               |
+| `onStop`                   | `() => void`                                                                             | When `router.stop()` is called                                                      |
+| `onTransitionStart`        | `(toState: State, fromState?: State) => void`                                            | At the beginning of navigation, before guards run                                   |
+| `onTransitionLeaveApprove` | `(toState: State, fromState?: State) => void`                                            | After deactivation guards pass, before activation guards run (LEAVE_APPROVED phase) |
+| `onTransitionSuccess`      | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                                  |
+| `onTransitionError`        | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails for any reason                                                |
+| `onTransitionCancel`       | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                             |
+| `teardown`                 | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()`       |
 
 A few things worth noting:
 
@@ -372,13 +372,14 @@ addInterceptor<M extends keyof InterceptableMethodMap>(
 ): Unsubscribe;
 ```
 
-Three methods are interceptable:
+Four methods are interceptable:
 
-| Method         | Signature                                                 | What it affects                                                           |
-| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names |
-| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                   |
-| `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
+| Method         | Signature                                                 | What it affects                                                               |
+| -------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names     |
+| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                       |
+| `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path            |
+| `add`          | `(routes: Route[], options?: AddOptions) => void`         | Dynamic route addition — lets plugins react to or validate newly added routes |
 
 ### Intercepting forwardState
 
@@ -431,6 +432,8 @@ const unsubscribe = api.addInterceptor("start", (next, path) =>
 When multiple interceptors are registered for the same method, they compose into a chain. Each `next` call invokes the previous interceptor (or the original method if at the bottom of the chain). An interceptor can short-circuit by not calling `next`, or transform both inputs and outputs.
 
 The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
+
+The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and `buildState` — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
 
 ## Router Extension
 
