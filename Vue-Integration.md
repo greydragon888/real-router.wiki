@@ -287,8 +287,9 @@ dist/
 
 | Export                     | Description                                        |
 | -------------------------- | -------------------------------------------------- |
-| [`Link`](./Link)           | Navigation link with active state detection        |
-| [`RouteView`](./RouteView) | Declarative route matching with native `keepAlive` |
+| [`Link`](./Link)                                 | Navigation link with active state detection        |
+| [`RouteView`](./RouteView)                       | Declarative route matching with native `keepAlive` |
+| [`RouterErrorBoundary`](./RouterErrorBoundary)   | Declarative navigation error handling              |
 
 ### Directives
 
@@ -316,6 +317,7 @@ dist/
 | `RouteViewNotFoundProps`   | Props for `<RouteView.NotFound>`                |
 | `Navigator`                | Re-exported from `@real-router/core`            |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`         |
+| `RouterErrorBoundaryProps` | Props for `<RouterErrorBoundary>`               |
 
 ---
 
@@ -501,6 +503,8 @@ The `fallback` prop on `Match` displays while the async component loads. Combine
 ```
 
 ---
+
+> **Fire-and-forget navigation**: `Link` and `v-link` call `router.navigate().catch(() => {})` — navigation errors are silently swallowed. Use `router.navigate()` directly if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
 
 ## `v-link` Directive
 

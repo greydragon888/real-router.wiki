@@ -232,13 +232,16 @@ dist/
 | [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node (reactive)           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                     |
 | [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                       |
+| `useRouteStore()`                                | `RouteState` (store)                 | Granular per-property reactivity                  |
+| `useRouteNodeStore(name)`                        | `RouteState` (store)                 | Granular per-property, node-scoped                |
 
 ### Components
 
 | Export                     | Description                                 |
 | -------------------------- | ------------------------------------------- |
-| [`Link`](./Link)           | Navigation link with active state detection |
-| [`RouteView`](./RouteView) | Declarative route matching (no keepAlive)   |
+| [`Link`](./Link)                                 | Navigation link with active state detection |
+| [`RouteView`](./RouteView)                       | Declarative route matching (no keepAlive)   |
+| [`RouterErrorBoundary`](./RouterErrorBoundary)   | Declarative navigation error handling       |
 
 ### Directives
 
@@ -250,7 +253,8 @@ dist/
 
 | Export                   | Description                              |
 | ------------------------ | ---------------------------------------- |
-| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge |
+| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge             |
+| `createStoreFromSource`  | `RouterSource<T>` → Solid store with `reconcile`      |
 
 ### Contexts
 
@@ -455,6 +459,10 @@ Signal-based hooks (`useRoute`, `useRouteNode`) remain available for simpler use
 `RouterProvider` creates a shared `createSelector` with prefix-based route name matching. `Link` components use this selector instead of per-link subscriptions — on navigation, only the previously-active and newly-active links update (2 instead of n).
 
 Links with `activeStrict: true`, custom `routeParams`, or `ignoreQueryParams: false` fall back to per-link `createActiveRouteSource` subscriptions.
+
+> **Slow-path reactivity limitation**: On the slow path, `routeName`, `routeParams`, `activeStrict`, and `ignoreQueryParams` are captured at component init time and are **not reactive**. If a parent dynamically changes these props, the active class won't update. Use static props on Link, or key the component to force remount: `<Link routeName={route()} key={route()} />`.
+
+> **Fire-and-forget navigation**: `Link` and `use:link` call `router.navigate().catch(() => {})` — navigation errors are silently swallowed. Use `router.navigate()` directly in an event handler if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
 
 ---
 

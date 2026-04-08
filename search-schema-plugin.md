@@ -61,6 +61,26 @@ await router.start();
 // → console.error in development mode
 ```
 
+### Alternative Schema Libraries
+
+The plugin works with any [Standard Schema V1](https://github.com/standard-schema/standard-schema)-compatible library. Here are equivalent examples:
+
+```typescript
+// Zod
+import { z } from "zod";
+const schema = z.object({ page: z.number(), q: z.string() });
+
+// Valibot
+import * as v from "valibot";
+const schema = v.object({ page: v.number(), q: v.string() });
+
+// ArkType
+import { type } from "arktype";
+const schema = type({ page: "number", q: "string" });
+```
+
+Use any of these as the `searchSchema` value on a route definition. The plugin calls `~standard.validate()` internally and does not depend on any specific library.
+
 ## 4. Configuration Options
 
 ```typescript
@@ -80,6 +100,11 @@ router.usePlugin(
 | `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips. `"production"` silently strips.    |
 | `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed. |
 | `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Must return clean params. No re-validation is done.    |
+
+**Validation:** Options are validated at factory call time. Invalid values throw `TypeError`:
+- `mode`: must be `"development"`, `"production"`, or `undefined`
+- `strict`: must be `boolean` or `undefined`
+- `onError`: must be `function` or `undefined`
 
 ## 5. API
 
@@ -161,15 +186,17 @@ URL /users?page=abc&limit=5
   → state.params = { page: "1", limit: "5" }  (page stripped → default restored)
 ```
 
-### State → URL (building)
+### State → URL (navigation)
 
 ```
-router.buildPath("users", { page: 2, limit: 50 })
+router.navigate("users", { page: 2, limit: 50 })
   → search-schema forwardState interceptor validates
-  → core buildPath() produces /users?page=2&limit=50
+  → core builds state + URL
 ```
 
-Both directions pass through the same interceptor. Schema validation happens at application-data level, after `decodeParams` and before `encodeParams`. This means schemas see deserialized values — `z.number().positive()` validates the number `2`, not the string `"2"`.
+> **Important**: `buildPath` is **NOT** affected by schema validation. The plugin only hooks `forwardState`, not the `buildPath` interceptor chain. Standalone `router.buildPath()` calls bypass schema entirely. During `navigate()`, core internally calls `buildPath()` with already-validated params from `forwardState`, so navigate-produced URLs are always clean.
+
+Both URL→State (matching) and State→URL (navigation) pass through `forwardState`. Schema validation happens at application-data level, after `decodeParams` and before `encodeParams`. This means schemas see deserialized values — `z.number().positive()` validates the number `2`, not the string `"2"`.
 
 ## 8. Error Recovery
 
@@ -212,11 +239,13 @@ When `onError` is set, `console.error` and the built-in strip logic are **never 
 
 The built-in strip logic (used when `onError` is not set):
 
-1. Collects all keys mentioned in `issues[].path`
+1. Collects all keys mentioned in `issues[].path` (only issues with a non-empty `path` array)
 2. Removes those keys from `params`
 3. If the route has `defaultParams`, merges them on top: `{ ...defaultParams, ...stripped }`
 
 This ensures stripped params fall back to their declared defaults rather than becoming `undefined`.
+
+> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case, no params are removed and `defaultParams` are not merged. Use `onError` callback to handle root-level validation failures explicitly.
 
 ## 9. `strict` Mode
 

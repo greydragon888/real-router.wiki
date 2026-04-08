@@ -4,7 +4,7 @@
 
 - **Name**: `useNavigator`
 - **Purpose**: Get navigator instance for navigation and state access without full router access
-- **When to use**: When a component needs navigation capabilities (navigate, getState, isActiveRoute, canNavigateTo, subscribe) but NOT full router access (start, stop, plugins)
+- **When to use**: When a component needs navigation capabilities (navigate, getState, isActiveRoute, canNavigateTo, subscribe, subscribeLeave, isLeaveApproved) but NOT full router access (start, stop, plugins)
 
 ## 2. Signature
 
@@ -91,7 +91,7 @@ Hook accepts no parameters.
 
 - Returns the navigator instance created from the router passed to `RouterProvider`
 - Throws error when provider is missing
-- Navigator is a frozen object with 5 methods: `navigate`, `getState`, `isActiveRoute`, `canNavigateTo`, `subscribe`
+- Navigator is a frozen object with 7 methods: `navigate`, `getState`, `isActiveRoute`, `canNavigateTo`, `subscribe`, `subscribeLeave`, `isLeaveApproved`
 
 ### Edge Cases
 

@@ -175,6 +175,8 @@ Active match is rendered as `<Activity mode="visible">`. Previously active `keep
 
 ### `keepAlive` Behavior Table
 
+**React (Activity):**
+
 | `keepAlive` | Route matches | Previously activated | Result                            |
 | ----------- | ------------- | -------------------- | --------------------------------- |
 | `true`      | Yes           | —                    | `<Activity mode="visible">`       |
@@ -182,6 +184,17 @@ Active match is rendered as `<Activity mode="visible">`. Previously active `keep
 | `true`      | No            | No                   | `null` (lazy mount)               |
 | `false`     | Yes           | —                    | `<Fragment>{children}</Fragment>` |
 | `false`     | No            | —                    | `null`                            |
+
+**Vue (native KeepAlive):**
+
+| `keepAlive`   | Route matches | Result                                         |
+| ------------- | ------------- | ---------------------------------------------- |
+| root `true`   | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
+| root `true`   | No            | Vue `<KeepAlive>` caches the inactive instance  |
+| per-match     | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
+| per-match     | No            | Empty `<KeepAlive>` placeholder preserves cache |
+| `false`       | Yes           | `<Fragment>{children}</Fragment>`               |
+| `false`       | No            | `null`                                          |
 
 ### NotFound
 
@@ -298,6 +311,8 @@ function App() {
 
 ### keepAlive — Preserve State
 
+**React (Activity):**
+
 ```tsx
 function App() {
   return (
@@ -311,6 +326,38 @@ function App() {
     </RouteView>
   );
 }
+```
+
+**Vue (native KeepAlive):**
+
+Root-level `keepAlive` — all matches are kept alive:
+
+```vue
+<template>
+  <RouteView nodeName="" keepAlive>
+    <RouteView.Match segment="users">
+      <UsersPage /> <!-- State preserved when navigating away -->
+    </RouteView.Match>
+    <RouteView.Match segment="settings">
+      <SettingsPage /> <!-- Also preserved -->
+    </RouteView.Match>
+  </RouteView>
+</template>
+```
+
+Per-match `keepAlive` — only specific matches are kept alive:
+
+```vue
+<template>
+  <RouteView nodeName="">
+    <RouteView.Match segment="users" keepAlive>
+      <UsersPage /> <!-- State preserved when navigating away -->
+    </RouteView.Match>
+    <RouteView.Match segment="settings">
+      <SettingsPage /> <!-- Unmounts normally -->
+    </RouteView.Match>
+  </RouteView>
+</template>
 ```
 
 When navigating `users` -> `settings` -> `users`:
@@ -394,6 +441,8 @@ function UserProfile() {
 
 ### Reacting to Hide/Show (keepAlive)
 
+**React:**
+
 ```tsx
 function UsersList() {
   useEffect(() => {
@@ -410,6 +459,29 @@ function UsersList() {
 ```
 
 React Activity guarantees: `visible` -> `hidden` triggers effect cleanup, `hidden` -> `visible` re-runs effect setup.
+
+**Vue:**
+
+```vue
+<script setup>
+import { onActivated, onDeactivated } from "vue";
+
+onActivated(() => {
+  // Called when becoming visible (KeepAlive reactivation)
+  refreshData();
+});
+
+onDeactivated(() => {
+  // Called when hidden (KeepAlive deactivation)
+});
+</script>
+
+<template>
+  <List />
+</template>
+```
+
+Vue `<KeepAlive>` provides `onActivated` / `onDeactivated` lifecycle hooks for reacting to visibility changes.
 
 ### Anti-patterns
 

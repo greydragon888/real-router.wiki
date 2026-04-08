@@ -26,7 +26,9 @@ import { useRouterTransition } from "@real-router/svelte";
 
 > **Solid.js note**: In Solid, `useRouterTransition()` returns reactive state as `Accessor<RouterTransitionSnapshot>`. Call the accessor to read: `const transition = useRouterTransition(); transition().isTransitioning`
 >
-> **Vue note**: In Vue, `useRouterTransition()` returns `{ isTransitioning: Ref, toRoute: Ref, fromRoute: Ref }`. Access refs via `.value`: `const { isTransitioning } = useRouterTransition(); isTransitioning.value`
+> **Vue note**: In Vue, `useRouterTransition()` returns `ShallowRef<RouterTransitionSnapshot>`. Access fields via `.value`: `const transition = useRouterTransition(); transition.value.isTransitioning`
+>
+> **Svelte note**: In Svelte, `useRouterTransition()` returns `{ readonly current: RouterTransitionSnapshot }`. Access fields via `.current`: `const transition = useRouterTransition(); transition.current.isTransitioning`
 
 ### Basic Example
 
@@ -55,27 +57,41 @@ Hook accepts no parameters.
 
 ### Return Value Structure
 
-| Field             | Type            | Description                                                 |
-| ----------------- | --------------- | ----------------------------------------------------------- |
-| `isTransitioning` | `boolean`       | `true` while a navigation is in progress, `false` otherwise |
-| `toRoute`         | `State \| null` | Target route of the current transition, or `null` when idle |
-| `fromRoute`       | `State \| null` | Source route of the current transition, or `null` when idle |
+| Field              | Type            | Description                                                 |
+| ------------------ | --------------- | ----------------------------------------------------------- |
+| `isTransitioning`  | `boolean`       | `true` while a navigation is in progress, `false` otherwise |
+| `isLeaveApproved`  | `boolean`       | `true` after deactivation guards pass (LEAVE_APPROVED phase), `false` otherwise |
+| `toRoute`          | `State \| null` | Target route of the current transition, or `null` when idle |
+| `fromRoute`        | `State \| null` | Source route of the current transition, or `null` when idle |
 
 ### Idle State (no transition in progress)
 
 ```typescript
 {
   isTransitioning: false,
+  isLeaveApproved: false,
   toRoute: null,
   fromRoute: null,
 }
 ```
 
-### Active State (transition in progress)
+### Active State (transition in progress, before deactivation guards)
 
 ```typescript
 {
   isTransitioning: true,
+  isLeaveApproved: false,
+  toRoute: { name: "users.profile", params: { id: "42" }, path: "/users/42" },
+  fromRoute: { name: "home", params: {}, path: "/" },
+}
+```
+
+### Active State (deactivation guards passed, activation guards pending)
+
+```typescript
+{
+  isTransitioning: true,
+  isLeaveApproved: true,
   toRoute: { name: "users.profile", params: { id: "42" }, path: "/users/42" },
   fromRoute: { name: "home", params: {}, path: "/" },
 }
