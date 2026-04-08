@@ -1,10 +1,12 @@
-# BaseLink
+# BaseLink (Removed)
+
+> **Deprecated**: `BaseLink` was removed. Use `Link` directly — it supports all props including `routeOptions`. See [Link](./Link).
 
 ## 1. Overview
 
 - **Name**: `BaseLink`
-- **Purpose**: Low-level navigation link component with active state support, render optimization, and navigation handling
-- **When to use**: As a base component for creating navigation links or directly when full control over link behavior is needed
+- **Status**: **Removed** — all functionality merged into `Link`
+- **Migration**: Replace `BaseLink` with `Link` inside `RouterProvider`. The `routeOptions` prop is now supported directly on `Link`.
 
 ## 2. Import and Basic Usage
 

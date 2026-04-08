@@ -1,10 +1,12 @@
-# ConnectedLink
+# ConnectedLink (Removed)
+
+> **Deprecated**: `ConnectedLink` was removed. Use `Link` with `RouterProvider` context — it automatically gets router and route state. See [Link](./Link).
 
 ## 1. Overview
 
 - **Name**: `ConnectedLink`
-- **Purpose**: Navigation link connected to router state — automatically gets `router` and `route` from context
-- **When to use**: When you need a link that has access to current route state for extended logic
+- **Status**: **Removed** — all functionality available via `Link` + `useRoute()`
+- **Migration**: Replace `ConnectedLink` with `Link` inside `RouterProvider`. For route-aware logic, use `useRoute()` hook alongside `Link`.
 
 ## 2. Import and Basic Usage
 

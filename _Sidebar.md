@@ -124,6 +124,7 @@
 
 ## React / Preact / Solid / Vue / Svelte Integration
 
+- [**React Integration Guide**](./React-Integration)
 - [**Preact Integration Guide**](./Preact-Integration)
 - [**Solid Integration Guide**](./Solid-Integration)
 - [**Vue Integration Guide**](./Vue-Integration)
@@ -147,8 +148,6 @@
 - [Link](./Link)
 - [RouteView](./RouteView)
 - [RouterErrorBoundary](./RouterErrorBoundary)
-- [BaseLink](./BaseLink)
-- [ConnectedLink](./ConnectedLink)
 
 ---
 
