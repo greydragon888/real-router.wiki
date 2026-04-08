@@ -94,7 +94,7 @@ See: [Route](./Route), [navigation-lifecycle](./navigation-lifecycle)
 
 ### FSM (Finite State Machine)
 
-The model that governs the router's lifecycle. At any moment the router is in exactly one state: `IDLE`, `STARTING`, `READY`, `TRANSITIONING`, or `DISPOSED`. Transitions between these states are triggered by `start()`, `stop()`, `navigate()`, and `dispose()`.
+The model that governs the router's lifecycle. At any moment the router is in exactly one state: `IDLE`, `STARTING`, `READY`, `TRANSITION_STARTED`, `LEAVE_APPROVED`, or `DISPOSED`. Transitions between these states are triggered by `start()`, `stop()`, `navigate()`, and `dispose()`.
 
 See: [core-concepts](./core-concepts)
 

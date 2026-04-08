@@ -17,7 +17,7 @@ This guide explains the mental model behind Real Router. Read it before diving i
 | **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched.       |
 | **Guard**           | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block.                                  |
 | **Plugin**          | An observer that reacts to router lifecycle events (start, stop, transition success/error). Plugins cannot block transitions.                     |
-| **FSM**             | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITIONING`, `LEAVE_APPROVED`, `DISPOSED`. |
+| **FSM**             | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITION_STARTED`, `LEAVE_APPROVED`, `DISPOSED`. |
 
 For the complete list of terms, see the **[Glossary](./glossary)**.
 
@@ -161,14 +161,14 @@ stateDiagram-v2
     IDLE --> STARTING : start()
     STARTING --> READY : initialization complete
     STARTING --> IDLE : initialization failed
-    READY --> TRANSITIONING : navigate()
+    READY --> TRANSITION_STARTED : navigate()
     READY --> IDLE : stop() / dispose()
-    TRANSITIONING --> LEAVE_APPROVED : canDeactivate guards pass
+    TRANSITION_STARTED --> LEAVE_APPROVED : canDeactivate guards pass
     LEAVE_APPROVED --> READY : canActivate guards pass / complete
     LEAVE_APPROVED --> READY : cancel / fail
-    TRANSITIONING --> READY : cancel / fail (before deactivate guards)
-    TRANSITIONING --> TRANSITIONING : new navigate() (cancels previous)
-    TRANSITIONING --> IDLE : stop() / dispose()
+    TRANSITION_STARTED --> READY : cancel / fail (before deactivate guards)
+    TRANSITION_STARTED --> TRANSITION_STARTED : new navigate() (cancels previous)
+    TRANSITION_STARTED --> IDLE : stop() / dispose()
     LEAVE_APPROVED --> IDLE : stop() / dispose()
     IDLE --> DISPOSED : dispose()
     DISPOSED --> [*]
@@ -182,7 +182,7 @@ stateDiagram-v2
 
 **`READY`** — The router is active and ready for navigation. This is the normal operating state. `router.isActive()` returns `true` here.
 
-**`TRANSITIONING`** — A navigation is in progress. `canDeactivate` guards are running. Starting a new navigation here cancels the current one.
+**`TRANSITION_STARTED`** — A navigation is in progress. `canDeactivate` guards are running. Starting a new navigation here cancels the current one.
 
 **`LEAVE_APPROVED`** — An intermediate phase entered after all `canDeactivate` guards pass and before `canActivate` guards run. The current route hasn't changed yet, but departure is confirmed. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire here. The router returns to `READY` when the transition completes, fails, or is cancelled.
 

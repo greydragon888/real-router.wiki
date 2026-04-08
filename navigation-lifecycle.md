@@ -21,12 +21,12 @@ flowchart TD
     E --> F{Same state?}
     D -- No --> F
     F -- Yes, no reload --> ERR3([Reject: SAME_STATES])
-    F -- No / reload --> G[FSM: READY → TRANSITIONING]
+    F -- No / reload --> G[FSM: READY → TRANSITION_STARTED]
     G --> H[Emit TRANSITION_START\nNotify plugins: onTransitionStart]
     H --> I[Calculate transition path\ntoDeactivate / toActivate / intersection]
     I --> J{Has segments\nto deactivate?}
     J -- Yes --> K[Run deactivation guards\nreverse order: deepest first]
-    J -- No --> LA[FSM: TRANSITIONING → LEAVE_APPROVED\nEmit TRANSITION_LEAVE_APPROVE\nNotify plugins: onTransitionLeaveApprove\nFire subscribeLeave callbacks]
+    J -- No --> LA[FSM: TRANSITION_STARTED → LEAVE_APPROVED\nEmit TRANSITION_LEAVE_APPROVE\nNotify plugins: onTransitionLeaveApprove\nFire subscribeLeave callbacks]
     K --> KCHECK{Guard passed?}
     KCHECK -- No --> ERR4([Reject: CANNOT_DEACTIVATE\nEmit TRANSITION_ERROR\nonTransitionError])
     KCHECK -- Cancelled? --> ERR5([Reject: TRANSITION_CANCELLED\nEmit TRANSITION_CANCEL\nonTransitionCancel])
@@ -53,7 +53,7 @@ flowchart TD
 
 **4. Same-state check.** If the resolved target state equals the current state (same name and params), the router rejects with `SAME_STATES` unless you pass `reload: true` or `force: true`.
 
-**5. FSM transition.** The router's internal state machine moves from READY to TRANSITIONING. This is what prevents two navigations from running simultaneously.
+**5. FSM transition.** The router's internal state machine moves from READY to TRANSITION_STARTED. This is what prevents two navigations from running simultaneously.
 
 **6. TRANSITION_START event.** The `$$start` event fires and plugins receive `onTransitionStart(toState, fromState)`. At this point, the transition is committed to proceeding.
 
@@ -61,7 +61,7 @@ flowchart TD
 
 **8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard returns a falsy value, navigation stops with `CANNOT_DEACTIVATE`.
 
-**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITIONING to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. This is the safe window for side-effects: saving scroll positions, aborting fetch requests, tracking analytics.
+**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. This is the safe window for side-effects: saving scroll positions, aborting fetch requests, tracking analytics.
 
 **9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard returns a falsy value, navigation stops with `CANNOT_ACTIVATE`.
 
