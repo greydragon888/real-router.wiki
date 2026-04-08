@@ -61,7 +61,7 @@ flowchart TD
 
 **8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard returns a falsy value, navigation stops with `CANNOT_DEACTIVATE`.
 
-**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. This is the safe window for side-effects: saving scroll positions, aborting fetch requests, tracking analytics.
+**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. Listeners receive `{ route, nextRoute, signal: AbortSignal }` and may return `Promise<void>` to block the pipeline (e.g., exit animations). All listeners run in parallel via `Promise.allSettled` — one listener's failure does not prevent others from executing. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. Activation guards run only after all leave listeners complete.
 
 **9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard returns a falsy value, navigation stops with `CANNOT_ACTIVATE`.
 
@@ -238,10 +238,12 @@ This is the safe window for side-effects: `router.subscribeLeave()` callbacks fi
 `LEAVE_APPROVED` sits between deactivation and activation in the pipeline:
 
 ```
-canDeactivate ✓  →  FSM: LEAVE_APPROVED  →  subscribeLeave() fires  →  canActivate runs
+canDeactivate ✓  →  FSM: LEAVE_APPROVED  →  subscribeLeave() fires (sync or async)  →  canActivate runs
 ```
 
 `router.getState()` still returns the current route during this phase. The state hasn't changed yet. But `router.isLeaveApproved()` returns `true`, and any `subscribeLeave()` listener can safely read the current DOM, scroll position, or form state before the new route activates.
+
+Leave listeners that return `Promise<void>` block the pipeline — activation guards wait until all Promises settle. This enables exit animations and View Transitions to complete before the new route mounts. Listeners receive `AbortSignal` for cooperative cancellation on concurrent navigation.
 
 If a `canActivate` guard then blocks the navigation, the side-effects in `subscribeLeave()` already ran — but that's fine. Saving a scroll position or aborting a fetch is idempotent. The user stays on the same page, and the saved data is simply not used.
 

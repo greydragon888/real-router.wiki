@@ -214,12 +214,14 @@ observable(router).subscribe({
 
 `subscribe()` and `subscribeLeave()` are symmetric — one for arrivals, one for departures:
 
-| | `subscribe()` | `subscribeLeave()` |
-|--|---|---|
-| Event | TRANSITION_SUCCESS | TRANSITION_LEAVE_APPROVE |
-| Timing | After state changes | Before state changes |
-| `router.getState()` | New route | Still current route |
-| Use for | Arrival side-effects | Departure side-effects |
+|                     | `subscribe()`        | `subscribeLeave()`                      |
+| ------------------- | -------------------- | --------------------------------------- |
+| Event               | TRANSITION_SUCCESS   | TRANSITION_LEAVE_APPROVE                |
+| Timing              | After state changes  | Before state changes                    |
+| `router.getState()` | New route            | Still current route                     |
+| Async support       | No (fire-and-forget) | Yes — `Promise<void>` blocks pipeline   |
+| AbortSignal         | No                   | Yes — `signal` in callback state        |
+| Use for             | Arrival side-effects | Departure side-effects, exit animations |
 
 ```typescript
 // subscribe: "I arrived here"

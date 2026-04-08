@@ -7,42 +7,48 @@ Subscribe to confirmed route departures. Fires after `canDeactivate` guards pass
 ```typescript
 router.subscribeLeave(listener: LeaveFn): Unsubscribe
 
-type LeaveFn = (state: LeaveState) => void
-type LeaveState = { route: State; nextRoute: State }
+type LeaveFn = (state: LeaveState) => void | Promise<void>
+type LeaveState = { route: State; nextRoute: State; signal: AbortSignal }
 ```
 
 - `route` — the route being departed (current route at the time of the callback)
 - `nextRoute` — the destination route
+- `signal` — `AbortSignal` for cooperative cancellation (aborted on concurrent navigation, `router.stop()`, or `router.dispose()`)
 - Returns an `Unsubscribe` function
+- Returning a `Promise<void>` **blocks the navigation pipeline** until resolved — activation guards run only after all leave listeners complete
 
 ## When It Fires
 
-| Scenario | Fires? |
-|----------|--------|
-| `canDeactivate` returns true | ✅ Yes |
-| `canDeactivate` returns false | ❌ No |
+| Scenario                                   | Fires? |
+| ------------------------------------------ | ------ |
+| `canDeactivate` returns true               | ✅ Yes |
+| `canDeactivate` returns false              | ❌ No  |
 | No `canDeactivate` guard (zero-guard path) | ✅ Yes |
-| First navigation (no previous route) | ❌ No |
-| `navigateToNotFound()` | ❌ No |
+| First navigation (no previous route)       | ❌ No  |
+| `navigateToNotFound()`                     | ❌ No  |
 
 ## When to Use
 
 Use `subscribeLeave()` for side-effects that must only run when a route departure is **confirmed**:
-- Scroll position preservation
-- Form draft saving
-- Fetch request abort
-- Analytics / time-on-page tracking
-- Resource cleanup
+
+- **Exit animations** (async) — animate out the current page before the new one mounts
+- **View Transitions API** (async) — coordinate CSS transitions with route changes
+- Scroll position preservation (sync)
+- Form draft saving (sync)
+- Fetch request abort (sync)
+- Analytics / time-on-page tracking (sync)
+
+> **Contract:** async `subscribeLeave` is intended for short-lived navigation side-effects (exit animations, View Transitions). For server requests use guards; for data fetching use plugins. An async listener blocks the navigation pipeline — a long-running listener means a stuck navigation.
 
 ## Comparison with subscribe()
 
-| | `subscribeLeave()` | `subscribe()` |
-|--|---|---|
-| Fires | Before state changes | After state changes |
-| Timing | LEAVE_APPROVED phase | TRANSITION_SUCCESS |
-| `router.getState()` | Still returns **current** route | Returns **new** route |
-| Guaranteed | Only when departure confirmed | On every successful navigation |
-| Use for | Side-effects on leaving | Side-effects on arriving |
+|                     | `subscribeLeave()`              | `subscribe()`                  |
+| ------------------- | ------------------------------- | ------------------------------ |
+| Fires               | Before state changes            | After state changes            |
+| Timing              | LEAVE_APPROVED phase            | TRANSITION_SUCCESS             |
+| `router.getState()` | Still returns **current** route | Returns **new** route          |
+| Guaranteed          | Only when departure confirmed   | On every successful navigation |
+| Use for             | Side-effects on leaving         | Side-effects on arriving       |
 
 ## Framework Examples
 
@@ -134,9 +140,39 @@ router.isLeaveApproved(): boolean
 
 Returns `true` only between deactivation and activation guard execution. Useful in plugins that need to distinguish sub-phases of a navigation.
 
+## Async Examples
+
+### Exit animation
+
+```typescript
+router.subscribeLeave(async ({ signal }) => {
+  await animateOut(document.querySelector(".page"), { signal });
+});
+```
+
+### View Transitions API
+
+```typescript
+router.subscribeLeave(async () => {
+  await document.startViewTransition(() => {
+    /* ... */
+  }).finished;
+});
+```
+
+### With timeout protection
+
+```typescript
+router.subscribeLeave(async ({ signal }) => {
+  const timeoutSignal = AbortSignal.timeout(500);
+  const combined = AbortSignal.any([signal, timeoutSignal]);
+  await animateOut(element, { signal: combined });
+});
+```
+
 ## Error Handling
 
-Errors thrown in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR`. Wrap unreliable side-effects in try/catch:
+Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR`. Each listener runs independently — a failure in one does **not** prevent others from executing (Promise.allSettled semantics). The first error is re-thrown after all listeners complete.
 
 ```typescript
 router.subscribeLeave(({ route }) => {
@@ -145,6 +181,17 @@ router.subscribeLeave(({ route }) => {
   } catch {
     // analytics failure must not block navigation
   }
+});
+```
+
+### Signal cancellation
+
+When a concurrent navigation starts during an async leave listener, the `signal` is aborted. Well-behaved listeners should check `signal.aborted` or pass `signal` to cancellable APIs:
+
+```typescript
+router.subscribeLeave(async ({ signal }) => {
+  if (signal.aborted) return;
+  await fadeOut(element, { signal }); // throws AbortError if signal fires
 });
 ```
 
