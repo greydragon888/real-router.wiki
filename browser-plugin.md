@@ -7,6 +7,8 @@
 - **Purpose**: Integrates Real Router with Browser History API, synchronizing router state with browser URL and handling back/forward button navigation.
 - **Typical scenarios**: SPA applications where URL should reflect current router state; browser history support using the History API (`pushState`/`replaceState`).
 
+> **Modern browsers:** For browsers with [Navigation API support](https://caniuse.com/mdn-api_navigation) (~89% global coverage), consider [`@real-router/navigation-plugin`](./Navigation-Plugin) which provides the same functionality plus route-level history access (peekBack, hasVisited, traverseToLast, etc.).
+
 ## 2. Installation and Setup
 
 ```bash
@@ -88,6 +90,7 @@ The plugin implements the following hooks:
 - Removes event listeners
 - Removes start interceptor
 - Removes router extensions (`buildUrl`, `matchUrl`, `replaceHistoryState`) via `extendRouter` unsubscribe
+- Releases `"browser"` context namespace claim
 
 ## 5. Router Interaction
 
@@ -126,7 +129,52 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 | `makeState`  | Creating full state object          |
 | `matchPath`  | Matching path to route              |
 
-## 5a. Additional Exports
+## 5a. State Context: `state.context.browser`
+
+The browser plugin writes navigation source metadata to `state.context.browser` on every successful transition. This tells you whether the navigation was triggered programmatically or by the browser's back/forward buttons.
+
+### BrowserContext Type
+
+```typescript
+type BrowserSource = "popstate" | "navigate";
+
+interface BrowserContext {
+  source: BrowserSource;
+}
+```
+
+| Value       | Meaning                                                     |
+| ----------- | ----------------------------------------------------------- |
+| `"popstate"` | Navigation triggered by browser back/forward buttons       |
+| `"navigate"` | Navigation triggered programmatically via `router.navigate()` |
+
+### Module Augmentation
+
+```typescript
+declare module "@real-router/types" {
+  interface StateContext {
+    browser?: BrowserContext;
+  }
+}
+```
+
+Import the plugin package to activate type inference:
+
+```typescript
+import "@real-router/browser-plugin";
+```
+
+### Usage
+
+```typescript
+router.subscribe((state) => {
+  if (state.context.browser?.source === "popstate") {
+    console.log("User pressed back/forward");
+  }
+});
+```
+
+## 5b. Additional Exports
 
 ### Type Guard Functions
 

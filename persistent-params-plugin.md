@@ -87,7 +87,7 @@ The plugin implements the following hooks:
 | `onTransitionSuccess` | ✅          | Updates persistent parameters from new state            |
 | `onTransitionError`   | ❌          |                                                         |
 | `onTransitionCancel`  | ❌          |                                                         |
-| `teardown`            | ✅          | Removes interceptor, restores forwardState and rootPath |
+| `teardown`            | ✅          | Removes interceptors, releases context claim, restores rootPath |
 
 ### Hook Implementation Details
 
@@ -143,6 +143,38 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 ```typescript
 // Before: rootPath = ""
 // After: rootPath = "?lang&theme" (for ['lang', 'theme'])
+```
+
+## 5a. State Context: `state.context.persistentParams`
+
+The plugin writes a snapshot of the current persistent parameters to `state.context.persistentParams` on every successful transition. This gives you access to the persistent params that were active at the time of navigation -- useful for logging, debugging, or conditional rendering.
+
+### Module Augmentation
+
+```typescript
+declare module "@real-router/types" {
+  interface StateContext {
+    persistentParams?: Params;
+  }
+}
+```
+
+Import the plugin package to activate type inference:
+
+```typescript
+import "@real-router/persistent-params-plugin";
+```
+
+### Usage
+
+```typescript
+router.subscribe((state) => {
+  const persisted = state.context.persistentParams;
+  if (persisted) {
+    console.log("Active persistent params:", persisted);
+    // e.g., { lang: "en", theme: "dark" }
+  }
+});
 ```
 
 ## 6. Side Effects

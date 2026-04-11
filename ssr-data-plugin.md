@@ -4,7 +4,7 @@
 
 - **Name**: SSR Data Plugin
 - **Package**: `@real-router/ssr-data-plugin`
-- **Purpose**: Per-route data loading during server-side rendering. Intercepts `start()` to call a matching loader after route resolution, making data available via `router.getRouteData()` before `renderToString()`.
+- **Purpose**: Per-route data loading during server-side rendering. Intercepts `start()` to call a matching loader after route resolution, making data available via `state.context.data` before `renderToString()`.
 - **Typical scenarios**:
   - Loading user profile data for `/users/:id` before server render
   - Fetching page metadata (title, SEO) per route
@@ -33,7 +33,7 @@ const loaders = {
 const router = cloneRouter(baseRouter, deps);
 router.usePlugin(ssrDataPluginFactory(loaders));
 const state = await router.start(url);
-const data = router.getRouteData(); // loaded data
+const data = state.context.data; // loaded data (written by the plugin)
 ```
 
 ## 3. Configuration
@@ -91,7 +91,7 @@ No runtime validation — loaders are trusted after factory-time check.
 | `onTransitionSuccess` | ❌          |                                                          |
 | `onTransitionError`   | ❌          |                                                          |
 | `onTransitionCancel`  | ❌          |                                                          |
-| `teardown`            | ✅          | Removes `start` interceptor and `getRouteData` extension |
+| `teardown`            | ✅          | Removes `start` interceptor and releases context claim   |
 
 The plugin uses an interceptor instead of lifecycle hooks for data loading. This ensures data is available **before** the `start()` promise resolves.
 
@@ -99,17 +99,23 @@ The plugin uses an interceptor instead of lifecycle hooks for data loading. This
 
 ### Interception Mechanism
 
-| Interception                  | What It Does                                                              |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `addInterceptor("start", fn)` | After `start()` resolves a state, calls matching loader and stores result |
+| Interception                  | What It Does                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `addInterceptor("start", fn)` | After `start()` resolves a state, calls matching loader and writes to `state.context.data` |
 
-### Router Extension
+### State Context: `state.context.data`
 
-| Method         | Signature                    | Description                                    |
-| -------------- | ---------------------------- | ---------------------------------------------- |
-| `getRouteData` | `(state?: State) => unknown` | Returns loaded data for current or given state |
+The plugin writes loader results to `state.context.data` via the claim-based API (`claimContextNamespace("data")`). No router extension is needed -- data is directly on the state object.
 
-Added via [`extendRouter()`](./extendRouter). TypeScript types provided via `declare module` augmentation.
+Module augmentation:
+
+```typescript
+declare module "@real-router/types" {
+  interface StateContext {
+    data?: unknown;
+  }
+}
+```
 
 ### Data Flow
 
@@ -124,16 +130,16 @@ router.start(url)
     │
     ├── loader = loaders[state.name]
     │     ├── found: data = await loader(state.params)
-    │     │          dataStore.set(state, data)
+    │     │          claim.write(state, data) → state.context.data = data
     │     └── not found: skip
     │
     └── return state  →  start() promise resolves
                           │
                           ▼
-                     router.getRouteData()
-                          │
-                          └── dataStore.get(router.getState()) ?? null
+                     state.context.data  (available on the returned state)
 ```
+
+**Timing note:** Because the write happens inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behavior for SSR -- you read data from the state directly, not from a subscription.
 
 ## 6. SSR Usage Pattern
 
@@ -160,7 +166,7 @@ export async function render(url, deps) {
 
   try {
     const state = await router.start(url);
-    const data = router.getRouteData();
+    const data = state.context.data; // loaded by the plugin's start interceptor
 
     const html = renderToString(
       <RouterProvider router={router}>
@@ -181,9 +187,9 @@ export async function render(url, deps) {
 ### Key Points
 
 - **`cloneRouter` per request** — isolates state between concurrent requests
-- **Plugin registered after clone** — each request gets its own interceptor and data store
+- **Plugin registered after clone** — each request gets its own interceptor and context claim
 - **`router.dispose()` in `finally`** — guarantees cleanup regardless of errors
-- **Data before render** — `getRouteData()` called before `renderToString()`
+- **Data on state** — `state.context.data` is available immediately after `router.start()` resolves
 
 ## 7. SSR-Only Design
 
@@ -198,18 +204,18 @@ Client-side data fetching is the application's responsibility (React Query, Susp
 
 ## 8. Data Storage
 
-Data is stored in a `WeakMap<State, unknown>`:
+Data is stored directly on the state object at `state.context.data`:
 
-- **Key**: The frozen `State` object returned by `start()`
+- **Written by**: `claim.write(state, data)` inside the `start` interceptor
 - **Value**: Whatever the loader returned
-- **Cleanup**: Automatic — when `State` is no longer referenced, its data is garbage-collected
+- **Cleanup**: Automatic — when the `State` object is garbage-collected, the data goes with it
 - **No caching**: Every `start()` triggers a fresh loader call
 
 ```typescript
-router.getRouteData(); // data for router.getState()
-router.getRouteData(state); // data for specific State object
-router.getRouteData(); // null — if no loader matched
-router.getRouteData(); // null — if router has no state
+const state = await router.start(url);
+state.context.data;               // loader result
+router.getState()?.context.data;  // same data via current state
+// undefined if no loader matched or router has no state
 ```
 
 ## 9. Error Handling
@@ -218,7 +224,7 @@ router.getRouteData(); // null — if router has no state
 | ---------------------- | ---------------------------------------------------------------------------- |
 | Loader throws          | Error propagates through `start()` promise — caller's `try/catch` handles it |
 | Guard blocks `start()` | `next()` rejects — loader never runs                                         |
-| No matching loader     | `getRouteData()` returns `null`                                              |
+| No matching loader     | `state.context.data` is `undefined`                                          |
 | Router disposed        | `teardown` runs automatically, removes interceptor and extension             |
 
 ## 10. Teardown
@@ -227,7 +233,7 @@ router.getRouteData(); // null — if router has no state
 const unsubscribe = router.usePlugin(ssrDataPluginFactory(loaders));
 
 // Manual cleanup
-unsubscribe(); // removes start interceptor + getRouteData extension
+unsubscribe(); // removes start interceptor + releases "data" context claim
 
 // Or automatic via dispose
 router.dispose(); // triggers teardown for all plugins
@@ -235,9 +241,9 @@ router.dispose(); // triggers teardown for all plugins
 
 After teardown:
 
-- `router.getRouteData` is removed from the router instance
 - The `start` interceptor is removed
-- `WeakMap` entries are eligible for garbage collection
+- The `"data"` context namespace claim is released (available for reclaiming)
+- Existing `state.context.data` values remain on their state objects until garbage-collected
 
 ## See Also
 

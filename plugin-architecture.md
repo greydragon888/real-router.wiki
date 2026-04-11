@@ -435,6 +435,91 @@ The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardSta
 
 The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and `buildState` — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
 
+## State Context and `claimContextNamespace`
+
+Plugins often need to attach per-navigation metadata to the state object -- for example, the browser plugin records whether navigation came from a `popstate` event, and the navigation plugin records navigation type and direction. The **State Context** system provides a structured, conflict-free way to do this.
+
+Every `State` object has a `context` field (always present, at least `{}`). Plugins write to it via a claim-based API that enforces exclusive ownership of namespaces.
+
+### Claiming a Namespace
+
+At registration time (inside the factory), a plugin calls `api.claimContextNamespace("ns")` to acquire exclusive write access to `state.context.ns`:
+
+```typescript
+import { getPluginApi } from "@real-router/core/api";
+
+const myPlugin: PluginFactory = (router) => {
+  const api = getPluginApi(router);
+  const claim = api.claimContextNamespace("myData");
+
+  return {
+    onTransitionSuccess(toState) {
+      claim.write(toState, { timestamp: Date.now() });
+    },
+    teardown() {
+      claim.release();
+    },
+  };
+};
+```
+
+### Claim Lifecycle
+
+1. **Claim** at registration: `const claim = api.claimContextNamespace("ns")`
+2. **Write** in hooks: `claim.write(state, value)` -- sets `state.context.ns = value`
+3. **Release** in teardown: `claim.release()` -- allows another plugin to reclaim the namespace
+
+### Conflict Protection
+
+A namespace can be held by at most one claim at a time. If a second plugin tries to claim the same namespace, the router throws `CONTEXT_NAMESPACE_ALREADY_CLAIMED`:
+
+```typescript
+const claim1 = api.claimContextNamespace("navigation"); // OK
+const claim2 = api.claimContextNamespace("navigation"); // throws CONTEXT_NAMESPACE_ALREADY_CLAIMED
+```
+
+After `claim1.release()`, the namespace becomes available again.
+
+### Timing: When Are Context Writes Visible?
+
+The timing of `claim.write()` depends on which hook or interceptor calls it:
+
+| Write Location              | Visible in `subscribe()` callbacks? | Visible in guards? | Example Plugin                  |
+| --------------------------- | ----------------------------------- | ------------------- | ------------------------------- |
+| `onTransitionStart`         | Yes                                 | No                  | navigation-plugin (captured meta) |
+| `onTransitionSuccess`       | Yes                                 | No                  | browser-plugin, memory-plugin, persistent-params-plugin |
+| `start` interceptor         | No (fires after start resolves)     | No                  | ssr-data-plugin               |
+
+**Key rule:** Writes in `onTransitionSuccess` are visible in `subscribe()` callbacks because plugins fire before subscribers. Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
+
+### Type-Safe Context via Module Augmentation
+
+Plugins declare their namespace type by augmenting `StateContext` from `@real-router/types`:
+
+```typescript
+declare module "@real-router/types" {
+  interface StateContext {
+    myData?: { timestamp: number };
+  }
+}
+```
+
+After augmentation, `state.context.myData` is typed. The intersection with `Record<string, unknown>` in `State.context` keeps the type open for untyped usage.
+
+See [State -- State Context](./State#state-context) for the full list of built-in context namespaces and component usage examples.
+
+### Built-in Context Namespaces
+
+Five plugins ship with context support:
+
+| Namespace          | Plugin                           | Writes In               | Data Shape                                                                    |
+| ------------------ | -------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
+| `navigation`       | navigation-plugin                | onTransitionStart + onTransitionSuccess | `{ navigationType, userInitiated, direction, sourceElement, info? }`          |
+| `browser`          | browser-plugin                   | onTransitionSuccess     | `{ source: "popstate" \| "navigate" }`                                        |
+| `memory`           | memory-plugin                    | onTransitionSuccess     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }`      |
+| `persistentParams` | persistent-params-plugin         | onTransitionSuccess     | `Params` (frozen snapshot of current persistent parameters)                   |
+| `data`             | ssr-data-plugin                  | start interceptor       | `unknown` (loader result)                                                     |
+
 ## Router Extension
 
 Beyond observing events and intercepting methods, plugins can add new properties and methods to the router instance via [`extendRouter()`](./extendRouter):
@@ -477,4 +562,4 @@ The practical rule: guards answer "should we go?", plugins answer "we went, now 
 
 ---
 
-**Related pages:** [usePlugin](./usePlugin) · [navigate](./navigate) · [start](./start) · [stop](./stop) · [getDependency](./getDependency) · [setDependency](./setDependency) · [browser-plugin](./browser-plugin) · [logger-plugin](./logger-plugin) · [persistent-params-plugin](./persistent-params-plugin) · [addActivateGuard](./addActivateGuard) · [addDeactivateGuard](./addDeactivateGuard) · [State](./State)
+**Related pages:** [usePlugin](./usePlugin) · [navigate](./navigate) · [start](./start) · [stop](./stop) · [getDependency](./getDependency) · [setDependency](./setDependency) · [browser-plugin](./browser-plugin) · [logger-plugin](./logger-plugin) · [persistent-params-plugin](./persistent-params-plugin) · [navigation-plugin](./Navigation-Plugin) · [memory-plugin](./memory-plugin) · [ssr-data-plugin](./ssr-data-plugin) · [addActivateGuard](./addActivateGuard) · [addDeactivateGuard](./addDeactivateGuard) · [State](./State)

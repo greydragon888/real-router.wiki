@@ -170,6 +170,10 @@
 
 - [@real-router/browser-plugin](./browser-plugin)
 
+### Navigation Plugin
+
+- [@real-router/navigation-plugin](./Navigation-Plugin)
+
 ### Hash Plugin
 
 - [@real-router/hash-plugin](./hash-plugin)

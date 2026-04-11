@@ -154,10 +154,10 @@ const loaders = {
 router.usePlugin(ssrDataPluginFactory(loaders));
 
 const state = await router.start(url); // route resolved + data loaded
-const data = router.getRouteData(); // ready before renderToString
+const data = state.context.data; // written by the plugin's start interceptor
 ```
 
-The interceptor wraps `start()`: after route resolution, it calls the matching loader and stores the result in a `WeakMap<State, unknown>`. By the time the `start()` promise resolves, data is available.
+The interceptor wraps `start()`: after route resolution, it calls the matching loader and writes the result to `state.context.data`. By the time the `start()` promise resolves, data is available on the returned state object.
 
 **SSR-only by design.** The plugin does not intercept `navigate()`. Client-side data fetching is the application's responsibility — React Query, Suspense, `useEffect`, or whatever fits your stack.
 
@@ -172,7 +172,7 @@ After server rendering, the client needs the data that was loaded on the server.
 ```typescript
 import { serializeState } from "@real-router/core/utils";
 
-const data = router.getRouteData();
+const data = state.context.data;
 const script = `<script>window.__SSR_DATA__=${serializeState({ data })}</script>`;
 ```
 

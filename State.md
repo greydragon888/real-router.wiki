@@ -12,17 +12,124 @@ interface State<P extends Params = Params> {
   params: P;
   path: string;
   transition?: TransitionMeta | undefined;
+  context: StateContext & Record<string, unknown>;
 }
 ```
 
 ## Properties
 
-| Property     | Type               | Required | Description                                                           |
-| ------------ | ------------------ | -------- | --------------------------------------------------------------------- |
-| `name`       | `string`           | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
-| `params`     | `P extends Params` | Yes      | Route parameters extracted from URL and query string                  |
-| `path`       | `string`           | Yes      | Computed URL path for this state                                      |
-| `transition` | `TransitionMeta`   | No       | Transition details after successful navigation (deeply frozen)        |
+| Property     | Type                                    | Required | Description                                                           |
+| ------------ | --------------------------------------- | -------- | --------------------------------------------------------------------- |
+| `name`       | `string`                                | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
+| `params`     | `P extends Params`                      | Yes      | Route parameters extracted from URL and query string                  |
+| `path`       | `string`                                | Yes      | Computed URL path for this state                                      |
+| `transition` | `TransitionMeta`                        | No       | Transition details after successful navigation (deeply frozen)        |
+| `context`    | `StateContext & Record<string, unknown>` | Yes      | Plugin-extensible per-state data, populated via claim-based API       |
+
+## State Context
+
+The `context` field is a required property on every `State` object. It is always present as at least `{}` (empty object). Plugins attach per-navigation data to it via the [`claimContextNamespace`](./plugin-architecture#state-context-and-claimcontextnamespace) API.
+
+Unlike `name`, `params`, `path`, and `transition` which are frozen via `Object.freeze(state)`, the `context` object itself is **not frozen**. This is intentional -- plugins can attach data to it without cloning the entire state object.
+
+### StateContext Interface
+
+`StateContext` is an empty interface that plugins extend via module augmentation:
+
+```typescript
+// Empty at baseline — extended by plugins
+interface StateContext {}
+```
+
+The `State.context` type is `StateContext & Record<string, unknown>`, which means:
+- **With augmentation**: typed namespaces (e.g., `state.context.navigation` has a known shape)
+- **Without augmentation**: any string key is allowed (for inline plugins, tests, or plugins that skip augmentation)
+
+### Module Augmentation Pattern
+
+Each plugin that writes to `state.context` declares its namespace via `declare module "@real-router/types"`:
+
+```typescript
+// In @real-router/navigation-plugin
+declare module "@real-router/types" {
+  interface StateContext {
+    navigation?: NavigationMeta;
+  }
+}
+
+// In @real-router/browser-plugin
+declare module "@real-router/types" {
+  interface StateContext {
+    browser?: BrowserContext;
+  }
+}
+
+// In @real-router/memory-plugin
+declare module "@real-router/types" {
+  interface StateContext {
+    memory?: MemoryContext;
+  }
+}
+
+// In @real-router/persistent-params-plugin
+declare module "@real-router/types" {
+  interface StateContext {
+    persistentParams?: Params;
+  }
+}
+
+// In @real-router/ssr-data-plugin
+declare module "@real-router/types" {
+  interface StateContext {
+    data?: unknown;
+  }
+}
+```
+
+Import the plugin package to activate the augmentation -- after that, `state.context.<namespace>` is type-safe:
+
+```typescript
+import "@real-router/navigation-plugin";
+import "@real-router/memory-plugin";
+
+router.subscribe((state) => {
+  state.context.navigation?.direction; // "forward" | "back" | "unknown" -- typed
+  state.context.memory?.historyIndex;  // number -- typed
+});
+```
+
+### Reading Context in Components
+
+```typescript
+// React example
+import { useRoute } from "@real-router/react";
+import "@real-router/navigation-plugin"; // activate type augmentation
+
+function TransitionInfo() {
+  const { route } = useRoute();
+
+  const navContext = route?.context.navigation;
+  if (!navContext) return null;
+
+  return (
+    <div>
+      <p>Navigation type: {navContext.navigationType}</p>
+      <p>Direction: {navContext.direction}</p>
+      <p>User initiated: {navContext.userInitiated ? "yes" : "no"}</p>
+    </div>
+  );
+}
+```
+
+### Built-in Context Namespaces
+
+| Namespace          | Plugin                                    | Type                                                                   | Description                                 |
+| ------------------ | ----------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
+| `navigation`       | `@real-router/navigation-plugin`          | `NavigationMeta` (navigationType, userInitiated, direction, sourceElement, info?) | Navigation API metadata                     |
+| `browser`          | `@real-router/browser-plugin`             | `BrowserContext` ({ source: "popstate" \| "navigate" })                 | Whether navigation came from popstate or code |
+| `memory`           | `@real-router/memory-plugin`              | `MemoryContext` ({ direction, historyIndex })                           | Memory history direction and index          |
+| `persistentParams` | `@real-router/persistent-params-plugin`   | `Params`                                                                | Snapshot of current persistent parameters   |
+| `data`             | `@real-router/ssr-data-plugin`            | `unknown`                                                               | Loader result from SSR data loading         |
 
 ## Related Types
 
@@ -145,6 +252,7 @@ const state: State<UserParams> = {
   name: "users.profile",
   params: { id: "123", tab: "settings" },
   path: "/users/123?tab=settings",
+  context: {},
 };
 ```
 
@@ -180,13 +288,16 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 1. **Creation**: States are created via `makeState()` or `buildState()`
 2. **Validation**: Route existence is verified
 3. **Path Building**: URL path is computed from route pattern and params
-4. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
-5. **Freezing**: State object is frozen for immutability
-6. **Storage**: State becomes the router's current state after successful navigation
+4. **Context Initialization**: `context` is set to `{}` (empty object)
+5. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
+6. **Freezing**: State object is shallow-frozen for immutability (`context` remains mutable for plugins)
+7. **Plugin Writes**: Plugins write to `state.context.<namespace>` during lifecycle hooks
+8. **Storage**: State becomes the router's current state after successful navigation
 
 ## Important Notes
 
-- State objects are **immutable** (frozen via `Object.freeze`)
+- State objects are **shallow-frozen** via `Object.freeze` -- `name`, `params`, `path`, and `transition` are immutable
+- The `context` object is intentionally **not frozen** so plugins can write to it without cloning the state
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern
 

@@ -92,7 +92,7 @@ Clears all history entries and resets the index to `-1`. Router extensions (`bac
 
 #### teardown
 
-Removes all five router extensions from the router instance, then clears history. Called when the plugin is unsubscribed via `usePlugin()` return value.
+Removes all five router extensions from the router instance, releases the `"memory"` context namespace claim, then clears history. Called when the plugin is unsubscribed via `usePlugin()` return value.
 
 ## 5. Router Extensions
 
@@ -229,6 +229,70 @@ await router.start("/items/0");
 // Run navigation benchmark loop
 for (let i = 0; i < 10_000; i++) {
   await router.navigate("users", { id: String(i) });
+}
+```
+
+## 7a. State Context: `state.context.memory`
+
+The memory plugin writes navigation direction and history position to `state.context.memory` on every successful transition.
+
+### MemoryContext Type
+
+```typescript
+type MemoryDirection = "back" | "forward" | "navigate";
+
+interface MemoryContext {
+  direction: MemoryDirection;
+  historyIndex: number;
+}
+```
+
+| Field          | Type              | Description                                                           |
+| -------------- | ----------------- | --------------------------------------------------------------------- |
+| `direction`    | `MemoryDirection` | `"back"` / `"forward"` for history traversal, `"navigate"` for new navigations |
+| `historyIndex` | `number`          | Current position in the history stack after the transition            |
+
+### Module Augmentation
+
+```typescript
+declare module "@real-router/types" {
+  interface StateContext {
+    memory?: MemoryContext;
+  }
+}
+```
+
+Import the plugin package to activate type inference:
+
+```typescript
+import "@real-router/memory-plugin";
+```
+
+### Usage
+
+```typescript
+router.subscribe((state) => {
+  const mem = state.context.memory;
+  if (mem) {
+    console.log(`Direction: ${mem.direction}, index: ${mem.historyIndex}`);
+  }
+});
+```
+
+```typescript
+// React Native — animate based on direction
+import { useRoute } from "@real-router/react";
+import "@real-router/memory-plugin";
+
+function ScreenTransition({ children }) {
+  const { route } = useRoute();
+  const direction = route?.context.memory?.direction;
+
+  return (
+    <Animated.View style={direction === "back" ? slideRight : slideLeft}>
+      {children}
+    </Animated.View>
+  );
 }
 ```
 
