@@ -108,7 +108,7 @@ await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 | `"strict"`   | Route must match exactly as defined |
 | `"never"`    | Always remove trailing slash        |
 | `"always"`   | Always add trailing slash           |
-| `"preserve"` | Keep as provided                    |
+| `"preserve"` | Keep the source path's trailing-slash choice |
 
 ```typescript
 const router = createRouter(routes, {
@@ -117,6 +117,18 @@ const router = createRouter(routes, {
 
 // /users/ becomes /users
 ```
+
+#### `"preserve"` + `rewritePathOnMatch: true`
+
+When both are set (also the defaults), `matchPath()` rewrites the path via the matched route pattern — **but** the source path's trailing-slash choice is re-attached afterwards. Example:
+
+```typescript
+// defaults: trailingSlash: "preserve", rewritePathOnMatch: true
+api.matchPath("/users/"); // state.path === "/users/"  — trailing kept
+api.matchPath("/users");  // state.path === "/users"   — no trailing added
+```
+
+Rewrite semantics (forwardTo, encoders, `defaultParams` merge) still apply — only trailing-slash behaviour is respected. This preserves the contract promised by `"preserve"`.
 
 ### caseSensitive
 
@@ -187,11 +199,20 @@ interface QueryParamsOptions {
 
 #### booleanFormat
 
-| Value          | Example URL  | Parsed Result      |
-| -------------- | ------------ | ------------------ |
-| `"auto"`       | `?flag=true` | `{ flag: true }`   |
-| `"none"`       | `?flag=true` | `{ flag: "true" }` |
-| `"empty-true"` | `?flag`      | `{ flag: true }`   |
+| Value          | Encoded (`build`)       | Decoded (`parse`)                                                     |
+| -------------- | ----------------------- | --------------------------------------------------------------------- |
+| `"auto"` (default) | `true` → `?flag=true`, `false` → `?flag=false` | `?flag=true` → `{ flag: true }`, `?flag` → `{ flag: null }`           |
+| `"none"`       | `true` → `?flag=true`   | `?flag=true` → `{ flag: "true" }` (string), `?flag` → `{ flag: null }` |
+| `"empty-true"` | `true` → `?flag`, `false` → `?flag=false` | `?flag` → `{ flag: true }`                                            |
+
+#### nullFormat
+
+| Value           | Encoded (`build({ key: null })`) | Decoded (`parse("?key")`) |
+| --------------- | -------------------------------- | ------------------------- |
+| `"default"`     | `?key` (key-only)                | `{ key: null }` (via `booleanFormat`) |
+| `"hidden"`      | (stripped — no segment)          | —                         |
+
+**`?flag` vs `?flag=` are distinct:** `?flag` parses to `null` (absent value), `?flag=` parses to `""` (explicit empty value). Three-state expressiveness.
 
 #### numberFormat
 
@@ -210,6 +231,20 @@ const router = createRouter(routes, {
 // /users?page=3&limit=20&sort=name
 // → state.params: { page: 3, limit: 20, sort: "name" }
 ```
+
+**Roundtrip gotcha:** `numberFormat: "auto"` means `{ id: "42" }` (string) round-trips as `{ id: 42 }` (number) after a navigate — type changes silently. If you need strings to remain strings, set `numberFormat: "none"` or use `@real-router/search-schema-plugin` with explicit Zod types.
+
+#### Params Contract (`undefined`-strip)
+
+`router.navigate()` and `router.buildPath()` strip `undefined` values from `params` before URL building and state storage. This is enforced at the core boundary (not by the query-string engine), so it applies regardless of `queryParams` configuration:
+
+```typescript
+router.navigate("search", { q: "hello", page: undefined, sort: null, filter: "" });
+// URL: /search?q=hello&sort&filter=
+// state.params: { q: "hello", sort: null, filter: "" }  // "page" absent
+```
+
+`null` and `""` are NOT stripped — they produce distinct URL segments. See [navigate](./navigate) / [buildPath](./buildPath) for the full contract, and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the complete input → URL → `state.params` mapping.
 
 ### allowNotFound
 
@@ -232,7 +267,11 @@ When `true` (default), unmatched paths during `start()` and popstate events prod
 
 | Property             | Type      | Default | Description                      |
 | -------------------- | --------- | ------- | -------------------------------- |
-| `rewritePathOnMatch` | `boolean` | `false` | Rewrite path on successful match |
+| `rewritePathOnMatch` | `boolean` | `true`  | Rewrite `state.path` on successful match to the canonical form built from the matched route's pattern |
+
+When `true` (the default), `matchPath()` returns `state.path` rebuilt via `buildPath()` — applying `forwardTo` aliases, encoders, `defaultParams` merging, and trailing-slash normalization per `trailingSlash`. When `false`, `state.path` is the original URL verbatim.
+
+See [`trailingSlash: "preserve"`](#trailingslash) for how these two options interact (the source path's trailing-slash choice wins).
 
 ### logger
 
@@ -374,6 +413,21 @@ createRouter(routes, {
 This option has been removed. Validation is now opt-in via [@real-router/validation-plugin](./validation-plugin).
 
 See [Migration from noValidate](./validation-plugin#migration-from-novalidate) for details.
+
+---
+
+## Cross-Field Constraints
+
+When [@real-router/validation-plugin](./validation-plugin) is installed, several cross-field combinations are diagnosed at router construction or at the first runtime use (core has no such checks without the plugin — invalid combinations become silent DX bugs).
+
+| Combination                                                       | Diagnosis              | Detected                                                               |
+| ----------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown    | At `router.usePlugin(validationPlugin())` / `validateOptions()` call   |
+| `defaultRoute: "<name>"` pointing to a route absent in the tree   | Plain `Error` thrown   | At `usePlugin()` retrospective pass                                    |
+| `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown   | At runtime inside `resolveDefault()` — first `navigateToDefault()` / `start()` fallback |
+| `logger.callbackIgnoresLevel: true` with no `logger.callback`     | `logger.error` message | At `validateOptions()` call; non-throwing — the option would be ignored |
+
+Without the plugin these cases produce no warning at construction. A dead-end like `{ allowNotFound: false, defaultRoute: "" }` is left to fail later as `ROUTE_NOT_FOUND` at the first unknown URL — tracked as a core feature in [issue #483](https://github.com/greydragon888/real-router/issues/483).
 
 ---
 

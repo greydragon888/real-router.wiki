@@ -1,0 +1,639 @@
+# Angular Integration
+
+`@real-router/angular` -- Angular 21 adapter for Real-Router with signal-based reactivity.
+
+```bash
+npm install @real-router/angular @real-router/core @real-router/browser-plugin
+```
+
+**Peer dependencies:** `@angular/core` >= 21.0.0, `@angular/common` >= 21.0.0
+
+---
+
+## Quick Start
+
+Bootstrap a standalone Angular application with `provideRealRouter`:
+
+```typescript
+import { bootstrapApplication } from "@angular/platform-browser";
+import { createRouter } from "@real-router/core";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { provideRealRouter } from "@real-router/angular";
+import { AppComponent } from "./app.component";
+
+const router = createRouter([
+  { name: "home", path: "/" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "list", path: "/list" },
+      { name: "profile", path: "/:id" },
+    ],
+  },
+]);
+
+router.usePlugin(browserPluginFactory());
+await router.start();
+
+bootstrapApplication(AppComponent, {
+  providers: [provideRealRouter(router)],
+});
+```
+
+Then use inject functions and components in your root component:
+
+```typescript
+import { Component } from "@angular/core";
+import {
+  injectRoute,
+  RouteView,
+  RouteMatch,
+  RouteNotFound,
+  RealLink,
+} from "@real-router/angular";
+
+@Component({
+  selector: "app-root",
+  imports: [RouteView, RouteMatch, RouteNotFound, RealLink],
+  template: `
+    <nav>
+      <a realLink routeName="home">Home</a>
+      <a realLink routeName="users">Users</a>
+    </nav>
+
+    <route-view [routeNode]="''">
+      <ng-template routeMatch="home">
+        <app-home />
+      </ng-template>
+      <ng-template routeMatch="users">
+        <app-users />
+      </ng-template>
+      <ng-template routeNotFound>
+        <app-not-found />
+      </ng-template>
+    </route-view>
+  `,
+})
+export class AppComponent {
+  readonly route = injectRoute();
+}
+```
+
+---
+
+## Key Differences from React / Preact / Solid / Vue
+
+The Angular adapter is **not a 1:1 port** -- it's designed around Angular's dependency injection and signal-based reactivity. Understanding these differences is essential.
+
+### 1. Inject Functions, Not Hooks
+
+React/Preact/Solid/Vue use hooks or composables called inside component render. Angular uses `inject*` functions that must be called within an **injection context** (constructor or field initializer).
+
+```typescript
+// React / Preact
+const { route, previousRoute } = useRoute();
+return <div>{route?.name}</div>;
+
+// Solid -- call the accessor
+const routeState = useRoute();
+return <div>{routeState().route?.name}</div>;
+
+// Vue -- read .value in script, auto-unwrapped in templates
+const { route } = useRoute();
+console.log(route.value?.name);
+
+// Angular -- call the signal
+readonly route = injectRoute();
+// In template: route.routeState().route?.name
+```
+
+**Which functions return reactive values?**
+
+| Function                            | React / Preact             | Solid                                | Vue                                             | Angular                            |
+| ----------------------------------- | -------------------------- | ------------------------------------ | ----------------------------------------------- | ---------------------------------- |
+| `useRouter()` / `inject*`           | `Router`                   | `Router` (stable)                    | `Router` (stable)                               | `Router` (stable)                  |
+| `useNavigator()` / `inject*`        | `Navigator`                | `Navigator` (stable)                 | `Navigator` (stable)                            | `Navigator` (stable)               |
+| `useRoute()` / `inject*`            | `RouteContext`             | `Accessor<RouteState>`               | `{ navigator, route: Ref, previousRoute: Ref }` | `RouteSignals`                     |
+| `useRouteNode()` / `inject*`        | `RouteContext`             | `Accessor<RouteState>`               | `{ navigator, route: Ref, previousRoute: Ref }` | `RouteSignals`                     |
+| `useRouteUtils()` / `inject*`       | `RouteUtils`               | `RouteUtils` (stable)                | `RouteUtils` (stable)                           | `RouteUtils` (stable)              |
+| `useRouterTransition()` / `inject*` | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>` | `ShallowRef<RouterTransitionSnapshot>`          | `Signal<RouterTransitionSnapshot>` |
+
+**Rule:** If it subscribes to changes, Angular returns a `Signal<T>` or `RouteSignals`. If it's a stable reference, it returns the plain value.
+
+### 2. Signal-Based Return Values
+
+`injectRoute()` and `injectRouteNode()` return `RouteSignals` -- an object with a `routeState` signal and a stable `navigator` reference. Call `routeState()` to read the current value:
+
+```typescript
+interface RouteSignals {
+  readonly routeState: Signal<RouteSnapshot>; // { route, previousRoute }
+  readonly navigator: Navigator;
+}
+```
+
+```typescript
+// Read in template
+@Component({
+  template: `
+    @if (route.routeState().route; as r) {
+      <h1>{{ r.name }}</h1>
+    }
+  `,
+})
+export class PageComponent {
+  readonly route = injectRoute();
+}
+
+// Read in class code via effect
+import { effect } from "@angular/core";
+
+export class PageComponent {
+  readonly route = injectRoute();
+
+  constructor() {
+    effect(() => {
+      const r = this.route.routeState().route;
+      if (r) {
+        document.title = r.name;
+      }
+    });
+  }
+}
+```
+
+### 3. Directives Instead of Components for Links
+
+React/Preact/Solid/Vue use a `<Link>` component. Angular uses the `realLink` directive on native `<a>` elements:
+
+```html
+<!-- React / Preact / Solid / Vue -->
+<Link routeName="home">Home</Link>
+
+<!-- Angular -->
+<a realLink routeName="home">Home</a>
+```
+
+The `[realLinkActive]` directive applies an active class to any element (not just links):
+
+```html
+<li [realLinkActive]="'active'" routeName="users">
+  <a realLink routeName="users">Users</a>
+</li>
+```
+
+### 4. `ng-template` Content Projection for RouteView
+
+React/Preact/Solid use `<RouteView.Match>` / `<RouteView.NotFound>` sub-components. Vue uses slot-based matching. Angular uses `ng-template` with structural directives:
+
+```html
+<!-- React / Preact / Solid -->
+<RouteView nodeName="">
+  <RouteView.Match segment="home"><HomePage /></RouteView.Match>
+  <RouteView.NotFound><NotFoundPage /></RouteView.NotFound>
+</RouteView>
+
+<!-- Angular -->
+<route-view [routeNode]="''">
+  <ng-template routeMatch="home"><app-home /></ng-template>
+  <ng-template routeNotFound><app-not-found /></ng-template>
+</route-view>
+```
+
+### 5. `routeNode` Alias for `nodeName`
+
+The input is named `routeNode` (not `nodeName`) because `nodeName` is a read-only property on `HTMLElement`. Angular's template binding would fail with the unaliased name.
+
+### 6. Function-Based Provider Instead of Component
+
+React/Preact/Solid/Vue/Svelte use a `<RouterProvider>` component. Angular uses `provideRealRouter()` in the application bootstrap:
+
+```typescript
+// React / Preact / Solid / Vue / Svelte
+<RouterProvider router={router}>
+  <App />
+</RouterProvider>
+
+// Angular
+bootstrapApplication(AppComponent, {
+  providers: [provideRealRouter(router)],
+});
+```
+
+### 7. No Memoization Primitives
+
+React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals.
+
+### 8. No keepAlive
+
+Angular has no built-in equivalent of React 19's `<Activity>` API or Vue's `<KeepAlive>`. RouteView renders only the active match -- the previous component is destroyed on navigation.
+
+---
+
+## `sourceToSignal` -- Public Primitive
+
+Bridges `@real-router/sources` `RouterSource<T>` to Angular `Signal<T>`:
+
+```typescript
+import { sourceToSignal } from "@real-router/angular";
+import { createRouteSource } from "@real-router/sources";
+
+// Inside a component or injection context
+const source = createRouteSource(router);
+const routeSignal = sourceToSignal(source);
+```
+
+This is the building block used internally by `injectRoute`, `injectRouteNode`, `injectRouterTransition`, and the directives. Exported for advanced use cases -- building custom inject functions or integrating with other Angular patterns.
+
+**Important:** Must be called inside an injection context (constructor, field initializer, or `runInInjectionContext`). Uses `inject(DestroyRef)` for automatic subscription cleanup.
+
+---
+
+## RouteView: `ng-template` Structural Directives
+
+React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid uses Symbol-based markers. Vue checks VNode types.
+
+Angular uses **structural directives** on `ng-template` elements: `routeMatch` and `routeNotFound`. RouteView collects these via `contentChildren` queries and matches the active route segment against `routeMatch` values.
+
+```html
+<!-- Same concept, Angular syntax -->
+<route-view [routeNode]="''">
+  <ng-template routeMatch="users">
+    <app-users />
+  </ng-template>
+  <ng-template routeNotFound>
+    <app-not-found />
+  </ng-template>
+</route-view>
+```
+
+---
+
+## Build: ng-packagr
+
+The Angular adapter uses **ng-packagr** for partial compilation mode -- the standard Angular library build tool. This produces Angular-specific output with partial Ivy compilation that gets finalized by the consuming application's build.
+
+Output structure:
+
+```
+dist/
+├── esm2022/                        # Individual partial-Ivy compiled files
+├── fesm2022/
+│   └── real-router-angular.mjs     # Flat ESM bundle
+├── index.d.ts                      # Root type declarations
+└── package.json
+```
+
+**FESM2022 is ESM-only** -- the Angular adapter does not ship a CJS build (unlike React/Preact/Solid/Vue). Partial Ivy artifacts are linked at the consuming application's build time.
+
+---
+
+## Complete API Reference
+
+### Provider
+
+| Export                                          | Description                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| [`provideRealRouter(router)`](./RouterProvider) | Environment providers for DI -- pass to `bootstrapApplication` |
+
+`provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
+
+### Functions
+
+| Export                                                         | Returns                            | Description                                       |
+| -------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
+| [`injectRouter()`](./useRouter)                                | `Router`                           | Router instance (stable)                          |
+| [`injectNavigator()`](./useNavigator)                          | `Navigator`                        | Navigator for `navigate()`, `getState()` (stable) |
+| [`injectRoute()`](./useRoute)                                  | `RouteSignals`                     | Current route state (reactive signal)             |
+| [`injectRouteNode(name)`](./useRouteNode)                      | `RouteSignals`                     | Route state filtered by node (reactive signal)    |
+| [`injectRouteUtils()`](./useRouteUtils)                        | `RouteUtils`                       | Route tree utilities (stable)                     |
+| [`injectRouterTransition()`](./useRouterTransition)            | `Signal<RouterTransitionSnapshot>` | Transition state (reactive signal)                |
+| [`injectIsActiveRoute(name, params?, opts?)`](./isActiveRoute) | `Signal<boolean>`                  | Active route state (reactive signal)              |
+
+### Components
+
+| Export                                                                     | Description                                  |
+| -------------------------------------------------------------------------- | -------------------------------------------- |
+| [`RouteView` (`<route-view>`)](./RouteView)                                | Declarative route matching via `ng-template` |
+| [`RouterErrorBoundary` (`<router-error-boundary>`)](./RouterErrorBoundary) | Declarative navigation error handling        |
+| [`NavigationAnnouncer` (`<navigation-announcer>`)](./Accessibility)        | WCAG-compliant screen reader announcements   |
+
+### Directives
+
+| Export                                           | Description                                               |
+| ------------------------------------------------ | --------------------------------------------------------- |
+| [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class |
+| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active    |
+| [`RouteMatch` (`routeMatch`)](./RouteView)       | `ng-template` marker for route segment matching           |
+| [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback               |
+
+### Injection Tokens
+
+| Export      | Description                                        |
+| ----------- | -------------------------------------------------- |
+| `ROUTER`    | `InjectionToken<Router>` -- for advanced use       |
+| `NAVIGATOR` | `InjectionToken<Navigator>` -- for advanced use    |
+| `ROUTE`     | `InjectionToken<RouteSignals>` -- for advanced use |
+
+### Types
+
+| Export                     | Description                                          |
+| -------------------------- | ---------------------------------------------------- |
+| `RouteSignals`             | `{ routeState: Signal<RouteSnapshot>, navigator }`   |
+| `ErrorContext`             | `{ $implicit: RouterError, resetError: () => void }` |
+| `Navigator`                | Re-exported from `@real-router/core`                 |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`              |
+
+---
+
+## Patterns
+
+### Reading Route Parameters
+
+```typescript
+@Component({
+  selector: "app-user-profile",
+  template: `
+    @if (route.routeState().route; as r) {
+      <h1>User: {{ r.params["id"] }}</h1>
+    }
+  `,
+})
+export class UserProfileComponent {
+  readonly route = injectRouteNode("users.profile");
+}
+```
+
+### Watching Route Changes
+
+```typescript
+import { effect } from "@angular/core";
+import { injectRouteNode } from "@real-router/angular";
+
+@Component({
+  selector: "app-users-layout",
+  template: `<!-- ... -->`,
+})
+export class UsersLayoutComponent {
+  readonly route = injectRouteNode("users");
+
+  constructor() {
+    effect(() => {
+      const r = this.route.routeState().route;
+      if (r) {
+        document.title = `Users -- ${r.params["id"] ?? "list"}`;
+      }
+    });
+  }
+}
+```
+
+### Subscribing to Confirmed Departures
+
+`subscribeLeave` fires only after a navigation is confirmed -- after all `canDeactivate` guards approve. Use `inject(DestroyRef)` for automatic cleanup:
+
+```typescript
+import { Component, DestroyRef, inject } from "@angular/core";
+import { injectNavigator } from "@real-router/angular";
+
+@Component({
+  selector: "app-settings",
+  template: `<input [(ngModel)]="displayName" />`,
+})
+export class SettingsComponent {
+  displayName = "";
+  private readonly navigator = injectNavigator();
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    const unsub = this.navigator.subscribeLeave(({ route }) => {
+      if (route.name === "settings" && this.displayName) {
+        localStorage.setItem("settings:draft", this.displayName);
+      }
+    });
+    destroyRef.onDestroy(unsub);
+  }
+}
+```
+
+**Key difference from `effect` on route state:** An `effect` watching route state fires on every navigation. `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
+
+### Navigation
+
+```typescript
+@Component({
+  selector: "app-back-button",
+  template: `<button (click)="goHome()">Back</button>`,
+})
+export class BackButtonComponent {
+  private readonly navigator = injectNavigator();
+
+  goHome(): void {
+    this.navigator.navigate("home");
+  }
+}
+```
+
+### Transition Progress Bar
+
+```typescript
+import { injectRouterTransition } from "@real-router/angular";
+
+@Component({
+  selector: "app-progress",
+  template: `
+    @if (transition().isTransitioning) {
+      <div class="progress-bar"></div>
+    }
+  `,
+})
+export class ProgressComponent {
+  readonly transition = injectRouterTransition();
+}
+```
+
+### Nested RouteView
+
+```typescript
+// app.component.ts
+@Component({
+  selector: "app-root",
+  imports: [RouteView, RouteMatch],
+  template: `
+    <route-view [routeNode]="''">
+      <ng-template routeMatch="users">
+        <app-users-layout />
+      </ng-template>
+    </route-view>
+  `,
+})
+export class AppComponent {}
+
+// users-layout.component.ts
+@Component({
+  selector: "app-users-layout",
+  imports: [RouteView, RouteMatch],
+  template: `
+    <h1>Users</h1>
+    <route-view [routeNode]="'users'">
+      <ng-template routeMatch="list">
+        <app-users-list />
+      </ng-template>
+      <ng-template routeMatch="profile">
+        <app-user-profile />
+      </ng-template>
+    </route-view>
+  `,
+})
+export class UsersLayoutComponent {}
+```
+
+---
+
+## RouterErrorBoundary
+
+Declarative error handling for navigation errors. Shows an error template alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
+
+```typescript
+import { Component } from "@angular/core";
+import {
+  RouterErrorBoundary,
+  RealLink,
+  type ErrorContext,
+} from "@real-router/angular";
+import type { RouterError } from "@real-router/core";
+
+@Component({
+  selector: "app-navigation",
+  imports: [RouterErrorBoundary, RealLink],
+  template: `
+    <router-error-boundary
+      [errorTemplate]="errorTpl"
+      (onError)="handleError($event)"
+    >
+      <nav>
+        <a realLink routeName="home">Home</a>
+        <a realLink routeName="admin">Admin (guarded)</a>
+      </nav>
+    </router-error-boundary>
+
+    <ng-template #errorTpl let-error let-reset="resetError">
+      <div class="error-toast">
+        {{ error.code }}
+        <button (click)="reset()">Dismiss</button>
+      </div>
+    </ng-template>
+  `,
+})
+export class NavigationComponent {
+  handleError(error: RouterError): void {
+    analytics.track("navigation_error", { code: error.code });
+  }
+}
+```
+
+The template context is typed as `ErrorContext`:
+
+```typescript
+interface ErrorContext {
+  $implicit: RouterError; // the navigation error
+  resetError: () => void; // dismiss the error
+}
+```
+
+The error template renders **alongside** children -- links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
+
+See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
+## Angular-Specific Patterns
+
+### Signals, Not Observables
+
+`injectRoute()` and `injectRouteNode()` return Angular signals, not RxJS observables. No `rxjs` or `@angular/core/rxjs-interop` dependency. Read signals in templates directly or call them in `computed`/`effect`:
+
+```typescript
+@Component({
+  template: `
+    @if (route.routeState().route; as r) {
+      <h1>{{ r.name }}</h1>
+    }
+  `,
+})
+export class PageComponent {
+  readonly route = injectRoute();
+}
+```
+
+### Injection Context Requirement
+
+All `inject*` functions must be called within an injection context. The constructor and field initializers are both valid:
+
+```typescript
+// Field initializer -- preferred
+export class MyComponent {
+  readonly route = injectRoute(); // valid
+}
+
+// Constructor -- also valid
+export class MyComponent {
+  readonly route: RouteSignals;
+
+  constructor() {
+    this.route = injectRoute(); // valid
+  }
+}
+
+// Outside injection context -- throws
+export class MyComponent {
+  ngOnInit() {
+    const route = injectRoute(); // ERROR: not in injection context
+  }
+}
+```
+
+### DestroyRef for Cleanup
+
+Subscriptions created by `sourceToSignal` and the directives clean up automatically via `DestroyRef.onDestroy`. No manual unsubscribe needed.
+
+### Zoneless Compatibility
+
+The adapter is signal-first and does not depend on Zone.js. It works with `provideExperimentalZonelessChangeDetection()` out of the box.
+
+### ngOnInit for Input-Dependent Setup
+
+`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources in `ngOnInit`, not the constructor. Signal inputs (`input()`) are not available during construction, so setup that reads inputs must be deferred to `ngOnInit`.
+
+### Empty `routeName` Emits `console.error`
+
+`buildHref` is called inside `RealLink` on every DOM update. When `routeName=""` (directive default if the input is not bound), `router.buildPath("")` throws, the `try/catch` in `buildHref` returns `undefined`, and a `console.error` is logged:
+
+```
+[real-router] Route "" is not defined. The element will render without an href attribute.
+```
+
+To suppress during development, always pass a non-empty `routeName`:
+
+```html
+<a realLink routeName="home">Home</a>
+```
+
+The anchor still renders correctly (without an `href`) -- only the log is noisy.
+
+### Active Class Deduplication
+
+`[realLinkActive]="'active'"` and `class="active"` on the same element no longer produce `class="active active"`. `buildActiveClassName` deduplicates active tokens already present in the base class list -- so combining route-driven active class with a static one is safe.
+
+---
+
+> **Fire-and-forget navigation**: `realLink` calls `router.navigate().catch(() => {})` -- navigation errors are silently swallowed. Use `router.navigate()` directly if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
+
+---
+
+## See Also
+
+- [RouterProvider](./RouterProvider) . [Link](./Link) . [RouteView](./RouteView)
+- [useRouter](./useRouter) . [useRoute](./useRoute) . [useRouteNode](./useRouteNode) . [useNavigator](./useNavigator) . [useRouteUtils](./useRouteUtils) . [useRouterTransition](./useRouterTransition)
+- [@real-router/sources](./sources-package) -- subscription layer used internally
+- [Building a Framework Adapter](./sources-adapter-guide) -- how adapters work

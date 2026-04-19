@@ -112,14 +112,18 @@ const state = api.matchPath("/old-users/123");
 
 ### Path Normalization
 
-When `rewritePathOnMatch: true` (default), the returned `state.path` is rebuilt via `buildPath`, applying trailing slash and query params normalization:
+When `rewritePathOnMatch: true` (default), the returned `state.path` is rebuilt via `buildPath`, applying `forwardTo` aliases, encoders, `defaultParams`, and trailing-slash normalization:
 
 ```typescript
 const api = getPluginApi(router);
 
 const state = api.matchPath("/user/123/");
-// state.path === "/user/123" (trailing slash removed, if trailingSlash !== "always")
+// With trailingSlash: "never"    → state.path === "/user/123"
+// With trailingSlash: "always"   → state.path === "/user/123/"
+// With trailingSlash: "preserve" (default) → state.path === "/user/123/" — the source path's trailing-slash wins
 ```
+
+The `"preserve"` case is honoured even though the matcher builds the canonical path without a trailing slash: the source path's trailing-slash choice is re-attached afterwards. See [RouterOptions — trailingSlash](./RouterOptions#trailingslash).
 
 ### Router Options That Affect Matching
 

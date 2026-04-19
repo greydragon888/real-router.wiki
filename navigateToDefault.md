@@ -135,6 +135,8 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 - **Without `defaultRoute`**: If `defaultRoute` is not set in router options (or callback returns `""`), the returned Promise rejects with `ROUTE_NOT_FOUND`
 - **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards. However, callback functions allow dynamic behavior by reading dependencies at resolution time
+- **Callback throws synchronously**: If a `DefaultRouteCallback` throws while resolving the default route, the error is converted to a `Promise.reject` — `navigateToDefault()` honours its declared `Promise<State>` return type and never escapes a sync exception
+- **Callback returns unknown route**: If `DefaultRouteCallback` returns a name absent in the route tree, `navigate()` rejects with `ROUTE_NOT_FOUND`. With [@real-router/validation-plugin](./validation-plugin) installed, the rejection carries an explicit message identifying the `defaultRoute` callback as the source
 - **Concurrent calls**: With multiple simultaneous calls previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`
 - **Call on stopped router**: Delegates to `navigate()`, which returns `ROUTER_NOT_STARTED` error

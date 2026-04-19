@@ -47,17 +47,17 @@ await router.start("/");
 
 ## 3. What It Validates
 
-| Namespace     | Validated operations                                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Routes        | `buildPath`, `matchPath`, `isActiveRoute`, `shouldUpdateNode`, `addRoute`, `removeRoute`, `updateRoute`, `forwardTo` targets and cycles                 |
-| Options       | `limits` object shape, individual limit values                                                                                                          |
-| Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                      |
-| Plugins       | Plugin count vs `maxPlugins` limit, `addInterceptor` args (method enum + function type)                                                                 |
-| Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                |
-| Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation |
-| State         | `makeState` args, `areStatesEqual` args                                                                                                                 |
-| Event bus     | Event name format, listener args                                                                                                                        |
-| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency                           |
+| Namespace     | Validated operations                                                                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes        | `buildPath`, `matchPath`, `isActiveRoute`, `shouldUpdateNode`, `addRoute`, `removeRoute`, `updateRoute`, `forwardTo` targets and cycles                                                       |
+| Options       | `limits` object shape, individual limit values; cross-field `warnListeners ≤ maxListeners`; `logger.callbackIgnoresLevel` requires `logger.callback`; `defaultRoute` callback return value    |
+| Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                                                            |
+| Plugins       | Plugin count vs `maxPlugins` limit, `addInterceptor` args (method enum + function type)                                                                                                       |
+| Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                                                      |
+| Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
+| State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
+| Event bus     | Event name format, listener args                                                                                                                                                              |
+| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 ## 4. Error Message Format
 
@@ -106,6 +106,10 @@ The retrospective pass validates:
 - Decoder/encoder types (must be sync functions)
 - Dependency store structure
 - Limits consistency
+- Static `defaultRoute` value resolves to a registered route
+- Cross-field `Options` constraints (see [Cross-Field Constraints](./RouterOptions#cross-field-constraints))
+
+`DefaultRouteCallback` is **not** invoked at registration time — its return value depends on dependencies that may not be set yet. Instead, the plugin installs a runtime hook (`RouterValidator.options.validateResolvedDefaultRoute`) that core calls from `resolveDefault()` — so a callback returning a non-existent route name surfaces on the first `navigateToDefault()` / `start()` fallback with an actionable error message, not a generic `ROUTE_NOT_FOUND`.
 
 If the pass fails, the plugin rolls back cleanly (`ctx.validator = null`), and the error propagates to your code.
 
