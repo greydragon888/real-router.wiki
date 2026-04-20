@@ -652,6 +652,35 @@ if (state === undefined) { ... }
 if (!state) { ... }
 ```
 
+### HIGH: Strict-mode popstate no longer silently redirects to `defaultRoute` (#483)
+
+When `allowNotFound: false` and a popstate event targets a URL that matches no registered route, the plugin used to silently call `router.navigateToDefault({ reload: true, replace: true })`. This hid the error from logs, analytics, and the `onTransitionError` plugin hook.
+
+**New behaviour:**
+
+- `$$error` event is emitted with `ROUTE_NOT_FOUND` — observable via `Plugin.onTransitionError`.
+- Browser URL is rolled back to the last-known router state (via `replaceState`).
+- Router state is unchanged.
+- `defaultRoute` is **not** consulted as a fallback — it only serves as the explicit target of `router.navigateToDefault()`.
+
+Same change applies to `@real-router/navigation-plugin` (URL rollback is automatic via `event.intercept()` rejection) and `@real-router/hash-plugin` (shares the popstate-handler with browser-plugin).
+
+**Incidental fix** bundled in the same release: `CANNOT_DEACTIVATE` on popstate now also rolls the URL back to match router state — previously the browser URL stayed on the new location while state stayed on the old.
+
+**Migration** — restore the auto-redirect explicitly:
+
+```ts
+router.usePlugin(() => ({
+  onTransitionError(_toState, _fromState, err) {
+    if (err.code === "ROUTE_NOT_FOUND") {
+      void router.navigateToDefault({ replace: true });
+    }
+  },
+}));
+```
+
+See [migration-guide#strict-mode](./migration-guide#strict-mode-allownotfound-false-no-longer-silently-redirects) and [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
+
 ---
 
 ## Logger Plugin (@real-router/logger-plugin)

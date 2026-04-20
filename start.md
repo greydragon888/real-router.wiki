@@ -103,7 +103,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **`defaultRoute`**: Used when `path` is empty. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
 - **`defaultParams`**: Parameters for `defaultRoute`. Supports callback functions for dynamic resolution
-- **`allowNotFound`**: When `true`, unknown paths produce UNKNOWN_ROUTE state via `navigateToNotFound(startPath)`. State has `params: {}` and unmatched path in `state.path`. When `false`, rejects with `ROUTE_NOT_FOUND`.
+- **`allowNotFound`**: When `true`, unknown paths produce UNKNOWN_ROUTE state via `navigateToNotFound(startPath)`. State has `params: {}` and unmatched path in `state.path`. When `false`, rejects with `ROUTE_NOT_FOUND` — `defaultRoute` is **not** consulted as an implicit fallback (it is only the target of an explicit `router.navigateToDefault()` call). This matches the behaviour of popstate and Navigation API events in strict mode. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet if you want to redirect strict-mode unmatched URLs to the default.
 
 ### Edge Cases
 

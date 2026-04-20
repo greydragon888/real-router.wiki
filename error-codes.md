@@ -106,13 +106,17 @@ await router.start("");
 
 **Description**: The requested route doesn't exist.
 
-**When thrown**:
+**When thrown / emitted**:
 
 - When navigating to a non-existent route name
 - When matching a path that doesn't correspond to any route
 - When a route is removed during an async navigation
+- **Strict-mode entry points** (`allowNotFound: false`) — all three surface this code consistently:
+  - `router.start(path)` rejects its Promise
+  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and roll the URL back to the last-known state
+  - `navigation-plugin` navigate handler emits `$$error` and rejects `event.intercept()` so the Navigation API auto-rolls back the URL
 
-**How to fix**: Ensure route exists or enable `allowNotFound` option.
+**How to fix / observe**: Ensure the route exists, enable `allowNotFound`, or subscribe to `onTransitionError` for strict-mode entry-point failures.
 
 ```typescript
 // ❌ This will throw ROUTE_NOT_FOUND
@@ -126,6 +130,16 @@ const router = createRouter(routes, {
   allowNotFound: true,
 });
 // Now creates @@router/UNKNOWN_ROUTE state instead of throwing
+
+// ✅ Option 3: Observe via onTransitionError in strict mode
+router.usePlugin(() => ({
+  onTransitionError(_toState, _fromState, err) {
+    if (err.code === "ROUTE_NOT_FOUND") {
+      // e.g., report to analytics, or redirect:
+      void router.navigateToDefault({ replace: true });
+    }
+  },
+}));
 ```
 
 ---

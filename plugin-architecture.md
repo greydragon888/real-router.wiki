@@ -539,6 +539,27 @@ For TypeScript support, combine with `declare module` augmentation so that `rout
 
 The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, and `replaceHistoryState` to the router.
 
+## Emitting Errors from a Plugin
+
+Some plugins detect errors outside a running navigation — e.g., an unmatched URL on popstate in strict mode, or a synchronous failure in a custom navigation handler. `PluginApi.emitTransitionError(error)` emits the `$$error` event so the standard `onTransitionError` hook fires without having to synthesize a fake navigation.
+
+```typescript
+import { errorCodes, RouterError } from "@real-router/core";
+
+const api = getPluginApi(router);
+
+function onExternalNavigateUnknown(path: string) {
+  const err = new RouterError(errorCodes.ROUTE_NOT_FOUND, { path });
+
+  api.emitTransitionError(err);
+  // …also restore URL, revert UI, etc. as appropriate
+}
+```
+
+The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — internally delegates to `sendFailSafe`, which becomes a direct emit when the router is not in READY.
+
+Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` to surface strict-mode (`allowNotFound: false`) unmatched URLs — instead of silently falling back to `navigateToDefault()`, which hides errors from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
+
 ## Plugins vs Guards
 
 The distinction matters when you're deciding where to put logic.
