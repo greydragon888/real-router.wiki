@@ -198,6 +198,29 @@ router.navigate("users", { page: 2, limit: 50 })
 
 Both URL→State (matching) and State→URL (navigation) pass through `forwardState`. Schema validation happens at application-data level, after `decodeParams` and before `encodeParams`. This means schemas see deserialized values — `z.number().positive()` validates the number `2`, not the string `"2"`.
 
+### Schema ↔ Format Coercion
+
+The plugin validates **decoded** values. Coercion from URL string to typed value happens at the `search-params` layer, controlled by `queryParams` on the router. Align schema types with `queryParams` options:
+
+| Schema                   | Required `queryParams`                 | URL example          | Plugin sees           |
+| ------------------------ | -------------------------------------- | -------------------- | --------------------- |
+| `z.boolean()`            | `booleanFormat: "auto"` (default)      | `?compact=true`      | `{ compact: true }`   |
+| `z.boolean()`            | `booleanFormat: "empty-true"`          | `?compact`           | `{ compact: true }`   |
+| `z.number().int()`       | `numberFormat: "auto"` (default)       | `?page=2`            | `{ page: 2 }`         |
+| `z.string()`             | any                                    | `?q=hello`           | `{ q: "hello" }`      |
+| `z.array(z.string())`    | `arrayFormat: "brackets"` (or other)   | `?tags[]=a&tags[]=b` | `{ tags: ["a","b"] }` |
+
+**Gotcha — mismatched config:** if schema declares `z.boolean()` but router is configured with `booleanFormat: "none"`, the plugin receives the string `"true"` and `z.boolean()` rejects it (silent validation failure in production, fallback to `defaultParams`). Fix by either:
+
+- Keep `booleanFormat: "auto"` (recommended default), OR
+- Use `z.coerce.boolean()` in the schema
+
+Same applies for numbers — use `z.coerce.number()` if `numberFormat: "none"` is set.
+
+**Recommended baseline:** keep `queryParams` defaults (`booleanFormat: "auto"`, `numberFormat: "auto"`, `nullFormat: "default"`). They align naturally with typical Zod/Valibot/ArkType schemas.
+
+See also [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL mapping.
+
 ## 8. Error Recovery
 
 When schema validation fails (the schema returns `{ issues }` instead of `{ value }`):
