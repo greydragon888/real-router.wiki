@@ -545,6 +545,28 @@ See [canNavigateTo](canNavigateTo).
 
 ---
 
+## Strict Mode (`allowNotFound: false`) no longer silently redirects
+
+**Breaking** — prior versions of `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` silently called `router.navigateToDefault()` when a popstate or navigate event targeted an unmatched URL in strict mode. This hid errors from logs and analytics.
+
+From the `#483` release onwards, the three plugins emit `$$error` with `ROUTE_NOT_FOUND` and roll the URL back to the last-known router state (the Navigation API auto-rolls back for `navigation-plugin`). `defaultRoute` is no longer consulted as an implicit fallback — it only serves as the target of an explicit `router.navigateToDefault()` call.
+
+**Userland migration** — restore the previous auto-redirect behaviour explicitly:
+
+```ts
+router.usePlugin(() => ({
+  onTransitionError(_toState, _fromState, err) {
+    if (err.code === "ROUTE_NOT_FOUND") {
+      void router.navigateToDefault({ replace: true });
+    }
+  },
+}));
+```
+
+See [RouterOptions#allowNotFound](RouterOptions#allowNotFound) and the plugin pages ([browser-plugin](browser-plugin), [Navigation Plugin](Navigation-Plugin), [hash-plugin](hash-plugin)) for the full new contract.
+
+---
+
 ## Plugin Development API
 
 For **plugin authors**, Real Router provides dedicated methods via `getPluginApi()`. These are stable but designed for plugin development, not application code.

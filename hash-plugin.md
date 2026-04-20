@@ -56,10 +56,32 @@ hashPluginFactory({ forceDeactivate: false });
 
 ### Options Validation
 
-The plugin performs runtime validation:
+The plugin performs runtime validation at factory time and throws a plain `Error` with a descriptive message on any violation.
 
-- Validates option types against defaults (e.g., string for `hashPrefix`, boolean for `forceDeactivate`)
-- Throws a plain `Error` with a descriptive message on type mismatch
+**Type checks**
+
+- Validates option types against defaults (e.g., string for `hashPrefix`, boolean for `forceDeactivate`).
+
+**`base` rules** (via `safeBaseRule`)
+
+- Must not contain control characters (`\u0000-\u001F`, `\u007F`).
+- Must not contain `..` path segments (e.g., `/app/../evil`).
+- Normalised to canonical form: leading `/`, no trailing `/`, no `//` runs. `"app"` → `"/app"`, `"/app/"` → `"/app"`, `"//app//"` → `"/app"`, `"/"` → `""`.
+
+**`hashPrefix` rules** (via `safeHashPrefixRule`)
+
+- Must not contain `/` — the slash is added automatically before the path. `hashPrefix: "/"` previously produced broken `#//path` URLs and silently failed `matchPath`.
+- Must not contain `#` — it is the hash delimiter.
+- Must not contain `?` — it conflicts with the query delimiter.
+- Must not contain control characters.
+
+```typescript
+hashPluginFactory({ hashPrefix: "/" });   // throws: must not contain '/'
+hashPluginFactory({ hashPrefix: "#" });   // throws: must not contain '#'
+hashPluginFactory({ hashPrefix: "?" });   // throws: must not contain '?'
+hashPluginFactory({ hashPrefix: "!\n" }); // throws: must not contain control characters
+hashPluginFactory({ base: "../evil" });   // throws: must not contain '..' segments
+```
 
 ## 4. Lifecycle Hooks
 
@@ -103,11 +125,11 @@ The plugin implements the following hooks:
 
 The plugin adds the following methods to the router instance via [`extendRouter()`](./extendRouter) and `declare module` augmentation:
 
-| Method/Property       | Signature                                                 | Purpose                                     |
-| --------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL with base and hash prefix   |
-| `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
-| `replaceHistoryState` | `(name: string, params?: Params, title?: string) => void` | Replaces `history.state` without navigation |
+| Method/Property       | Signature                                   | Purpose                                                                    |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
+| `buildUrl`            | `(name: string, params?: Params) => string` | Builds full URL with base and hash prefix                                  |
+| `matchUrl`            | `(url: string) => State \| undefined`       | Matches URL to router state                                                |
+| `replaceHistoryState` | `(name: string, params?: Params) => void`   | Replaces `history.state` without navigation. Does **not** preserve the hash — the hash IS the route |
 
 ### router.start Override
 
@@ -118,13 +140,14 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method               | Purpose                                   |
-| -------------------- | ----------------------------------------- |
-| `buildPath`          | Building path from route name             |
-| `navigateToDefault`  | Navigation to default route               |
-| `navigateToNotFound` | Set not-found state on unmatched popstate |
-| `areStatesEqual`     | State comparison                          |
-| `getState`           | Getting current state                     |
+| Method               | Purpose                                      |
+| -------------------- | -------------------------------------------- |
+| `buildPath`          | Building path from route name                |
+| `buildUrl`           | Building full hash URL (plugin's own method) |
+| `navigate`           | Navigation triggered by popstate event       |
+| `navigateToDefault`  | Navigation to default route                  |
+| `navigateToNotFound` | Set not-found state on unmatched popstate    |
+| `getState`           | Getting current state (error recovery path)  |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -199,10 +222,11 @@ Plugins execute in registration order. If hash plugin is registered last:
 
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
-- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — falls back to `navigateToDefault()`.
+- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Invalid URL protocols**: Blocking `javascript:`, `data:`, `vbscript:` (only http/https)
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 - **Empty hash**: Treated as `"/"` (root path)
+- **Query collision** (outer `?` + inner hash `?`): The inner hash query is the source of truth. For `https://example.com/?outer=1#/users?page=2`, `matchUrl` returns a state with `params.page === 2` and ignores `outer`. The outer `?...` is only used as a fallback when the hash has no query of its own.
 
 ### Guarantees
 
@@ -210,10 +234,14 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **URL encoding**: Special characters are correctly encoded in URL
 - **Cleanup**: All listeners are correctly removed on stop/teardown
 - **Security**: URL protocol validation, prototype pollution protection
+- **Leading-slash invariant**: Any path extracted from a `buildUrl` output always starts with `/`. Enforced by `safeHashPrefixRule` rejecting prefixes that contain `/`.
+- **Query source of truth**: The hash-internal query always wins over the outer URL search.
 
 ## 9. Limitations and Known Issues
 
-- **No hash fragment preservation**: The hash IS the route — there is no separate hash fragment concept
+- **No hash fragment preservation**: The hash IS the route — there is no separate hash fragment concept. `replaceHistoryState` explicitly drops any pre-existing hash when rewriting the URL.
+- **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
+- **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
 
 ## 10. Usage Examples
@@ -284,6 +312,30 @@ await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
 router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
+```
+
+### Query Source of Truth
+
+When a URL embeds both an outer query and a hash-internal query, only the inner one is parsed into `state.params`.
+
+```typescript
+const router = createRouter(
+  [
+    { name: "home", path: "/" },
+    { name: "users", path: "/users" },
+  ],
+  { defaultRoute: "home", queryParamsMode: "default" },
+);
+
+router.usePlugin(hashPluginFactory());
+
+// Outer ?outer=1 is ignored — the hash owns the route's query.
+router.matchUrl("https://example.com/?outer=1#/users?page=2");
+// → { name: "users", params: { page: 2 }, path: "/users" }
+
+// If the hash has no query, the outer query is used as a fallback.
+router.matchUrl("https://example.com/?page=3#/users");
+// → { name: "users", params: { page: 3 }, path: "/users" }
 ```
 
 ---

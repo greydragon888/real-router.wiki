@@ -50,10 +50,22 @@ browserPluginFactory({ forceDeactivate: false });
 
 ### Options Validation
 
-The plugin performs runtime validation:
+The plugin performs runtime validation at factory time and throws a plain `Error` with a descriptive message on any violation.
 
-- Validates option types against defaults (e.g., string for `base`, boolean for `forceDeactivate`)
-- Throws a plain `Error` with a descriptive message on type mismatch
+**Type checks**
+
+- Validates option types against defaults (string for `base`, boolean for `forceDeactivate`).
+
+**`base` rules** (via `safeBaseRule` from the shared `browser-env`)
+
+- Must not contain control characters (`\u0000-\u001F`, `\u007F`).
+- Must not contain `..` path segments (e.g., `/app/../evil`).
+- Normalised to canonical form via `normalizeBase`: leading `/`, no trailing `/`, no `//` runs. `"app"` → `"/app"`, `"/app/"` → `"/app"`, `"//app//"` → `"/app"`, `"/"` → `""`.
+
+```typescript
+browserPluginFactory({ base: "../evil" });   // throws: must not contain '..' segments
+browserPluginFactory({ base: "/app\nX" });   // throws: must not contain control characters
+```
 
 ## 4. Lifecycle Hooks
 
@@ -80,10 +92,11 @@ The plugin implements the following hooks:
 
 - Determines: `pushState` (new entry) or `replaceState` (replacement)
 - `replaceState` is used when:
-  - First navigation (`fromState` is absent)
+  - First navigation (`fromState` is absent) **and** `replace` is not explicitly `false`
   - `replace: true` option
   - `reload: true` option with equal states
 - Preserves hash fragment when navigating to the same path
+- Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
 
 #### teardown
 
@@ -102,7 +115,7 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | --------------------- | --------------------------------------------------------- | ------------------------------------------- |
 | `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL with base path              |
 | `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
-| `replaceHistoryState` | `(name: string, params?: Params, title?: string) => void` | Replaces `history.state` without navigation |
+| `replaceHistoryState` | `(name: string, params?: Params) => void`                 | Replaces `history.state` without navigation. Preserves `location.hash` — symmetric with `onTransitionSuccess` |
 
 ### router.start Override
 
@@ -113,13 +126,13 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method               | Purpose                                   |
-| -------------------- | ----------------------------------------- |
-| `buildPath`          | Building path from route name             |
-| `navigateToDefault`  | Navigation to default route               |
-| `navigateToNotFound` | Set not-found state on unmatched popstate |
-| `areStatesEqual`     | State comparison                          |
-| `getState`           | Getting current state                     |
+| Method               | Purpose                                      |
+| -------------------- | -------------------------------------------- |
+| `buildPath`          | Building path from route name                |
+| `navigate`           | Navigation triggered by popstate event       |
+| `navigateToDefault`  | Navigation to default route                  |
+| `navigateToNotFound` | Set not-found state on unmatched popstate    |
+| `getState`           | Getting current state (error recovery path)  |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -239,7 +252,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
-- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — falls back to `navigateToDefault()`.
+- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Invalid URL protocols**: Blocking `javascript:`, `data:`, `vbscript:` (only http/https)
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 
@@ -343,7 +356,7 @@ router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
 
 |                       | router5                                 | Real-Router                              |
 | --------------------- | --------------------------------------- | ---------------------------------------- |
-| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?)`            |
+| **Factory signature** | `browserPluginFactory(opts?, browser?)` | `browserPluginFactory(opts?, browser?)`  |
 | **Options type**      | `BrowserPluginOptions` (flat interface) | `BrowserPluginOptions` (flat, 2 options) |
 | **Export**            | `export default`                        | `export { browserPluginFactory }`        |
 | **Hash routing**      | `useHash: true` option                  | Separate `@real-router/hash-plugin`      |

@@ -261,7 +261,25 @@ const router = createRouter(routes, {
 // instead of throwing ROUTE_NOT_FOUND error
 ```
 
-When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state via `navigateToNotFound()`. The unmatched URL is preserved. When `false`, these cases reject with `ROUTE_NOT_FOUND` or fall back to `navigateToDefault()`.
+When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state via `navigateToNotFound()`. The unmatched URL is preserved.
+
+When `false`, every entry point treats an unmatched URL as an error — consistently across `start()`, popstate (browser-plugin / hash-plugin), and Navigation API events (navigation-plugin):
+
+- `router.start(path)` rejects its returned Promise with `ROUTE_NOT_FOUND`.
+- Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and roll the browser URL back to the last-known router state. Router state is unchanged.
+- Navigation API `navigate` events do the same, with URL rollback handled automatically by `event.intercept()` rejection.
+
+`defaultRoute` is **not** consulted as a fallback in strict mode — it is only the target of an explicit `router.navigateToDefault()` call. If you want strict-mode unmatched URLs to redirect to the default, wire it up in userland:
+
+```ts
+router.usePlugin(() => ({
+  onTransitionError(_toState, _fromState, err) {
+    if (err.code === "ROUTE_NOT_FOUND") {
+      void router.navigateToDefault({ replace: true });
+    }
+  },
+}));
+```
 
 ### rewritePathOnMatch
 
@@ -427,7 +445,9 @@ When [@real-router/validation-plugin](./validation-plugin) is installed, several
 | `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown   | At runtime inside `resolveDefault()` — first `navigateToDefault()` / `start()` fallback |
 | `logger.callbackIgnoresLevel: true` with no `logger.callback`     | `logger.error` message | At `validateOptions()` call; non-throwing — the option would be ignored |
 
-Without the plugin these cases produce no warning at construction. A dead-end like `{ allowNotFound: false, defaultRoute: "" }` is left to fail later as `ROUTE_NOT_FOUND` at the first unknown URL — tracked as a core feature in [issue #483](https://github.com/greydragon888/real-router/issues/483).
+Without the plugin these cases produce no warning at construction.
+
+`{ allowNotFound: false, defaultRoute: "" }` is no longer a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate/navigate events) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allowNotFound) for the full error contract.
 
 ---
 

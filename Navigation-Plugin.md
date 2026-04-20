@@ -52,11 +52,22 @@ navigationPluginFactory({ forceDeactivate: false });
 
 ### Options Validation
 
-The plugin performs runtime validation:
+The plugin performs runtime validation at factory time and throws a plain `Error` with a descriptive message on any violation.
 
-- Validates option types against defaults (e.g., string for `base`, boolean for `forceDeactivate`)
-- Throws a plain `Error` with a descriptive message on type mismatch
-- Base path trailing slashes are normalized: `"/app/"` becomes `"/app"`
+**Type checks**
+
+- Validates option types against defaults (string for `base`, boolean for `forceDeactivate`).
+
+**`base` rules** (via `safeBaseRule` from the shared `browser-env`)
+
+- Must not contain control characters (`\u0000-\u001F`, `\u007F`).
+- Must not contain `..` path segments (e.g., `/app/../evil`).
+- Normalised to canonical form via `normalizeBase`: leading `/`, no trailing `/`, no `//` runs. `"app"` → `"/app"`, `"/app/"` → `"/app"`, `"//app//"` → `"/app"`, `"/"` → `""`.
+
+```typescript
+navigationPluginFactory({ base: "../evil" });   // throws: must not contain '..' segments
+navigationPluginFactory({ base: "/app\nX" });   // throws: must not contain control characters
+```
 
 ## 4. Why Navigation API?
 
@@ -80,10 +91,10 @@ The plugin implements the following hooks:
 | --------------------- | ----------- | ------------------------------------------------------ |
 | `onStart`             | ✅          | Subscribes to Navigation API `navigate` events         |
 | `onStop`              | ✅          | Unsubscribes from `navigate` events                    |
-| `onTransitionStart`   | ❌          | Not used                                               |
-| `onTransitionSuccess` | ✅          | Updates `NavigationHistoryEntry` state and browser URL |
-| `onTransitionError`   | ❌          | Not used                                               |
-| `onTransitionCancel`  | ❌          | Not used                                               |
+| `onTransitionStart`   | ✅          | Writes captured `NavigationMeta` to `state.context.navigation` |
+| `onTransitionSuccess` | ✅          | Updates `NavigationHistoryEntry` state and browser URL         |
+| `onTransitionError`   | ✅          | Clears `capturedMeta` and `pendingTraverseKey`                 |
+| `onTransitionCancel`  | ✅          | Clears `capturedMeta` and `pendingTraverseKey`                 |
 | `teardown`            | ✅          | Cleans up listeners, removes router extensions         |
 
 ### Hook Implementation Details
@@ -97,10 +108,11 @@ The plugin implements the following hooks:
 
 - Determines: `push` (new entry) or `replace` (replacement) via `shouldReplaceHistory`
 - `replace` is used when:
-  - First navigation (`fromState` is absent)
+  - First navigation (`fromState` is absent) **and** `replace` is not explicitly `false`
   - `replace: true` option
   - `reload: true` option with equal states
-- Preserves hash fragment when navigating to the same path
+- Preserves hash fragment when navigating to the same path (or on the first navigation with no `fromState`)
+- Note: passing `replace: false` on the first navigation forces `push` — this is an explicit user override
 
 #### teardown
 
@@ -119,7 +131,7 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | -------------------------------------------- | -------------------- | ------------------------------------------------ |
 | `buildUrl(name, params?)`                    | `string`             | Build full URL with base path                    |
 | `matchUrl(url)`                              | `State \| undefined` | Parse URL to router state                        |
-| `replaceHistoryState(name, params?, title?)` | `void`               | Update browser URL without triggering navigation |
+| `replaceHistoryState(name, params?)`         | `void`               | Update browser URL without triggering navigation. Preserves `location.hash` — symmetric with `onTransitionSuccess` |
 
 ```typescript
 router.buildUrl("users", { id: "123" });
@@ -338,7 +350,7 @@ All navigation methods return `Promise<State>`:
 - `router.start(path?)` — path is optional; the plugin injects `browser.getLocation()` when no path is given
 - `router.navigate()` — used in the navigate event handler with `await` and try/catch
 - `router.navigateToNotFound(path?)` — called when `allowNotFound: true` and the URL doesn't match any route
-- `router.navigateToDefault()` — fallback when the URL doesn't match any route and `allowNotFound` is `false`
+- **strict mode unmatched URL** (`allowNotFound: false`) — emits `$$error` with `ROUTE_NOT_FOUND` via `api.emitTransitionError()`, then rejects `event.intercept()` so the Navigation API auto-rolls back the URL. No silent `navigateToDefault()` fallback.
 
 ## 9. Behavior
 
@@ -356,7 +368,9 @@ All navigation methods return `Promise<State>`:
 - **CANNOT_DEACTIVATE auto-rollback**: When a guard blocks navigation, the Navigation API automatically rolls back the URL via `event.intercept()` rejection. No manual `replaceState` needed (simpler than browser-plugin's manual recovery).
 - **Error recovery**: `recoverFromNavigateError` restores the URL on non-RouterError exceptions by calling `browser.navigate(url, { history: "replace" })`.
 - **replaceHistoryState fires navigate event**: The plugin sets `isSyncingFromRouter = true` before calling `browser.replaceState` to prevent the navigate handler from triggering a full navigation.
-- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — falls back to `navigateToDefault()`.
+- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` via `api.emitTransitionError()` and throws in the `event.intercept()` handler so the Navigation API auto-rolls back the URL. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
+- **Defensive entry URL parsing**: `entryToState` and the `traverseToLast` entry lookup delegate URL parsing to `safeParseUrl` (via `extractPathFromAbsoluteUrl`). Malformed entry URLs from mocks, extensions, or non-spec sources resolve to `undefined` instead of throwing from the `navigate` event handler — the Navigation API event proceeds through the "no matching route" branch.
+- **`nav.navigate` options forwarding**: `browser.navigate(url, options)` forwards the full `options` object to the Navigation API. Callers can pass `info`, `downloadRequest`, and any future Navigation API options transparently.
 
 ### State in NavigationHistoryEntry
 
