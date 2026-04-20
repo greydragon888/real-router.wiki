@@ -19,6 +19,10 @@ import { RouterProvider } from "@real-router/vue";
 // or
 import { RouterProvider } from "@real-router/svelte";
 
+// Angular (function-based, not a component):
+import { provideRealRouter } from "@real-router/angular";
+// Used in bootstrapApplication or @NgModule providers, not as a template component
+
 import { createRouter } from "@real-router/core";
 
 const router = createRouter([
@@ -149,18 +153,23 @@ Does not require other providers. Is itself the root provider for all router hoo
 
 ### Used Hooks
 
-- `useMemo` — store memoization for subscription
+- `useMemo` — store memoization for subscription + navigator derivation
 - `useSyncExternalStore` — router state synchronization with React
+- `useEffect` — lifecycle for `announceNavigation` (WCAG aria-live region)
 
 ### Provides Context For
 
-| Hook/Component | Description                             |
-| -------------- | --------------------------------------- |
-| `useRouter`    | Getting router instance                 |
-| `useRoute`     | Getting current route with subscription |
-| `useRouteNode` | Subscribing to specific route node      |
-| `useNavigator` | Getting navigator instance              |
-| `Link`         | Navigation link component               |
+| Hook/Component          | Description                                     |
+| ----------------------- | ----------------------------------------------- |
+| `useRouter`             | Getting router instance                         |
+| `useRoute`              | Getting current route with subscription         |
+| `useRouteNode`          | Subscribing to specific route node              |
+| `useNavigator`          | Getting navigator instance                      |
+| `useRouteUtils`         | Getting pre-computed route tree utilities       |
+| `useRouterTransition`   | Subscribing to transition lifecycle             |
+| `Link`                  | Navigation link component                       |
+| `RouteView`             | Declarative route matching                      |
+| `RouterErrorBoundary`   | Declarative navigation error handling           |
 
 ## 9. Events
 
@@ -256,7 +265,7 @@ function App() {
   useEffect(() => {
     void router.start();
     return () => router.stop();
-  }, [real - router]);
+  }, [router]);
 
   return (
     <RouterProvider router={router}>
@@ -341,7 +350,7 @@ function Good() {
   useEffect(() => {
     void router.start();
     return () => router.stop();
-  }, [real - router]);
+  }, [router]);
 
   return <RouterProvider router={router}>...</RouterProvider>;
 }

@@ -9,7 +9,7 @@
 ## 2. Signature
 
 ```typescript
-function useRoute(): RouteContext;
+function useRoute<P extends Params = Params>(): RouteContext<P>;
 ```
 
 ```tsx
@@ -22,11 +22,16 @@ import { useRoute } from "@real-router/solid";
 import { useRoute } from "@real-router/vue";
 // or
 import { useRoute } from "@real-router/svelte";
+
+// Angular
+import { injectRoute } from "@real-router/angular";
 ```
 
 > **Solid.js note**: In Solid, `useRoute()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRoute(); routeState().route?.name`
 >
 > **Vue note**: In Vue, `useRoute()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRoute(); route.value?.name`
+>
+> **Angular note**: `injectRoute()` returns `RouteSignals = { routeState: Signal<RouteSnapshot>, navigator }`. Read the signal in templates: `route.routeState().route?.name`. Unlike React/Preact which return plain values, Angular returns a signal that must be called.
 
 ### Basic Example
 
@@ -40,20 +45,46 @@ function MyComponent() {
 
 ## 3. Parameters
 
-Hook accepts no parameters.
+Hook accepts no runtime parameters. Accepts one optional generic type parameter:
+
+| Generic | Default  | Description                                                                             |
+| ------- | -------- | --------------------------------------------------------------------------------------- |
+| `P`     | `Params` | Shape of `route.params` — propagates into `RouteContext<P>` / `RouteState<P>` / `State<P>` |
+
+Runtime is unchanged — the generic is erased at compile time and the cast happens once inside the hook body instead of at every call site.
+
+```tsx
+type SearchParams = { q: string; sort: string; dir: string } & Params;
+
+const { route } = useRoute<SearchParams>();
+
+route?.params.q;    // typed as string — no cast needed
+route?.params.sort; // typed as string
+```
+
+Supported across every adapter:
+
+| Adapter | Call                                                                                  |
+| ------- | ------------------------------------------------------------------------------------- |
+| React   | `const { route } = useRoute<SearchParams>();` → `route?.params.q`                     |
+| Preact  | `const { route } = useRoute<SearchParams>();` → `route?.params.q`                     |
+| Solid   | `const state = useRoute<SearchParams>();` → `state().route?.params.q`                 |
+| Vue     | `const { route } = useRoute<SearchParams>();` → `route.value?.params.q`               |
+| Svelte  | `const { route } = useRoute<SearchParams>();` → `route.current?.params.q`             |
+| Angular | `const r = injectRoute<SearchParams>();` → `r.routeState().route?.params.q`           |
 
 ## 4. Return Value
 
-- **Type**: `RouteContext`
+- **Type**: `RouteContext<P>` (where `P` defaults to `Params`)
 - **Description**: Object with current navigator, route, and previous route
 
 ### Return Value Structure
 
-| Field           | Type                 | Description                                        |
-| --------------- | -------------------- | -------------------------------------------------- |
-| `navigator`     | `Navigator`          | Navigator instance for navigation and state access |
-| `route`         | `State \| undefined` | Current route state (name, params, path)           |
-| `previousRoute` | `State \| undefined` | Previous route state                               |
+| Field           | Type                    | Description                                                 |
+| --------------- | ----------------------- | ----------------------------------------------------------- |
+| `navigator`     | `Navigator`             | Navigator instance for navigation and state access          |
+| `route`         | `State<P> \| undefined` | Current route state (name, params, path) with typed `params` |
+| `previousRoute` | `State \| undefined`    | Previous route state (kept loose — may belong to a different route) |
 
 ### `route` Structure
 
@@ -173,6 +204,34 @@ function ConditionalContent() {
   return <UserDashboard />;
 }
 ```
+
+### Typed `route.params` Without Casts
+
+```tsx
+import type { Params } from "@real-router/core";
+
+type SearchParams = { q: string; sort: string } & Params;
+
+function SearchPage() {
+  const { route } = useRoute<SearchParams>();
+
+  const q = route?.params.q ?? "";       // string — no `as` cast
+  const sort = route?.params.sort ?? ""; // string
+
+  return <Results query={q} sort={sort} />;
+}
+```
+
+Before the generic, the same code required `as` casts:
+
+```tsx
+const { route } = useRoute();
+
+const q = (route?.params.q as string) ?? "";       // unsafe cast
+const sort = (route?.params.sort as string) ?? ""; // unsafe cast
+```
+
+Type generation will later automate this inference; the generic provides a manual opt-in available today.
 
 ### Anti-patterns
 

@@ -19,6 +19,10 @@ import { Link } from "@real-router/vue";
 // or
 import { Link } from "@real-router/svelte";
 
+// Angular (directive, not component)
+import { RealLink } from "@real-router/angular";
+// Used as: <a realLink routeName="home">Home</a>
+
 function Navigation() {
   return (
     <nav>
@@ -34,19 +38,19 @@ function Navigation() {
 
 ## 3. Props
 
-| Prop                | Type                | Required | Default    | Description                |
-| ------------------- | ------------------- | -------- | ---------- | -------------------------- |
-| `routeName`         | `string`            | Yes      | —          | Target route name           |
-| `routeParams`       | `Params`            | No       | `{}`       | Route parameters            |
+| Prop                | Type                | Required | Default    | Description                                   |
+| ------------------- | ------------------- | -------- | ---------- | --------------------------------------------- |
+| `routeName`         | `string`            | Yes      | —          | Target route name                             |
+| `routeParams`       | `Params`            | No       | `{}`       | Route parameters                              |
 | `routeOptions`      | `NavigationOptions` | No       | `{}`       | Navigation options (e.g. `{ replace: true }`) |
-| `className`         | `string`            | No       | —          | CSS class                   |
-| `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state  |
-| `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check       |
-| `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params         |
-| `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler        |
-| `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler          |
-| `target`            | `string`            | No       | —          | HTML target attribute       |
-| `children`          | `ReactNode`         | No       | —          | Link content                |
+| `className`         | `string`            | No       | —          | CSS class                                     |
+| `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state                    |
+| `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check                         |
+| `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params                           |
+| `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
+| `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
+| `target`            | `string`            | No       | —          | HTML target attribute                         |
+| `children`          | `ReactNode`         | No       | —          | Link content                                  |
 
 > **Note**: `Link` gets `router` automatically from `RouterProvider` context. All navigation props including `routeOptions` are supported directly.
 
@@ -70,12 +74,7 @@ function Navigation() {
 - **Attributes**: `href`, `className`, `onClick`
 
 ```html
-<a
-  href="/users/123"
-  class="nav-link active"
->
-  User Profile
-</a>
+<a href="/users/123" class="nav-link active"> User Profile </a>
 ```
 
 ## 6. Styling
@@ -165,8 +164,11 @@ For applying navigation to any element without using `Link`, framework-specific 
 - **Solid**: `use:link` directive
 - **Vue**: `v-link` directive
 - **Svelte**: `createLinkAction` factory
+- **Angular**: `realLink` directive on `<a>` elements, `[realLinkActive]` for active class on any element
 
 These provide low-level navigation control for custom elements.
+
+> **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`. The directive also checks `target="_blank"` and skips client-side navigation for external links.
 
 ## 12. Usage Examples
 
@@ -349,25 +351,25 @@ function ReplaceNavigation() {
 | Severity | What Changed            | Was                        | Now                   | Impact                                  |
 | -------- | ----------------------- | -------------------------- | --------------------- | --------------------------------------- |
 | LOW      | Internal implementation | HOC `withRouter(BaseLink)` | FC with `useRouter()` | No API impact                           |
-| LOW      | `successCallback`      | Prop on link               | Removed               | Use `router.navigate()` promise instead |
-| LOW      | `errorCallback`        | Prop on link               | Removed               | Use `router.navigate()` promise instead |
+| LOW      | `successCallback`       | Prop on link               | Removed               | Use `router.navigate()` promise instead |
+| LOW      | `errorCallback`         | Prop on link               | Removed               | Use `router.navigate()` promise instead |
 
 #### Props Changes
 
 Props remain compatible:
 
-| Prop                | Was | Now           | Change                |
-| ------------------- | --- | ------------- | --------------------- |
-| `routeName`         | Yes | Yes           | No change             |
-| `routeParams`       | Yes | Yes           | No change             |
-| `routeOptions`      | Yes | Yes           | No change             |
-| `className`         | Yes | Yes           | No change             |
-| `activeClassName`   | Yes | Yes           | No change             |
-| `activeStrict`      | Yes | Yes           | No change             |
-| `ignoreQueryParams` | Yes | Yes           | No change             |
-| `onClick`           | Yes | Yes           | No change             |
-| `successCallback`   | Yes | No            | **Removed**           |
-| `errorCallback`     | Yes | No            | **Removed**           |
+| Prop                | Was | Now | Change      |
+| ------------------- | --- | --- | ----------- |
+| `routeName`         | Yes | Yes | No change   |
+| `routeParams`       | Yes | Yes | No change   |
+| `routeOptions`      | Yes | Yes | No change   |
+| `className`         | Yes | Yes | No change   |
+| `activeClassName`   | Yes | Yes | No change   |
+| `activeStrict`      | Yes | Yes | No change   |
+| `ignoreQueryParams` | Yes | Yes | No change   |
+| `onClick`           | Yes | Yes | No change   |
+| `successCallback`   | Yes | No  | **Removed** |
+| `errorCallback`     | Yes | No  | **Removed** |
 
 #### Examples
 
@@ -428,12 +430,12 @@ Props remain compatible:
 
 ### 5. Summary
 
-| Category         | Status                                                     |
-| ---------------- | ---------------------------------------------------------- |
+| Category         | Status                                             |
+| ---------------- | -------------------------------------------------- |
 | Breaking Changes | LOW (successCallback, errorCallback removed)       |
-| New props        | None                                                |
-| Removed props    | `successCallback`/`errorCallback`                   |
-| Behavior changes | Navigation results via `router.navigate()` promise  |
-| Optimizations    | Hooks instead of HOC                                |
+| New props        | None                                               |
+| Removed props    | `successCallback`/`errorCallback`                  |
+| Behavior changes | Navigation results via `router.navigate()` promise |
+| Optimizations    | Hooks instead of HOC                               |
 
 > **Maximum severity**: LOW — `successCallback`/`errorCallback` removed in favor of `router.navigate()` returning `Promise<State>`. `routeOptions` is supported directly on `Link`.

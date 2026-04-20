@@ -5,7 +5,7 @@
 - **Name**: `RouteView`
 - **Purpose**: Declarative route matching component with optional state preservation via `keepAlive`
 - **When to use**: For rendering content based on the active route segment without manual `switch/case`
-- **Availability**: All 5 framework adapters — `@real-router/react` (React 19.2+ for `keepAlive` via Activity), `@real-router/preact` (without `keepAlive`), `@real-router/solid` (without `keepAlive`), `@real-router/vue` (with `keepAlive` via native `<KeepAlive>`), and `@real-router/svelte` (named snippets pattern instead of `<Match>`/`<NotFound>`). Not available in `@real-router/react/legacy`.
+- **Availability**: All 6 framework adapters — `@real-router/react` (React 19.2+ for `keepAlive` via Activity), `@real-router/preact` (without `keepAlive`), `@real-router/solid` (without `keepAlive`), `@real-router/vue` (with `keepAlive` via native `<KeepAlive>`), `@real-router/svelte` (named snippets pattern instead of `<Match>`/`<NotFound>`), and `@real-router/angular`. Not available in `@real-router/react/legacy`.
 
 ## 2. Import and Basic Usage
 
@@ -19,6 +19,9 @@ import { RouteView } from "@real-router/solid";
 import { RouteView } from "@real-router/vue";
 // or
 import { RouteView } from "@real-router/svelte";
+
+// Angular
+import { RouteView, RouteMatch, RouteNotFound } from "@real-router/angular";
 
 function App() {
   return (
@@ -115,7 +118,20 @@ The `fallback` prop wraps matched content in a `<Suspense>` boundary, enabling a
 <Lazy loader={async () => (await import('./UsersPage')).default} fallback={Spinner} />
 ```
 
-Svelte uses a different pattern — `<Lazy>` component inside snippets instead of a `fallback` prop.
+Svelte uses a different pattern -- `<Lazy>` component inside snippets instead of a `fallback` prop.
+
+**Angular:**
+
+```html
+<!-- Angular: uses ng-template with directives instead of sub-components -->
+<route-view [routeNode]="''">
+  <ng-template routeMatch="home"><app-home /></ng-template>
+  <ng-template routeMatch="users"><app-users /></ng-template>
+  <ng-template routeNotFound><app-not-found /></ng-template>
+</route-view>
+```
+
+> **Angular note**: The input is `routeNode` (aliased from `nodeName`) because `nodeName` is a read-only property on `HTMLElement`. Route matching uses `ng-template` with `routeMatch` and `routeNotFound` structural directives collected via `contentChildren`.
 
 ## 5. Rendering
 
@@ -187,14 +203,14 @@ Active match is rendered as `<Activity mode="visible">`. Previously active `keep
 
 **Vue (native KeepAlive):**
 
-| `keepAlive`   | Route matches | Result                                         |
-| ------------- | ------------- | ---------------------------------------------- |
-| root `true`   | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
-| root `true`   | No            | Vue `<KeepAlive>` caches the inactive instance  |
-| per-match     | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
-| per-match     | No            | Empty `<KeepAlive>` placeholder preserves cache |
-| `false`       | Yes           | `<Fragment>{children}</Fragment>`               |
-| `false`       | No            | `null`                                          |
+| `keepAlive` | Route matches | Result                                          |
+| ----------- | ------------- | ----------------------------------------------- |
+| root `true` | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
+| root `true` | No            | Vue `<KeepAlive>` caches the inactive instance  |
+| per-match   | Yes           | `<KeepAlive><Wrapper>...</Wrapper></KeepAlive>` |
+| per-match   | No            | Empty `<KeepAlive>` placeholder preserves cache |
+| `false`     | Yes           | `<Fragment>{children}</Fragment>`               |
+| `false`     | No            | `null`                                          |
 
 ### NotFound
 
@@ -336,10 +352,12 @@ Root-level `keepAlive` — all matches are kept alive:
 <template>
   <RouteView nodeName="" keepAlive>
     <RouteView.Match segment="users">
-      <UsersPage /> <!-- State preserved when navigating away -->
+      <UsersPage />
+      <!-- State preserved when navigating away -->
     </RouteView.Match>
     <RouteView.Match segment="settings">
-      <SettingsPage /> <!-- Also preserved -->
+      <SettingsPage />
+      <!-- Also preserved -->
     </RouteView.Match>
   </RouteView>
 </template>
@@ -351,10 +369,12 @@ Per-match `keepAlive` — only specific matches are kept alive:
 <template>
   <RouteView nodeName="">
     <RouteView.Match segment="users" keepAlive>
-      <UsersPage /> <!-- State preserved when navigating away -->
+      <UsersPage />
+      <!-- State preserved when navigating away -->
     </RouteView.Match>
     <RouteView.Match segment="settings">
-      <SettingsPage /> <!-- Unmounts normally -->
+      <SettingsPage />
+      <!-- Unmounts normally -->
     </RouteView.Match>
   </RouteView>
 </template>

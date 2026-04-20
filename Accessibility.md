@@ -18,7 +18,7 @@ When enabled:
 2. Focus moves to the first `<h1>` on the new page
 3. Initial page load is skipped (no focus steal)
 
-Works identically across all 5 framework adapters (React, Preact, Solid, Vue, Svelte).
+Works identically across all 6 framework adapters (React, Preact, Solid, Vue, Svelte, Angular).
 
 ## How It Works
 
@@ -99,6 +99,25 @@ h(RouterProvider, { router, announceNavigation: true }, () => [h(App)]);
 </RouterProvider>
 ```
 
+### Angular
+
+Angular uses a standalone `<navigation-announcer>` component instead of a provider-level prop:
+
+```typescript
+import { Component } from "@angular/core";
+import { NavigationAnnouncer } from "@real-router/angular";
+
+@Component({
+  selector: "app-root",
+  imports: [NavigationAnnouncer],
+  template: `
+    <navigation-announcer />
+    <!-- rest of your app -->
+  `,
+})
+export class AppComponent {}
+```
+
 ## Advanced: `createRouteAnnouncer`
 
 For advanced use cases (custom text, manual lifecycle), use `createRouteAnnouncer` directly:
@@ -147,5 +166,5 @@ Based on research from [@reach/router](https://reach.tech/router/accessibility),
 | Live region   | `polite`         | `assertive`                    |
 | Opt-in        | Always on        | `announceNavigation` prop      |
 | Customization | None             | `getAnnouncementText` callback |
-| Frameworks    | Svelte only      | 5 frameworks                   |
+| Frameworks    | Svelte only      | 6 frameworks                   |
 | Status        | Abandoned        | Active                         |

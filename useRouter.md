@@ -22,7 +22,12 @@ import { useRouter } from "@real-router/solid";
 import { useRouter } from "@real-router/vue";
 // or
 import { useRouter } from "@real-router/svelte";
+
+// Angular
+import { injectRouter } from "@real-router/angular";
 ```
+
+> **Angular note**: `injectRouter()` must be called within an injection context (constructor or field initializer). Returns the `Router` instance directly -- not a signal.
 
 ### Basic Example
 
@@ -49,17 +54,17 @@ Hook accepts no parameters.
 
 ### Main Router Methods
 
-| Method                              | Description                      |
-| ----------------------------------- | -------------------------------- |
-| `navigate(name, params?, options?)` | Navigate to route                |
-| `start()`                           | Start router                     |
-| `stop()`                            | Stop router                      |
-| `subscribe(listener)`               | Subscribe to changes (low-level) |
+| Method                              | Description                       |
+| ----------------------------------- | --------------------------------- |
+| `navigate(name, params?, options?)` | Navigate to route                 |
+| `start()`                           | Start router                      |
+| `stop()`                            | Stop router                       |
+| `subscribe(listener)`               | Subscribe to changes (low-level)  |
 | `subscribeLeave(listener)`          | Subscribe to confirmed departures |
-| `isLeaveApproved()`                 | True in LEAVE_APPROVED phase     |
-| `getState()`                        | Get current state                |
-| `buildPath(name, params?)`          | Build URL for route              |
-| `isActive(name, params?, options?)` | Check if route is active         |
+| `isLeaveApproved()`                 | True in LEAVE_APPROVED phase      |
+| `getState()`                        | Get current state                 |
+| `buildPath(name, params?)`          | Build URL for route               |
+| `isActive(name, params?, options?)` | Check if route is active          |
 
 ## 5. Dependencies and Context
 
@@ -208,7 +213,7 @@ function Bad() {
 
   useEffect(() => {
     return router.subscribe(({ route }) => setRoute(route));
-  }, [real - router]);
+  }, [router]);
 
   return <div>{route?.name}</div>;
 }

@@ -22,6 +22,9 @@ import { useNavigator } from "@real-router/solid";
 import { useNavigator } from "@real-router/vue";
 // or
 import { useNavigator } from "@real-router/svelte";
+
+// Angular
+import { injectNavigator } from "@real-router/angular";
 ```
 
 ### Basic Example
@@ -49,15 +52,15 @@ Hook accepts no parameters.
 
 ### Main Navigator Methods
 
-| Method                                  | Description                     |
-| --------------------------------------- | ------------------------------- |
-| `navigate(name, params?, options?)`     | Navigate to route               |
-| `getState()`                            | Get current state               |
-| `isActiveRoute(name, params?, strict?)` | Check if route is active        |
-| `canNavigateTo(name, params?)`          | Check if navigation is possible |
-| `subscribe(listener)`                   | Subscribe to state changes      |
+| Method                                  | Description                       |
+| --------------------------------------- | --------------------------------- |
+| `navigate(name, params?, options?)`     | Navigate to route                 |
+| `getState()`                            | Get current state                 |
+| `isActiveRoute(name, params?, strict?)` | Check if route is active          |
+| `canNavigateTo(name, params?)`          | Check if navigation is possible   |
+| `subscribe(listener)`                   | Subscribe to state changes        |
 | `subscribeLeave(listener)`              | Subscribe to confirmed departures |
-| `isLeaveApproved()`                     | True in LEAVE_APPROVED phase    |
+| `isLeaveApproved()`                     | True in LEAVE_APPROVED phase      |
 
 ## 5. Dependencies and Context
 

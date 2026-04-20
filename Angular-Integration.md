@@ -222,7 +222,7 @@ bootstrapApplication(AppComponent, {
 
 ### 7. No Memoization Primitives
 
-React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals.
+React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals. Params stabilization lives one level below in `@real-router/sources` (via `canonicalJson` in `createActiveRouteSource`), shared by all adapters.
 
 ### 8. No keepAlive
 
@@ -236,16 +236,18 @@ Bridges `@real-router/sources` `RouterSource<T>` to Angular `Signal<T>`:
 
 ```typescript
 import { sourceToSignal } from "@real-router/angular";
-import { createRouteSource } from "@real-router/sources";
+import { getTransitionSource } from "@real-router/sources";
 
 // Inside a component or injection context
-const source = createRouteSource(router);
-const routeSignal = sourceToSignal(source);
+const source = getTransitionSource(router); // cached, shared per router
+const transitionSignal = sourceToSignal(source);
 ```
 
 This is the building block used internally by `injectRoute`, `injectRouteNode`, `injectRouterTransition`, and the directives. Exported for advanced use cases -- building custom inject functions or integrating with other Angular patterns.
 
 **Important:** Must be called inside an injection context (constructor, field initializer, or `runInInjectionContext`). Uses `inject(DestroyRef)` for automatic subscription cleanup.
+
+**Safety with cached sources:** `sourceToSignal` calls `source.destroy()` in `DestroyRef.onDestroy`. For cached sources from `@real-router/sources` (`getTransitionSource`, `createDismissableError`, cached `createRouteNodeSource`, cached `createActiveRouteSource`), `destroy()` is a **no-op** — the shared source survives consumer teardowns and lives as long as the router. Safe to use in `N` components sharing the same router. Non-cached sources (`createRouteSource`, `createTransitionSource`, `createErrorSource`) still get real teardown.
 
 ---
 
