@@ -129,6 +129,7 @@
 - [**Solid Integration Guide**](./Solid-Integration)
 - [**Vue Integration Guide**](./Vue-Integration)
 - [**Svelte Integration Guide**](./Svelte-Integration)
+- [**Ink (Terminal UI) Integration Guide**](./Ink-Integration)
 
 ### Provider
 
@@ -148,6 +149,7 @@
 - [Link](./Link)
 - [RouteView](./RouteView)
 - [RouterErrorBoundary](./RouterErrorBoundary)
+- [InkLink / InkRouterProvider](./Ink-Integration#inklink) (terminal)
 
 ---
 
