@@ -35,7 +35,7 @@ const router = createRouter([
 ]);
 
 router.usePlugin(browserPluginFactory());
-router.start();
+await router.start();
 
 function App() {
   return (
@@ -94,16 +94,18 @@ return <div>{routeState().route?.name}</div>;
 
 **Which hooks return Accessors?**
 
-| Hook                    | React / Preact             | Solid                                  |
-| ----------------------- | -------------------------- | -------------------------------------- |
-| `useRouter()`           | `Router`                   | `Router` (same — stable, not reactive) |
-| `useNavigator()`        | `Navigator`                | `Navigator` (same — stable)            |
-| `useRoute()`            | `RouteContext`             | `Accessor<RouteState>`                 |
-| `useRouteNode(name)`    | `RouteContext`             | `Accessor<RouteState>`                 |
-| `useRouteUtils()`       | `RouteUtils`               | `RouteUtils` (same — stable)           |
-| `useRouterTransition()` | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>`   |
+| Hook                      | React / Preact             | Solid                                                 |
+| ------------------------- | -------------------------- | ----------------------------------------------------- |
+| `useRouter()`             | `Router`                   | `Router` (same — stable, not reactive)                |
+| `useNavigator()`          | `Navigator`                | `Navigator` (same — stable)                           |
+| `useRoute()`              | `RouteContext`             | `Accessor<RouteState>`                                |
+| `useRouteNode(name)`      | `RouteContext`             | `Accessor<RouteState>`                                |
+| `useRouteUtils()`         | `RouteUtils`               | `RouteUtils` (same — stable)                          |
+| `useRouterTransition()`   | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>`                  |
+| `useRouteStore()`         | —                          | `RouteState` as a **Solid store** (not `Accessor<T>`) |
+| `useRouteNodeStore(name)` | —                          | `RouteState` as a **Solid store** (not `Accessor<T>`) |
 
-**Rule:** If it subscribes to changes → `Accessor<T>`. If it's a stable reference → plain value.
+**Rule:** If it subscribes to changes → `Accessor<T>` (call it to read). If it's a stable reference → plain value. **Exception:** `useRouteStore` / `useRouteNodeStore` return a Solid store — property access (`state.route?.params.id`) is already reactive; do not call it like an accessor. See [Store-Based Granular Route State](#store-based-granular-route-state) below.
 
 ### 2. Never Destructure Props
 
@@ -125,16 +127,16 @@ function UserCard(props: LinkProps) {
 
 React and Preact use 3 contexts (Router, Navigator, Route). Solid uses **2**:
 
-| Context         | Contains                                                 |
-| --------------- | -------------------------------------------------------- |
-| `RouterContext` | `{ router: Router, navigator: Navigator }` — both stable |
-| `RouteContext`  | `Accessor<RouteState>` — reactive signal                 |
+| Context         | Contains                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RouterContext` | `{ router: Router, navigator: Navigator, routeSelector: (name: string) => boolean }` — all stable; `routeSelector` tracks reactively internally |
+| `RouteContext`  | `Accessor<RouteState>` — reactive signal                                                                                                        |
 
-Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together.
+Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together. `routeSelector` is a `createSelector`-backed predicate used by `<Link>` fast path for O(1) active-route detection.
 
 ### 4. No Memoization Primitives
 
-React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these exist in Solid — components execute once, and signals handle granular updates automatically.
+React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these exist in Solid — components execute once, and signals handle granular updates automatically. Params stabilization lives one level below in `@real-router/sources` (via `canonicalJson` in `createActiveRouteSource`), shared by all adapters.
 
 ### 5. No keepAlive
 
@@ -237,11 +239,11 @@ dist/
 
 ### Components
 
-| Export                     | Description                                 |
-| -------------------------- | ------------------------------------------- |
-| [`Link`](./Link)                                 | Navigation link with active state detection |
-| [`RouteView`](./RouteView)                       | Declarative route matching (no keepAlive)   |
-| [`RouterErrorBoundary`](./RouterErrorBoundary)   | Declarative navigation error handling       |
+| Export                                         | Description                                 |
+| ---------------------------------------------- | ------------------------------------------- |
+| [`Link`](./Link)                               | Navigation link with active state detection |
+| [`RouteView`](./RouteView)                     | Declarative route matching (no keepAlive)   |
+| [`RouterErrorBoundary`](./RouterErrorBoundary) | Declarative navigation error handling       |
 
 ### Directives
 
@@ -251,17 +253,17 @@ dist/
 
 ### Primitives
 
-| Export                   | Description                              |
-| ------------------------ | ---------------------------------------- |
-| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge             |
-| `createStoreFromSource`  | `RouterSource<T>` → Solid store with `reconcile`      |
+| Export                   | Description                                      |
+| ------------------------ | ------------------------------------------------ |
+| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge         |
+| `createStoreFromSource`  | `RouterSource<T>` → Solid store with `reconcile` |
 
 ### Contexts
 
-| Export          | Description                                |
-| --------------- | ------------------------------------------ |
-| `RouterContext` | `{ router, navigator }` — for advanced use |
-| `RouteContext`  | `Accessor<RouteState>` — for advanced use  |
+| Export          | Description                                                    |
+| --------------- | -------------------------------------------------------------- |
+| `RouterContext` | `{ router, navigator, routeSelector }` — for advanced use      |
+| `RouteContext`  | `Accessor<RouteState>` — for advanced use                      |
 
 ### Types
 
@@ -365,16 +367,25 @@ function GlobalProgress() {
 ```tsx
 import { createSignalFromSource } from "@real-router/solid";
 import { createActiveRouteSource } from "@real-router/sources";
+import type { JSX } from "solid-js";
 
-function CustomActiveIndicator(props: { routeName: string }) {
+function CustomActiveIndicator(props: {
+  routeName: string;
+  children: JSX.Element;
+}) {
   const router = useRouter();
   const isActive = createSignalFromSource(
-    createActiveRouteSource(router, props.routeName, {}),
+    createActiveRouteSource(router, props.routeName, {}, {
+      strict: false,
+      ignoreQueryParams: true,
+    }),
   );
 
   return <span classList={{ active: isActive() }}>{props.children}</span>;
 }
 ```
+
+`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `{}` as `routeParams` when no params are needed; pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
 
 ---
 
@@ -415,25 +426,29 @@ Solid directive to turn any element into a router link without wrapping in a `<L
 ```tsx
 import { link } from "@real-router/solid";
 
-<button use:link={{ routeName: "home", activeClassName: "active" }}>
+<button use:link={() => ({ routeName: "home", activeClassName: "active" })}>
   Home
 </button>
 
-<li use:link={{ routeName: "users.profile", routeParams: { id: "123" } }}>
+<li use:link={() => ({ routeName: "users.profile", routeParams: { id: "123" } })}>
   View Profile
 </li>
 ```
 
+> **Important:** the directive value must be a **function** (accessor) returning the options
+> object — not the object itself. Solid invokes the accessor once during directive setup.
+> See the "use:link Options Are Captured Once" gotcha in the package CLAUDE.md.
+
 ### LinkDirectiveOptions
 
-| Option              | Type                               | Description                                                      |
-| ------------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| `routeName`         | `string`                           | Route name to navigate to (required)                             |
-| `routeParams`       | `Record<string, string \| number>` | Route parameters (optional)                                      |
-| `routeOptions`      | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional)       |
-| `activeClassName`   | `string`                           | CSS class applied when route is active (optional)                |
-| `activeStrict`      | `boolean`                          | Require exact match for active state (default: `false`)          |
-| `ignoreQueryParams` | `boolean`                          | Ignore query params when checking active state (default: `true`) |
+| Option              | Type                               | Description                                                         |
+| ------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| `routeName`         | `string`                           | Route name to navigate to (required)                                |
+| `routeParams`       | `Record<string, string \| number>` | Route parameters (optional)                                         |
+| `routeOptions`      | `Record<string, unknown>`          | Navigation options passed through to `router.navigate()` (optional) |
+| `activeClassName`   | `string`                           | CSS class applied when route is active (optional)                   |
+| `activeStrict`      | `boolean`                          | Require exact match for active state (default: `false`)             |
+| `ignoreQueryParams` | `boolean`                          | Ignore query params when checking active state (default: `true`)    |
 
 ---
 

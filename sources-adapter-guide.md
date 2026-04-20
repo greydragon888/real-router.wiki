@@ -1,6 +1,6 @@
 # Building a Framework Adapter with @real-router/sources
 
-This guide explains how to build a UI framework integration for Real-Router using `@real-router/sources`. It covers the adapter architecture, the three source types, and shows real implementation examples from `@real-router/react`.
+This guide walks through building a UI framework integration for Real-Router using `@real-router/sources`. It covers the full adapter architecture — every source type, the framework bridge pattern, the `Link` component, the `RouterErrorBoundary` pattern, and testing strategy — with real examples from all six official adapters (`@real-router/react`, `preact`, `solid`, `vue`, `svelte`, `angular`).
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ Your adapter package should depend on:
 }
 ```
 
-`@real-router/sources` provides four source factories. Each returns a `RouterSource<T>` — a minimal interface with `subscribe`, `getSnapshot`, and `destroy`:
+`@real-router/sources` provides seven source factories (five create + two shared `get*`). Each returns a `RouterSource<T>` — a minimal interface with `subscribe`, `getSnapshot`, and `destroy`:
 
 ```typescript
 interface RouterSource<T> {
@@ -27,24 +27,33 @@ interface RouterSource<T> {
 
 This interface is intentionally simple. Every major UI framework has a mechanism for subscribing to external stores — `RouterSource<T>` maps directly onto those mechanisms.
 
+**Cached by default:** `createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`, `createDismissableError`, and `createActiveNameSelector` cache instances per router (and per-args where applicable). Multiple consumers produce one router subscription, not N. `destroy()` on a cached wrapper is a **no-op** — the shared source lives with the router. Framework adapters should use these by default.
+
+Non-cached `create*` variants (`createRouteSource`, `createTransitionSource`, `createErrorSource`) remain available for advanced cases requiring isolated instances with working teardown.
+
 ---
 
 ## Source Types and When to Use Each
 
-| Source                    | Snapshot Type              | Updates On                        | Use Case                              |
-| ------------------------- | -------------------------- | --------------------------------- | ------------------------------------- |
-| `createRouteSource`       | `RouteSnapshot`            | Every navigation                  | Root provider, global route display   |
-| `createRouteNodeSource`   | `RouteNodeSnapshot`        | Node-relevant navigations only    | Nested layouts, scoped components     |
-| `createActiveRouteSource` | `boolean`                  | When route active state changes   | Navigation links, active indicators   |
-| `createTransitionSource`  | `RouterTransitionSnapshot` | Transition start/end/cancel/error | Loading indicators, progress bars     |
-| `createErrorSource`       | `RouterErrorSnapshot`      | Navigation error occurs           | Error boundaries, toast notifications |
+| Source                      | Snapshot Type              | Cached               | Use Case                                                                  |
+| --------------------------- | -------------------------- | -------------------- | ------------------------------------------------------------------------- |
+| `createRouteSource`         | `RouteSnapshot`            | no                   | Root provider, global route display                                       |
+| `createRouteNodeSource`     | `RouteNodeSnapshot`        | per-(router, node)   | Nested layouts, scoped components                                         |
+| `createActiveRouteSource`   | `boolean`                  | per-(router, args)   | Navigation links with custom params / strict / ignoreQueryParams flags    |
+| `createActiveNameSelector`  | selector API (not a `RouterSource<T>`) | per-router | Link fast-path — default-options Link components; O(1) shared subscribe   |
+| `getTransitionSource`       | `RouterTransitionSnapshot` | per-router           | Loading indicators, progress bars                                         |
+| `getErrorSource`            | `RouterErrorSnapshot`      | per-router           | Raw error feed (rare — prefer `createDismissableError` for UI)            |
+| `createDismissableError`    | `DismissableErrorSnapshot` | per-router           | `RouterErrorBoundary` — error feed with integrated dismissal + resetError |
 
 ### Choosing the right source
 
 - **"Show the current route"** → `createRouteSource`
 - **"Update this section only when its routes change"** → `createRouteNodeSource`
-- **"Is this link active?"** → `createActiveRouteSource`
-- **"Show navigation errors to the user"** → `createErrorSource`
+- **"Is this link active?" (custom params / strict mode)** → `createActiveRouteSource`
+- **"Is this link active?" (default options, Link-heavy UI)** → `createActiveNameSelector`
+- **"Show a loading indicator during navigations"** → `getTransitionSource`
+- **"Show navigation errors to the user"** → `createDismissableError` (integrated dismissal)
+- **"Stream raw navigation errors for logging"** → `getErrorSource`
 
 ---
 
@@ -108,65 +117,165 @@ For any framework, the provider pattern is:
 4. Expose { route, previousRoute } to child components
 ```
 
-**Vue (Composition API) example:**
+Concrete implementations for Vue/Svelte/Solid/Angular live in the next step (Bridge utility) — once you have a bridge, the provider collapses to 3 lines.
 
-```typescript
-import { createRouteSource } from "@real-router/sources";
-import { shallowRef, onScopeDispose, provide } from "vue";
+---
 
-export function useRouterProvider(router: Router) {
-  const source = createRouteSource(router);
-  const snapshot = shallowRef(source.getSnapshot());
+## Step 2: Framework Bridge Utility
+
+Every non-React framework needs a small helper that converts `RouterSource<T>` into the framework's native reactive primitive. The bridge is called **once per source** in each hook/composable — write it once, reuse across the adapter.
+
+**Pattern contract:**
+
+```
+bridge(source: RouterSource<T>) → frameworkReactive<T>
+```
+
+where `frameworkReactive` is whatever your framework uses for external-store subscription: signal, ref, store, snippet getter.
+
+### How each official adapter implements the bridge
+
+React / Preact use React's native `useSyncExternalStore` — no custom bridge needed:
+
+```tsx
+// React / Preact
+import { useSyncExternalStore } from "react"; // or preact-compat polyfill
+
+const snapshot = useSyncExternalStore(
+  source.subscribe,
+  source.getSnapshot,
+  source.getSnapshot,
+);
+```
+
+**Solid** — `createSignalFromSource` (signal + `onCleanup`):
+
+```tsx
+// @real-router/solid — createSignalFromSource.ts
+import { createSignal, onCleanup, type Accessor } from "solid-js";
+import type { RouterSource } from "@real-router/sources";
+
+export function createSignalFromSource<T>(source: RouterSource<T>): Accessor<T> {
+  const [value, setValue] = createSignal(source.getSnapshot());
 
   const unsubscribe = source.subscribe(() => {
-    snapshot.value = source.getSnapshot();
+    setValue(() => source.getSnapshot());
   });
 
-  onScopeDispose(() => {
-    unsubscribe();
-    source.destroy();
-  });
+  onCleanup(unsubscribe); // No source.destroy() — cached sources are no-op anyway.
 
-  provide("router", router);
-  provide("routeSnapshot", snapshot);
-
-  return snapshot;
+  return value;
 }
 ```
 
-**Svelte 5 example:**
+**Vue** — `useRefFromSource` (shallowRef + `onScopeDispose`):
 
-```typescript
-import { createRouteSource } from "@real-router/sources";
+```ts
+// @real-router/vue — useRefFromSource.ts
+import { shallowRef, onScopeDispose, type ShallowRef } from "vue";
+import type { RouterSource } from "@real-router/sources";
 
-export function createRouterState(router: Router) {
-  const source = createRouteSource(router);
-  let snapshot = $state(source.getSnapshot());
+export function useRefFromSource<T>(source: RouterSource<T>): ShallowRef<T> {
+  const ref = shallowRef(source.getSnapshot());
 
   const unsubscribe = source.subscribe(() => {
-    snapshot = source.getSnapshot();
+    ref.value = source.getSnapshot();
   });
 
+  onScopeDispose(unsubscribe);
+
+  return ref;
+}
+```
+
+**Svelte 5** — `createReactiveSource` (runes `createSubscriber` — lazy):
+
+```ts
+// @real-router/svelte — createReactiveSource.svelte.ts
+import { createSubscriber } from "svelte/reactivity";
+import type { RouterSource } from "@real-router/sources";
+
+export function createReactiveSource<T>(
+  source: RouterSource<T>,
+): { readonly current: T } {
+  const subscribe = createSubscriber((update) => source.subscribe(update));
+
   return {
-    get route() {
-      return snapshot.route;
-    },
-    get previousRoute() {
-      return snapshot.previousRoute;
-    },
-    destroy() {
-      unsubscribe();
-      source.destroy();
+    get current() {
+      subscribe(); // registers dependency in the reactive context
+      return source.getSnapshot();
     },
   };
 }
 ```
 
+**Angular** — `sourceToSignal` (signal + `DestroyRef`):
+
+```ts
+// @real-router/angular — sourceToSignal.ts
+import { signal, inject, DestroyRef, type Signal } from "@angular/core";
+import type { RouterSource } from "@real-router/sources";
+
+export function sourceToSignal<T>(source: RouterSource<T>): Signal<T> {
+  const sig = signal<T>(source.getSnapshot());
+  const destroyRef = inject(DestroyRef);
+
+  const unsubscribe = source.subscribe(() => {
+    sig.set(source.getSnapshot());
+  });
+
+  destroyRef.onDestroy(() => {
+    unsubscribe();
+    source.destroy(); // Safe — cached sources treat destroy() as no-op.
+  });
+
+  return sig.asReadonly();
+}
+```
+
+### Bridge-authoring rules
+
+1. **Always call `source.subscribe()` first, THEN read `source.getSnapshot()` inside the listener** — mirrors the `useSyncExternalStore` contract. If your framework reads the initial value eagerly, use `source.getSnapshot()` directly as the initial state and reconcile on the first callback.
+
+2. **Call `unsubscribe()` in your framework's cleanup hook** (`onCleanup`, `onScopeDispose`, `DestroyRef.onDestroy`). This is non-negotiable — cached sources survive, but without `unsubscribe()` the listener itself leaks in the source's `#listeners` Set.
+
+3. **`source.destroy()` in cleanup is optional but safe.** Cached sources (the default) have a no-op `destroy()`. Non-cached sources (`createRouteSource`, `createTransitionSource`, `createErrorSource`) have real teardown. Calling `destroy()` unconditionally (as Angular does) is the simplest rule that works in both cases.
+
+4. **Don't cache the bridge output at the adapter level.** The source itself is cached by `@real-router/sources`; the bridge just maps one source → one framework reactive. Every hook call should produce a fresh framework-reactive object tied to the current component's lifetime.
+
+### Provider using the bridge
+
+With the bridge in place, `RouterProvider` becomes trivial:
+
+```ts
+// Vue
+import { createRouteSource } from "@real-router/sources";
+import { useRefFromSource } from "./useRefFromSource";
+
+export function setupProvider(router: Router) {
+  const source = createRouteSource(router);
+  const snapshot = useRefFromSource(source);
+  // provide() snapshot under RouteKey...
+}
+```
+
+```ts
+// Svelte 5
+import { createRouteSource } from "@real-router/sources";
+import { createReactiveSource } from "./createReactiveSource.svelte";
+
+export function setupProvider(router: Router) {
+  const source = createRouteSource(router);
+  const { current } = createReactiveSource(source);
+  // setContext() the reactive object...
+}
+```
+
 ---
 
-## Step 2: Route Node Hook (Scoped Updates)
+## Step 3: Route Node Hook (Scoped Updates)
 
-The most important optimization source. `createRouteNodeSource` skips updates that don't affect the observed node — critical for performance in apps with many nested route sections.
+Node-scoped subscriptions are the most important optimization primitive for apps with deeply nested route trees. `createRouteNodeSource` skips updates that don't affect the observed node — critical for performance in apps with many nested route sections.
 
 ### How @real-router/react does it
 
@@ -202,9 +311,10 @@ export function useRouteNode(nodeName: string): RouteContext {
 
 **Key points:**
 
-1. A new source is created for each unique `(router, nodeName)` pair. When `nodeName` changes (e.g., prop change), a fresh source is created.
-2. Like `createRouteSource`, the source uses a **lazy-connection pattern** — it subscribes to the router when the first listener attaches and unsubscribes when all listeners are removed. No manual `destroy()` is required.
-3. In React, `useSyncExternalStore` handles the subscribe/unsubscribe lifecycle automatically. On reconnection (e.g., after Activity hide/show), the snapshot is reconciled with the current router state.
+1. `createRouteNodeSource` caches per `(router, nodeName)` inside `@real-router/sources`. Multiple components observing the same node share one router subscription.
+2. The cached source uses a **lazy-connection pattern** internally — it connects to the router on the first listener and disconnects when the last listener unsubscribes. `useSyncExternalStore` handles the lifecycle.
+3. On reconnection (e.g., after Activity hide/show), the snapshot is reconciled with the current router state.
+4. `destroy()` on the returned source is a no-op — the shared instance lives with the router. No manual teardown needed.
 
 ### Why `route` can be `undefined`
 
@@ -230,7 +340,7 @@ function UsersSection() {
 
 ---
 
-## Step 3: Active Route Check
+## Step 4: Active Route Check
 
 `createActiveRouteSource` provides an optimized boolean check for "is this route active?". It's used primarily for navigation links that need active styling.
 
@@ -239,7 +349,7 @@ function UsersSection() {
 ```tsx
 // useIsActiveRoute.tsx (internal — not exported publicly)
 import { createActiveRouteSource } from "@real-router/sources";
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export function useIsActiveRoute(
   routeName: string,
@@ -249,17 +359,13 @@ export function useIsActiveRoute(
 ): boolean {
   const router = useRouter();
 
-  // Stabilize params to prevent unnecessary source recreation
-  const stableParams = useStableValue(params);
-
-  const store = useMemo(
-    () =>
-      createActiveRouteSource(router, routeName, stableParams, {
-        strict,
-        ignoreQueryParams,
-      }),
-    [router, routeName, stableParams, strict, ignoreQueryParams],
-  );
+  // createActiveRouteSource caches per (router, name, canonicalJson(params), options).
+  // Inline object literals like `{ id: "123" }` are safe: canonical hashing means
+  // equivalent shapes hit the same cache entry regardless of key order.
+  const store = createActiveRouteSource(router, routeName, params, {
+    strict,
+    ignoreQueryParams,
+  });
 
   return useSyncExternalStore(
     store.subscribe,
@@ -271,30 +377,285 @@ export function useIsActiveRoute(
 
 **Key points:**
 
-1. **Parameter stabilization** is critical. In React, inline objects like `{ id: "123" }` create a new reference every render, which would recreate the source on every render. `useStableValue` uses `JSON.stringify` to detect deep equality and return a stable reference.
+1. **No external params stabilization needed.** `createActiveRouteSource` hashes params via `canonicalJson` internally, so inline objects like `{ id: "123" }` resolve to the same cached source as long as their shape matches. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` also hit the same entry.
 2. The source checks route relationships via `areRoutesRelated()` before calling `router.isActiveRoute()`. If neither the current nor previous route is related to the tracked route, the update is skipped entirely.
 3. `strict: false` (default) means `"users"` is considered active when the current route is `"users.profile"` (descendant). `strict: true` requires an exact match.
+4. `destroy()` on the returned source is a no-op — shared instance per canonical args.
 
 ---
 
-## Step 4: Lifecycle Considerations
+## Step 5: Transition and Error Hooks
+
+Transition and error state are eager — their sources must be subscribed to the router from the moment the router starts, not lazily on first listener. `@real-router/sources` provides per-router cached wrappers (`getTransitionSource`, `getErrorSource`, `createDismissableError`) that framework adapters should always use — one shared source per router, safe `destroy()` (no-op), no memory leaks across mount/unmount cycles.
+
+### Transition hook (`useRouterTransition`)
+
+```tsx
+// @real-router/react — useRouterTransition.tsx
+import { getTransitionSource } from "@real-router/sources";
+import { useSyncExternalStore } from "react";
+import { useRouter } from "./useRouter";
+
+export function useRouterTransition() {
+  const router = useRouter();
+  const store = getTransitionSource(router);
+
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  );
+}
+```
+
+For non-React adapters, plug in the bridge from Step 2:
+
+```ts
+// Vue
+export function useRouterTransition() {
+  return useRefFromSource(getTransitionSource(useRouter()));
+}
+
+// Solid
+export function useRouterTransition() {
+  return createSignalFromSource(getTransitionSource(useRouter()));
+}
+
+// Svelte 5
+export function useRouterTransition() {
+  return createReactiveSource(getTransitionSource(useRouter()));
+}
+
+// Angular
+export function injectRouterTransition() {
+  return sourceToSignal(getTransitionSource(injectRouter()));
+}
+```
+
+**Snapshot shape** (`RouterTransitionSnapshot`):
+
+```typescript
+{
+  isTransitioning: boolean;     // true during TRANSITION_START or LEAVE_APPROVED
+  isLeaveApproved: boolean;     // true after deactivation guards pass, before activation
+  toRoute: State | null;
+  fromRoute: State | null;
+}
+```
+
+Use cases: loading spinners, progress bars, blocking UI during async guards.
+
+### Error source → `RouterErrorBoundary`
+
+`@real-router/sources` ships a derived source that bundles the dismissal pattern: `createDismissableError(router)`. It wraps `getErrorSource` with integrated `dismissedVersion` state and exposes a `resetError` callback inside the snapshot:
+
+```typescript
+{
+  error: RouterError | null;        // null while version ≤ dismissedVersion
+  toRoute: State | null;
+  fromRoute: State | null;
+  version: number;                  // monotonic — bumps on every TRANSITION_ERROR
+  resetError: () => void;           // captures current version into dismissedVersion
+}
+```
+
+Per-router cached, `destroy()` is a no-op. Use this everywhere instead of handwriting `dismissedVersion` state in each adapter.
+
+**Adapter bridge (same as any other source):**
+
+```tsx
+// @real-router/react — RouterErrorBoundary.tsx (simplified)
+import { createDismissableError } from "@real-router/sources";
+import { useSyncExternalStore, useEffect } from "react";
+import { useRouter } from "../hooks/useRouter";
+
+export function RouterErrorBoundary({ fallback, onError, children }) {
+  const router = useRouter();
+  const source = createDismissableError(router);
+
+  const snapshot = useSyncExternalStore(
+    source.subscribe,
+    source.getSnapshot,
+    source.getSnapshot,
+  );
+
+  useEffect(() => {
+    if (snapshot.error) {
+      onError?.(snapshot.error, snapshot.toRoute, snapshot.fromRoute);
+    }
+  }, [snapshot.version]);
+
+  return (
+    <>
+      {children}
+      {snapshot.error && fallback(snapshot.error, snapshot.resetError)}
+    </>
+  );
+}
+```
+
+No local `useState(dismissedVersion)`. No local `resetError` closure. The shared source handles both and `N` boundaries on the same router share one subscription.
+
+**Per-framework bridges** (replace `useSyncExternalStore` with whatever your framework uses):
+
+| Framework | Bridge primitive |
+|---|---|
+| React / Preact | `useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot)` |
+| Solid | `createSignalFromSource(source)` → Accessor |
+| Vue | `useRefFromSource(source)` → ShallowRef |
+| Svelte | `createReactiveSource(source)` → `{ current }` getter |
+| Angular | `sourceToSignal(source)` → Signal |
+
+**Why `version` and not `error` identity:** if the user clicks the same blocked link twice, the router emits the same `RouterError` instance both times. Without `version`, the second click wouldn't re-trigger the boundary. With `version`, every `TRANSITION_ERROR` advances the counter, so the boundary re-renders even for repeated errors.
+
+**Reset semantics:** `snapshot.resetError()` captures the current underlying `version` into `dismissedVersion` and emits an update. Subsequent errors bump `version` beyond the captured value, making `snapshot.error` truthy again — no additional plumbing needed.
+
+**Falling back to raw `getErrorSource`:** use the raw source if you need an `error` snapshot without dismissal semantics (e.g. pure analytics / logging sink).
+
+---
+
+## Step 6: Link Component
+
+The `Link` component is the centerpiece of every adapter. It combines three concerns:
+
+1. **URL derivation** — `buildUrl` (with `@real-router/browser-plugin`) or `buildPath` fallback.
+2. **Active-route tracking** — `createActiveRouteSource` via the bridge from Step 2.
+3. **Click handling** — `router.navigate()` with modifier-key filtering (`shouldNavigate` from `shared/dom-utils`).
+
+### How @real-router/react does it (abbreviated)
+
+```tsx
+// @real-router/react — Link.tsx (abbreviated)
+import { memo } from "react";
+import { useRouter } from "../hooks/useRouter";
+import { useIsActiveRoute } from "../hooks/useIsActiveRoute";
+import {
+  shouldNavigate,
+  buildHref,
+  buildActiveClassName,
+} from "../dom-utils";
+
+export const Link = memo<LinkProps>(function Link(props) {
+  const router = useRouter();
+  const isActive = useIsActiveRoute(
+    props.routeName,
+    props.routeParams,
+    props.activeStrict,
+    props.ignoreQueryParams,
+  );
+
+  const href = buildHref(router, props.routeName, props.routeParams ?? {});
+  const className = buildActiveClassName(
+    isActive,
+    props.activeClassName,
+    props.className,
+  );
+
+  const onClick = (evt: MouseEvent) => {
+    props.onClick?.(evt);
+    if (!shouldNavigate(evt)) return;
+    if (props.target === "_blank") return;
+    evt.preventDefault();
+    void router.navigate(props.routeName, props.routeParams, props.routeOptions);
+  };
+
+  return (
+    <a {...anchorProps} href={href} className={className} onClick={onClick}>
+      {props.children}
+    </a>
+  );
+}, areLinkPropsEqual);
+```
+
+### Reusing `shared/dom-utils`
+
+The monorepo ships three helpers in `shared/dom-utils/` (symlinked into every adapter as `src/dom-utils/`):
+
+| Helper | Purpose |
+|---|---|
+| `shouldNavigate(evt)` | Returns `false` for middle-click, Ctrl/Cmd/Shift/Alt + click, non-left buttons. Prevents hijacking browser-native "open in new tab" behavior. |
+| `buildHref(router, routeName, params)` | Tries `router.buildUrl` (if the browser-plugin added it) first, falls back to `router.buildPath`. Returns `undefined` for invalid route names, logs a console error. |
+| `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
+
+Third-party adapters can depend on these via the `shared/dom-utils/` symlink (same as the official adapters) or copy the small helpers inline.
+
+### Fast-path vs slow-path active detection
+
+Solid pioneered a `createSelector`-based fast path for links with simple args (no params, `activeStrict: false`, `ignoreQueryParams: true`). All other configurations fall through to `createActiveRouteSource`.
+
+The pattern is now framework-agnostic via `createActiveNameSelector(router)` in `@real-router/sources` — one shared `router.subscribe` handle services any number of distinct `routeName` listeners, notifying only names whose active status actually flipped.
+
+```typescript
+interface ActiveNameSelector {
+  subscribe(routeName: string, listener: () => void): () => void;
+  isActive(routeName: string): boolean;
+  destroy(): void;
+}
+```
+
+Per-router cached. `destroy()` is a no-op.
+
+**When to opt into the fast path:** `Link` components with default options — `activeStrict: false`, `ignoreQueryParams: true`, no custom `routeParams`. These are the common navigation-link case.
+
+**When NOT to opt in:** custom `routeParams`, strict matching, or `ignoreQueryParams: false`. Use `createActiveRouteSource` for those — its cache handles the full argument surface.
+
+```tsx
+// @real-router/solid — Link.tsx (simplified, uses inline equivalent in RouterProvider)
+const useFastPath =
+  !props.activeStrict &&
+  props.ignoreQueryParams &&
+  props.routeParams === EMPTY_PARAMS;
+
+const isActive = useFastPath
+  ? () => ctx.routeSelector(props.routeName)          // O(1), shared selector
+  : createSignalFromSource(createActiveRouteSource(   // full source, cached
+      router,
+      props.routeName,
+      props.routeParams,
+      { strict: props.activeStrict, ignoreQueryParams: props.ignoreQueryParams },
+    ));
+```
+
+React/Preact/Vue/Svelte/Angular currently use only the slow path — every Link creates a cached `createActiveRouteSource`. This is fine because the source itself is cached per-(router, canonical args): N Links to `"users.profile"` share ONE subscription, not N. Opting into `createActiveNameSelector` for the common case is an available optimization that replaces `N` subscriptions with a single shared one — worth considering for Link-heavy UIs.
+
+### Click handling rules (applies to all frameworks)
+
+1. Let user's `onClick` handler run first — they may `preventDefault()` to cancel.
+2. Return early if `shouldNavigate(evt)` returns false — respect modifier keys.
+3. Return early if `target="_blank"` — let the browser open a new tab.
+4. `evt.preventDefault()` only when you're actually navigating.
+5. Use fire-and-forget navigation (`void router.navigate(...)`) — don't block on the promise inside an event handler.
+
+### Params stabilization
+
+Framework comparator optimizations (React `memo` + `areLinkPropsEqual`, Vue `computed`, etc.) are adapter-level concerns. The underlying cache in `@real-router/sources` is **already** key-order-insensitive via `canonicalJson(params)` — inline `<Link routeParams={{ id: "1" }} />` does not create duplicate subscriptions across re-renders.
+
+---
+
+## Step 7: Lifecycle Considerations
 
 ### Source cleanup
 
-| Source                    | Cleanup required?                                                     |
-| ------------------------- | --------------------------------------------------------------------- |
-| `createRouteSource`       | Optional — lazy-connection auto-cleans when all listeners are removed |
-| `createRouteNodeSource`   | Optional — lazy-connection auto-cleans when all listeners are removed |
-| `createActiveRouteSource` | **Required** — subscribes immediately, must call `destroy()`          |
+| Source                                    | `destroy()` behavior         | Cleanup pattern                                             |
+| ----------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| `createRouteSource`                       | real teardown                | Call `destroy()` when owner is done                         |
+| `createRouteNodeSource` (cached)          | no-op                        | Just unsubscribe — shared instance lives with the router    |
+| `createActiveRouteSource` (cached)        | no-op                        | Just unsubscribe — shared instance lives with the router    |
+| `getTransitionSource` (cached)            | no-op                        | Just unsubscribe — shared instance lives with the router    |
+| `getErrorSource` (cached)                 | no-op                        | Just unsubscribe — shared instance lives with the router    |
+| `createDismissableError` (cached)         | no-op                        | Just unsubscribe — shared instance lives with the router    |
+| `createActiveNameSelector` (cached)       | no-op                        | Just unsubscribe via per-name subscribe — shared selector    |
+| `createTransitionSource` (non-cached)     | real teardown                | Call `destroy()` when owner is done                         |
+| `createErrorSource` (non-cached)          | real teardown                | Call `destroy()` when owner is done                         |
 
-`createRouteSource` and `createRouteNodeSource` both use the **lazy-connection pattern**: they subscribe to the router when the first listener attaches and unsubscribe when all listeners are removed. In React, `useSyncExternalStore` handles this lifecycle automatically — no manual cleanup is needed.
+Cached sources share a single instance per router (and per-args where applicable) stored in `WeakMap<Router, ...>`. When the router is garbage-collected, the entry releases automatically — no manual cleanup needed in the adapter.
 
-`createActiveRouteSource` uses an **eager-connection pattern**: it subscribes to the router immediately at construction time. When React's `useMemo` recreates the source on dependency change, the old source is replaced but `destroy()` is **not** called automatically — `useMemo` has no cleanup mechanism. The old source's router subscription remains active until the object is garbage collected. In practice this is harmless (the old source has no listeners, so its updates are no-ops), but for non-React frameworks you should always call `destroy()` explicitly.
+This design makes adapter bridges that unconditionally call `destroy()` (e.g., Angular's `sourceToSignal` in `DestroyRef.onDestroy`) safe to use with cached sources: the shared instance is unaffected.
 
-**For frameworks without automatic cleanup** (vanilla JS, jQuery, etc.), always call `destroy()` on eager-connection sources:
+**For frameworks without automatic cleanup** (vanilla JS, jQuery, etc.), use the non-cached `create*` variants if you need explicit teardown:
 
 ```typescript
-const source = createActiveRouteSource(router, "users");
+const source = createTransitionSource(router);
 const unsubscribe = source.subscribe(listener);
 
 // When tearing down:
@@ -310,25 +671,163 @@ source.destroy();
 
 ---
 
+## Testing Strategy
+
+Every official adapter has three test layers: **functional**, **property**, and **stress** (memory). Mirror this structure in your adapter — it catches both correctness regressions and silent memory leaks.
+
+### 1. Functional tests (per hook / component)
+
+Test each public hook and component in isolation. Minimum coverage:
+
+- **Hook returns the initial snapshot** (before any navigation).
+- **Hook updates after `router.navigate(...)`** — await navigation, assert new value.
+- **Hook does NOT update on unrelated navigations** — critical for `useRouteNode` (prove the filter works).
+- **Hook cleans up on unmount** — no listeners left in the source, no errors on subsequent navigations.
+- **Link renders correct `href`** — both with and without `@real-router/browser-plugin`.
+- **Link active CSS toggles correctly** — for each combination of `strict` × `ignoreQueryParams`.
+- **Link click triggers `router.navigate`** — with modifier keys respected.
+
+Use your framework's standard testing harness (React Testing Library, Vue Test Utils, Svelte Testing Library, Solid Testing Library, Angular TestBed).
+
+### 2. Property-based tests
+
+Run against `createActiveRouteSource` and `createRouteNodeSource` with `@fast-check/vitest`. The invariants live in `packages/sources/INVARIANTS.md`:
+
+- **Idempotent identity** — `createRouteNodeSource(r, n)` returns the same instance for the same args.
+- **Canonical params equivalence** — `createActiveRouteSource(r, name, {a:1,b:2})` and `createActiveRouteSource(r, name, {b:2,a:1})` hit the same cache entry.
+- **Monotonicity** — `strict: true` active implies `strict: false` active.
+- **previousRoute global** — across sibling subtrees, `previousRoute` is the actual prior route, not the last prior route in the current subtree.
+
+Reuse the helpers from `packages/sources/tests/property/helpers.ts` if your adapter lives in this monorepo.
+
+### 3. Memory stress tests (regression gate)
+
+The most valuable tests for adapters. Without them, a broken cache (local WeakMap re-introduced, `useMemo` with unstable deps, etc.) produces a silent memory leak on mount/unmount cycles — correctness tests pass, memory grows linearly.
+
+The standard pattern (used by all 6 official adapters — see `packages/<adapter>/tests/stress/memory-mount-unmount.stress.*`):
+
+```ts
+// Pseudocode — adapt to your framework's mount/unmount API
+function measureMountUnmountHeap(iterations: number) {
+  // Warm-up: one mount/unmount to stabilize JIT
+  const w = mountConsumer(router);
+  unmount(w);
+
+  forceGC(); forceGC();
+  const before = process.memoryUsage().heapUsed;
+
+  for (let i = 0; i < iterations; i++) {
+    const handle = mountConsumer(router);
+    unmount(handle);
+  }
+
+  forceGC(); forceGC();
+  const after = process.memoryUsage().heapUsed;
+
+  return after - before;
+}
+```
+
+Three patterns, each catches a different class of regression:
+
+| Pattern | Setup | Catches |
+| --- | --- | --- |
+| **A — Transition ×1000** | Mount/unmount one component using `useRouterTransition` × 1000 | Leak in `getTransitionSource` cache or bridge cleanup |
+| **B — RouteNode ×1000 + nav** | 10 trees × 100 components using `useRouteNode("users")` + 50 navigations, then unmount | Leak in `createRouteNodeSource` cache; wrong bridge that creates fresh source per mount |
+| **C — ErrorBoundary ×500 fresh routers** | 500 iterations: create fresh router, mount `RouterErrorBoundary`, unmount, stop router | Router / source not released when router is GC'd; WeakMap entry stuck |
+
+**Enabling `--expose-gc`:** vitest stress configs must pass `--expose-gc` in `execArgv`:
+
+```ts
+// vitest.config.stress.mts
+export default {
+  test: {
+    environment: "jsdom",
+    pool: "forks",
+    execArgv: ["--expose-gc"],
+    // ...
+  },
+};
+```
+
+**Setting baselines:** first run the tests with only `console.log(formatBytes(delta))` — no `expect()` bounds. Record the numbers. Then add `expect(delta).toBeLessThan(...)` with a small margin over the measured baseline (15-30%). This becomes your regression gate. Example thresholds (B/iter) observed across official adapters, post-refactor:
+
+| Adapter | Pattern A | Pattern B |
+| --- | ---: | ---: |
+| React | < 75 000 | < 2 500 |
+| Preact | < 4 500 | < 2 100 |
+| Solid | < 4 500 | < 500 |
+| Vue | < 3 500 | < 9 500 |
+| Svelte | < 6 500 | < 500 |
+| Angular | < 15 000 | < 12 000 |
+
+(React and Angular absolute bounds are wide because of React runtime / TestBed overhead — not adapter leaks. See `.claude/react-adapter-memory-investigation-2026-04-18.md` in the monorepo for the full breakdown.)
+
+### 4. FinalizationRegistry check
+
+For catching GC-ability regressions — verifies that after `unmount()`, the component + bridge + source reachable from the WeakMap are actually collected:
+
+```ts
+const fr = new FinalizationRegistry((label: string) => collected.add(label));
+const refs: WeakRef<object>[] = [];
+
+for (let i = 0; i < 100; i++) {
+  const marker = { i };
+  fr.register(marker, `iter-${i}`);
+  refs.push(new WeakRef(marker));
+
+  const handle = mountConsumer(router);
+  unmount(handle);
+}
+
+// Give GC a chance
+for (let i = 0; i < 5; i++) {
+  forceGC();
+  await new Promise((r) => setTimeout(r, 10));
+}
+
+const live = refs.filter((r) => r.deref() !== undefined).length;
+expect(live).toBeLessThan(5); // 95%+ collected
+```
+
+### 5. Test organization
+
+```
+packages/<adapter>/tests/
+├── functional/                # unit tests per hook/component
+├── integration/               # multi-hook scenarios (RouteView, RouterErrorBoundary)
+├── property/                  # fast-check property tests
+├── stress/
+│   ├── memory-mount-unmount.stress.*     # Patterns A/B/C + FinalizationRegistry
+│   ├── subscription-fanout.stress.*      # N consumers, 1 source, M navigations
+│   ├── mount-unmount-lifecycle.stress.*  # Rapid churn
+│   └── ...
+├── helpers.*                  # createStressRouter, forceGC, takeHeapSnapshot
+└── setup.ts
+```
+
+---
+
 ## Complete Adapter Example
 
-Here's a minimal but complete adapter for a hypothetical UI framework, implementing all three subscription types:
+A minimal framework-agnostic adapter exposing the full subscription surface. Each "store" is a thin wrapper over a source — in a real adapter you'd replace these with framework-specific bridges (Step 2).
 
 ```typescript
 import {
   createRouteSource,
   createRouteNodeSource,
   createActiveRouteSource,
+  createActiveNameSelector,
+  getTransitionSource,
+  getErrorSource,
+  createDismissableError,
 } from "@real-router/sources";
 import type {
-  RouterSource,
-  RouteSnapshot,
-  RouteNodeSnapshot,
   ActiveRouteSourceOptions,
 } from "@real-router/sources";
 import type { Router, Params } from "@real-router/types";
 
-// 1. Root state — subscribe to all navigations
+// 1. Root state — subscribe to all navigations (not cached — per-provider).
 export function createRouterStore(router: Router) {
   const source = createRouteSource(router);
 
@@ -336,23 +835,22 @@ export function createRouterStore(router: Router) {
     subscribe: source.subscribe,
     getRoute: () => source.getSnapshot().route,
     getPreviousRoute: () => source.getSnapshot().previousRoute,
-    destroy: source.destroy,
+    destroy: source.destroy, // real teardown — call when provider unmounts
   };
 }
 
-// 2. Node-scoped state — subscribe to a subtree
+// 2. Node-scoped state — cached per (router, nodeName).
 export function createRouteNodeStore(router: Router, nodeName: string) {
   const source = createRouteNodeSource(router, nodeName);
-
+  // destroy() is a no-op; multiple consumers share this instance.
   return {
     subscribe: source.subscribe,
     getRoute: () => source.getSnapshot().route,
     getPreviousRoute: () => source.getSnapshot().previousRoute,
-    destroy: source.destroy,
   };
 }
 
-// 3. Active check — boolean subscription
+// 3. Active check — cached per (router, name, canonical(params), options).
 export function createActiveRouteStore(
   router: Router,
   routeName: string,
@@ -364,7 +862,49 @@ export function createActiveRouteStore(
   return {
     subscribe: source.subscribe,
     isActive: source.getSnapshot,
-    destroy: source.destroy,
+  };
+}
+
+// 4. Transition tracking — cached per router (shared eager source).
+export function createTransitionStore(router: Router) {
+  const source = getTransitionSource(router);
+
+  return {
+    subscribe: source.subscribe,
+    getSnapshot: source.getSnapshot,
+    // No destroy — shared instance lives with router.
+  };
+}
+
+// 5. Raw error tracking — cached per router (shared eager source).
+//    Use createDismissableError for RouterErrorBoundary; this is the raw feed.
+export function createErrorStore(router: Router) {
+  const source = getErrorSource(router);
+
+  return {
+    subscribe: source.subscribe,
+    getSnapshot: source.getSnapshot,
+  };
+}
+
+// 6. RouterErrorBoundary feed — cached per router, integrated dismissal + resetError.
+export function createErrorBoundaryStore(router: Router) {
+  const source = createDismissableError(router);
+
+  return {
+    subscribe: source.subscribe,
+    getSnapshot: source.getSnapshot, // { error, toRoute, fromRoute, version, resetError }
+  };
+}
+
+// 7. Link fast-path — O(1) active-name selector shared across all Link components.
+//    Use only for Links with default options (no custom params, non-strict, ignore query).
+export function createLinkActiveSelector(router: Router) {
+  const selector = createActiveNameSelector(router);
+
+  return {
+    subscribe: selector.subscribe,  // (routeName, listener) => unsubscribe
+    isActive: selector.isActive,    // (routeName) => boolean
   };
 }
 ```
@@ -398,4 +938,7 @@ export function createActiveRouteStore(
 - [subscribe](./subscribe) — Core router subscription
 - [shouldUpdateNode](./shouldUpdateNode) — Node-scoped update logic
 - [useRouteNode](./useRouteNode) — React hook built on `createRouteNodeSource`
+- [useRouterTransition](./useRouterTransition) — React hook built on `getTransitionSource`
+- [RouterErrorBoundary](./RouterErrorBoundary) — React component built on `createDismissableError`
 - [RouterProvider](./RouterProvider) — React provider built on `createRouteSource`
+- [Preact-Integration](./Preact-Integration) · [Solid-Integration](./Solid-Integration) · [Vue-Integration](./Vue-Integration) · [Svelte-Integration](./Svelte-Integration) · [Angular-Integration](./Angular-Integration) — Reference implementations for each adapter

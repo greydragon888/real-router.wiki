@@ -21,6 +21,9 @@ import { useRouteUtils } from "@real-router/vue";
 // or
 import { useRouteUtils } from "@real-router/svelte";
 
+// Angular
+import { injectRouteUtils } from "@real-router/angular";
+
 const utils: RouteUtils = useRouteUtils();
 ```
 
@@ -62,9 +65,17 @@ return getRouteUtils(getPluginApi(router).getTree());
 
 1. Gets the router from context via `useRouter()`
 2. Gets the route tree via `getPluginApi(router).getTree()`
-3. Returns cached `RouteUtils` instance via `getRouteUtils()`
+3. Returns cached `RouteUtils` instance via `getRouteUtils()` — cached per-router via WeakMap, never recomputed across renders or navigations
 
-## 5. Related
+## 5. Possible Errors
+
+| Error                                            | When thrown                                     |
+| ------------------------------------------------ | ----------------------------------------------- |
+| `useRouter must be used within a RouterProvider` | Hook called outside `<RouterProvider>` ancestor |
+
+`useRouteUtils` itself never throws; the error originates in the underlying `useRouter()` call.
+
+## 6. Related
 
 | Method/Hook                               | Description                |
 | ----------------------------------------- | -------------------------- |

@@ -22,11 +22,16 @@ import { useRouteNode } from "@real-router/solid";
 import { useRouteNode } from "@real-router/vue";
 // or
 import { useRouteNode } from "@real-router/svelte";
+
+// Angular
+import { injectRouteNode } from "@real-router/angular";
 ```
 
 > **Solid.js note**: In Solid, `useRouteNode()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRouteNode("users"); routeState().route?.name`
 >
 > **Vue note**: In Vue, `useRouteNode()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRouteNode("users"); route.value?.name`
+>
+> **Angular note**: `injectRouteNode(name)` returns the same `RouteSignals` shape as `injectRoute()`. Must be called in injection context. Creates a per-component subscription -- destroyed automatically via `DestroyRef`.
 
 ### Basic Example
 
@@ -105,7 +110,7 @@ const { route } = useRouteNode("users");
 
 - `useRouter()` — getting router instance
 - `useSyncExternalStore` — optimized subscription to router state
-- `useMemo`, `useCallback` — memoization for reference stability
+- `useMemo` — memoization for reference stability
 
 ## 6. Re-render Behavior
 
@@ -116,6 +121,7 @@ const { route } = useRouteNode("users");
   - Node becomes active/inactive
   - `reload: true` option is used
 - **Memoization**: Hook automatically memoizes result
+- **Shared subscription**: Internally backed by `createRouteNodeSource(router, nodeName)` from `@real-router/sources`, which is **cached per `(router, nodeName)`**. `N` components calling `useRouteNode("users")` against the same router share one router subscription — not `N`.
 
 ### When Re-render Does NOT Happen
 

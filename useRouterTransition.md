@@ -22,6 +22,9 @@ import { useRouterTransition } from "@real-router/solid";
 import { useRouterTransition } from "@real-router/vue";
 // or
 import { useRouterTransition } from "@real-router/svelte";
+
+// Angular
+import { injectRouterTransition } from "@real-router/angular";
 ```
 
 > **Solid.js note**: In Solid, `useRouterTransition()` returns reactive state as `Accessor<RouterTransitionSnapshot>`. Call the accessor to read: `const transition = useRouterTransition(); transition().isTransitioning`
@@ -29,6 +32,8 @@ import { useRouterTransition } from "@real-router/svelte";
 > **Vue note**: In Vue, `useRouterTransition()` returns `ShallowRef<RouterTransitionSnapshot>`. Access fields via `.value`: `const transition = useRouterTransition(); transition.value.isTransitioning`
 >
 > **Svelte note**: In Svelte, `useRouterTransition()` returns `{ readonly current: RouterTransitionSnapshot }`. Access fields via `.current`: `const transition = useRouterTransition(); transition.current.isTransitioning`
+>
+> **Angular note**: Returns `Signal<RouterTransitionSnapshot>` -- call it to read: `transition().isTransitioning`.
 
 ### Basic Example
 
@@ -57,12 +62,12 @@ Hook accepts no parameters.
 
 ### Return Value Structure
 
-| Field              | Type            | Description                                                 |
-| ------------------ | --------------- | ----------------------------------------------------------- |
-| `isTransitioning`  | `boolean`       | `true` while a navigation is in progress, `false` otherwise |
-| `isLeaveApproved`  | `boolean`       | `true` after deactivation guards pass (LEAVE_APPROVED phase), `false` otherwise |
-| `toRoute`          | `State \| null` | Target route of the current transition, or `null` when idle |
-| `fromRoute`        | `State \| null` | Source route of the current transition, or `null` when idle |
+| Field             | Type            | Description                                                                     |
+| ----------------- | --------------- | ------------------------------------------------------------------------------- |
+| `isTransitioning` | `boolean`       | `true` while a navigation is in progress, `false` otherwise                     |
+| `isLeaveApproved` | `boolean`       | `true` after deactivation guards pass (LEAVE_APPROVED phase), `false` otherwise |
+| `toRoute`         | `State \| null` | Target route of the current transition, or `null` when idle                     |
+| `fromRoute`       | `State \| null` | Source route of the current transition, or `null` when idle                     |
 
 ### Idle State (no transition in progress)
 
@@ -325,7 +330,7 @@ function Good() {
 
 ## See Also
 
-- [createTransitionSource](./sources-package#createtransitionsourcerouter) — Underlying source factory in `@real-router/sources`
+- [getTransitionSource](./sources-package#createtransitionsourcerouter--gettransitionsourcerouter) — Shared cached source factory used internally by `useRouterTransition` (one router subscription per router across all consumers)
 - [useRoute](./useRoute) — Subscribe to all route changes
 - [useRouteNode](./useRouteNode) — Subscribe to specific route node changes
 - [Navigation Lifecycle](./navigation-lifecycle) — How transitions work in the router

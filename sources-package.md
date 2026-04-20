@@ -10,7 +10,27 @@ Framework-agnostic subscription layer for Real-Router. Provides minimal reactive
 2. **Change deduplication** — skip updates when the relevant state hasn't actually changed
 3. **Framework compatibility** — expose a `subscribe` / `getSnapshot` interface compatible with patterns like React's `useSyncExternalStore`
 
-The package provides four factory functions, each returning a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
+The package provides five source factories plus two shared-instance variants, a derived dismissable error source, an O(1) active-name selector, and small option helpers. Most return a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
+
+### Cached vs non-cached factories
+
+Most factories cache sources **per router** (and per-args where applicable): repeated calls with the same arguments return the same shared instance, so `N` consumers produce one router subscription instead of `N`. `destroy()` on a cached wrapper is a **no-op** — the shared source lives as long as the router (`WeakMap` entry releases on router GC).
+
+Non-cached `create*` variants are kept for advanced cases where an isolated instance with working teardown is required.
+
+| Factory                            | Cached                            | `destroy()` behavior         |
+| ---------------------------------- | --------------------------------- | ---------------------------- |
+| `createRouteSource`                | no                                | real teardown                |
+| `createRouteNodeSource`            | `(router, nodeName)`              | no-op                        |
+| `createActiveRouteSource`          | `(router, name, params, options)` | no-op                        |
+| `createTransitionSource`           | no (advanced-use)                 | real teardown                |
+| `getTransitionSource` (shared)     | `(router,)`                       | no-op                        |
+| `createErrorSource`                | no (advanced-use)                 | real teardown                |
+| `getErrorSource` (shared)          | `(router,)`                       | no-op                        |
+| `createDismissableError` (shared)  | `(router,)`                       | no-op                        |
+| `createActiveNameSelector` (shared) | `(router,)`                      | no-op                        |
+
+Framework adapters (`@real-router/react`, `@real-router/vue`, etc.) always use the cached variants: a single shared source per router survives any number of mount/unmount cycles and any `destroy()` calls from adapter bridges (including Angular's `sourceToSignal` that unconditionally calls `destroy()` in `DestroyRef.onDestroy`).
 
 ### Architecture Position
 
@@ -40,11 +60,20 @@ npm install @real-router/sources
 
 ```typescript
 import {
+  // Source factories
   createRouteSource,
   createRouteNodeSource,
   createActiveRouteSource,
   createTransitionSource,
+  getTransitionSource,
   createErrorSource,
+  getErrorSource,
+  createDismissableError,
+  createActiveNameSelector,
+  // Helpers
+  DEFAULT_ACTIVE_OPTIONS,
+  normalizeActiveOptions,
+  canonicalJson,
 } from "@real-router/sources";
 
 import type {
@@ -54,6 +83,8 @@ import type {
   RouterTransitionSnapshot,
   ActiveRouteSourceOptions,
   RouterErrorSnapshot,
+  DismissableErrorSnapshot,
+  ActiveNameSelector,
 } from "@real-router/sources";
 ```
 
@@ -130,7 +161,11 @@ unsub2();
 
 Creates a source scoped to a specific route node. Only emits when the specified node is in the transition path — navigations in unrelated subtrees are silently skipped.
 
-Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode and `<Activity>` (keepAlive) — no subscription leaks on mount/unmount cycles.
+**Per-router + per-nodeName cache:** repeated calls with the same `(router, nodeName)` return the same shared instance. `N` consumers of `createRouteNodeSource(r, "users")` produce one router subscription, not `N`.
+
+Uses a **lazy-connection pattern** internally: the shared source subscribes to the router on the first listener and disconnects when the last listener unsubscribes. This makes it compatible with React's Strict Mode and `<Activity>` (keepAlive) — no subscription leaks on mount/unmount cycles. On reconnection the snapshot is reconciled with the current router state.
+
+`destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
 This is the key optimization primitive for nested layouts: a sidebar component observing `"users"` won't re-render when the user navigates between `"settings.profile"` and `"settings.security"`.
 
@@ -188,7 +223,7 @@ const rootSource = createRouteNodeSource(router, "");
 // but returns RouteNodeSnapshot instead of RouteSnapshot
 ```
 
-**Note:** Like `createRouteSource`, this source uses a **lazy-connection pattern** — it subscribes to the router when the first listener attaches and unsubscribes when all listeners are removed. No manual `destroy()` is required, though `destroy()` is available for explicit teardown. On reconnection, the snapshot is reconciled with the current router state to handle Activity hide/show cycles.
+**Note:** `destroy()` on the returned source is a no-op; the shared instance lives until the router is garbage-collected (the `WeakMap` entry releases automatically).
 
 ---
 
@@ -196,7 +231,13 @@ const rootSource = createRouteNodeSource(router, "");
 
 Creates a source that tracks whether a specific route is currently active. Returns a `boolean` snapshot.
 
+**Per-router + canonical-args cache:** repeated calls with equivalent arguments return the same shared instance. Param key order doesn't matter — `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` hit the same cache entry via `canonicalJson`.
+
+`Symbol`/`BigInt`/circular references in params bypass the cache and produce a fresh non-cached source for that specific call (practical route params are primitives, so this fallback is rare).
+
 Optimized to skip router's `isActiveRoute()` call entirely when neither the current nor previous route is related to the tracked route name.
+
+`destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
 **Signature:**
 
@@ -263,15 +304,22 @@ const source = createActiveRouteSource(router, "users", undefined, {
 // Current route: "users.profile" → false (strict: exact match only)
 ```
 
-**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to the router immediately at construction time.
+**Important:** Since this source is cached, `destroy()` is a no-op — the shared source lives with the router. No manual teardown needed.
 
 ---
 
-### `createTransitionSource(router)`
+### `createTransitionSource(router)` / `getTransitionSource(router)`
 
-Creates a source that tracks the router's transition lifecycle. Updates on `TRANSITION_START`, `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, and `TRANSITION_CANCEL` events. Returns a `RouterTransitionSnapshot` with the current transition state.
+Creates a source that tracks the router's transition lifecycle. Updates on `TRANSITION_START`, `TRANSITION_LEAVE_APPROVE`, `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, and `TRANSITION_CANCEL` events. Returns a `RouterTransitionSnapshot` with the current transition state.
 
 Unlike `createRouteSource` (which uses lazy connection), this source subscribes to router events **immediately** at construction time — transition events are fire-and-forget, so lazy subscription would miss in-flight transitions.
+
+**Two variants:**
+
+| Factory                       | Cached    | `destroy()`    | When to use                                                           |
+| ----------------------------- | --------- | -------------- | --------------------------------------------------------------------- |
+| `getTransitionSource(router)` | per-router | no-op         | **Default** — integrations, shared UI consumers                       |
+| `createTransitionSource(router)` | no     | real teardown | Advanced — isolated instance with explicit ownership (e.g., tests)   |
 
 **Signature:**
 
@@ -293,24 +341,25 @@ function createTransitionSource(
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { createTransitionSource } from "@real-router/sources";
+import { getTransitionSource } from "@real-router/sources";
 
 const router = createRouter([
   { name: "home", path: "/" },
   { name: "users", path: "/users" },
 ]);
 
-const source = createTransitionSource(router);
+// getTransitionSource — shared across all consumers of the same router.
+const source = getTransitionSource(router);
 
-source.subscribe(() => {
+const unsubscribe = source.subscribe(() => {
   const { isTransitioning, toRoute, fromRoute } = source.getSnapshot();
   if (isTransitioning) {
     console.log(`Navigating: ${fromRoute?.name} → ${toRoute?.name}`);
   }
 });
 
-// Later:
-source.destroy();
+// Later: unsubscribe() is enough. source.destroy() is a no-op on the cached wrapper.
+unsubscribe();
 ```
 
 **Transition lifecycle:**
@@ -325,15 +374,17 @@ source.destroy();
 
 **Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
 
-**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to router events immediately at construction time.
+**Important:** Use `getTransitionSource` unless you have a specific reason for an isolated instance. The non-cached `createTransitionSource` still requires `destroy()` for cleanup.
 
 ---
 
-### `createErrorSource(router)`
+### `createErrorSource(router)` / `getErrorSource(router)`
 
 Creates a source that tracks navigation errors. Updates on `TRANSITION_ERROR` events and resets on `TRANSITION_SUCCESS`. Returns a `RouterErrorSnapshot` with the current error state.
 
 Like `createTransitionSource`, this source subscribes to router events **immediately** at construction time — error events are fire-and-forget, so lazy subscription would miss errors that occur before the first listener attaches.
+
+**Two variants:** `getErrorSource(router)` (cached, no-op destroy, use by default) and `createErrorSource(router)` (non-cached, real teardown on `destroy()`).
 
 **Signature:**
 
@@ -353,16 +404,16 @@ function createErrorSource(router: Router): RouterSource<RouterErrorSnapshot>;
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { createErrorSource } from "@real-router/sources";
+import { getErrorSource } from "@real-router/sources";
 
 const router = createRouter([
   { name: "home", path: "/" },
   { name: "protected", path: "/protected" },
 ]);
 
-const source = createErrorSource(router);
+const source = getErrorSource(router);
 
-source.subscribe(() => {
+const unsubscribe = source.subscribe(() => {
   const { error, toRoute, fromRoute } = source.getSnapshot();
   if (error) {
     console.error(`Navigation failed: ${error.code}`, {
@@ -373,7 +424,7 @@ source.subscribe(() => {
 });
 
 // Later:
-source.destroy();
+unsubscribe(); // source.destroy() is a no-op on the cached wrapper.
 ```
 
 **Error lifecycle:**
@@ -386,7 +437,126 @@ source.destroy();
 
 The `version` field increments on every error, even when the same `RouterError` instance is reused. This allows consumers to detect repeated errors of the same type (e.g., clicking the same blocked link twice after dismissing the first error).
 
-**Important:** Always call `source.destroy()` when the source is no longer needed. This source subscribes to router events immediately at construction time.
+**Important:** Use `getErrorSource` unless you have a specific reason for an isolated instance. The non-cached `createErrorSource` still requires `destroy()` for cleanup.
+
+---
+
+### `createDismissableError(router)`
+
+Derived source wrapping `getErrorSource` with integrated dismissal state. Returns a `DismissableErrorSnapshot` including a `resetError` callback that advances an internal `dismissedVersion` — the error, `toRoute`, and `fromRoute` are exposed as `null` while `version <= dismissedVersion`.
+
+**Use case:** UI error boundaries where the user (or code) can dismiss the current error without waiting for the next successful navigation. Consolidates the per-adapter `dismissedVersion` state that previously lived in each framework's `RouterErrorBoundary`.
+
+**Per-router cached.** `destroy()` is a no-op.
+
+**Signature:**
+
+```typescript
+function createDismissableError(
+  router: Router,
+): RouterSource<DismissableErrorSnapshot>;
+```
+
+**Snapshot shape:**
+
+```typescript
+interface DismissableErrorSnapshot {
+  error: RouterError | null;
+  toRoute: State | null;
+  fromRoute: State | null;
+  version: number;
+  resetError: () => void;
+}
+```
+
+**Example:**
+
+```typescript
+import { createDismissableError } from "@real-router/sources";
+
+const source = createDismissableError(router);
+
+source.subscribe(() => {
+  const { error, resetError } = source.getSnapshot();
+  if (error) {
+    renderErrorBanner(error, resetError); // pass dismissal callback into UI
+  } else {
+    hideErrorBanner();
+  }
+});
+```
+
+**Framework adapter usage:** Every framework adapter's `RouterErrorBoundary` now bridges this source through its standard external-store adapter (`useSyncExternalStore` for React/Preact, `createSignalFromSource` for Solid, `useRefFromSource` for Vue, `createReactiveSource` for Svelte, `sourceToSignal` for Angular). No local `dismissedVersion` signal needed.
+
+---
+
+### `createActiveNameSelector(router)`
+
+O(1) active-name selector. One shared `router.subscribe` handle services any number of distinct `routeName` listeners — `N` `Link` components with different names produce ONE router subscription, not `N`.
+
+**Signature:**
+
+```typescript
+function createActiveNameSelector(router: Router): ActiveNameSelector;
+
+interface ActiveNameSelector {
+  subscribe(routeName: string, listener: () => void): () => void;
+  isActive(routeName: string): boolean;
+  destroy(): void;
+}
+```
+
+**Per-router cached.** `destroy()` is a no-op.
+
+**When to use:** `Link` components with default options — no custom `params`, `activeStrict: false`, `ignoreQueryParams: true`. Fast-path for the common navigation-link case. On each transition, iterates only over subscribed names and notifies only those whose active status actually flipped.
+
+**When NOT to use:** custom params, strict matching, or `ignoreQueryParams: false`. Use `createActiveRouteSource` for those cases — its cache handles the full argument surface.
+
+**Example:**
+
+```typescript
+import { createActiveNameSelector } from "@real-router/sources";
+
+const selector = createActiveNameSelector(router);
+
+const unsub = selector.subscribe("users", () => {
+  console.log("users link is now:", selector.isActive("users"));
+});
+
+// Later
+unsub();
+```
+
+**Integration status:** currently used inline by `@real-router/solid`'s `RouterProvider` via its `routeSelector` pattern. Other adapters can opt in for Link-heavy UIs (framework-agnostic port of that approach).
+
+---
+
+### Helpers
+
+#### `DEFAULT_ACTIVE_OPTIONS`
+
+Frozen `{ strict: false, ignoreQueryParams: true }` — the default values used by `createActiveRouteSource` and adapter `Link` components.
+
+#### `normalizeActiveOptions(opts?)`
+
+Fills missing fields with the defaults. Useful for adapter code that builds its own cache keys.
+
+```typescript
+import { normalizeActiveOptions } from "@real-router/sources";
+
+normalizeActiveOptions();              // { strict: false, ignoreQueryParams: true }
+normalizeActiveOptions({ strict: true });  // { strict: true, ignoreQueryParams: true }
+```
+
+#### `canonicalJson(value)`
+
+Key-order-stable JSON serialization — sorts object keys at every level before stringifying. Used internally by `createActiveRouteSource` to build a stable cache key from the `params` argument.
+
+```typescript
+canonicalJson({ a: 1, b: 2 }) === canonicalJson({ b: 2, a: 1 });  // true
+```
+
+Throws on `BigInt` (standard `JSON.stringify` behaviour) — consumers should handle the exception if passing non-serializable values.
 
 ---
 
@@ -406,7 +576,7 @@ interface RouterSource<T> {
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.                                                                                                                                                                                |
 | `getSnapshot` | Returns the current snapshot synchronously. For `createRouteNodeSource` and `createActiveRouteSource`, returns the same reference if the state hasn't changed (referential stability). `createRouteSource` creates a new snapshot object on every transition. |
-| `destroy`     | Tears down the source and removes the router subscription. Idempotent — safe to call multiple times.                                                                                                                                                          |
+| `destroy`     | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
 
@@ -496,6 +666,40 @@ interface RouterErrorSnapshot {
 - `toRoute` — the target route of the failed navigation, or `null` if the route was not found
 - `fromRoute` — the source route at the time of failure, or `null` on the first navigation
 - `version` — monotonically increasing counter. Increments on every `TRANSITION_ERROR` event, even when the same error instance is reused. Use this to detect repeated errors of the same type.
+
+---
+
+### `DismissableErrorSnapshot`
+
+Same shape as `RouterErrorSnapshot` plus `resetError`. Returned by `createDismissableError`.
+
+```typescript
+interface DismissableErrorSnapshot {
+  error: RouterError | null;
+  toRoute: State | null;
+  fromRoute: State | null;
+  version: number;
+  resetError: () => void;
+}
+```
+
+`error`, `toRoute`, and `fromRoute` are exposed as `null` while `version <= dismissedVersion` (i.e. after the user dismissed the current error and no new error has occurred).
+
+---
+
+### `ActiveNameSelector`
+
+Interface returned by `createActiveNameSelector`.
+
+```typescript
+interface ActiveNameSelector {
+  subscribe(routeName: string, listener: () => void): () => void;
+  isActive(routeName: string): boolean;
+  destroy(): void;
+}
+```
+
+Not a `RouterSource<T>` — the selector exposes a per-name subscribe API instead of a single-snapshot pattern.
 
 ---
 

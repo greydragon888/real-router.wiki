@@ -256,9 +256,10 @@ a[data-active="true"] {
 
 ### Used Hooks
 
-- `useIsActiveRoute` — route activity check (internal hook)
-- `useStableValue` — object reference stabilization
+- `useIsActiveRoute` — route activity check (internal hook, backed by cached `createActiveRouteSource`)
 - `useMemo`, `useCallback` — render optimization
+
+Params stabilization is handled inside `@real-router/sources` (`canonicalJson` cache key in `createActiveRouteSource`) — inline `routeParams` literals don't defeat the cache.
 
 ## 9. Events
 
@@ -295,7 +296,7 @@ a[data-active="true"] {
 ### Guarantees
 
 - Memoization via `React.memo` with custom comparator
-- Reference stability via `useStableValue`
+- Active-route cache in `@real-router/sources` is key-order-insensitive (canonical params hashing) — inline `routeParams` objects don't create duplicate subscriptions
 - Correct `activeClassName` operation with query parameters
 
 ## 11. Related Components
@@ -412,7 +413,8 @@ function Bad({ userId }) {
   );
 }
 
-// BaseLink uses useStableValue, but better to memoize
+// Optional: memoize params for custom comparators / manual subscriptions.
+// For BaseLink itself, canonical-args cache in sources handles this already.
 function Good({ userId }) {
   const router = useRouter();
   const params = useMemo(() => ({ id: userId }), [userId]);
@@ -561,7 +563,7 @@ a[data-active="true"] { /* New way via data attribute */ }
 
 - **Class → FC**: Transition from class component to functional
 - **memo**: Added memoization with custom comparator for render optimization
-- **useStableValue**: Reference stabilization for `routeParams` and `routeOptions`
+- **Canonical params cache in sources**: Reference stabilization for `routeParams` lives inside `createActiveRouteSource` (`canonicalJson`), shared by all adapters
 - **useIsActiveRoute**: Activity check logic extracted to separate internal hook
 - **useMemo/useCallback**: Memoization of `href`, `className` and `handleClick`
 
@@ -577,7 +579,7 @@ a[data-active="true"] { /* New way via data attribute */ }
 | @real-router/core | No           | Yes                                |
 | React hooks       | Not used     | `useMemo`, `useCallback`, `memo`   |
 | useIsActiveRoute  | Didn't exist | Used for activity check (internal) |
-| useStableValue    | Didn't exist | Used for object stabilization      |
+| @real-router/sources | Didn't exist | Provides cached `createActiveRouteSource` with `canonicalJson` params hashing |
 
 ## 4. Migration Guide
 

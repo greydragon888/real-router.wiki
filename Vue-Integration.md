@@ -167,7 +167,7 @@ Vue uses 3 `InjectionKey` contexts via `provide/inject`:
 
 ### 4. No Memoization Primitives
 
-React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these are needed in Vue — its proxy-based reactivity system tracks dependencies automatically with fine-grained precision.
+React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Vue — its proxy-based reactivity system tracks dependencies automatically with fine-grained precision. Params stabilization lives one level below in `@real-router/sources` (via `canonicalJson` in `createActiveRouteSource`), shared by all adapters.
 
 ### 5. Native keepAlive
 

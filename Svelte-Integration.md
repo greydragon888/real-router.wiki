@@ -151,7 +151,7 @@ Svelte uses `setContext`/`getContext` with string keys:
 
 ### 4. No Memoization Primitives
 
-React/Preact adapters use `memo()`, `useMemo()`, `useCallback()`, `useStableValue()`. None of these are needed in Svelte — the compiler generates fine-grained DOM updates. Only the affected DOM nodes update, not entire component trees.
+React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Svelte — the compiler generates fine-grained DOM updates. Only the affected DOM nodes update, not entire component trees. Params stabilization lives one level below in `@real-router/sources` (via `canonicalJson` in `createActiveRouteSource`), shared by all adapters.
 
 ### 5. No keepAlive
 
@@ -260,11 +260,12 @@ dist/
 
 ### Components
 
-| Export                     | Description                             |
-| -------------------------- | --------------------------------------- |
-| [`Link`](./Link)           | Navigation link with active state       |
-| [`RouteView`](./RouteView) | Declarative route matching via snippets |
-| [`Lazy`](./Lazy)           | Lazy-load components with fallback      |
+| Export                                            | Description                             |
+| ------------------------------------------------- | --------------------------------------- |
+| [`Link`](./Link)                                  | Navigation link with active state       |
+| [`RouteView`](./RouteView)                        | Declarative route matching via snippets |
+| [`Lazy`](./Lazy)                                  | Lazy-load components with fallback      |
+| [`RouterErrorBoundary`](./RouterErrorBoundary)    | Declarative navigation error handling   |
 
 ### Actions
 
@@ -289,6 +290,7 @@ dist/
 | `LinkActionParams`         | Parameters for `createLinkAction`                               |
 | `Navigator`                | Re-exported from `@real-router/core`                            |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`                         |
+| `RouterErrorSnapshot`      | Re-exported from `@real-router/sources` — used by `RouterErrorBoundary` |
 
 ---
 
@@ -512,15 +514,23 @@ Svelte uses a named `{#snippet fallback(error, resetError)}` to define the error
 
 The fallback renders **alongside** children — links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
 
-Use the `onError` prop for logging or analytics without affecting the UI:
+Use the `onError` prop for logging or analytics without affecting the UI. The signature is `(error, toRoute, fromRoute) => void` — you receive the destination route the user attempted to reach and the previously active route as well as the error itself:
 
 ```svelte
 <script lang="ts">
   import { RouterErrorBoundary, Link } from "@real-router/svelte";
-  import type { RouterError } from "@real-router/core";
+  import type { RouterError, State } from "@real-router/core";
 
-  function handleError(error: RouterError) {
-    analytics.track("navigation_error", { code: error.code });
+  function handleError(
+    error: RouterError,
+    toRoute: State | null,
+    fromRoute: State | null,
+  ) {
+    analytics.track("navigation_error", {
+      code: error.code,
+      to: toRoute?.name,
+      from: fromRoute?.name,
+    });
   }
 </script>
 
@@ -535,6 +545,8 @@ Use the `onError` prop for logging or analytics without affecting the UI:
   <AppNavigation />
 </RouterErrorBoundary>
 ```
+
+Throwing inside `onError` is caught by the boundary, logged via `console.error`, and never breaks downstream reactivity.
 
 See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
 

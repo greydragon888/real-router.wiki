@@ -5,7 +5,7 @@
 - **Name**: `RouterErrorBoundary`
 - **Purpose**: Declarative error handling for navigation errors. Shows a fallback **alongside** children (not instead of) when a navigation error occurs.
 - **When to use**: When you want to display navigation errors (guard rejections, route not found, and other transition errors) without imperative `try/catch` around every `router.navigate()` call.
-- **Availability**: `@real-router/react` (React 18+). Also available in `@real-router/react/legacy`.
+- **Availability**: `@real-router/react` (React 18+, also `@real-router/react/legacy`), `@real-router/preact`, `@real-router/solid`, `@real-router/vue`, `@real-router/svelte`, `@real-router/angular`.
 
 Unlike React's built-in `ErrorBoundary`, `RouterErrorBoundary` catches **asynchronous** navigation errors that don't propagate through the render tree — promise rejections from `router.navigate()` and guard failures that happen outside the component lifecycle.
 
@@ -28,6 +28,9 @@ import { RouterErrorBoundary } from "@real-router/vue";
 
 // Svelte
 import { RouterErrorBoundary } from "@real-router/svelte";
+
+// Angular
+import { RouterErrorBoundary } from "@real-router/angular";
 ```
 
 ### Basic Usage (React / Preact)
@@ -153,7 +156,9 @@ This is an architectural property of the router: navigation is global, so naviga
 
 ### Internal Mechanism
 
-`RouterErrorBoundary` uses `createErrorSource` from `@real-router/sources` to subscribe to `onTransitionError` and `onTransitionSuccess` events. The source subscribes eagerly at construction time — no events are missed between mount and the first render.
+`RouterErrorBoundary` subscribes to `createDismissableError` from `@real-router/sources` — a per-router cached wrapper around `getErrorSource` with integrated `dismissedVersion` state and a `resetError` callback exposed inside the snapshot. Multiple error boundaries on the same router share one subscription; the underlying error source subscribes eagerly so no events are missed between mount and the first render.
+
+Every framework adapter bridges this source through its standard external-store primitive (`useSyncExternalStore` for React/Preact, `createSignalFromSource` for Solid, `useRefFromSource` for Vue, `createReactiveSource` for Svelte, `sourceToSignal` for Angular). The dismissal state lives in the shared source — no local state in each boundary.
 
 ## 9. Usage Examples
 
@@ -437,11 +442,45 @@ Named snippet `{#snippet fallback(error, resetError)}`:
 </RouterErrorBoundary>
 ```
 
+### Angular
+
+Template with `[errorTemplate]` input and `ng-template`:
+
+```html
+<!-- Angular -->
+<router-error-boundary [errorTemplate]="errTpl" (onError)="handleError($event)">
+  <a realLink routeName="protected">Go to Protected</a>
+</router-error-boundary>
+<ng-template #errTpl let-error let-reset="resetError">
+  <div class="toast">
+    {{ error.code }} <button (click)="reset()">Dismiss</button>
+  </div>
+</ng-template>
+```
+
+```typescript
+import { Component } from "@angular/core";
+import { RouterErrorBoundary, RealLink } from "@real-router/angular";
+import type { RouterError } from "@real-router/core";
+
+@Component({
+  selector: "app-navigation",
+  imports: [RouterErrorBoundary, RealLink],
+  template: `<!-- see template above -->`,
+})
+export class NavigationComponent {
+  handleError(error: RouterError): void {
+    console.error("Navigation error:", error.code);
+  }
+}
+```
+
 ## 12. See Also
 
 - [Link](./Link) — Navigation component that works with RouterErrorBoundary
 - [RouterError](./RouterError) — Error class with typed codes
 - [Error Codes Reference](./error-codes) — Full list of error codes
-- [createErrorSource](./sources-package#createerrorsourcerouter) — Underlying subscription source
+- [createDismissableError](./sources-package#createdismissableerrorrouter) — Shared cached error source with integrated dismissal state used internally by `RouterErrorBoundary`
+- [getErrorSource](./sources-package#createerrorsourcerouter--geterrorsourcerouter) — Underlying raw error source
 - [navigate](./navigate) — Imperative navigation with `try/catch` as an alternative
 - [guards](./guards) — Guard rejections are the most common trigger for navigation errors
