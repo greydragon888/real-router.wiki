@@ -80,11 +80,24 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 #### `params?: Params` (optional)
 
 - **Purpose**: Route parameters (substituted in URL)
-- **Allowed values**: Object with string keys and values: `string | number | boolean | array`
+- **Allowed values**: Object with string keys and values: `string | number | boolean | null | array`
 - **Default value**: `{}`
 - **Error behavior**:
   - `null`/`undefined` -> interpreted as `{}`
   - `NaN`, `Infinity`, `-Infinity` values in params -> Promise rejects with `TypeError` (not serializable)
+
+**`undefined` values in params are stripped.** `router.navigate("x", { a: 1, b: undefined })` produces the same URL and `state.params` as `router.navigate("x", { a: 1 })` — the `b` key is absent from both. This contract is guaranteed by `@real-router/core` itself (not by the query-string engine), so it also holds when plugins inject `undefined` via `forwardState` interceptors.
+
+**`null` and `""` are distinct, defined values** — they are NOT stripped:
+
+| Value                | URL result                                  | `state.params` after navigation |
+| -------------------- | ------------------------------------------- | ------------------------------- |
+| `undefined`          | stripped                                    | key absent                      |
+| `null`               | `?key` (key-only, via `nullFormat: "default"`) | `null`                          |
+| `""` (empty string)  | `?key=` (explicit empty value)              | `""`                            |
+| `0`, `false`         | `?key=0` / `?key=false` (falsy-defined)    | preserved                       |
+
+See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL table.
 
 #### `opts?: NavigationOptions` (optional)
 

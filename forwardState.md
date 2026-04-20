@@ -133,6 +133,8 @@ pluginApi.setForwardState(original);
 
 This affects all methods that use forwarding internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
 
+> **`undefined` values introduced by interceptors are normalized away.** During `navigate`, `buildNavigateState` runs `normalizeParams()` **after** `forwardState` returns. If a plugin injects `{ ...result.params, lang: undefined }`, the `lang` key is stripped before the URL is built and before the state is stored. This makes the `undefined`-strip contract plugin-safe — see [navigate](./navigate) and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for details.
+
 ### Used Internally By
 
 | Method                   | Calls `forwardState`? |

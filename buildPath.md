@@ -61,8 +61,26 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 | `number`     | `String()`           | `42` → `"42"`, `NaN` → `"NaN"`, `Infinity` → `"Infinity"` |
 | `boolean`    | `"true"` / `"false"` | `true` → `"true"`                                         |
 | `array`      | `String()`           | `["a","b"]` → `"a,b"` (requires constraint `<.*>`)        |
-| `""` (empty) | Error                | Does not match default pattern                            |
+| `""` (empty) | URL path: Error. Query: `?key=` | Does not match default path pattern            |
+| `null`       | URL path: Error. Query: `?key` (key-only) | Serialized via `nullFormat`           |
+| `undefined`  | **Stripped** (both path and query) | Key absent from URL                          |
 | Symbol keys  | Ignored              | Only string keys are used                                 |
+
+### `undefined` Contract
+
+`router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after `addBuildPathInterceptor` callbacks run — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
+
+| Input                                    | URL output                  |
+| ---------------------------------------- | --------------------------- |
+| `{ q: "hello", page: undefined }`        | `/search?q=hello`           |
+| `{ q: "hello", page: null }`             | `/search?q=hello&page`      |
+| `{ q: "hello", page: "" }`               | `/search?q=hello&page=`     |
+| `{ q: "hello", page: 0 }`                | `/search?q=hello&page=0`    |
+| `{ q: "hello", page: false }`            | `/search?q=hello&page=false`|
+
+`null`, `""`, `0`, `false` are preserved (falsy-but-defined). Only `undefined` is stripped.
+
+See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full contract.
 
 ## 4. Return Value
 

@@ -11,7 +11,7 @@ interface State<P extends Params = Params> {
   name: string;
   params: P;
   path: string;
-  transition?: TransitionMeta | undefined;
+  transition: TransitionMeta;
   context: StateContext & Record<string, unknown>;
 }
 ```
@@ -23,7 +23,7 @@ interface State<P extends Params = Params> {
 | `name`       | `string`                                | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
 | `params`     | `P extends Params`                      | Yes      | Route parameters extracted from URL and query string                  |
 | `path`       | `string`                                | Yes      | Computed URL path for this state                                      |
-| `transition` | `TransitionMeta`                        | No       | Transition details after successful navigation (deeply frozen)        |
+| `transition` | `TransitionMeta`                        | Yes      | Transition details after successful navigation (deeply frozen)        |
 | `context`    | `StateContext & Record<string, unknown>` | Yes      | Plugin-extensible per-state data, populated via claim-based API       |
 
 ## State Context
@@ -154,18 +154,31 @@ interface Params {
 }
 ```
 
+**`state.params` never contains `undefined` values.** After `router.navigate(name, { a: 1, b: undefined })`, reading `state.params` gives `{ a: 1 }` — the `"b"` key is absent (`"b" in state.params === false`). This keeps `state.params` consistent with the resulting URL: if the parameter is not in the URL, it is not in `state.params` either.
+
+This contract is enforced at the `@real-router/core` boundary via `normalizeParams`. It applies to user-provided `params` and to params added by plugin interceptors on `forwardState`.
+
+| Value in input | `state.params` after navigation |
+| -------------- | ------------------------------- |
+| `undefined`    | key absent                      |
+| `null`         | `null` (present)                |
+| `""`           | `""` (present, empty string)    |
+| `0`, `false`   | preserved (falsy-defined)       |
+
+See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL → `state.params` mapping.
+
 ### TransitionMeta
 
 Metadata about the last transition, set after every successful navigation:
 
 ```typescript
 interface TransitionMeta {
-  readonly reload?: boolean; // true after navigate(..., { reload: true })
-  readonly redirected?: boolean; // true if navigation was redirected via forwardTo
   phase: TransitionPhase; // "deactivating" | "activating"
-  from?: string; // Previous route name (undefined on first navigation)
   reason: TransitionReason; // "success" | "blocked" | "cancelled" | "error"
-  blocker?: string; // Guard name that blocked the transition (when reason is "blocked")
+  reload?: boolean; // true after navigate(..., { reload: true })
+  redirected?: boolean; // true if navigation was redirected via forwardTo
+  from?: string; // Previous route name (undefined on first navigation)
+  blocker?: string; // Reserved — not yet populated by core
   segments: {
     deactivated: string[]; // Route segments that were deactivated (frozen)
     activated: string[]; // Route segments that were activated (frozen)
@@ -190,6 +203,57 @@ console.log(state.transition);
 //   }
 // }
 ```
+
+### Distinguishing Route Entry from Parameter Change
+
+Compare `transition.from` with `state.name` to determine whether the user **entered** the route or **stayed** on it with different parameters:
+
+```typescript
+router.subscribe((state) => {
+  const { transition } = state;
+
+  if (transition.from !== state.name) {
+    // Route entry — user came from a different route (or this is the first navigation)
+    // Full initialization: reset scroll, fetch initial data
+  } else {
+    // Parameter change — same route, different params
+    // Incremental update: re-fetch with new filters/sorting
+  }
+});
+```
+
+Real-world example — a table with filters and sorting:
+
+```typescript
+const routes = [
+  { name: "services.catalog", path: "/catalog?q&sort&dir" },
+];
+
+router.subscribe((state) => {
+  if (state.name !== "services.catalog") return;
+
+  if (state.transition.from !== "services.catalog") {
+    // Entered from another route — full page setup
+    initScrollPosition();
+    loadServices(state.params);
+  } else {
+    // Filters or sorting changed — just update the table
+    loadServices(state.params);
+  }
+});
+```
+
+> **Note:** On the first navigation (router start), `transition.from` is `undefined`, so `from !== state.name` is `true` — correctly treated as entry.
+>
+> To detect explicit reloads separately, check `transition.reload`:
+>
+> ```typescript
+> if (transition.reload) { /* forced reload */ }
+> else if (transition.from !== state.name) { /* route entry */ }
+> else { /* parameter change */ }
+> ```
+
+The [`@real-router/lifecycle-plugin`](./lifecycle-plugin) uses the same logic internally: `onEnter` fires when the route name changes, `onStay` fires when only parameters change, and `onNavigate` fires for both cases as a declarative fallback — so you rarely need this `subscribe()` boilerplate in real apps.
 
 ### SimpleState
 
@@ -243,17 +307,19 @@ function CurrentPage() {
 ### Type-Safe Parameters
 
 ```typescript
+import type { State } from "@real-router/core";
+
 interface UserParams {
   id: string;
   tab?: string;
 }
 
-const state: State<UserParams> = {
-  name: "users.profile",
-  params: { id: "123", tab: "settings" },
-  path: "/users/123?tab=settings",
-  context: {},
-};
+// State objects are created by the router, not manually.
+// Use the generic parameter for type-safe access:
+router.subscribe((state: State<UserParams>) => {
+  state.params.id;  // string
+  state.params.tab; // string | undefined
+});
 ```
 
 ## UNKNOWN_ROUTE State
@@ -277,7 +343,7 @@ const state = router.getState();
 if (state?.name === UNKNOWN_ROUTE) {
   console.log(state.path); // "/items/10000" — the URL that failed
   console.log(state.params); // {} — always empty
-  console.log(state.transition?.from); // "items.view" — where the user was
+  console.log(state.transition.from); // "items.view" — where the user was
 }
 ```
 
