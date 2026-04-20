@@ -47,7 +47,7 @@ router.usePlugin(
 
 | Option             | Type     | Default | Description                                                                       |
 | ------------------ | -------- | ------- | --------------------------------------------------------------------------------- |
-| `maxHistoryLength` | `number` | `1000`  | Maximum number of history entries. `0` = unlimited. Negative values throw `TypeError`. |
+| `maxHistoryLength` | `number` | `1000`  | Maximum number of history entries. `0` = unlimited. Non-integer, non-finite (`NaN`, `±Infinity`), and negative values throw `TypeError`. |
 
 When the history exceeds `maxHistoryLength`, the oldest entries are trimmed from the beginning and the current index is adjusted accordingly.
 
@@ -56,7 +56,7 @@ When the history exceeds `maxHistoryLength`, the oldest entries are trimmed from
 The factory validates `maxHistoryLength` at call time:
 
 - Must be a number (or `undefined`)
-- Must be non-negative
+- Must be a **non-negative integer** (rejects `NaN`, `±Infinity`, fractional, negative)
 - Throws `TypeError` with descriptive message on violation
 
 Options are frozen after validation — changes after calling `memoryPluginFactory()` have no effect.
@@ -94,6 +94,8 @@ Clears all history entries and resets the index to `-1`. Router extensions (`bac
 
 Removes all five router extensions from the router instance, releases the `"memory"` context namespace claim, then clears history. Called when the plugin is unsubscribed via `usePlugin()` return value.
 
+**Idempotent**: guarded by an internal `#disposed` flag. Double-dispose scenarios (e.g., `router.dispose()` after a user-level `unsubscribe()`, or vice versa) are safe — the namespace claim is released at most once.
+
 ## 5. Router Extensions
 
 The plugin extends the router instance with five methods via [`extendRouter()`](./plugin-architecture):
@@ -120,19 +122,26 @@ router.back();
 
 ### Guard Interaction
 
-Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` navigation. When a guard rejects:
+Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` navigation. The plugin uses **optimistic index updates**:
 
-- The history **index stays unchanged** (the plugin updates the index only after the navigation promise resolves)
-- `canGoBack()`/`canGoForward()` continue to reflect the correct position
-- The next `back()`/`forward()` call retries the same target entry
+1. `#go(delta)` moves `#index` **synchronously** to the target before firing `router.navigate()`.
+2. While the navigation is in flight, `canGoBack()`/`canGoForward()` reflect the **intended target** (not the current router state).
+3. If a guard rejects, the `.catch()` handler reverts `#index` to its previous value.
+4. A `#goGeneration` counter protects against superseded reverts: if a second `#go()` runs before the first settles, the first `.catch()` finds a mismatch and skips the revert — the second call's optimistic target wins.
+
+The end result: from the caller's perspective, a blocked navigation leaves the index unchanged and the next `back()`/`forward()` call retries the same target entry.
 
 ```typescript
 // Route "admin" has a guard that rejects unauthorized users
-router.back(); // tries to go to "admin" — guard blocks
-// Index unchanged, canGoBack() still true
+router.back(); // tries to go to "admin" — #index moves optimistically, guard blocks, revert
+// After revert: canGoBack() still true
 // After user logs in:
 router.back(); // retries "admin" — succeeds this time
 ```
+
+### Invalid `go()` deltas
+
+`go(NaN)`, `go(±Infinity)`, and `go(0.5)` (any non-integer) are silently ignored — same semantics as `go(0)`. No `router.navigate()` call is made, no index change, no throw.
 
 ## 6. History Management
 
