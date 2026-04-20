@@ -23,10 +23,11 @@ pnpm add @real-router/ssr-data-plugin
 import { createRouter } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import type { DataLoaderFactoryMap } from "@real-router/ssr-data-plugin";
 
-const loaders = {
-  "users.profile": async (params) => fetchUser(params.id),
-  "users.list": async () => fetchUsers(),
+const loaders: DataLoaderFactoryMap = {
+  "users.profile": () => async (params) => fetchUser(params.id),
+  "users.list": () => async () => fetchUsers(),
 };
 
 // Per-request SSR
@@ -38,11 +39,12 @@ const data = state.context.data; // loaded data (written by the plugin)
 
 ## 3. Configuration
 
-The plugin accepts a single parameter `loaders` of type `DataLoaderMap`:
+The plugin accepts a single parameter `loaders` of type `DataLoaderFactoryMap`. Each value is a factory function `(router, getDependency) => loaderFn` that receives the router instance and a DI getter:
 
 ```typescript
 type DataLoaderFn = (params: Params) => Promise<unknown>;
-type DataLoaderMap = Record<string, DataLoaderFn>;
+type DataLoaderFnFactory = (router: Router, getDependency: GetDependency) => DataLoaderFn;
+type DataLoaderFactoryMap = Record<string, DataLoaderFnFactory>;
 ```
 
 Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader receives the route's `params` and returns a `Promise` with any data.
@@ -53,20 +55,28 @@ Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader recei
 // Minimal — empty loaders (plugin does nothing)
 ssrDataPluginFactory({});
 
-// Single route
+// Single route (factory ignoring router/getDependency)
 ssrDataPluginFactory({
-  home: async () => ({ featured: await fetchFeatured() }),
+  home: () => async () => ({ featured: await fetchFeatured() }),
 });
 
 // Multiple routes with params
 ssrDataPluginFactory({
-  "users.list": async () => ({ users: await fetchUsers() }),
-  "users.profile": async (params) => ({
+  "users.list": () => async () => ({ users: await fetchUsers() }),
+  "users.profile": () => async (params) => ({
     user: await fetchUser(params.id),
   }),
-  dashboard: async (params) => ({
+  dashboard: () => async () => ({
     stats: await fetchStats(),
   }),
+});
+
+// With DI access
+ssrDataPluginFactory({
+  "users.profile": (_router, getDep) => async (params) => {
+    const db = getDep("db");
+    return db.query("SELECT * FROM users WHERE id = ?", params.id);
+  },
 });
 ```
 
@@ -80,6 +90,12 @@ Factory-time validation throws `TypeError` if:
 | Value is not a function         | `loader for route "X" must be a function` |
 
 No runtime validation — loaders are trusted after factory-time check.
+
+Plugin-registration-time validation (during `usePlugin()`) throws `TypeError` if:
+
+| Input                           | Error                                     |
+| ------------------------------- | ----------------------------------------- |
+| Factory returns non-function    | `factory for route "X" must return a function` |
 
 ## 4. Lifecycle Hooks
 
@@ -128,7 +144,7 @@ router.start(url)
     ├── state = await next(path)
     │     └── core resolves route (guards → state change)
     │
-    ├── loader = loaders[state.name]
+    ├── loader = compiledLoaders.get(state.name)
     │     ├── found: data = await loader(state.params)
     │     │          claim.write(state, data) → state.context.data = data
     │     └── not found: skip
@@ -225,7 +241,7 @@ router.getState()?.context.data;  // same data via current state
 | Loader throws          | Error propagates through `start()` promise — caller's `try/catch` handles it |
 | Guard blocks `start()` | `next()` rejects — loader never runs                                         |
 | No matching loader     | `state.context.data` is `undefined`                                          |
-| Router disposed        | `teardown` runs automatically, removes interceptor and extension             |
+| Router disposed        | `teardown` runs automatically, removes interceptor and releases claim        |
 
 ## 10. Teardown
 

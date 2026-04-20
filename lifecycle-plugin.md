@@ -4,12 +4,15 @@
 
 - **Name**: Lifecycle Plugin
 - **Package**: `@real-router/lifecycle-plugin`
-- **Purpose**: Route-level lifecycle hooks — `onEnter`, `onStay`, `onLeave` — declarative side-effects attached directly to route definitions.
+- **Purpose**: Route-level lifecycle hooks — `onNavigate`, `onEnter`, `onStay`, `onLeave` — declarative side-effects attached directly to route definitions.
 - **Typical scenarios**:
+  - **Loading data whenever the route is the navigation target** (entry OR param change) — this is the most common pattern, use `onNavigate`
   - Analytics tracking when entering a route
   - Cleaning up timers, WebSockets, or draft state when leaving a route
   - Refreshing data when route params change (same route, different params)
   - Prefetching data on route entry
+
+> **Start with `onNavigate`.** It covers the most common case — running the same logic whenever the route is the navigation target (data loading, analytics, UI reset). Add `onEnter` or `onStay` for extra case-specific logic — they fire alongside `onNavigate`, not instead of it.
 
 ## 2. Installation and Setup
 
@@ -25,15 +28,21 @@ import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
 
 const routes = [
   {
+    // Recommended default — same logic on entry and param-change
+    name: "services.catalog",
+    path: "/catalog?q&sort&dir",
+    onNavigate: () => (toState) => loadServices(toState.params),
+  },
+  {
     name: "dashboard",
     path: "/dashboard",
-    onEnter: (toState) => analytics.track("dashboard_viewed"),
-    onLeave: () => autosaveTimer.clear(),
+    onEnter: () => () => analytics.track("dashboard_viewed"),
+    onLeave: () => () => autosaveTimer.clear(),
   },
   {
     name: "users.view",
     path: "/users/:id",
-    onStay: (toState, fromState) => {
+    onStay: () => (toState, fromState) => {
       console.log("User changed:", fromState.params.id, "→", toState.params.id);
     },
   },
@@ -53,9 +62,10 @@ The plugin takes **no configuration**. The hooks themselves — defined on route
 
 ```typescript
 type LifecycleHook = (toState: State, fromState: State | undefined) => void;
+type LifecycleHookFactory<Dependencies> = (router: Router<Dependencies>, getDependency: GetDependency<Dependencies>) => LifecycleHook;
 ```
 
-All hooks receive the same signature. Return values are ignored.
+Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. Return values are ignored.
 
 ### Module Augmentation
 
@@ -63,10 +73,24 @@ Importing the plugin package extends the `Route` interface with typed fields:
 
 ```typescript
 // Automatically available after importing the plugin
-interface Route {
-  onEnter?: LifecycleHook;
-  onStay?: LifecycleHook;
-  onLeave?: LifecycleHook;
+interface Route<Dependencies> {
+  onNavigate?: LifecycleHookFactory<Dependencies>;
+  onEnter?: LifecycleHookFactory<Dependencies>;
+  onStay?: LifecycleHookFactory<Dependencies>;
+  onLeave?: LifecycleHookFactory<Dependencies>;
+}
+```
+
+Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`. The factory runs once per route; the returned hook is cached and reused. When you don't need DI, omit the factory params:
+
+```typescript
+// Without DI:
+onEnter: () => (toState) => { console.log("entered", toState.name); }
+
+// With DI:
+onEnter: (router, getDependency) => (toState) => {
+  const api = getDependency("api");
+  api.trackPageView(toState.name);
 }
 ```
 
@@ -78,18 +102,36 @@ interface Route {
 | `onStop`                    | ❌          |                                                 |
 | `onTransitionStart`         | ❌          |                                                 |
 | `onTransitionLeaveApprove`  | ✅          | Calls `onLeave` on the leaving route            |
-| `onTransitionSuccess`       | ✅          | Calls `onEnter` or `onStay` on the target route |
+| `onTransitionSuccess`       | ✅          | Calls `onEnter` / `onStay` on the target route, plus `onNavigate` (orthogonal) |
 | `onTransitionError`         | ❌          |                                                 |
 | `onTransitionCancel`        | ❌          |                                                 |
 | `teardown`                  | ❌          | Stateless — no cleanup needed                   |
 
 ### Route-Level Hook Semantics
 
-| Hook      | Fires when                   | Router event                 | Route checked    |
-| --------- | ---------------------------- | ---------------------------- | ---------------- |
-| `onEnter` | Route is entered             | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onStay`  | Same route, params changed   | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onLeave` | Route is left                | `TRANSITION_LEAVE_APPROVE`   | `fromState.name` |
+| Hook         | Fires when                              | Router event                 | Route checked    |
+| ------------ | --------------------------------------- | ---------------------------- | ---------------- |
+| `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   |
+| `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   |
+| `onStay`     | Same route, params changed              | `TRANSITION_SUCCESS`         | `toState.name`   |
+| `onLeave`    | Route is left                           | `TRANSITION_LEAVE_APPROVE`   | `fromState.name` |
+
+### Orthogonal dispatch
+
+`onEnter` / `onStay` / `onNavigate` fire **independently** based on their own conditions — they do not override each other. On entry, both `onEnter` and `onNavigate` fire. On same-route param change, both `onStay` and `onNavigate` fire. Each hook is composable.
+
+```typescript
+{
+  name: "chat",
+  path: "/chat/:roomId",
+  onEnter: () => () => connectWebSocket(),   // entry-only setup
+  onNavigate: () => () => loadMessages(),    // every navigation (including entry)
+}
+// Entry:        onEnter fires, onNavigate also fires
+// Param change: onStay absent, onNavigate fires
+```
+
+This matches how global plugin hooks work (`onTransitionStart` and `onTransitionSuccess` coexist) and removes the need to duplicate shared logic inside case-specific hooks.
 
 ### Execution Order
 
@@ -131,12 +173,14 @@ Hooks are read from route custom fields via `api.getRouteConfig(routeName)`. Cus
 ### Data Flow
 
 ```
-Route definition: { name: "home", path: "/", onEnter: fn }
+Route definition: { name: "home", path: "/", onEnter: factory }
     │
-    ├── Core extracts custom fields → routeCustomFields["home"] = { onEnter: fn }
+    ├── Core extracts custom fields → routeCustomFields["home"] = { onEnter: factory }
     │
     └── Plugin reads via api.getRouteConfig("home")?.onEnter
-        └── typeof === "function" → call fn(toState, fromState)
+        ├── typeof === "function" → compile: hook = factory(router, getDependency)
+        ├── Cache compiled hook in compiledHooks Map
+        └── Call hook(toState, fromState)
 ```
 
 ## 6. Behavior
@@ -180,6 +224,23 @@ router.usePlugin(loggerPluginFactory());
 
 ## 8. Usage Examples
 
+### Data Loading on Navigation (recommended default)
+
+Most routes need the same side-effect on entry and on param-change — use `onNavigate`:
+
+```typescript
+const routes = [
+  {
+    name: "services.catalog",
+    path: "/catalog?q&sort&dir",
+    onNavigate: () => (toState) => {
+      // Fires on entry AND on filter/sort/pagination changes
+      loadServices(toState.params);
+    },
+  },
+];
+```
+
 ### Analytics Tracking
 
 ```typescript
@@ -187,7 +248,7 @@ const routes = [
   {
     name: "product",
     path: "/products/:id",
-    onEnter: (toState) => {
+    onEnter: () => (toState) => {
       analytics.track("product_viewed", { productId: toState.params.id });
     },
   },
@@ -201,7 +262,7 @@ const routes = [
   {
     name: "editor",
     path: "/editor/:docId",
-    onLeave: () => {
+    onLeave: () => () => {
       autosaveTimer.clear();
       webSocket.disconnect();
     },
@@ -216,7 +277,7 @@ const routes = [
   {
     name: "users.view",
     path: "/users/:id",
-    onStay: (toState) => {
+    onStay: () => (toState) => {
       userStore.loadUser(toState.params.id);
     },
   },
@@ -230,15 +291,31 @@ const routes = [
   {
     name: "chat",
     path: "/chat/:roomId",
-    onEnter: (toState) => {
+    onEnter: () => (toState) => {
       chatSocket.connect(toState.params.roomId);
     },
-    onStay: (toState, fromState) => {
+    onStay: () => (toState, fromState) => {
       chatSocket.switchRoom(fromState.params.roomId, toState.params.roomId);
     },
-    onLeave: () => {
+    onLeave: () => () => {
       chatSocket.disconnect();
     },
+  },
+];
+```
+
+### Hybrid: onNavigate + onEnter (orthogonal)
+
+Share common logic via `onNavigate`, add entry-only setup via `onEnter`. Both fire on entry (orthogonal dispatch); on param-change, only `onNavigate` fires because `onStay` is not defined.
+
+```typescript
+const routes = [
+  {
+    name: "chat",
+    path: "/chat/:roomId",
+    onEnter: () => (toState) => chatSocket.connect(toState.params.roomId), // entry-only setup
+    onNavigate: () => (toState) => loadMessages(toState.params.roomId),    // every navigation, incl. entry
+    onLeave: () => () => chatSocket.disconnect(),
   },
 ];
 ```
