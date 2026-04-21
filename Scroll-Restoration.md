@@ -1,0 +1,122 @@
+# Scroll Restoration
+
+> Opt-in DOM-layer utility that preserves scroll position across navigations. Ships with every framework adapter as a `RouterProvider` prop (or `provideRealRouter` option in Angular).
+
+## Why This Is Not a Plugin
+
+Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `window.scrollY` is a DOM concern, so scroll restoration lives in `shared/dom-utils/` alongside `createRouteAnnouncer`, not in a `@real-router/scroll-plugin`. The routing-layer inputs it needs (navigation direction, navigation type) are already published by `@real-router/navigation-plugin` via `state.context.navigation`.
+
+This parallels the layered architecture: **routing = identity**, **view adapters = DOM**. A plugin would duplicate a channel that already exists on the public router contract.
+
+## Opt In
+
+### React / Preact / Solid
+
+```tsx
+<RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
+  {/* ... */}
+</RouterProvider>
+```
+
+### Svelte
+
+```svelte
+<RouterProvider {router} scrollRestoration={{ mode: "restore" }}>
+  <!-- ... -->
+</RouterProvider>
+```
+
+### Vue
+
+```vue
+<RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
+  <!-- ... -->
+</RouterProvider>
+```
+
+### Angular
+
+```ts
+import { provideRealRouter } from "@real-router/angular";
+
+bootstrapApplication(AppComponent, {
+  providers: [
+    provideRealRouter(router, {
+      scrollRestoration: { mode: "restore" },
+    }),
+  ],
+});
+```
+
+Omit `scrollRestoration` (or set it to `undefined`) to leave browser default restoration intact. No global side-effects until you opt in.
+
+## Options
+
+```ts
+interface ScrollRestorationOptions {
+  mode?: "restore" | "top" | "manual";
+  anchorScrolling?: boolean;
+  scrollContainer?: () => HTMLElement | null;
+}
+```
+
+| Option             | Default     | Purpose                                                                                          |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
+| `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `manual`: no-op. |
+| `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(location.hash.slice(1))` if present.                 |
+| `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Evaluated once at init.                                |
+
+## Behavior Matrix
+
+Navigation direction comes from `state.context.navigation.direction` (published by `@real-router/navigation-plugin`).
+
+| Mode        | `push` (forward, new entry)           | `back` / `traverse`         | `replace` | `reload` |
+| ----------- | ------------------------------------- | --------------------------- | --------- | -------- |
+| `"restore"` | anchor (if `#hash`) else top          | restore saved position      | no-op     | restore  |
+| `"top"`     | top                                   | top                         | top       | top      |
+| `"manual"`  | no-op                                 | no-op                       | no-op     | no-op    |
+
+Without `@real-router/navigation-plugin`, direction is unknown — `"restore"` mode gracefully degrades to `"top"` semantics.
+
+## Storage Key Strategy
+
+The utility keys saved positions by **route identity** — `${state.name}:${canonicalJson(state.params)}` — not per history-entry UUID. Two history entries with identical route+params share one bucket; the latest save wins.
+
+This choice is deliberate: `history.state.key` (Navigation API) is plugin-internal and not part of the public router contract. Adding cross-entry UUIDs would require coordinated changes in `browser-plugin`. The route-identity key satisfies ~99% of real-world UX (list → item → back) with zero plugin coupling.
+
+## Virtual Scroll Recipe
+
+Pass a function that returns the scrollable element. It is called **once** at provider mount, so ensure the element is available when the provider mounts (or wrap in a lazy container).
+
+```tsx
+<RouterProvider
+  router={router}
+  scrollRestoration={{
+    mode: "restore",
+    scrollContainer: () => document.querySelector<HTMLElement>("#virtual-list"),
+  }}
+>
+  {/* ... */}
+</RouterProvider>
+```
+
+For container DOM that mounts after the provider, keep `scrollContainer` returning `null` until ready — the utility falls back to `window` transparently.
+
+## Capture & Restoration Timing
+
+- **Capture on navigate:** `router.subscribe` fires on transition success **before** the framework re-renders the new route. At that moment `window.scrollY` still reflects the old DOM. The utility reads it synchronously, keyed by `previousRoute`.
+- **Capture on reload / tab close:** a single `pagehide` listener saves the current route's position before unload.
+- **Restore:** wrapped in double `requestAnimationFrame` so the new route's DOM is mounted before the scroll call.
+
+No throttled scroll listener, no `setTimeout` capture loop — just two discrete event sources.
+
+## Known Limitations
+
+- **Mobile `pagehide`:** some mobile browsers skip `pagehide` when the app is killed. Accept the degradation — saved positions simply miss one update.
+- **Multiple `RouterProvider`s:** the utility flips `history.scrollRestoration = "manual"` on create and restores the previous value on destroy. With overlapping providers, the last destroy restores the pre-first-create value. Uncommon in practice.
+- **Default mode is `"restore"`:** when you opt in without options, restoration is active. Use `mode: "top"` or `mode: "manual"` for different policies.
+
+## See Also
+
+- [`shared/dom-utils/route-announcer.ts`](https://github.com/greydragon888/real-router/blob/master/shared/dom-utils/route-announcer.ts) — precedent utility (WCAG `aria-live` announcer) with the same adapter pattern.
+- [`@real-router/navigation-plugin`](./Navigation-Plugin) — publishes `state.context.navigation.direction` / `navigationType`.

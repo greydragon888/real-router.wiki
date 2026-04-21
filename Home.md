@@ -139,6 +139,7 @@ New to Real Router? Start with the conceptual guides:
 - **[Navigation Lifecycle](./navigation-lifecycle)** — What happens step-by-step when you call `navigate()`
 - **[Guards](./guards)** — How activation and deactivation guards control navigation flow
 - **[Plugin Architecture](./plugin-architecture)** — Plugin hooks, the factory pattern, and writing custom plugins
+- **[Scroll Restoration](./Scroll-Restoration)** — Opt-in scroll capture/restore across navigations via `RouterProvider.scrollRestoration`
 - **[Glossary](./glossary)** — Quick reference for all key terms used in the documentation
 
 ---

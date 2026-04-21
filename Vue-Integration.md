@@ -272,6 +272,14 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `scrollRestoration` prop. Reactive — changing `mode` at runtime reconfigures the utility. The watch is keyed on primitive fields, so inline object literals with the same values do not thrash. See [Scroll Restoration](./Scroll-Restoration).
+
+```vue
+<RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
+  <App />
+</RouterProvider>
+```
+
 ### Composables
 
 | Export                                           | Returns                                         | Description                                       |

@@ -294,11 +294,19 @@ dist/
 
 ### Provider
 
-| Export                                          | Description                                                    |
-| ----------------------------------------------- | -------------------------------------------------------------- |
-| [`provideRealRouter(router)`](./RouterProvider) | Environment providers for DI -- pass to `bootstrapApplication` |
+| Export                                                     | Description                                                                                          |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. `options.scrollRestoration` enables opt-in scroll capture/restore. |
 
 `provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
+
+For scroll restoration, pass the second `options` arg:
+
+```typescript
+provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
+```
+
+Options are a bootstrap-time snapshot — not reactive to runtime changes. The utility is wired via `provideEnvironmentInitializer` and torn down through `inject(DestroyRef)`. See [Scroll Restoration](./Scroll-Restoration).
 
 ### Functions
 

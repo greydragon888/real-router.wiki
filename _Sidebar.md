@@ -151,6 +151,10 @@
 - [RouterErrorBoundary](./RouterErrorBoundary)
 - [InkLink / InkRouterProvider](./Ink-Integration#inklink) (terminal)
 
+### DOM Utilities
+
+- [Scroll Restoration](./Scroll-Restoration)
+
 ---
 
 ## Subscription Layer (@real-router/sources)

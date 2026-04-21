@@ -224,6 +224,14 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `scrollRestoration` prop. Options are read once on mount — `onMount` is non-reactive, so changing the prop at runtime does not reconfigure the utility. See [Scroll Restoration](./Scroll-Restoration).
+
+```tsx
+<RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
+  <App />
+</RouterProvider>
+```
+
 ### Hooks
 
 | Export                                           | Returns                              | Description                                       |

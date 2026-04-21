@@ -41,11 +41,14 @@ function App() {
 
 ## 3. Props
 
-| Prop                 | Type        | Required | Default | Description                                                                                             |
-| -------------------- | ----------- | -------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `router`             | `Router`    | Yes      | —       | Router instance from `@real-router/core`                                                                |
-| `children`           | `ReactNode` | Yes      | —       | Application child components                                                                            |
-| `announceNavigation` | `boolean`   | No       | `false` | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility) |
+| Prop                 | Type                        | Required | Default     | Description                                                                                              |
+| -------------------- | --------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `router`             | `Router`                    | Yes      | —           | Router instance from `@real-router/core`                                                                 |
+| `children`           | `ReactNode`                 | Yes      | —           | Application child components                                                                             |
+| `announceNavigation` | `boolean`                   | No       | `false`     | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility)  |
+| `scrollRestoration`  | `ScrollRestorationOptions`  | No       | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration)         |
+
+> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration` передаётся во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
 
 ### Props Details
 
@@ -98,6 +101,47 @@ When `true`, creates a WCAG-compliant screen reader announcer that:
 ```
 
 See [Accessibility](./Accessibility) for full details, customization options, and design decisions.
+
+#### scrollRestoration
+
+When set to an options object, enables scroll capture on transition and restoration on back/forward:
+
+```tsx
+<RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
+  <App />
+</RouterProvider>
+```
+
+Options:
+
+| Field              | Type                                 | Default     | Purpose                                                                                               |
+| ------------------ | ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `mode`             | `"restore" \| "top" \| "manual"`     | `"restore"` | `restore`: capture on leave, restore on back. `top`: always scroll to top. `manual`: utility no-op.   |
+| `anchorScrolling`  | `boolean`                            | `true`      | On push, scroll to `document.getElementById(hash)` if `#hash` present in URL.                         |
+| `scrollContainer`  | `() => HTMLElement \| null`          | `window`    | Custom scroll root for virtual scrollers. Invoked lazily on every event.                              |
+
+**Per-framework syntax:**
+
+```svelte
+<!-- Svelte -->
+<RouterProvider {router} scrollRestoration={{ mode: "restore" }}>
+  <App />
+</RouterProvider>
+```
+
+```vue
+<!-- Vue template -->
+<RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
+  <App />
+</RouterProvider>
+```
+
+```typescript
+// Angular
+provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
+```
+
+See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix, virtual-scroll recipe, and trade-offs (composite route-identity key, single rAF timing).
 
 ## 4. Children
 

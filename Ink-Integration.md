@@ -141,6 +141,7 @@ What is **not** exported from `/ink` (and why):
 | `Link`               | DOM-only — renders `<a>` and filters `MouseEvent<HTMLAnchorElement>`. Use `InkLink`.                    |
 | `RouteView`          | `<Activity>` behavior in terminal UIs is untested. Compose routes with `useRouteNode("")` + switch.     |
 | `announceNavigation` | `InkRouterProvider` does not forward it; `createRouteAnnouncer` uses `document.querySelector` + `rAF`.  |
+| `scrollRestoration`  | DOM-only — `createScrollRestoration` reads `window.scrollY` / `history.scrollRestoration`. No terminal equivalent. `InkRouterProvider` does not forward this prop. |
 
 ---
 

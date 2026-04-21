@@ -202,12 +202,20 @@ dist/
 
 | Export                               | Description                                                        |
 | ------------------------------------ | ------------------------------------------------------------------ |
-| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`. |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`. |
 
 `RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
 ```tsx
 <RouterProvider router={router} announceNavigation>
+  <App />
+</RouterProvider>
+```
+
+`RouterProvider` also accepts an optional `scrollRestoration` prop. When set to an options object, scroll position is captured on navigation and restored on back/forward. See [Scroll Restoration](./Scroll-Restoration).
+
+```tsx
+<RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
   <App />
 </RouterProvider>
 ```

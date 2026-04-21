@@ -158,6 +158,28 @@ Based on research from [@reach/router](https://reach.tech/router/accessibility),
 | Destroy safety   | `isDestroyed`    | Pending rAF callbacks don't execute after `destroy()`           |
 | Internal routes  | Filtered         | `@@router/UNKNOWN_ROUTE` → falls through to `location.pathname` |
 
+## Relationship to Scroll Restoration
+
+A11y и scroll restoration работают ортогонально. Обе фичи подключаются независимо через `RouterProvider`:
+
+```tsx
+<RouterProvider
+  router={router}
+  announceNavigation
+  scrollRestoration={{ mode: "restore" }}
+>
+  <App />
+</RouterProvider>
+```
+
+Interaction notes:
+
+- `createRouteAnnouncer` moves focus to `<h1>` with `preventScroll: true` — **не** триггерит скролл страницы.
+- `createScrollRestoration` вызывает `scrollIntoView()` для anchor'а (`#hash`) или `window.scrollTo()` для восстановления позиции — это **не** влияет на focus state.
+- Обе утилиты используют `requestAnimationFrame` для задержки до commit'а DOM фреймворком, но таймингом не синхронизированы.
+
+See [Scroll Restoration](./Scroll-Restoration) for full details.
+
 ## Comparison with Other Routers
 
 |               | svelte-navigator | Real-Router                    |

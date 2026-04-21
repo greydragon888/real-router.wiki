@@ -476,7 +476,27 @@ const loadingPlugin: PluginFactory = () => ({
 
 ## Scroll Restoration
 
-Scroll to top on navigation, restore position on back/forward.
+> **Builtin utility available.** Since 2026-04 (see [#497](https://github.com/greydragon888/real-router/issues/497)), scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it handles direction tracking (via `@real-router/navigation-plugin`), `pagehide` persistence to `sessionStorage`, single-rAF timing, anchor scrolling, and custom scroll containers.
+
+### Recommended (builtin)
+
+```tsx
+// React / Preact / Solid
+<RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
+  <App />
+</RouterProvider>
+```
+
+```typescript
+// Angular
+provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
+```
+
+See [Scroll Restoration](./Scroll-Restoration) for the behavior matrix, virtual-scroll recipe, and design trade-offs.
+
+### Manual plugin (pre-#497, or for custom semantics)
+
+Below remains as a reference if you need scroll behavior that differs from the builtin (e.g. scroll-to-top on push without hash handling, or restoration tied to a custom history model):
 
 ```typescript
 const positions = new Map<string, number>();
