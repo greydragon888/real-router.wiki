@@ -83,6 +83,22 @@ router.traverseToLast("users.list"); // jump back to the last users list
 
 **Browser support:** Chrome 102+, Firefox 147+, Safari 26.2+, Opera 88+. For broader support, use [`@real-router/browser-plugin`](./browser-plugin) as a fallback (see [Feature Detection](#7-feature-detection)).
 
+### Desktop compatibility
+
+`navigation-plugin` runs in desktop WebViews too, but availability depends on the host:
+
+- **Electron** — always supported (Chromium ships the Navigation API since Chrome 102, 2022).
+- **Tauri Windows / Android** — supported (Chromium-based WebView).
+- **Tauri macOS / iOS / Linux** — depends on the WebKit version. See the full matrix in the [Desktop Integration Guide](./Desktop-Integration).
+
+On an unsupported WebView the factory throws immediately:
+
+```
+Error: [navigation-plugin] Navigation API is not supported. Use @real-router/browser-plugin instead.
+```
+
+This is intentional (fail-fast) — the exclusive methods (`peekBack`, `hasVisited`, `traverseToLast`, etc.) cannot be emulated without the API.
+
 ## 5. Lifecycle Hooks
 
 The plugin implements the following hooks:

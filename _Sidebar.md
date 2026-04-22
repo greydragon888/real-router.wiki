@@ -130,6 +130,7 @@
 - [**Vue Integration Guide**](./Vue-Integration)
 - [**Svelte Integration Guide**](./Svelte-Integration)
 - [**Ink (Terminal UI) Integration Guide**](./Ink-Integration)
+- [**Desktop (Electron, Tauri) Integration Guide**](./Desktop-Integration)
 
 ### Provider
 
