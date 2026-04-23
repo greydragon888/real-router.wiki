@@ -30,24 +30,26 @@ router.usePlugin(navigationPluginFactory(options));
 | Option            | Type      | Default | Description                                                                  |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
 | `base`            | `string`  | `""`    | Base path for all routes (e.g., `"/app"`)                                    |
-| `forceDeactivate` | `boolean` | `true`  | Force deactivation of current route even if `canDeactivate` returned `false` |
+| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward skip `canDeactivate` guards. Default `false` respects guards — matches `browser-plugin` and the core router's guard contract. |
 
 Same two options as `browser-plugin`. The plugins are interchangeable at the options level.
+
+> **Breaking change in plugin v0.6.0 (#524):** the previous default was `true`, which silently bypassed every `canDeactivate` guard on browser back/forward. Apps that depended on that bypass must now opt in explicitly: `navigationPluginFactory({ forceDeactivate: true })`.
 
 > **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
 ### Configuration Examples
 
 ```typescript
-// Minimal configuration
+// Minimal configuration — canDeactivate guards run on browser back/forward by default
 navigationPluginFactory();
 
 // With base path
 navigationPluginFactory({ base: "/app" });
 // URL: example.com/app/users
 
-// Disable force deactivation (respect canDeactivate guards on back/forward)
-navigationPluginFactory({ forceDeactivate: false });
+// Opt in to bypassing canDeactivate guards on back/forward (old default)
+navigationPluginFactory({ forceDeactivate: true });
 ```
 
 ### Options Validation
@@ -381,8 +383,8 @@ All navigation methods return `Promise<State>`:
 
 - **Hash preservation**: Hash is always preserved when navigating to the same path. Navigating to a different route clears the hash.
 - **SSR safety**: In a non-browser environment, the plugin falls back to no-ops via `createNavigationFallbackBrowser`. No errors, methods return safe defaults.
-- **CANNOT_DEACTIVATE auto-rollback**: When a guard blocks navigation, the Navigation API automatically rolls back the URL via `event.intercept()` rejection. No manual `replaceState` needed (simpler than browser-plugin's manual recovery).
-- **Error recovery**: `recoverFromNavigateError` restores the URL on non-RouterError exceptions by calling `browser.navigate(url, { history: "replace" })`.
+- **CANNOT_DEACTIVATE / RouterError URL sync**: When a guard rejects (or the router raises any `RouterError` — `CANNOT_DEACTIVATE`, `CANNOT_ACTIVATE`, `SAME_STATES`, `CANCELLED`), the plugin calls `syncUrlToRouterState` internally — `browser.navigate(url, { history: "replace" })` back to the router's current state. URL and router state stay in sync in a single visible transition. `navigation.navigate().finished` resolves (URL is valid, pointing back to the previous route); rejection-interested callers observe the error via the router's `TRANSITION_ERROR` / `TRANSITION_CANCEL` events. Manual sync is used instead of relying on Navigation API's native rollback on intercept rejection, which in Chromium headless and some cross-origin setups leaves a visible "committed-then-reverted" URL window that races with UI tests. Changed in plugin v0.6.0 (#524) — previously `RouterError` was silently swallowed and URL/state desynchronized.
+- **Error recovery**: `recoverFromNavigateError` handles non-RouterError exceptions (unexpected crashes) — logs `[navigation-plugin] Critical error in navigate handler` and calls the same `syncUrlToRouterState` helper.
 - **replaceHistoryState fires navigate event**: The plugin sets `isSyncingFromRouter = true` before calling `browser.replaceState` to prevent the navigate handler from triggering a full navigation.
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` via `api.emitTransitionError()` and throws in the `event.intercept()` handler so the Navigation API auto-rolls back the URL. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Defensive entry URL parsing**: `entryToState` and the `traverseToLast` entry lookup delegate URL parsing to `safeParseUrl` (via `extractPathFromAbsoluteUrl`). Malformed entry URLs from mocks, extensions, or non-spec sources resolve to `undefined` instead of throwing from the `navigate` event handler — the Navigation API event proceeds through the "no matching route" branch.
