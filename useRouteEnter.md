@@ -176,6 +176,7 @@ useRouteEnter handler runs
 ## 10. See Also
 
 - [useRouteExit](./useRouteExit) — symmetric counterpart for the leave side
+- [Routing Animations](./Routing-Animations) — four animation patterns built on this hook
 - [useRoute](./useRoute) — the underlying snapshot the hook reads
 - [Browser Plugin → `state.context.browser`](./browser-plugin) — `direction` and `source` fields read inside handlers
 - [State](./State) — `transition.from` / `transition.segments` referenced above

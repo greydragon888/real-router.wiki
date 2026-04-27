@@ -183,6 +183,7 @@ All four use `useRouteExit` for router-coordinated leave timing — the router a
 
 ## See Also
 
+- [Routing Animations](./Routing-Animations) — overview of all four routing-animation patterns + decision matrix
 - [RouterProvider](./RouterProvider) — the integration prop
 - [useRouteExit](./useRouteExit) — router-coordinated leave hook (general-purpose)
 - [useRouteEnter](./useRouteEnter) — router-coordinated mount hook

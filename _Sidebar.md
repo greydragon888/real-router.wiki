@@ -159,6 +159,10 @@
 - [Scroll Restoration](./Scroll-Restoration)
 - [View Transitions](./View-Transitions)
 
+### Patterns
+
+- [Routing Animations](./Routing-Animations)
+
 ---
 
 ## Subscription Layer (@real-router/sources)

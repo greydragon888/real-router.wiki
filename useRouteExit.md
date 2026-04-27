@@ -183,6 +183,7 @@ Use `skipSameRoute: false` when the handler legitimately needs to fire on every 
 ## 9. See Also
 
 - [useRouteEnter](./useRouteEnter) — symmetric counterpart for the entry side
+- [Routing Animations](./Routing-Animations) — four animation patterns built on this hook
 - [subscribe / subscribeLeave (router contract)](./subscribe) — the underlying router primitives
 - [View Transitions](./View-Transitions) — uses the same Promise-blocking semantics
 - [Browser Plugin → `state.context.browser.direction`](./browser-plugin) — for direction-aware exit animations
