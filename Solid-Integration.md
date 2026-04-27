@@ -232,18 +232,28 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `viewTransitions` boolean prop. Read once on mount (non-reactive). When `true`, the browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transitions_API) is wired into the router pipeline. URL and UI stay in lock-step. No-op on SSR and browsers without `document.startViewTransition`. See [View Transitions](./View-Transitions).
+
+```tsx
+<RouterProvider router={router} viewTransitions>
+  <App />
+</RouterProvider>
+```
+
 ### Hooks
 
-| Export                                           | Returns                              | Description                                       |
-| ------------------------------------------------ | ------------------------------------ | ------------------------------------------------- |
-| [`useRouter()`](./useRouter)                     | `Router`                             | Router instance (stable)                          |
-| [`useNavigator()`](./useNavigator)               | `Navigator`                          | Navigator for `navigate()`, `getState()` (stable) |
-| [`useRoute()`](./useRoute)                       | `Accessor<RouteState>`               | Current route + previousRoute (reactive)          |
-| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node (reactive)           |
-| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                     |
-| [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                       |
-| `useRouteStore()`                                | `RouteState` (store)                 | Granular per-property reactivity                  |
-| `useRouteNodeStore(name)`                        | `RouteState` (store)                 | Granular per-property, node-scoped                |
+| Export                                           | Returns                              | Description                                                                       |
+| ------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
+| [`useRouter()`](./useRouter)                     | `Router`                             | Router instance (stable)                                                          |
+| [`useNavigator()`](./useNavigator)               | `Navigator`                          | Navigator for `navigate()`, `getState()` (stable)                                 |
+| [`useRoute()`](./useRoute)                       | `Accessor<RouteState>`               | Current route + previousRoute (reactive)                                          |
+| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node (reactive)                                           |
+| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                                                     |
+| [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                                                       |
+| `useRouteStore()`                                | `RouteState` (store)                 | Granular per-property reactivity                                                  |
+| `useRouteNodeStore(name)`                        | `RouteState` (store)                 | Granular per-property, node-scoped                                                |
+| [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                               | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at hook call) |
+| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                               | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at hook call) |
 
 ### Components
 

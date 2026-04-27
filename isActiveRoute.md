@@ -236,6 +236,37 @@ expect(router.isActiveRoute("users")).toBe(true);
 expect(router.isActiveRoute("users", { filter: "inactive" })).toBe(false);
 ```
 
+### Hierarchical Branch — Symmetry Fixes (#536, #537)
+
+Two adjustments landed for the ancestor-match branch so it matches the exact-match branch:
+
+**`ignoreQueryParams` is honoured symmetrically.** When a parent route declares query-typed `defaultParams` (e.g. `path: "/products?sort"`, `defaultParams: { sort: "asc" }`) and a descendant state lacks the query value (e.g. `/products/6` → `params: { id: "6" }`), an ancestor link `<Link routeName="products" />` resolves as active under the default `ignoreQueryParams=true`. URL-typed defaults are still enforced; passing `ignoreQueryParams=false` keeps the strict comparison.
+
+```typescript
+// Route tree:
+// products: /products?sort, defaultParams: { sort: "asc" }
+//   detail: /:id
+
+router.navigate("products.detail", { id: "6" });
+
+// Default — query-typed defaults are ignored at the ancestor level
+router.isActiveRoute("products"); // true
+
+// Strict — query value must match
+router.isActiveRoute("products", { sort: "asc" }, false, false); // false (no `sort` in current params)
+```
+
+**Descendant-of-active links no longer spuriously match.** When the link's `routeName` is a descendant of the active route name (e.g. you are on `/users`, the link points to `users.settings`), the link is not active — it is a navigation option, not an active state.
+
+```typescript
+router.navigate("users"); // active: "users"
+
+router.isActiveRoute("users");          // true  (exact)
+router.isActiveRoute("users.settings"); // false (descendant — was true before #537)
+```
+
+Standard ancestor-match semantics apply: only **exact match** and **ancestor-of-active** relations resolve to `true`.
+
 ### Strict Type Comparison
 
 ```typescript

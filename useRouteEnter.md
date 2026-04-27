@@ -1,0 +1,181 @@
+# useRouteEnter
+
+## 1. Overview
+
+- **Name**: `useRouteEnter` (React / Preact / Solid / Vue / Svelte) · `injectRouteEnter` (Angular)
+- **Purpose**: Fire `handler` once when the component mounts as a result of a navigation, with the mount-time `{ route, previousRoute }` snapshot. Symmetric counterpart to [`useRouteExit`](./useRouteExit) for the entry side.
+- **When to use**: Page-enter analytics, focus management, entry animations, request kick-off tied to navigation, direction-aware UI.
+
+## 2. Signature
+
+```typescript
+interface RouteEnterContext {
+  route: State;          // The route that was just activated
+  previousRoute: State;  // The route active immediately before this navigation
+}
+
+interface UseRouteEnterOptions {
+  skipSameRoute?: boolean; // default true
+}
+
+type RouteEnterHandler = (ctx: RouteEnterContext) => void;
+
+function useRouteEnter(
+  handler: RouteEnterHandler,
+  options?: UseRouteEnterOptions,
+): void;
+```
+
+```tsx
+import { useRouteEnter } from "@real-router/react";
+// or
+import { useRouteEnter } from "@real-router/preact";
+// or
+import { useRouteEnter } from "@real-router/solid";
+// or
+import { useRouteEnter } from "@real-router/vue";
+// or
+import { useRouteEnter } from "@real-router/svelte";
+
+// Angular
+import { injectRouteEnter } from "@real-router/angular";
+```
+
+## 3. Why Not Just `useEffect` + `useRoute()`?
+
+What the hook covers that ad-hoc `useEffect` over `useRoute()` doesn't:
+
+| Built-in guard | Behaviour |
+| --- | --- |
+| **Skip-initial** | Handler is skipped when there is no `previousRoute` (i.e. first-load mount). Most consumers want side effects only on real navigations, not on hydration. Implemented via `route.transition.from` — undefined only for the very first state committed by `router.start()`. |
+| **Same-route skip** (default `true`) | Handler is skipped when `route.transition.from === route.name`. Sort/filter/query-only navigations re-run the effect (because `route` reference changes), but they aren't "entries" in the animation/analytics sense — the component instance has stayed mounted throughout. Opt out with `{ skipSameRoute: false }`. |
+| **StrictMode double-mount immunity** (React only) | In dev, React's StrictMode runs every effect twice. The hook tracks the last-handled `route` reference and short-circuits the second pass — no double analytics, no animation restarts. |
+| **Latest-handler ref** (React / Preact) | Handler can change identity on every render without re-running the effect. |
+| **Mount-time snapshot** | Handler receives the values that were live at the moment of mount, not the latest ones (which may have moved on if the user navigated again before the effect drained). |
+
+## 4. Race-Safety
+
+`useRoute()` is wired through `useSyncExternalStore` (React/Preact), `createSubscriber` (Svelte), `createSignal` (Solid), `shallowRef` (Vue), or `effect()` (Angular) — all of which see the **post-commit** snapshot. By the time the new component's effect runs, the framework has already committed; the handler observes the new state, not a stale one.
+
+This is the reason we read mount-time context from `useRoute()` instead of subscribing to `router.subscribe` directly. `router.subscribe` fires before the framework schedules a re-render — the well-known race in distributed-component routers.
+
+## 5. Handler-Reactivity Caveat (Solid / Vue / Svelte / Angular)
+
+Same as [`useRouteExit`](./useRouteExit#4-handler-reactivity-caveat-solid--vue--svelte--angular). Pass a stable function and read varying state inside the handler body. React/Preact track the latest handler via `useLayoutEffect`.
+
+## 6. Common Recipes
+
+### Page-enter analytics
+
+```tsx
+useRouteEnter(({ route, previousRoute }) => {
+  analytics.track("page_enter", {
+    route: route.name,
+    from: previousRoute.name,
+  });
+});
+```
+
+### Direction-aware entry animation
+
+```tsx
+useRouteEnter(({ route }) => {
+  // route.context.browser?.direction is published by @real-router/browser-plugin
+  const direction = route.context.browser?.direction;
+  ref.current?.classList.add(
+    direction === "back" ? "slide-from-left" : "slide-from-right",
+  );
+});
+```
+
+### Source-aware focus management
+
+```tsx
+useRouteEnter(({ route }) => {
+  if (route.context.browser?.source === "navigate") {
+    headingRef.current?.focus();
+  }
+});
+```
+
+### Reading rich transition metadata
+
+```tsx
+useRouteEnter(({ route }) => {
+  // route.transition: TransitionMeta — populated by core for every state
+  if (route.transition.redirected) {
+    showToast(`Redirected from ${route.transition.from}`);
+  }
+  if (route.transition.segments.activated.includes("products")) {
+    // products subtree just became active (could be products or products.detail)
+  }
+});
+```
+
+### Conditional fetch / mutation
+
+```tsx
+useRouteEnter(({ route }) => {
+  if (route.name === "products.detail") {
+    void prefetchProductReviews(route.params.id);
+  }
+});
+```
+
+## 7. Default vs Opt-Out: `skipSameRoute`
+
+```tsx
+// Default — sort/filter changes do NOT re-fire entry
+useRouteEnter(handler);
+
+// Opt-in — fire on every navigation including query-only
+useRouteEnter(handler, { skipSameRoute: false });
+```
+
+Use `skipSameRoute: false` for analytics that should track each query-param flip independently, or for entry animations gated on filter changes.
+
+## 8. Lifecycle vs `useRouteExit`
+
+| | `useRouteExit` | `useRouteEnter` |
+| --- | --- | --- |
+| Fires | Before router commits the new state | After framework mounts the new component |
+| Receives | `{ route, nextRoute, signal }` | `{ route, previousRoute }` |
+| Can block router | ✅ Returning a `Promise` makes the router await | ❌ Fire-and-forget (`void`) |
+| Skip-initial | N/A — `subscribeLeave` doesn't fire on first start | ✅ Built-in via `transition.from` |
+| AbortSignal for cancellation | ✅ Aborts on rapid navigation | ❌ The mount itself IS the commit |
+
+Together they cover the leave / enter halves of the same navigation cycle:
+
+```
+[Old page mounted]
+       │
+       ▼
+useRouteExit handler runs (router awaits if Promise)
+       │
+       ▼
+Router commits new state
+       │
+       ▼
+[New page mounts]
+       │
+       ▼
+useRouteEnter handler runs
+```
+
+## 9. Adapter Differences
+
+| Adapter | Mechanism | Notes |
+| --- | --- | --- |
+| React | `useEffect` + `lastHandledRouteRef` | StrictMode-immune |
+| Preact | `useEffect` + `lastHandledRouteRef` | Same as React, no StrictMode in Preact |
+| Solid | `createEffect` + `lastHandledRoute` closure | Handler captured at hook call |
+| Vue | `watch(route, ...)` (default `immediate: false` → skip-initial) | Handler captured at `setup()` |
+| Svelte | `$effect(() => { … route.current })` | `.svelte.ts` extension required |
+| Angular | `effect(() => routeSignals.routeState())` | Handler captured at injection-context construction |
+
+## 10. See Also
+
+- [useRouteExit](./useRouteExit) — symmetric counterpart for the leave side
+- [useRoute](./useRoute) — the underlying snapshot the hook reads
+- [Browser Plugin → `state.context.browser`](./browser-plugin) — `direction` and `source` fields read inside handlers
+- [State](./State) — `transition.from` / `transition.segments` referenced above

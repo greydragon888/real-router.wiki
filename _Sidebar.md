@@ -144,6 +144,8 @@
 - [useNavigator](./useNavigator)
 - [useRouteUtils](./useRouteUtils)
 - [useRouterTransition](./useRouterTransition)
+- [useRouteExit](./useRouteExit)
+- [useRouteEnter](./useRouteEnter)
 
 ### Components
 
@@ -155,6 +157,7 @@
 ### DOM Utilities
 
 - [Scroll Restoration](./Scroll-Restoration)
+- [View Transitions](./View-Transitions)
 
 ---
 

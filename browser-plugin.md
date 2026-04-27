@@ -117,22 +117,23 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
 | `replaceHistoryState` | `(name: string, params?: Params) => void`                 | Replaces `history.state` without navigation. Preserves `location.hash` — symmetric with `onTransitionSuccess` |
 
-### router.start Override
+### router.start override
 
-The plugin overrides `router.start(path?)` via module augmentation to make path optional:
+The plugin makes `path` in `router.start(path?)` optional through two independent mechanisms:
 
-- If path is not specified, injects the current browser URL via `browser.getLocation()`
-- If path is provided, uses it directly (same as core behavior)
+- **Runtime**: a start interceptor (`api.addInterceptor("start", ...)`) injects `browser.getLocation()` when `path` is omitted and passes it through unchanged otherwise.
+- **Compile-time**: `declare module "@real-router/core"` in `index.ts` adds a `start(path?: string)` overload so TypeScript accepts the no-arg call.
+
+The two halves are independent — the interceptor provides the runtime value, the declaration merge only updates the signature.
 
 ### Used Router Methods
 
-| Method               | Purpose                                      |
-| -------------------- | -------------------------------------------- |
-| `buildPath`          | Building path from route name                |
-| `navigate`           | Navigation triggered by popstate event       |
-| `navigateToDefault`  | Navigation to default route                  |
-| `navigateToNotFound` | Set not-found state on unmatched popstate    |
-| `getState`           | Getting current state (error recovery path)  |
+| Method               | Purpose                                                                    |
+| -------------------- | -------------------------------------------------------------------------- |
+| `buildPath`          | Building path from route name                                              |
+| `navigate`           | Navigation triggered by popstate event                                     |
+| `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
+| `getState`           | Getting current state (error recovery path)                                |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -150,16 +151,29 @@ The browser plugin writes navigation source metadata to `state.context.browser` 
 
 ```typescript
 type BrowserSource = "popstate" | "navigate";
+type BrowserDirection = "forward" | "back";
 
 interface BrowserContext {
   source: BrowserSource;
+  direction: BrowserDirection;
 }
 ```
+
+`source`:
 
 | Value       | Meaning                                                     |
 | ----------- | ----------------------------------------------------------- |
 | `"popstate"` | Navigation triggered by browser back/forward buttons       |
 | `"navigate"` | Navigation triggered programmatically via `router.navigate()` |
+
+`direction` (added in #541):
+
+| Value       | Meaning                                                                      |
+| ----------- | ---------------------------------------------------------------------------- |
+| `"forward"` | Programmatic `router.navigate()` (or first start) — entering a new entry     |
+| `"back"`    | Any popstate — browser back, forward, hash jump, or restored history entry   |
+
+The Web Platform does not expose a true forward-vs-back distinction in `popstate` events, so `"back"` is the heuristic for any popstate. For most UI cases — slide-aware route transitions, animation choreography — that's the meaningful signal. Consumers needing finer detail (e.g. distinguishing browser-forward from hash-jump) can still attach their own popstate listener.
 
 ### Module Augmentation
 
@@ -186,6 +200,30 @@ router.subscribe((state) => {
   }
 });
 ```
+
+### Direction-Aware UI
+
+Read `direction` synchronously inside any router subscriber to drive slide-aware animations or breadcrumb logic:
+
+```typescript
+router.subscribe((state) => {
+  const dir = state.context.browser?.direction;
+  document.documentElement.dataset.navDirection = dir ?? "forward";
+});
+```
+
+Or inside a framework hook (`useRouteEnter` from any adapter):
+
+```tsx
+useRouteEnter(({ route }) => {
+  const direction = route.context.browser?.direction;
+  ref.current?.classList.add(
+    direction === "back" ? "slide-from-left" : "slide-from-right",
+  );
+});
+```
+
+For a ready-made `data-nav-direction="forward" | "back"` attribute on `<html>`, see the `createDirectionTracker(router)` companion utility in `shared/dom-utils/`. It must be installed **before** `router.usePlugin(browserPluginFactory())` so its popstate listener registers first.
 
 ## 5b. Additional Exports
 
@@ -253,7 +291,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
-- **Invalid URL protocols**: Blocking `javascript:`, `data:`, `vbscript:` (only http/https)
+- **Custom URL schemes**: `safeParseUrl` is scheme-agnostic (since [#496](https://github.com/greydragon888/real-router/pull/496)) — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 
 ### Guarantees
@@ -261,7 +299,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 - **Race protection**: Popstate events are deferred during active transitions
 - **URL encoding**: Special characters are correctly encoded in URL
 - **Cleanup**: All listeners are correctly removed on stop/teardown
-- **Security**: URL protocol validation, prototype pollution protection
+- **Security**: prototype pollution protection via `isStateStrict` (rejects `history.state` with modified prototype chain)
 
 ## 9. Limitations and Known Issues
 
@@ -443,8 +481,8 @@ if (!state) {
 #### Type Changes
 
 - **BrowserPluginOptions**: Simplified to flat interface `{ forceDeactivate?: boolean; base?: string }`
-- **Browser.getState()**: Returns `HistoryState | undefined` instead of `HistoryState`
-- **HistoryState**: Changed from `interface extends State` to `type = State & Record<string, unknown>`
+- **Browser interface**: exposes only `pushState`, `replaceState`, `addPopstateListener`, `getLocation`, `getHash`. No `getState()` method — history state reading is the consumer's responsibility via `globalThis.history.state` + `isState` type guard
+- **HistoryState payload**: `{ name, params, path }` subset of `State` (no `transition`/`context` persisted across reloads)
 
 #### Lifecycle Hook Changes
 
@@ -463,7 +501,7 @@ if (!state) {
 - **Error recovery**: On critical errors browser state is synchronized with router
 - **Options validation**: Runtime type validation — throws `Error` on type mismatch
 - **Base path normalization**: Auto-adding `/` at start and removing `/` at end
-- **URL protocol validation**: Blocking `javascript:`, `data:`, `vbscript:` and other unsafe protocols
+- **Scheme-agnostic URL parsing**: `safeParseUrl` handles any scheme — `http(s)://`, `tauri://`, `app://`, `file://`, etc. — routing decisions are made by path match, not by protocol allow-list (see [#496](https://github.com/greydragon888/real-router/pull/496))
 - **SSR fallback browser**: Improved SSR support with fallback implementation and warnings
 
 #### Fixed Bugs

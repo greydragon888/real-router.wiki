@@ -47,8 +47,9 @@ function App() {
 | `children`           | `ReactNode`                 | Yes      | —           | Application child components                                                                             |
 | `announceNavigation` | `boolean`                   | No       | `false`     | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility)  |
 | `scrollRestoration`  | `ScrollRestorationOptions`  | No       | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration)         |
+| `viewTransitions`    | `boolean`                   | No       | `false`     | Opt-in browser View Transitions API integration. See [View Transitions](./View-Transitions)              |
 
-> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration` передаётся во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
+> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration` и `viewTransitions` передаются во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
 
 ### Props Details
 
@@ -142,6 +143,43 @@ provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 ```
 
 See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix, virtual-scroll recipe, and trade-offs (composite route-identity key, single rAF timing).
+
+#### viewTransitions
+
+When `true`, enables browser View Transitions API integration via `createViewTransitions(router)`:
+
+```tsx
+<RouterProvider router={router} viewTransitions>
+  <App />
+</RouterProvider>
+```
+
+The integration wires `router.subscribeLeave` (opens VT snapshot of old DOM) + `router.subscribe` (resolves the deferred via `setTimeout(0)` so VT snapshots the post-commit DOM). The router blocks on the leave Promise — URL and UI stay in lock-step.
+
+No-op on SSR and browsers without `document.startViewTransition` (Firefox before 147, Safari before 18). Customisation is pure CSS via `::view-transition-*` pseudo-elements and `view-transition-name` for hero morphs.
+
+**Per-framework syntax:**
+
+```svelte
+<!-- Svelte -->
+<RouterProvider {router} viewTransitions>
+  <App />
+</RouterProvider>
+```
+
+```vue
+<!-- Vue template -->
+<RouterProvider :router="router" :view-transitions="true">
+  <App />
+</RouterProvider>
+```
+
+```typescript
+// Angular
+provideRealRouter(router, { viewTransitions: true });
+```
+
+See [View Transitions](./View-Transitions) for browser-support matrix, hero-morph patterns, direction-aware slides, and the Angular-specific `applicationRef.tick()` workaround.
 
 ## 4. Children
 

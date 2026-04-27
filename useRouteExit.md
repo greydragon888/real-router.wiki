@@ -1,0 +1,188 @@
+# useRouteExit
+
+## 1. Overview
+
+- **Name**: `useRouteExit` (React / Preact / Solid / Vue / Svelte) · `injectRouteExit` (Angular)
+- **Purpose**: Wrap `router.subscribeLeave` with the universal guards baked in — reentrant abort pre-check, same-route skip, and (on React/Preact) latest-handler ref. Handler can return a `Promise` that the router awaits before committing.
+- **When to use**: Exit animations, draft autosave, request cancellation tied to navigation, scroll capture, optimistic-UI rollback, motion-library coordination (`AnimatePresence onExitComplete`).
+
+## 2. Signature
+
+```typescript
+interface RouteExitContext {
+  route: State;       // The route being left
+  nextRoute: State;   // The route being navigated to
+  signal: AbortSignal; // Aborts when this navigation is superseded
+}
+
+interface UseRouteExitOptions {
+  skipSameRoute?: boolean; // default true
+}
+
+type RouteExitHandler = (ctx: RouteExitContext) => void | Promise<void>;
+
+function useRouteExit(
+  handler: RouteExitHandler,
+  options?: UseRouteExitOptions,
+): void;
+```
+
+```tsx
+import { useRouteExit } from "@real-router/react";
+// or
+import { useRouteExit } from "@real-router/preact";
+// or
+import { useRouteExit } from "@real-router/solid";
+// or
+import { useRouteExit } from "@real-router/vue";
+// or
+import { useRouteExit } from "@real-router/svelte";
+
+// Angular
+import { injectRouteExit } from "@real-router/angular";
+```
+
+## 3. Built-In Guards
+
+The hook is opinionated — these guards are baked in so consumers don't repeat the boilerplate every time.
+
+| Guard | Behaviour |
+| --- | --- |
+| **Reentrant abort pre-check** | If `signal.aborted` is already `true` when the handler would run (rapid clicks superseded a slower nav), the handler is skipped. `signal.addEventListener("abort", …)` does NOT fire retroactively, so without this guard your cleanup would silently fail. |
+| **Same-route skip** (default `true`) | When `route.name === nextRoute.name` (sort/filter/query-only navigations), the handler is skipped. Opt out with `{ skipSameRoute: false }`. |
+| **Latest-handler ref** (React/Preact only) | The handler can change identity on every render without resubscribing. The registered wrapper dispatches to whatever `handlerRef.current` points to. |
+| **Cleanup on unmount** | `useEffect` / `onCleanup` / `onScopeDispose` / `$effect` cleanup / `DestroyRef` unsubscribes the listener when the component unmounts. |
+
+## 4. Handler-Reactivity Caveat (Solid / Vue / Svelte / Angular)
+
+| Adapter | Handler reactive? |
+| --- | --- |
+| React / Preact | ✅ Reactive — `useLayoutEffect` keeps `handlerRef.current` pointing at the latest closure |
+| Solid | ❌ Captured at hook call (component runs once) |
+| Vue | ❌ Captured at `setup()` |
+| Svelte | ❌ Captured at component init |
+| Angular | ❌ Captured at injection-context construction |
+
+For non-React adapters, pass a stable function (class method, arrow property) and read varying state **inside** the handler body via signals/refs/`$state`:
+
+```ts
+// Vue
+const draft = ref<Draft | null>(null);
+
+useRouteExit(async ({ signal }) => {
+  if (draft.value) await api.save(draft.value, { signal });
+});
+```
+
+```ts
+// Angular
+class FormComponent {
+  private draft = signal<Draft | null>(null);
+
+  constructor() {
+    injectRouteExit(async ({ signal }) => {
+      const current = this.draft();
+      if (current) await this.api.save(current, { signal });
+    });
+  }
+}
+```
+
+## 5. Promise-Blocking Semantics
+
+If the handler returns a `Promise`, the router blocks on it before committing the new state. URL and UI stay in lock-step — `await router.navigate(...)` resolves only after the user can see the new route.
+
+```tsx
+// Animated exit — router waits for animation to finish
+useRouteExit(async ({ signal }) => {
+  const el = wrapperRef.current;
+  if (!el) return;
+
+  el.classList.add("fade-out");
+
+  const cleanup = () => el.classList.remove("fade-out");
+  signal.addEventListener("abort", cleanup, { once: true });
+
+  try {
+    el.getBoundingClientRect();   // style flush
+    await Promise.allSettled(
+      el.getAnimations().map((a) => a.finished),
+    );
+  } finally {
+    cleanup();
+  }
+});
+```
+
+If the Promise rejects, the router emits `TRANSITION_CANCELLED` (existing core behaviour).
+
+## 6. Common Recipes
+
+### Auto-save form draft
+
+```tsx
+useRouteExit(async ({ signal }) => {
+  if (formState.dirty) {
+    await api.saveDraft(formState, { signal });
+  }
+});
+```
+
+### Cancel inflight requests
+
+```tsx
+useRouteExit(({ signal }) => {
+  // signal aborts on rapid navigation; pass through to fetch / abortable lib
+  inflightController.abort();
+});
+```
+
+### Scroll capture
+
+```tsx
+useRouteExit(({ route }) => {
+  scrollCache.set(route.name, window.scrollY);
+});
+```
+
+### Coordinate with motion library
+
+```tsx
+// motion (React) — AnimatePresence onExitComplete bridge
+useRouteExit(() => {
+  return new Promise((resolve) => {
+    setExitToken((t) => t + 1);
+    exitResolverRef.current = resolve;
+  });
+});
+```
+
+## 7. Default vs Opt-Out: `skipSameRoute`
+
+```tsx
+// Default — sort/filter changes do NOT trigger the exit
+useRouteExit(handler);
+
+// Opt-in — fire on every navigation including query-only
+useRouteExit(handler, { skipSameRoute: false });
+```
+
+Use `skipSameRoute: false` when the handler legitimately needs to fire on every navigation (e.g. analytics tracking each query-param flip, or a list-FLIP recipe that only animates on same-route navigations).
+
+## 8. Adapter Differences
+
+| Adapter | Cleanup mechanism | Notes |
+| --- | --- | --- |
+| React | `useEffect` cleanup | StrictMode-safe via internal dedupe |
+| Preact | `useEffect` cleanup | No StrictMode equivalent in Preact, but the dedupe guard is preserved for symmetry |
+| Solid | `onCleanup` | Components run once; handler captured |
+| Vue | `onScopeDispose` | Captured at `setup()` |
+| Svelte | `$effect` return-fn / `onDestroy` | `.svelte.ts` extension required |
+| Angular | `DestroyRef.onDestroy` | Must be called inside an injection context |
+
+## 9. See Also
+
+- [useRouteEnter](./useRouteEnter) — symmetric counterpart for the entry side
+- [subscribe / subscribeLeave (router contract)](./subscribe) — the underlying router primitives
+- [View Transitions](./View-Transitions) — uses the same Promise-blocking semantics
+- [Browser Plugin → `state.context.browser.direction`](./browser-plugin) — for direction-aware exit animations

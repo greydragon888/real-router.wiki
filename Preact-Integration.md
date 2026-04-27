@@ -200,9 +200,9 @@ dist/
 
 ### Provider
 
-| Export                               | Description                                                        |
-| ------------------------------------ | ------------------------------------------------------------------ |
-| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`. |
+| Export                               | Description                                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`, `viewTransitions`. |
 
 `RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
@@ -220,16 +220,26 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `viewTransitions` boolean prop. When `true`, the browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transitions_API) is wired into the router pipeline. URL and UI stay in lock-step (router awaits the leave snapshot). No-op on SSR and browsers without `document.startViewTransition`. See [View Transitions](./View-Transitions).
+
+```tsx
+<RouterProvider router={router} viewTransitions>
+  <App />
+</RouterProvider>
+```
+
 ### Hooks
 
-| Export                                           | Returns                                   | Description                                       |
-| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------- |
-| [`useRouter()`](./useRouter)                     | `Router`                                  | Router instance (stable)                          |
-| [`useNavigator()`](./useNavigator)               | `Navigator`                               | Navigator for `navigate()`, `getState()` (stable) |
-| [`useRoute()`](./useRoute)                       | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive)          |
-| [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)           |
-| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                     |
-| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, toRoute, fromRoute }` | Transition state (reactive)                       |
+| Export                                           | Returns                                   | Description                                                                       |
+| ------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| [`useRouter()`](./useRouter)                     | `Router`                                  | Router instance (stable)                                                          |
+| [`useNavigator()`](./useNavigator)               | `Navigator`                               | Navigator for `navigate()`, `getState()` (stable)                                 |
+| [`useRoute()`](./useRoute)                       | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive)                                          |
+| [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)                                           |
+| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                                                     |
+| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, toRoute, fromRoute }` | Transition state (reactive)                                                       |
+| [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                                    | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` |
+| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                    | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in   |
 
 ### Components
 

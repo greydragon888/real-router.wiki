@@ -294,9 +294,9 @@ dist/
 
 ### Provider
 
-| Export                                                     | Description                                                                                          |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. `options.scrollRestoration` enables opt-in scroll capture/restore. |
+| Export                                                     | Description                                                                                                                       |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. `options.scrollRestoration` and `options.viewTransitions` enable opt-in DOM utilities. |
 
 `provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
 
@@ -308,17 +308,27 @@ provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 
 Options are a bootstrap-time snapshot — not reactive to runtime changes. The utility is wired via `provideEnvironmentInitializer` and torn down through `inject(DestroyRef)`. See [Scroll Restoration](./Scroll-Restoration).
 
+For View Transitions, pass `viewTransitions: true`:
+
+```typescript
+provideRealRouter(router, { viewTransitions: true });
+```
+
+The integration adds an `applicationRef.tick()` listener on `router.subscribe` to force synchronous change detection before VT captures the new-DOM snapshot — Angular's zoneless change detection is `rAF`-driven and is otherwise blocked while VT sits in `update-callback-called`. Both listeners are torn down through `inject(DestroyRef)`. See [View Transitions](./View-Transitions).
+
 ### Functions
 
-| Export                                                         | Returns                            | Description                                       |
-| -------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------- |
-| [`injectRouter()`](./useRouter)                                | `Router`                           | Router instance (stable)                          |
-| [`injectNavigator()`](./useNavigator)                          | `Navigator`                        | Navigator for `navigate()`, `getState()` (stable) |
-| [`injectRoute()`](./useRoute)                                  | `RouteSignals`                     | Current route state (reactive signal)             |
-| [`injectRouteNode(name)`](./useRouteNode)                      | `RouteSignals`                     | Route state filtered by node (reactive signal)    |
-| [`injectRouteUtils()`](./useRouteUtils)                        | `RouteUtils`                       | Route tree utilities (stable)                     |
-| [`injectRouterTransition()`](./useRouterTransition)            | `Signal<RouterTransitionSnapshot>` | Transition state (reactive signal)                |
-| [`injectIsActiveRoute(name, params?, opts?)`](./isActiveRoute) | `Signal<boolean>`                  | Active route state (reactive signal)              |
+| Export                                                         | Returns                            | Description                                                                       |
+| -------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------- |
+| [`injectRouter()`](./useRouter)                                | `Router`                           | Router instance (stable)                                                          |
+| [`injectNavigator()`](./useNavigator)                          | `Navigator`                        | Navigator for `navigate()`, `getState()` (stable)                                 |
+| [`injectRoute()`](./useRoute)                                  | `RouteSignals`                     | Current route state (reactive signal)                                             |
+| [`injectRouteNode(name)`](./useRouteNode)                      | `RouteSignals`                     | Route state filtered by node (reactive signal)                                    |
+| [`injectRouteUtils()`](./useRouteUtils)                        | `RouteUtils`                       | Route tree utilities (stable)                                                     |
+| [`injectRouterTransition()`](./useRouterTransition)            | `Signal<RouterTransitionSnapshot>` | Transition state (reactive signal)                                                |
+| [`injectIsActiveRoute(name, params?, opts?)`](./isActiveRoute) | `Signal<boolean>`                  | Active route state (reactive signal)                                              |
+| [`injectRouteExit(handler, opts?)`](./useRouteExit)            | `void`                             | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at injection time, cleanup via `DestroyRef`) |
+| [`injectRouteEnter(handler, opts?)`](./useRouteEnter)          | `void`                             | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at injection time) |
 
 ### Components
 
