@@ -245,4 +245,3 @@
 ## Migration
 
 - [Migration from router5](./migration-guide)
-- [Breaking Changes](./breaking-changes)

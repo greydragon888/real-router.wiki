@@ -168,4 +168,4 @@ The full validator interface that core calls into. Namespaced by concern: `route
 - [RouterOptions](./RouterOptions) — Router configuration
 - [Plugin Architecture](./plugin-architecture) — How plugins work
 - [search-schema-plugin](./search-schema-plugin) — Runtime URL search param validation (runs in production)
-- [Breaking Changes](./breaking-changes) — Migration notes
+- [Migration from router5](./migration-guide) — Migration notes

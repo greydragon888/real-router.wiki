@@ -1056,7 +1056,6 @@ See [@real-router/route-utils](./route-utils) for full API reference.
 
 ## Need Help?
 
-- See [Breaking Changes](breaking-changes) for complete list of breaking changes
 - See [Error Codes](error-codes) for error handling
 - See [Plugin Development API](#plugin-development-api) for plugin development
 - Check individual API documentation for detailed migration notes
