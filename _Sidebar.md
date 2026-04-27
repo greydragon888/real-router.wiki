@@ -240,8 +240,3 @@
 
 - [Error Codes Reference](./error-codes)
 
----
-
-## Migration
-
-- [Migration from router5](./migration-guide)

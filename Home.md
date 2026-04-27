@@ -294,10 +294,6 @@ const lifecycle = getLifecycleApi(router);
 - **[Persistent Params](./persistent-params-plugin)** - Persist parameters across navigations
 - **[Validation Plugin](./validation-plugin)** - Opt-in runtime argument validation for development
 
-## Migration from router5
-
-See the [Migration Guide](migration-guide) for detailed guidance on migrating from router5, including breaking changes, renamed methods, and new features.
-
 ## License
 
 MIT
