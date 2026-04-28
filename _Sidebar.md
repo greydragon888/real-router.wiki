@@ -117,6 +117,7 @@
 ### SSR / SSG
 
 - [Server-Side Rendering](./ssr)
+- [SSR Hydration](./SSR-Hydration)
 - [cloneRouter (clone)](./clone)
 - [getStaticPaths](./ssr#static-site-generation-ssg)
 
