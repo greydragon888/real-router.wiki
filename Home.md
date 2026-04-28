@@ -263,6 +263,7 @@ const lifecycle = getLifecycleApi(router);
 #### SSR — `cloneRouter(router, deps?)`
 
 - [cloneRouter (clone)](./clone) - Clone router for server-side rendering
+- [SSR Hydration](./SSR-Hydration) - `serializeRouterState` + `hydrateRouter` for transport
 
 ---
 

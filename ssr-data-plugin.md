@@ -163,9 +163,9 @@ router.start(url)
 
 ```typescript
 import { renderToString } from "react-dom/server";
-import { createRouter } from "@real-router/core";
+import { createRouter, UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/core/utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { RouterProvider } from "@real-router/react";
 
@@ -182,7 +182,7 @@ export async function render(url, deps) {
 
   try {
     const state = await router.start(url);
-    const data = state.context.data; // loaded by the plugin's start interceptor
+    // state.context.data is loaded by the plugin's start interceptor
 
     const html = renderToString(
       <RouterProvider router={router}>
@@ -190,8 +190,12 @@ export async function render(url, deps) {
       </RouterProvider>
     );
 
-    // XSS-safe serialization for client hydration
-    const serialized = `<script>window.__SSR_DATA__=${serializeState({ data })}</script>`;
+    // XSS-safe serialization for client hydration (#563).
+    // serializeRouterState strips state.transition (per-navigation meta) but
+    // keeps state.context.data so the client sees server-loaded data without
+    // a re-fetch. On the client, hydrateRouter(router, window.__SSR_STATE__)
+    // commits via router.start(state.path).
+    const serialized = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
 
     return { html, serialized, statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200 };
   } finally {
@@ -263,6 +267,7 @@ After teardown:
 
 ## See Also
 
+- [SSR Hydration](./SSR-Hydration) — `serializeRouterState` + `hydrateRouter` for transporting `state.context.data` to the client
 - [Plugin Architecture](./plugin-architecture) — How plugins integrate with the router
 - [extendRouter](./extendRouter) — How plugins extend the router instance
 - [cloneRouter](./clone) — SSR per-request router cloning

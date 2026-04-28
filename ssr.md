@@ -167,25 +167,34 @@ See [ssr-data-plugin](./ssr-data-plugin) for full API and configuration.
 
 ## State Serialization
 
-After server rendering, the client needs the data that was loaded on the server. Embed it in the HTML using `serializeState` from `@real-router/core/utils`:
+After server rendering, the client needs the resolved State to hydrate without re-running the resolution pipeline against `window.location`. Use `serializeRouterState` from `@real-router/core/utils` to produce an XSS-safe JSON payload:
 
 ```typescript
-import { serializeState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/core/utils";
 
-const data = state.context.data;
-const script = `<script>window.__SSR_DATA__=${serializeState({ data })}</script>`;
+const state = await router.start(req.url);
+const script = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
 ```
 
-`serializeState` escapes `<`, `>`, and `&` to their Unicode equivalents — preventing XSS via `</script>` injection or HTML entity attacks inside inline scripts. It's framework-agnostic: works with React, Vue, Svelte, or vanilla HTML.
+`serializeRouterState`:
+
+- Strips `state.transition` (per-navigation `TransitionMeta` — regenerated on commit, meaningless after hydration).
+- Keeps `state.name`, `state.params`, `state.path`, and `state.context` (so plugin context namespaces — including `state.context.data` written by `ssr-data-plugin` — travel to the client).
+- Inherits XSS escaping (`<`, `>`, `&` → unicode) from `serializeState`. Safe to embed inside `<script>`.
+
+The lower-level `serializeState(value)` is also available for arbitrary data (e.g. a separate Redux/Zustand store snapshot) — use it when you transport something that isn't a router State.
 
 ---
 
 ## Client Hydration
 
-On the client, create a fresh router (not a clone — the server's router was disposed), add `browser-plugin` for URL sync, and start before hydration:
+On the client, create a fresh router (not a clone — the server's router was disposed), add `browser-plugin` for URL sync, and pass the server-injected payload to `hydrateRouter`:
 
 ```typescript
 import { browserPluginFactory } from "@real-router/browser-plugin";
+import { hydrateRouter } from "@real-router/core/utils";
+
+declare global { interface Window { __SSR_STATE__?: { path: string } } }
 
 const router = createAppRouter({
   isAuthenticated: document.cookie.includes("auth=1"),
@@ -193,14 +202,21 @@ const router = createAppRouter({
 
 router.usePlugin(browserPluginFactory());
 
-await router.start();  // browser-plugin injects window.location
+const ssrState = window.__SSR_STATE__;
+if (ssrState) {
+  await hydrateRouter(router, ssrState);
+} else {
+  await router.start();  // dev / no SSR payload — browser-plugin injects window.location
+}
 
 hydrateRoot(document.getElementById("root"), <App />);
 ```
 
-The key: `router.start()` must complete **before** `hydrateRoot()`. This ensures the client router resolves to the same state as the server — no hydration mismatch.
+`hydrateRouter` extracts `state.path` from the payload and delegates to `router.start(state.path)` — `matchPath`/`forwardState`/`buildPath` re-run on the client; for URL-deterministic interceptors the result matches the server snapshot exactly. No hydration mismatch.
 
-`browser-plugin` makes the `path` argument optional — it injects `window.location` via a `start` interceptor. On the server, you pass the URL explicitly; on the client, the browser provides it.
+The key invariant: **`router.start()` (or `hydrateRouter`) must complete before `hydrateRoot`** so the first React render reads the resolved state.
+
+For the full hydration contract, recovery patterns, and `state.context` rehydration tactics, see [SSR Hydration](./SSR-Hydration).
 
 ---
 
@@ -247,13 +263,14 @@ Server (per request):
     → start(url)
       → route matched → guards run → state resolved → data loaded
     → renderToString(<RouterProvider><App /></RouterProvider>)
-    → serializeState(data) → embed in HTML
+    → serializeRouterState(state) → embed in HTML <script>
     → dispose()
 
 Client (once):
   createRouter(routes, deps)
     → usePlugin(browserPluginFactory())
-    → start()  ← browser-plugin injects window.location
+    → hydrateRouter(router, window.__SSR_STATE__)
+      → router.start(state.path) ← matchPath re-runs, deterministic on URL
     → hydrateRoot(<RouterProvider><App /></RouterProvider>)
 ```
 
@@ -327,6 +344,7 @@ See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/e
 
 ## See Also
 
+- [SSR Hydration](./SSR-Hydration) — `serializeRouterState` + `hydrateRouter` contract
 - [Core Concepts](./core-concepts) — Route tree, state, transitions
 - [Guards](./guards) — Activate/deactivate guards, execution order
 - [Plugin Architecture](./plugin-architecture) — Hooks, interceptors, `extendRouter`
