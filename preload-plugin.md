@@ -82,29 +82,33 @@ interface Route {
 
 interface Router {
   getPreloadSettings(): PreloadPluginOptions;
+  getPreloadedState?: (href: string) => State | undefined;
 }
 ```
+
+`getPreloadedState` is typed as optional — it is present only while the plugin is registered. Use optional chaining at call sites to remain plugin-tolerant.
 
 ## 4. Lifecycle Hooks
 
 | Plugin Hook                | Implemented | Description                                                         |
 | -------------------------- | ----------- | ------------------------------------------------------------------- |
 | `onStart`                  | ✅          | Adds `mouseover`, `touchstart`, `touchmove` listeners on `document` |
-| `onStop`                   | ✅          | Removes listeners, clears pending timers, resets internal state     |
+| `onStop`                   | ✅          | Removes listeners, clears pending timers, clears State cache, resets internal state |
 | `onTransitionStart`        | ❌          |                                                                     |
 | `onTransitionLeaveApprove` | ❌          |                                                                     |
 | `onTransitionSuccess`      | ❌          |                                                                     |
 | `onTransitionError`        | ❌          |                                                                     |
 | `onTransitionCancel`       | ❌          |                                                                     |
-| `teardown`                 | ✅          | Same as `onStop` + removes `getPreloadSettings` router extension    |
+| `teardown`                 | ✅          | Same as `onStop` + removes `getPreloadSettings` and `getPreloadedState` router extensions |
 
 ## 5. Router Interaction
 
 ### Router Interface Extension
 
-| Method                 | Returns                | Description                         |
-| ---------------------- | ---------------------- | ----------------------------------- |
-| `getPreloadSettings()` | `PreloadPluginOptions` | Returns the resolved plugin options |
+| Method                       | Returns                  | Description                                                                                          |
+| ---------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `getPreloadSettings()`       | `PreloadPluginOptions`   | Returns the resolved plugin options                                                                  |
+| `getPreloadedState(href)`    | `State \| undefined`     | Returns the cached State for `href` if present (single-use — entry deleted on read). Optional method, present only while the plugin is active. See [Recipe](#9-recipe-pre-resolved-state-for-faster-click--commit-562) |
 
 ### Route Resolution Flow
 
@@ -321,6 +325,74 @@ const settings = router.getPreloadSettings();
 console.log(settings.delay); // 65
 console.log(settings.networkAware); // true
 ```
+
+## 9. Recipe: Pre-resolved State for Faster Click → Commit (#562)
+
+When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` to find the route. Since #562, the resulting `State` is also cached internally by `href` so a subsequent click can skip the `forwardState` + `buildPath` round-trip in `buildNavigateState` and commit the snapshot directly via `getPluginApi(router).navigateToState(state)`.
+
+**This is opt-in.** The framework adapter `<Link>` components are unchanged — they call `router.navigate(name, params)` as before. To benefit, wrap `<Link>` in a custom `<FastLink>` consumer.
+
+### Single-use semantics
+
+`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot.
+
+### When NOT to use the cached State
+
+The cached State was minted at hover time. **Activation guards** still run on commit — that is the right place for current-world checks. But:
+
+- If the route's `forwardFn` reads dynamic state (e.g. auth) and you want it re-evaluated **on click**, fall back to `router.navigate(name, params)`.
+- If a `buildPath` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already won't re-fire on browser back/forward post-#525, so for most apps this is consistent.)
+
+In short: the optimization matches the snapshot semantics of `memory-plugin` post-#561 and URL plugins post-#525. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
+
+### React example
+
+```tsx
+import { useRouter } from "@real-router/react";
+import { getPluginApi } from "@real-router/core/api";
+import { Link, type LinkProps } from "@real-router/react";
+
+function FastLink(props: LinkProps) {
+  const router = useRouter();
+
+  function handleClick(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      props.target === "_blank"
+    ) {
+      return;
+    }
+
+    const cached = router.getPreloadedState?.(event.currentTarget.href);
+    if (!cached) return;
+
+    event.preventDefault();
+    void getPluginApi(router).navigateToState(cached);
+  }
+
+  return <Link {...props} onClick={(e) => { handleClick(e); props.onClick?.(e); }} />;
+}
+```
+
+The same pattern works in Preact, Solid, Vue, Svelte, and Angular — adapt the click-handler binding to your framework.
+
+### Bound size
+
+The cache holds at most 32 entries (insertion-order eviction). This covers viewport-visible link counts in typical lists; oldest entries are evicted on overflow. Re-hovering the same `href` refreshes recency.
+
+### Tradeoffs
+
+| Concern              | Cost                                                                |
+| -------------------- | ------------------------------------------------------------------- |
+| Memory               | Up to 32 × ~600 B = ~20 KB worst case (full State snapshots)        |
+| Snapshot staleness   | Single-use read prevents drift; re-hover re-resolves                |
+| Bypass guards?       | No — activation guards still run on `navigateToState`               |
+| Bypass interceptors? | Yes — `forwardState` and `buildPath` do not re-fire (by design)     |
 
 ## See Also
 
