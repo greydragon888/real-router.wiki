@@ -47,6 +47,7 @@ function Navigation() {
 | `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state                    |
 | `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check                         |
 | `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params                           |
+| `hash`              | `string`            | No       | `undefined`| URL fragment (decoded, no leading `#`). Tri-state: `undefined` preserves current hash, `""` clears, value sets. Active class is hash-aware when set. (#532) |
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
 | `target`            | `string`            | No       | —          | HTML target attribute                         |
@@ -331,6 +332,54 @@ function ReplaceNavigation() {
   );
 }
 ```
+
+### Hash Fragment Navigation (#532)
+
+The `hash` prop is hash-aware in every adapter — only the matching variant lights up with the default `activeClassName="active"`. Tri-state semantics: `undefined` (default) preserves the current hash on click, `""` clears, a value sets. Click handler routes through `navigateWithHash`, which auto-bypasses `SAME_STATES` on same-route different-hash navigation.
+
+**React / Preact:**
+
+```tsx
+<nav>
+  <Link routeName="settings" hash="profile">Profile</Link>
+  <Link routeName="settings" hash="account">Account</Link>
+  <Link routeName="settings" hash="billing">Billing</Link>
+</nav>
+```
+
+**Solid:**
+
+```tsx
+<Link routeName="settings" hash="profile">Profile</Link>
+<Link routeName="settings" hash="account">Account</Link>
+```
+
+Setting `hash` forces the slow path (the fast-path `routeSelector` is hash-agnostic).
+
+**Vue:**
+
+```vue
+<template>
+  <Link routeName="settings" hash="profile">Profile</Link>
+  <Link routeName="settings" hash="account">Account</Link>
+</template>
+```
+
+**Svelte:**
+
+```svelte
+<Link routeName="settings" hash="profile">Profile</Link>
+<Link routeName="settings" hash="account">Account</Link>
+```
+
+**Angular:**
+
+```html
+<a [realLink]="'settings'" [hash]="'profile'">Profile</a>
+<a [realLink]="'settings'" [hash]="'account'">Account</a>
+```
+
+For the full surface (encoding contract, F5 priming, hash-aware sources, hash-plugin limitation) see [Hash](Hash). Live demo: [`examples/web/react/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash).
 
 ---
 

@@ -123,13 +123,14 @@ function TransitionInfo() {
 
 ### Built-in Context Namespaces
 
-| Namespace          | Plugin                                    | Type                                                                   | Description                                 |
-| ------------------ | ----------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
-| `navigation`       | `@real-router/navigation-plugin`          | `NavigationMeta` (navigationType, userInitiated, direction, sourceElement, info?) | Navigation API metadata                     |
-| `browser`          | `@real-router/browser-plugin`             | `BrowserContext` ({ source: "popstate" \| "navigate" })                 | Whether navigation came from popstate or code |
-| `memory`           | `@real-router/memory-plugin`              | `MemoryContext` ({ direction, historyIndex })                           | Memory history direction and index          |
-| `persistentParams` | `@real-router/persistent-params-plugin`   | `Params`                                                                | Snapshot of current persistent parameters   |
-| `data`             | `@real-router/ssr-data-plugin`            | `unknown`                                                               | Loader result from SSR data loading         |
+| Namespace          | Plugin                                                               | Type                                                                              | Description                                 |
+| ------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
+| `navigation`       | `@real-router/navigation-plugin`                                     | `NavigationMeta` (navigationType, userInitiated, direction, sourceElement, info?) | Navigation API metadata                     |
+| `browser`          | `@real-router/browser-plugin`                                        | `BrowserContext` ({ source: "popstate" \| "navigate" })                            | Whether navigation came from popstate or code |
+| `url`              | `@real-router/browser-plugin` **or** `@real-router/navigation-plugin` (mutually exclusive) | `UrlContext` ({ hash, hashChanged })                                | URL fragment (decoded, no leading `#`) and hash-only-nav signal. See [Hash](Hash). (#532) |
+| `memory`           | `@real-router/memory-plugin`                                         | `MemoryContext` ({ direction, historyIndex })                                      | Memory history direction and index          |
+| `persistentParams` | `@real-router/persistent-params-plugin`                              | `Params`                                                                           | Snapshot of current persistent parameters   |
+| `data`             | `@real-router/ssr-data-plugin`                                       | `unknown`                                                                          | Loader result from SSR data loading         |
 
 ## Related Types
 

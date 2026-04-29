@@ -11,6 +11,7 @@
 - [Navigation Lifecycle](./navigation-lifecycle)
 - [Guards](./guards)
 - [Plugin Architecture](./plugin-architecture)
+- [Hash Fragment Support](./Hash)
 - [Accessibility (A11y)](./Accessibility)
 - [Server-Side Rendering](./ssr)
 - [Data Loading](./Data-Loading)

@@ -140,14 +140,15 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method               | Purpose                                      |
-| -------------------- | -------------------------------------------- |
-| `buildPath`          | Building path from route name                |
-| `buildUrl`           | Building full hash URL (plugin's own method) |
-| `navigate`           | Navigation triggered by popstate event       |
-| `navigateToDefault`  | Navigation to default route                  |
-| `navigateToNotFound` | Set not-found state on unmatched popstate    |
-| `getState`           | Getting current state (error recovery path)  |
+| Method               | Purpose                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `buildPath`          | Building path from route name                                                                    |
+| `buildUrl`           | Building full hash URL (plugin's own method)                                                     |
+| `navigate`           | Navigation triggered by popstate event                                                           |
+| `navigateToNotFound` | Set not-found state on unmatched popstate (when `allowNotFound: true`)                           |
+| `getState`           | Getting current state (error recovery path, used to restore URL via `replaceState`)              |
+
+> **Removed after [#483](https://github.com/greydragon888/real-router/issues/483):** the popstate handler no longer calls `navigateToDefault` as an implicit fallback when a URL does not match any route under `allowNotFound: false`. Instead, it emits a `ROUTE_NOT_FOUND` `$$error` and rolls the URL back to the current router state.
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -223,7 +224,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
-- **Invalid URL protocols**: Blocking `javascript:`, `data:`, `vbscript:` (only http/https)
+- **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins (see [#496](https://github.com/greydragon888/real-router/issues/496)). Route matching still rejects URLs whose hash does not start with the configured prefix.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 - **Empty hash**: Treated as `"/"` (root path)
 - **Query collision** (outer `?` + inner hash `?`): The inner hash query is the source of truth. For `https://example.com/?outer=1#/users?page=2`, `matchUrl` returns a state with `params.page === 2` and ignores `outer`. The outer `?...` is only used as a fallback when the hash has no query of its own.
@@ -240,6 +241,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 ## 9. Limitations and Known Issues
 
 - **No hash fragment preservation**: The hash IS the route — there is no separate hash fragment concept. `replaceHistoryState` explicitly drops any pre-existing hash when rewriting the URL.
+- **URL Fragments via `<Link hash>` / `opts.hash` not supported (#532)**: `browser-plugin` and `navigation-plugin` ship first-class URL-fragment support via tri-state `router.navigate(name, params, { hash })` and a `state.context.url` namespace. Hash-plugin uses `#` as the route delimiter, so URL fragments are structurally incompatible. The `{ hash }` option is accepted for typing parity (TS interface merge) but ignored at runtime, with a one-time `console.warn`. `state.context.url` is `undefined`. Hash-aware sources / `<Link hash>` active state always return `false` under hash-plugin. Mutually exclusive with the other URL plugins. See [Hash](Hash) for the supported alternative.
 - **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
 - **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)

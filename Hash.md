@@ -1,0 +1,290 @@
+# Hash Fragment Support
+
+> First-class URL fragment ("hash") support in the URL plugin layer. Drives tab-style UIs, anchor links, and any state that should live in the URL after `#` — without leaving routing-core.
+
+## Overview
+
+A URL fragment is everything after `#` in `https://example.com/settings#profile`. Real-router treats it as **URL-layer state** owned by `@real-router/browser-plugin` and `@real-router/navigation-plugin`. The hash is published per transition via `state.context.url`, available to subscribers, sources, and `<Link>` components in every framework adapter.
+
+**Use cases:**
+
+- **Tab UIs** — `/settings#profile`, `/settings#account`, `/settings#billing` share one path but render different tab panes.
+- **Anchor scrolling** — `<a href="#section">` integrates with scroll restoration to call `scrollIntoView` on matching `id` attributes.
+- **Bookmarkable view state** — sub-views that should round-trip via copy-paste URL but don't warrant a new route.
+
+**Plugin support:**
+
+| Plugin | URL fragments |
+| --- | --- |
+| [`@real-router/browser-plugin`](browser-plugin) | ✅ Full support (tri-state, popstate, recovery, F5 priming) |
+| [`@real-router/navigation-plugin`](Navigation-Plugin) | ✅ Full support (mirrors browser-plugin behavior on the Navigation API) |
+| [`@real-router/hash-plugin`](hash-plugin) | ❌ Mutually exclusive — `#` is the route delimiter (warn-once on `opts.hash`) |
+
+## Architecture
+
+### `state.context.url` namespace
+
+Both URL plugins claim the `"url"` namespace via `api.claimContextNamespace("url")` and write a frozen `UrlContext` on every successful transition:
+
+```ts
+interface UrlContext {
+  /** Decoded URL fragment, no leading `#`. Empty string when URL has no fragment. */
+  hash: string;
+  /** True only on browser-driven hash-only navigation (popstate/Navigation-API). */
+  hashChanged: boolean;
+}
+```
+
+```ts
+router.subscribe(({ route }) => {
+  console.log(route.context.url?.hash);        // "profile"
+  console.log(route.context.url?.hashChanged); // true on hash-only nav
+});
+```
+
+`state.context.url` is `undefined` in three cases:
+
+1. No URL plugin installed (memory-plugin, custom plugin without URL semantics).
+2. `@real-router/hash-plugin` is installed (it does not claim the `"url"` namespace by design).
+3. The transition has not completed (during initial `router.start()`).
+
+### Mutual exclusivity
+
+Only one URL plugin may be installed per router instance. `browser-plugin` and `navigation-plugin` both claim `"url"` — the second `usePlugin()` call would throw on the duplicate claim. `hash-plugin` is mutually exclusive with both because it owns `#` as the route delimiter.
+
+### Encoding contract
+
+- **In `state.context.url.hash`**: stored **decoded**, no leading `#`. Symmetric to `state.params` (which strip `?` and decode percent-escapes).
+- **In the URL bar**: encoded via `encodeURI(s).replace(/#/g, "%23")`. This preserves RFC-3986 fragment sub-delims (`&`, `=`, `?`, `:`, `@`) — `encodeURIComponent` was rejected because it over-encodes them.
+- **On read** (popstate, Navigation API event): decoded via `decodeURIComponent` with try/catch fallback to raw input for malformed `%XX` sequences.
+
+You write decoded values everywhere — the URL plugin handles encoding at the boundary.
+
+## API Surface
+
+### `router.navigate(name, params, options)` — tri-state `hash`
+
+```ts
+// undefined (default) — preserve current URL hash
+router.navigate("settings");
+
+// "" — clear the hash explicitly
+router.navigate("settings", {}, { hash: "" });
+
+// non-empty — set the hash
+router.navigate("settings", {}, { hash: "billing" });
+```
+
+Same widening on `router.buildUrl(name, params, options?)` and `router.replaceHistoryState(name, params, options?)`.
+
+### `state.context.url.hashChanged` signal
+
+`hashChanged` flips to `true` only when the hash was the trigger — i.e. browser back/forward across a hash-only diff, popstate from an anchor click, or Navigation-API `event.hashChange === true`. Programmatic `router.navigate(..., { hash })` always emits `hashChanged: false`. Use this to gate side effects that should fire only on browser-driven hash navigation:
+
+```ts
+router.subscribe(({ route }) => {
+  if (route.context.url?.hashChanged) {
+    analytics.track("hash_navigation", { hash: route.context.url.hash });
+  }
+});
+```
+
+### `<Link hash>` prop
+
+Every framework adapter exposes a `hash?: string` prop on `<Link>` (or `[realLink]` directive in Angular). Same tri-state semantics as `router.navigate`. See the per-framework code below.
+
+### `navigateWithHash` helper
+
+The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` on the same route+params, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
+
+## `<Link hash>` per Framework
+
+### React / Preact
+
+```tsx
+<nav>
+  <Link routeName="settings" hash="profile">Profile</Link>
+  <Link routeName="settings" hash="account">Account</Link>
+  <Link routeName="settings" hash="billing">Billing</Link>
+</nav>
+```
+
+`hash` is part of `areLinkPropsEqual` — re-renders only when active state actually flips.
+
+### Solid
+
+```tsx
+<Link routeName="settings" hash="profile">Profile</Link>
+<Link routeName="settings" hash="account">Account</Link>
+```
+
+Setting `hash` forces the slow path (the fast-path `routeSelector` is hash-agnostic). `useFastPath` is captured at init — flipping `hash` between `undefined` and a value mid-session does not switch fast↔slow path. Workaround: key remount.
+
+### Vue
+
+```vue
+<template>
+  <Link routeName="settings" hash="profile">Profile</Link>
+  <Link routeName="settings" hash="account">Account</Link>
+</template>
+```
+
+`hash` is tracked by `computed`, so reactive `ref`/`computed` sources are picked up.
+
+### Svelte
+
+```svelte
+<Link routeName="settings" hash="profile">Profile</Link>
+<Link routeName="settings" hash="account">Account</Link>
+```
+
+`hash` is reactive via Svelte 5 `$derived` — passing a `$state` rune updates href and active class on change.
+
+### Angular
+
+```html
+<a [realLink]="'settings'" [hash]="'profile'">Profile</a>
+<a [realLink]="'settings'" [hash]="'account'">Account</a>
+```
+
+`hash` is a signal input — bind `signal()` / `computed()` to react to changes.
+
+## Tab-style UI Walkthrough
+
+The default `activeClassName="active"` is hash-aware: only the matching variant lights up. Combined with subscribing to `state.context.url.hash`, that's all you need for a tab UI:
+
+```tsx
+// React example — full pattern. See examples/web/react/link-hash/ for a runnable demo.
+import { Link, useRoute } from "@real-router/react";
+
+const TABS = ["profile", "account", "billing"] as const;
+const DEFAULT_TAB = "profile";
+
+function Settings() {
+  const { route } = useRoute();
+  const ctxHash = route.context.url?.hash;
+  const activeTab =
+    ctxHash !== undefined && ctxHash !== "" ? ctxHash : DEFAULT_TAB;
+
+  return (
+    <div>
+      <nav>
+        {TABS.map((tab) => (
+          <Link key={tab} routeName="settings" hash={tab}>
+            {tab}
+          </Link>
+        ))}
+      </nav>
+      <section>{renderTabContent(activeTab)}</section>
+    </div>
+  );
+}
+```
+
+A few subtleties worth calling out:
+
+- **Empty-string fallback**. `browser-plugin` writes `state.context.url.hash = ""` when the URL has no fragment, not `undefined`. Use an explicit ternary instead of `?? DEFAULT_TAB` (which only fires on `undefined` / `null`) — or use `||` if your lint config allows it. ESLint's `prefer-nullish-coalescing` rule flags `||`, so the ternary is the safe portable form.
+- **Hash-aware `stabilizeState`**. `useRoute()` re-renders on same-path-different-hash navigation because `@real-router/sources` compares both `path` AND `state.context.url.hash` in `stabilizeState` — without this, tab clicks would not re-render.
+- **Auto-active**. The Link's default `activeClassName="active"` matches by route AND hash when `hash` is set. No `activeStrict={true}` workaround needed.
+
+Live, runnable demo: [`examples/web/react/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash). Behavior is identical across adapters — only template syntax differs.
+
+## Cross-Path Hash Preservation
+
+Click a Link **without** a `hash` prop while on `/settings#account` and the hash is preserved across the path change:
+
+```tsx
+<Link routeName="dashboard">Open Dashboard</Link>
+// /settings#account → click → /dashboard#account
+```
+
+This is the tri-state `undefined` → preserve semantics. Pass `hash=""` to clear:
+
+```tsx
+<Link routeName="dashboard" hash="">Open Dashboard (clear hash)</Link>
+// /settings#account → click → /dashboard
+```
+
+## F5 / Cold-Load Behavior
+
+Both URL plugins read the URL fragment lazily in their first `onTransitionSuccess` — calling `getDecodedHash(browser)` when `fromState` is `undefined`. By that point `location.hash` already reflects the destination URL, so:
+
+- F5 on `/page#section` — recovers `state.context.url.hash = "section"`.
+- Fresh URL bar entry into `/settings#account` — same.
+- Cross-document back/forward into a hashed entry — same.
+
+This is **separate** from navigation-plugin's `navigationType` priming via `getActivationType()` (#531). That priming is Navigation-API-only metadata (`reload` / `traverse` / `push` / `replace`) and does not touch the URL fragment.
+
+## Browser-Driven Hash-Only Navigation
+
+When the user clicks a regular `<a href="#section">` (or browser back/forward across a hash-only diff), the URL plugin detects this via:
+
+- **`browser-plugin`**: popstate fires → plugin compares `getDecodedHash(browser)` against the previous `state.context.url?.hash` → flags `hashChanged: true`.
+- **`navigation-plugin`**: Navigation API delivers `event.hashChange === true` directly.
+
+In both cases the plugin forwards `{ force: true, hashChange: true, hash }` to `api.navigateToState`. Core normally rejects same-state navigation (`SAME_STATES`), but `force: true` bypasses this. Subscribers fire normally; `state.context.url.hashChanged` is `true` so observers can disambiguate from regular path navigation.
+
+## Hash-aware Active State
+
+`@real-router/sources` exposes `ActiveRouteSourceOptions.hash`. When set, the source is active iff route matches AND `state.context.url.hash` equals expected. The cache key includes `hash` — sibling tab Links with the same `routeName` are isolated.
+
+Used internally by `useIsActiveRoute` in every adapter — you typically don't call this API directly. The `<Link hash>` prop wires it up automatically.
+
+```ts
+// Internal usage by Link adapters:
+const source = createActiveRouteSource(router, "settings", {}, {
+  hash: "profile",
+  ignoreQueryParams: true,
+});
+```
+
+Hash-plugin runtime → `state.context.url === undefined` → hash-aware sources return `false` for any non-undefined `hash`. This is consistent with the documented hash-plugin limitation.
+
+## Hash-aware State Stabilization
+
+`@real-router/sources` `stabilizeState` compares both `path` AND `state.context.url.hash` for reference equality. Without this, `useRoute()` consumers (and any source built atop `createRouteSource`) would see the same reference on a same-path-different-hash transition — tab UIs would not re-render.
+
+This applies to **render-relevant** context only. Transient transition metadata (`state.context.navigation`, `state.context.browser`) is intentionally excluded — those namespaces flip on every navigation but should not invalidate `useRoute()` snapshots.
+
+## Hash-Plugin Limitation
+
+`hash-plugin` uses `#` as the **route delimiter**, so URL fragments are structurally incompatible:
+
+- `router.buildUrl(name, params, { hash })` and `router.replaceHistoryState(name, params, { hash })` accept the option for typing parity (TS interface merge) but ignore it at runtime.
+- A one-time `console.warn` is emitted on the first invocation:
+
+  ```text
+  [@real-router/hash-plugin] `hash` option is ignored — `#` is reserved for the route delimiter.
+  Use browser-plugin or navigation-plugin for URL fragments.
+  ```
+
+- `state.context.url` is `undefined` at runtime.
+- Hash-aware sources / `<Link hash>` active state always return `false`.
+
+If you need URL fragments, use `browser-plugin` or `navigation-plugin` instead. See [hash-plugin](hash-plugin) for the full limitation list.
+
+## Comparison: Hash vs Scroll Restoration Anchor Scrolling
+
+Two related but distinct features:
+
+| Aspect | `<Link hash>` (this page) | `anchorScrolling` ([Scroll Restoration](Scroll-Restoration)) |
+| --- | --- | --- |
+| Owned by | URL plugins (`browser-plugin` / `navigation-plugin`) | `shared/dom-utils/scroll-restore.ts` |
+| Trigger | URL fragment change (`#section`) | URL fragment change (`#section`) — same source |
+| Side effect | None (URL state, active class) | `element.scrollIntoView()` on matching `id` |
+| Tab UIs | ✅ Primary use case | ❌ Wrong tool — would jump-scroll on every tab click |
+| Anchor links | ✅ URL is bookmarkable | ✅ Pair with this for "scroll to anchor on click" |
+
+When `scrollRestoration` is opted in **and** a URL fragment is set, `anchorScrolling` reads the hash from `state.context.url.hash` (decoded) rather than `globalThis.location.hash` (encoded). This avoids double-decode bugs on percent-escape edge cases and stays SSR-safe.
+
+For tab-style UIs you typically want `<Link hash>` **without** `scrollRestoration` — see the [`link-hash` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash) for the no-scroll pattern.
+
+## See Also
+
+- [Link](Link) — `<Link>` component reference (props table includes `hash`)
+- [State](State) — `State` and `state.context` schema (built-in namespaces table includes `url`)
+- [browser-plugin](browser-plugin) — `state.context.url` writer #1
+- [Navigation-Plugin](Navigation-Plugin) — `state.context.url` writer #2
+- [hash-plugin](hash-plugin) — documented limitation
+- [Scroll Restoration](Scroll-Restoration) — anchor scrolling sibling feature
+- [IMPLEMENTATION_NOTES.md](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md) — section "URL Fragment ('hash') Support — Plugin-Layer Design (#532)" for full design rationale

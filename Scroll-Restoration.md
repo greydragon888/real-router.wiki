@@ -63,7 +63,7 @@ interface ScrollRestorationOptions {
 | Option             | Default     | Purpose                                                                                          |
 | ------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
 | `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `manual`: no-op. |
-| `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(location.hash.slice(1))` if present.                 |
+| `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(hash)` if present. Hash is read from `state.context.url.hash` (decoded) when a URL plugin is installed (#532), or from `globalThis.location.hash` (encoded, decoded with try/catch) otherwise. |
 | `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Evaluated once at init.                                |
 
 ## Behavior Matrix
@@ -77,6 +77,21 @@ Navigation direction comes from `state.context.navigation.direction` (published 
 | `"manual"`  | no-op                                 | no-op                       | no-op     | no-op    |
 
 Without `@real-router/navigation-plugin`, direction is unknown — `"restore"` mode gracefully degrades to `"top"` semantics.
+
+**F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+). The plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition — which is the signal `scroll-restore.ts` checks. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
+
+## Hash Source Resolution (#532)
+
+When `anchorScrolling: true`, `scroll-restore.ts` resolves the target id via two paths depending on whether a URL plugin is installed:
+
+- **Plugin context path** — `state.context.url.hash` (populated by `browser-plugin` or `navigation-plugin`). Already decoded, no leading `#`. Used directly for `document.getElementById()` lookup; no further decoding.
+- **DOM fallback path** — `globalThis.location.hash` (raw, percent-encoded). Decoded via `decodeURIComponent` with try/catch fallback to the raw substring for malformed `%XX` sequences.
+
+Branches are kept separate to avoid double-decoding. The plugin-context value is already canonical decoded form; running `decodeURIComponent` on it would throw on a bare `%`.
+
+Under `@real-router/hash-plugin`, `state.context.url` is `undefined` (hash-plugin owns `#` as the route delimiter — see [hash-plugin](hash-plugin)), so the fallback path is used. Under `@real-router/memory-plugin` or any non-URL runtime, `globalThis.location` does not exist; `anchorScrolling` is a no-op.
+
+For URL-fragment routing patterns that should NOT trigger scroll (tab UIs), use `<Link hash>` without `scrollRestoration` — see [Hash](Hash) for the no-scroll pattern.
 
 ## Storage Key Strategy
 

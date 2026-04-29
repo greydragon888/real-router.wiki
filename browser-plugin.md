@@ -111,11 +111,11 @@ The plugin implements the following hooks:
 
 The plugin adds the following methods to the router instance via [`extendRouter()`](./extendRouter) and `declare module` augmentation:
 
-| Method/Property       | Signature                                                 | Purpose                                     |
-| --------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params) => string`               | Builds full URL with base path              |
-| `matchUrl`            | `(url: string) => State \| undefined`                     | Matches URL to router state                 |
-| `replaceHistoryState` | `(name: string, params?: Params) => void`                 | Replaces `history.state` without navigation. Preserves `location.hash` — symmetric with `onTransitionSuccess` |
+| Method/Property       | Signature                                                                          | Purpose                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `buildUrl`            | `(name: string, params?: Params, options?: { hash?: string }) => string`           | Builds full URL with base path. Optional `hash` (decoded) is encoded and appended (#532).            |
+| `matchUrl`            | `(url: string) => State \| undefined`                                              | Matches URL to router state                                                                          |
+| `replaceHistoryState` | `(name: string, params?: Params, options?: { hash?: string }) => void`             | Replaces `history.state` without navigation. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
 
 ### router.start override
 
@@ -225,7 +225,36 @@ useRouteEnter(({ route }) => {
 
 For a ready-made `data-nav-direction="forward" | "back"` attribute on `<html>`, see the `createDirectionTracker(router)` companion utility in `shared/dom-utils/`. It must be installed **before** `router.usePlugin(browserPluginFactory())` so its popstate listener registers first.
 
-## 5b. Additional Exports
+## 5b. State Context: `state.context.url` (#532)
+
+In addition to `state.context.browser`, browser-plugin claims a second namespace `state.context.url` for URL fragment support. Both namespaces are populated on every successful transition.
+
+```ts
+interface UrlContext {
+  /** Decoded URL fragment, no leading `#`. Empty string when URL has no fragment. */
+  hash: string;
+  /** True only on browser-driven hash-only navigation (popstate hashChange detection). */
+  hashChanged: boolean;
+}
+```
+
+Browser-plugin samples `location.hash` in `onTransitionSuccess` (popstate events do not carry the URL — the plugin reads `getDecodedHash(browser)` directly) and writes the frozen `UrlContext` via `urlClaim.write(toState, ctx)`.
+
+Tri-state semantics for `opts.hash` in `router.navigate(name, params, { hash })`:
+
+- `undefined` (default) — preserve current hash
+- `""` — clear the hash
+- `"value"` — set the hash
+
+Same widening on `router.buildUrl(name, params, { hash })` and `router.replaceHistoryState(name, params, { hash })`. Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+
+### Mutual Exclusivity
+
+`browser-plugin` and `@real-router/navigation-plugin` both claim the `"url"` namespace — they cannot be installed on the same router. `@real-router/hash-plugin` is also mutually exclusive (it owns `#` as the route delimiter; see [hash-plugin](hash-plugin) for the documented limitation).
+
+For the full surface (encoding, F5 priming, hash-aware sources, recovery paths) see [Hash](Hash).
+
+## 5c. Additional Exports
 
 ### Type Guard Functions
 
