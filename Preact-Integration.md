@@ -285,7 +285,8 @@ function UserProfile() {
 ```tsx
 function ProtectedRoute() {
   const { route } = useRoute();
-  if (!route) return <div>Loading...</div>;
+  // route is non-nullable — useRoute() throws if there is no active state
+  // (router unstarted/stopped/disposed). No defensive `if (!route)` needed.
   return <div>Page: {route.name}</div>;
 }
 ```

@@ -296,9 +296,11 @@ type SearchParams = { q: string; sort: string } & Params;
 
 function SearchPage() {
   const { route } = useRoute<SearchParams>();
-  return <div>Query: {route?.params.q}</div>;
+  return <div>Query: {route.params.q}</div>;
 }
 ```
+
+`useRoute()` is non-nullable: `route` is guaranteed defined or the hook throws (issue #535). `useRouteNode()` keeps the nullable shape because node inactivity is a legitimate value, so `route?.params.id` above is correct for that hook.
 
 ### Conditional Rendering
 

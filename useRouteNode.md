@@ -86,7 +86,7 @@ function UsersLayout() {
 
 ### `route` Specifics
 
-Unlike `useRoute`, the `route` field will be `undefined` when the specified node is **inactive**:
+Unlike `useRoute` (which is non-nullable and throws when there is no active state — see [useRoute](./useRoute)#why-throw-instead-of-returning-undefined), `useRouteNode`'s `route` field is **legitimately** `undefined` when the specified node is inactive — that is the point of node-scoped subscriptions. Consumers branch on it to render only when the node is mounted on the current route:
 
 ```tsx
 // At route "home"
@@ -97,6 +97,11 @@ const { route } = useRouteNode("users");
 const { route } = useRouteNode("users");
 // route === { name: "users.list", ... } (node is active)
 ```
+
+| Hook                 | `route === undefined` means                            | Throws? |
+| -------------------- | ------------------------------------------------------- | ------- |
+| `useRoute()`         | Lifecycle: router not started / stopped / disposed      | ✅      |
+| `useRouteNode(name)` | Business: the specific node is currently inactive       | ❌      |
 
 ## 5. Dependencies and Context
 

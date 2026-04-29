@@ -143,6 +143,12 @@ router.back(); // retries "admin" — succeeds this time
 
 `go(NaN)`, `go(±Infinity)`, and `go(0.5)` (any non-integer) are silently ignored — same semantics as `go(0)`. No `router.navigate()` call is made, no index change, no throw.
 
+### Short-circuit: `back()`/`forward()` to entry with same path
+
+If `back()` or `forward()` would land on a history entry whose `path` equals the current router state path (e.g. history `[home, home]` after a `replace`), the plugin updates `#index` synchronously and skips `router.navigate()`. `canGoBack()`/`canGoForward()` reflect the new index immediately.
+
+`state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index. The state object reference is preserved (no full transition), but UI code that keys animation off `context.memory.direction` receives the same signal as for a full navigation. Fixed in [#508](https://github.com/greydragon888/real-router/issues/508).
+
 ## 6. History Management
 
 ### Push vs Replace
@@ -376,7 +382,7 @@ unsubscribe();
 // back, forward, go, canGoBack, canGoForward removed from router
 ```
 
-After teardown, calling `router.back()` will throw a `TypeError` (method no longer exists on the router instance).
+After teardown, `back`, `forward`, `go`, `canGoBack`, and `canGoForward` are removed from the router instance. Invoking them has no defined plugin behavior — it reaches a runtime error in the JS engine (`router.back is not a function`), not a guarantee from the plugin.
 
 ## 12. Related Pages
 

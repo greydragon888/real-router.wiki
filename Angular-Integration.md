@@ -91,21 +91,21 @@ The Angular adapter is **not a 1:1 port** -- it's designed around Angular's depe
 React/Preact/Solid/Vue use hooks or composables called inside component render. Angular uses `inject*` functions that must be called within an **injection context** (constructor or field initializer).
 
 ```typescript
-// React / Preact
+// React / Preact -- route is non-nullable (issue #535)
 const { route, previousRoute } = useRoute();
-return <div>{route?.name}</div>;
+return <div>{route.name}</div>;
 
-// Solid -- call the accessor
+// Solid -- call the accessor; route is non-nullable
 const routeState = useRoute();
-return <div>{routeState().route?.name}</div>;
+return <div>{routeState().route.name}</div>;
 
-// Vue -- read .value in script, auto-unwrapped in templates
+// Vue -- read .value in script, auto-unwrapped in templates; route.value is non-nullable
 const { route } = useRoute();
-console.log(route.value?.name);
+console.log(route.value.name);
 
-// Angular -- call the signal
+// Angular -- call the signal; routeState().route is non-nullable
 readonly route = injectRoute();
-// In template: route.routeState().route?.name
+// In template: route.routeState().route.name
 ```
 
 **Which functions return reactive values?**

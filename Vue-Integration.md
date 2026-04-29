@@ -115,18 +115,18 @@ const App = defineComponent({
 In React/Preact, hooks return values directly. In Solid, they return `Accessor<T>`. In Vue, reactive composables return `ShallowRef<T>` — read `.value` in script, auto-unwrapped in templates.
 
 ```typescript
-// React / Preact
+// React / Preact -- route is non-nullable (issue #535)
 const { route, previousRoute } = useRoute();
-return <div>{route?.name}</div>;
+return <div>{route.name}</div>;
 
-// Solid — call the accessor
+// Solid -- call the accessor; route is non-nullable
 const routeState = useRoute();
-return <div>{routeState().route?.name}</div>;
+return <div>{routeState().route.name}</div>;
 
-// Vue — read .value in script, auto-unwrapped in templates
+// Vue -- read .value in script, auto-unwrapped in templates; route.value is non-nullable
 const { route, previousRoute } = useRoute();
-console.log(route.value?.name);  // in script
-// <div>{{ route?.name }}</div>   — in template (auto-unwrapped)
+console.log(route.value.name);  // in script
+// <div>{{ route.name }}</div>   — in template (auto-unwrapped)
 ```
 
 **Which composables return Refs?**

@@ -81,13 +81,13 @@ The Solid adapter is **not a 1:1 port** — it's designed around Solid's reactiv
 In React/Preact, hooks return values directly. In Solid, reactive hooks return `Accessor<T>` — a function you call to read the current value.
 
 ```tsx
-// React / Preact
+// React / Preact -- route is non-nullable (issue #535)
 const { route, previousRoute } = useRoute();
-return <div>{route?.name}</div>;
+return <div>{route.name}</div>;
 
-// Solid — call the accessor
+// Solid -- call the accessor; route is non-nullable
 const routeState = useRoute();
-return <div>{routeState().route?.name}</div>;
+return <div>{routeState().route.name}</div>;
 //                      ^^
 //              call it to read
 ```
@@ -315,9 +315,19 @@ function UserProfile() {
 function ProtectedRoute() {
   const routeState = useRoute();
 
+  // useRoute() throws if there is no active state (issue #535) — no
+  // <Show when={routeState().route}> wrapper needed.
+  return <div>Page: {routeState().route.name}</div>;
+}
+
+// For node-scoped subscriptions, route can be undefined (node inactive),
+// so the fallback IS needed:
+function UsersBranch() {
+  const node = useRouteNode("users");
+
   return (
-    <Show when={routeState().route} fallback={<div>Loading...</div>}>
-      {(route) => <div>Page: {route().name}</div>}
+    <Show when={node().route} fallback={<div>Users branch inactive</div>}>
+      {(route) => <div>Active: {route().name}</div>}
     </Show>
   );
 }

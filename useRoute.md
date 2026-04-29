@@ -4,12 +4,16 @@
 
 - **Name**: `useRoute`
 - **Purpose**: Get current route state (route, previousRoute) and navigator instance for navigation
-- **When to use**: When a component needs access to current route, parameters, or navigation
+- **When to use**: When a component needs access to the current route, parameters, or navigation. The hook narrows `route` to a non-nullable `State<P>`, so consumers don't need defensive `?.` access — see Section 8.
 
 ## 2. Signature
 
 ```typescript
-function useRoute<P extends Params = Params>(): RouteContext<P>;
+function useRoute<P extends Params = Params>(): {
+  navigator: Navigator;
+  route: State<P>;
+  previousRoute?: State | undefined;
+};
 ```
 
 ```tsx
@@ -27,11 +31,13 @@ import { useRoute } from "@real-router/svelte";
 import { injectRoute } from "@real-router/angular";
 ```
 
-> **Solid.js note**: In Solid, `useRoute()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRoute(); routeState().route?.name`
+> **Solid.js note**: In Solid, `useRoute()` returns reactive state as `Accessor<{ route: State<P>; previousRoute?: State }>`. Call the accessor to read: `const routeState = useRoute(); routeState().route.name` (no optional chaining).
 >
-> **Vue note**: In Vue, `useRoute()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRoute(); route.value?.name`
+> **Vue note**: In Vue, `useRoute()` returns `{ navigator, route: Readonly<Ref<State<P>>>, previousRoute: Readonly<Ref<State|undefined>> }`. Access refs via `.value`: `const { route } = useRoute(); route.value.name`.
 >
-> **Angular note**: `injectRoute()` returns `RouteSignals = { routeState: Signal<RouteSnapshot>, navigator }`. Read the signal in templates: `route.routeState().route?.name`. Unlike React/Preact which return plain values, Angular returns a signal that must be called.
+> **Svelte note**: In Svelte, `useRoute()` returns `{ navigator, route: { current: State<P> }, previousRoute: { current: State|undefined } }`. Read via `.current`: `route.current.name`.
+>
+> **Angular note**: `injectRoute()` returns `{ routeState: Signal<{ route: State<P>; previousRoute?: State }>, navigator }`. Read the signal: `route.routeState().route.name`. Unlike React/Preact which return plain values, Angular returns a signal that must be called.
 
 ### Basic Example
 
@@ -39,7 +45,7 @@ import { injectRoute } from "@real-router/angular";
 function MyComponent() {
   const { route, previousRoute, navigator } = useRoute();
 
-  return <div>Current route: {route?.name}</div>;
+  return <div>Current route: {route.name}</div>;
 }
 ```
 
@@ -49,7 +55,7 @@ Hook accepts no runtime parameters. Accepts one optional generic type parameter:
 
 | Generic | Default  | Description                                                                             |
 | ------- | -------- | --------------------------------------------------------------------------------------- |
-| `P`     | `Params` | Shape of `route.params` — propagates into `RouteContext<P>` / `RouteState<P>` / `State<P>` |
+| `P`     | `Params` | Shape of `route.params` — propagates into the return type                               |
 
 Runtime is unchanged — the generic is erased at compile time and the cast happens once inside the hook body instead of at every call site.
 
@@ -58,33 +64,33 @@ type SearchParams = { q: string; sort: string; dir: string } & Params;
 
 const { route } = useRoute<SearchParams>();
 
-route?.params.q;    // typed as string — no cast needed
-route?.params.sort; // typed as string
+route.params.q;    // typed as string — no cast or `?.` needed
+route.params.sort; // typed as string
 ```
 
 Supported across every adapter:
 
 | Adapter | Call                                                                                  |
 | ------- | ------------------------------------------------------------------------------------- |
-| React   | `const { route } = useRoute<SearchParams>();` → `route?.params.q`                     |
-| Preact  | `const { route } = useRoute<SearchParams>();` → `route?.params.q`                     |
-| Solid   | `const state = useRoute<SearchParams>();` → `state().route?.params.q`                 |
-| Vue     | `const { route } = useRoute<SearchParams>();` → `route.value?.params.q`               |
-| Svelte  | `const { route } = useRoute<SearchParams>();` → `route.current?.params.q`             |
-| Angular | `const r = injectRoute<SearchParams>();` → `r.routeState().route?.params.q`           |
+| React   | `const { route } = useRoute<SearchParams>();` → `route.params.q`                      |
+| Preact  | `const { route } = useRoute<SearchParams>();` → `route.params.q`                      |
+| Solid   | `const state = useRoute<SearchParams>();` → `state().route.params.q`                  |
+| Vue     | `const { route } = useRoute<SearchParams>();` → `route.value.params.q`                |
+| Svelte  | `const { route } = useRoute<SearchParams>();` → `route.current.params.q`              |
+| Angular | `const r = injectRoute<SearchParams>();` → `r.routeState().route.params.q`            |
 
 ## 4. Return Value
 
-- **Type**: `RouteContext<P>` (where `P` defaults to `Params`)
-- **Description**: Object with current navigator, route, and previous route
+- **Type**: object with `{ navigator, route, previousRoute }` — see per-adapter signatures above.
+- **Description**: Object with the navigator, the current route (guaranteed defined), and the previous route (still optional — `undefined` on first render).
 
 ### Return Value Structure
 
-| Field           | Type                    | Description                                                 |
-| --------------- | ----------------------- | ----------------------------------------------------------- |
-| `navigator`     | `Navigator`             | Navigator instance for navigation and state access          |
-| `route`         | `State<P> \| undefined` | Current route state (name, params, path) with typed `params` |
-| `previousRoute` | `State \| undefined`    | Previous route state (kept loose — may belong to a different route) |
+| Field           | Type                    | Description                                                              |
+| --------------- | ----------------------- | ------------------------------------------------------------------------ |
+| `navigator`     | `Navigator`             | Navigator instance for navigation and state access                       |
+| `route`         | `State<P>`              | Current route state (name, params, path, transition, context)             |
+| `previousRoute` | `State \| undefined`    | Previous route state — `undefined` on first render after `router.start()` |
 
 ### `route` Structure
 
@@ -93,6 +99,8 @@ interface State {
   name: string; // Route name (e.g.: "users.profile")
   params: Params; // Route parameters
   path: string; // URL path
+  transition: TransitionMeta; // from / redirected / segments
+  context: RouteContext; // plugin-published per-route data
 }
 ```
 
@@ -115,39 +123,54 @@ interface State {
 - **Memoization**: Use `useMemo` for computations based on `route`
 
 ```tsx
-const userName = useMemo(() => route?.params?.name, [route?.params?.name]);
+const userName = useMemo(() => route.params.name, [route.params.name]);
 ```
 
 ## 7. Possible Errors
 
-| Condition                            | Error                                            | How to Avoid                       |
-| ------------------------------------ | ------------------------------------------------ | ---------------------------------- |
-| Hook called outside `RouterProvider` | `"useRoute must be used within a RouteProvider"` | Wrap component in `RouterProvider` |
+| Condition                            | Error                                                                                                                              | How to Avoid                                                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Hook called outside `RouterProvider` | `"useRoute must be used within a RouterProvider"`                                                                                  | Wrap component in `RouterProvider`                                                                                    |
+| Router not started yet               | `"useRoute called with no active route. Did you forget to await router.start() before rendering, or is the router stopped/disposed?"` | `await router.start()` **before** mounting the React/Preact/Solid/Vue/Svelte/Angular tree that contains `useRoute`. |
 
 ## 8. Behavior
 
 ### Main Scenarios
 
 - Returns navigator instance via `result.current.navigator`
-- Returns current route via `result.current.route`
+- Returns the current route via `result.current.route` (always defined when the hook returns)
 - Automatically updates on navigation (`navigator.navigate()`)
 
 ### Edge Cases
 
-- If router not started, `route` may be `undefined`
-- On first navigation `previousRoute` will be `undefined`
+- **Pre-start mount**: throws clearly instead of returning `undefined` route. Mount the provider only after `await router.start()` resolves.
+- **Stop/dispose during live UI**: subsequent renders throw on `useRoute()`. Apps that stop the router should also unmount the provider.
+- **Initial render**: `previousRoute` is `undefined` on the very first nav.
+
+### Why throw instead of returning `undefined`?
+
+`route === undefined` for `useRoute()` is a **lifecycle error**, not a data state — it can only happen pre-start, stopped, or disposed. Returning `undefined` forced every consumer to write defensive `route?.x` and `if (!route) return null` checks for an unreachable case (production code awaits `router.start()` before rendering). Throwing surfaces the misuse at the call site with a clear message instead of letting `undefined` propagate silently.
+
+`useRouteNode(name)` is the opposite case: `route === undefined` there means "this node is not currently active" — a legitimate business state. That hook stays nullable.
+
+| Hook                 | `route === undefined` means                            | Throws? |
+| -------------------- | ------------------------------------------------------- | ------- |
+| `useRoute()`         | Lifecycle: router not started / stopped / disposed      | ✅      |
+| `useRouteNode(name)` | Business: the specific node is currently inactive       | ❌      |
 
 ### Guarantees
 
-- Hook throws error if no provider (fail-fast)
-- State synchronized with router via `useSyncExternalStore`
+- Hook throws if no provider (fail-fast).
+- Hook throws if router has no active state (fail-fast — issue #535).
+- State synchronized with router via `useSyncExternalStore` (or per-adapter equivalent).
 
 ## 9. Related Hooks
 
-| Hook           | When to Use Instead                                     |
-| -------------- | ------------------------------------------------------- |
-| `useRouter`    | When you only need router instance without subscription |
-| `useRouteNode` | When you need subscription only to specific route node  |
+| Hook                | When to Use Instead                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `useRouter`         | When you only need the router instance without subscription                                          |
+| `useRouteNode`      | When you need a subscription scoped to a specific node, or when `undefined` is a legitimate value    |
+| `useRouterTransition` | When you need transition state (in-flight navigation, fromRoute/toRoute) instead of the active state |
 
 ## 10. Usage Examples
 
@@ -158,10 +181,6 @@ import { useRoute } from "@real-router/react";
 
 function CurrentPage() {
   const { route } = useRoute();
-
-  if (!route) {
-    return <div>Loading...</div>;
-  }
 
   return (
     <div>
@@ -184,7 +203,7 @@ function Navigation() {
 
   return (
     <nav>
-      <span>Current: {route?.name}</span>
+      <span>Current: {route.name}</span>
       <button onClick={goToProfile}>Go to Profile</button>
     </nav>
   );
@@ -197,7 +216,7 @@ function Navigation() {
 function ConditionalContent() {
   const { route } = useRoute();
 
-  if (route?.name === "admin") {
+  if (route.name === "admin") {
     return <AdminPanel />;
   }
 
@@ -215,25 +234,29 @@ type SearchParams = { q: string; sort: string } & Params;
 function SearchPage() {
   const { route } = useRoute<SearchParams>();
 
-  const q = route?.params.q ?? "";       // string — no `as` cast
-  const sort = route?.params.sort ?? ""; // string
+  const q = route.params.q;       // string — no `as` cast, no `?.`
+  const sort = route.params.sort; // string
 
   return <Results query={q} sort={sort} />;
 }
 ```
 
-Before the generic, the same code required `as` casts:
+### Anti-patterns
 
 ```tsx
-const { route } = useRoute();
+// Don't add defensive `?.` / `if (!route) return null` — useRoute() throws
+// when route is undefined. The dead branches just add noise.
+function Bad() {
+  const { route } = useRoute();
+  if (!route) return null;          // unreachable
+  return <div>{route?.name}</div>;  // ?. is dead syntax
+}
 
-const q = (route?.params.q as string) ?? "";       // unsafe cast
-const sort = (route?.params.sort as string) ?? ""; // unsafe cast
+function Good() {
+  const { route } = useRoute();
+  return <div>{route.name}</div>;
+}
 ```
-
-Type generation will later automate this inference; the generic provides a manual opt-in available today.
-
-### Anti-patterns
 
 ```tsx
 // Don't create subscription manually
@@ -249,7 +272,7 @@ function Bad() {
 // Use values from hook directly
 function Good() {
   const { route } = useRoute(); // Already subscribed via RouterProvider
-  return <div>{route?.name}</div>;
+  return <div>{route.name}</div>;
 }
 ```
 
@@ -278,31 +301,19 @@ function Good() {
 | ------------------------------- | ------------------------------------ | ---------------------------------- |
 | **Export**                      | `export default function useRoute()` | `export const useRoute`            |
 | **Signature**                   | `useRoute(): RouteContext`           | `useRoute(): RouteContext`         |
-| **Return type `route`**         | `State`                              | `State \| undefined`               |
+| **Return type `route`**         | `State`                              | `State` (non-nullable, throws if undefined) |
 | **Return type `previousRoute`** | `State \| null`                      | `State \| undefined`               |
 | **Return field `router`**       | `{ router: Router, ... }`            | Replaced by `navigator: Navigator` |
 
 ### 1. Breaking Changes
 
-| Severity | What Changed          | Was                                | Now                    | Impact                                         |
-| -------- | --------------------- | ---------------------------------- | ---------------------- | ---------------------------------------------- |
-| CRITICAL | Export type           | `export default`                   | `export const` (named) | All imports will break                         |
-| HIGH     | Context validation    | Returns `undefined` if no provider | Throws `Error`         | Code without provider will crash               |
-| MEDIUM   | `route` type          | `State` (always defined)           | `State \| undefined`   | TypeScript will require `undefined` checks     |
-| MEDIUM   | `previousRoute` type  | `State \| null`                    | `State \| undefined`   | Need to replace `null` checks with `undefined` |
-| HIGH     | Return field `router` | `router: Router` in return value   | `navigator: Navigator` | Update destructuring and method calls          |
-
-#### Parameter Changes
-
-Hook accepts no parameters — no changes.
-
-#### Return Value Changes
-
-| Field           | Change                                             | Migration                                                                |
-| --------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
-| `route`         | Type `State` → `State \| undefined`                | Add `if (route)` check or use optional chaining                          |
-| `previousRoute` | Type `State \| null` → `State \| undefined`        | Replace `!== null` with `!== undefined` or use truthiness check          |
-| `router`        | Field removed — replaced by `navigator: Navigator` | Use `navigator` instead; it provides `navigate`, `getState`, `subscribe` |
+| Severity | What Changed          | Was                                | Now                                                          | Impact                                         |
+| -------- | --------------------- | ---------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| CRITICAL | Export type           | `export default`                   | `export const` (named)                                       | All imports will break                         |
+| HIGH     | Context validation    | Returns `undefined` if no provider | Throws `Error`                                               | Code without provider will crash               |
+| MEDIUM   | `route` type          | `State` (always defined)           | `State` (defined-or-throw — issue #535)                      | TypeScript no longer requires `undefined` checks |
+| MEDIUM   | `previousRoute` type  | `State \| null`                    | `State \| undefined`                                         | Need to replace `null` checks with `undefined` |
+| HIGH     | Return field `router` | `router: Router` in return value   | `navigator: Navigator`                                       | Update destructuring and method calls          |
 
 #### Examples
 
@@ -315,17 +326,15 @@ import { useRoute } from "@real-router/react";
 ```
 
 ```tsx
-// Code that will break (types)
+// router5 — route was always defined
 const { route } = useRoute();
-console.log(route.name); // TS error: route may be undefined
+console.log(route.name);
 
-// Code after migration
+// Real Router — route is also always defined (issue #535).
+// Mount the provider only after `await router.start()` resolves;
+// before that, the hook throws with a clear message.
 const { route } = useRoute();
-console.log(route?.name); // Optional chaining
-// or
-if (route) {
-  console.log(route.name);
-}
+console.log(route.name);
 ```
 
 ```tsx
@@ -348,11 +357,13 @@ if (previousRoute) {
 
 #### New Behavior
 
-- **Fail-fast validation**: Hook now throws clear error `"useRoute must be used within a RouteProvider"` if called outside provider. Previously returned `undefined`, causing implicit errors later.
+- **Fail-fast missing provider**: Hook throws clear error `"useRoute must be used within a RouterProvider"` if called outside a provider.
+- **Fail-fast unstarted router** (issue #535): Hook throws `"useRoute called with no active route. Did you forget to await router.start() before rendering, or is the router stopped/disposed?"`. Replaces silent `undefined` propagation.
 
 #### Type Changes
 
-- **Nullable → Optional**: Transition from `null` to `undefined` for missing values follows idiomatic TypeScript
+- **Nullable → Optional**: Transition from `null` to `undefined` for missing values follows idiomatic TypeScript.
+- **`route` non-nullable**: Issue #535 narrows the return so consumers stop writing dead defensive code.
 
 ### 3. Dependency Changes
 
@@ -366,25 +377,26 @@ if (previousRoute) {
 #### Checklist
 
 - [ ] Replace `import useRoute from 'react-router5'` with `import { useRoute } from '@real-router/react'`
-- [ ] Add `undefined` checks for `route` (or use `?.`)
+- [ ] Drop `route?.` / `if (!route)` defensive code (route is now guaranteed defined)
 - [ ] Replace `!== null` checks with `!== undefined` for `previousRoute`
-- [ ] Ensure component is wrapped in `RouterProvider` (otherwise will error)
+- [ ] Ensure component is wrapped in `RouterProvider` (otherwise will throw)
+- [ ] Ensure provider mounts only after `await router.start()` (otherwise will throw)
 
 #### Step-by-Step Migration
 
 1. **Update imports**: Replace default import with named import
-2. **Update types**: Add `undefined` handling for `route`
-3. **Update null checks**: Replace with `undefined` or truthiness checks
-4. **Check providers**: Ensure all components with `useRoute` are inside `RouterProvider`
+2. **Drop defensive checks**: `route?.x` → `route.x`; remove `if (!route) return null`
+3. **Update null checks**: Replace `null` checks with `undefined` or truthiness checks for `previousRoute`
+4. **Check providers**: Ensure all components with `useRoute` are inside `RouterProvider` and that the router has been started
 
 ### 5. Summary
 
-| Category           | Status               |
-| ------------------ | -------------------- |
-| Breaking Changes   | CRITICAL (export)    |
-| New parameters     | None                 |
-| Removed parameters | None                 |
-| Behavior changes   | Fail-fast validation |
-| Optimizations      | None                 |
+| Category           | Status                                    |
+| ------------------ | ----------------------------------------- |
+| Breaking Changes   | CRITICAL (export) + MEDIUM (route narrow) |
+| New parameters     | None                                      |
+| Removed parameters | None                                      |
+| Behavior changes   | Fail-fast validation (provider + start)   |
+| Optimizations      | Dropped per-call optional-chaining noise  |
 
 > **Maximum severity**: CRITICAL — all import changes required
