@@ -54,7 +54,9 @@ Omit `scrollRestoration` (or set it to `undefined`) to leave browser default res
 
 ```ts
 interface ScrollRestorationOptions {
-  mode?: "restore" | "top" | "manual";
+  mode?: "restore" | "top" | "native";
+  behavior?: "auto" | "instant" | "smooth";
+  storageKey?: string;
   anchorScrolling?: boolean;
   scrollContainer?: () => HTMLElement | null;
 }
@@ -62,9 +64,11 @@ interface ScrollRestorationOptions {
 
 | Option             | Default     | Purpose                                                                                          |
 | ------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
-| `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `manual`: no-op. |
+| `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `native`: utility is disabled, browser's built-in restore (`history.scrollRestoration === "auto"`) takes over. |
 | `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(hash)` if present. Hash is read from `state.context.url.hash` (decoded) when a URL plugin is installed (#532), or from `globalThis.location.hash` (encoded, decoded with try/catch) otherwise. |
 | `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Evaluated once at init.                                |
+| `behavior`         | `"auto"`    | Forwarded to `scrollTo({ behavior })` and `scrollIntoView({ behavior })`. `"auto"` = browser default (usually instant), `"instant"` = explicit instant jump, `"smooth"` = animated transition. Smooth restore on back/traverse can feel disorienting; recommended for `mode: "top"` or anchor scroll only. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/ScrollToOptions/behavior). |
+| `storageKey`       | `"real-router:scroll"` | sessionStorage key used to persist saved scroll positions. Override only when multiple independent `RouterProvider` instances share the same document and you need to isolate their scroll stores (micro-frontends, embedded widgets, testing). For a single-app single-provider setup the default is fine. |
 
 ## Behavior Matrix
 
@@ -74,7 +78,7 @@ Navigation direction comes from `state.context.navigation.direction` (published 
 | ----------- | ------------------------------------- | --------------------------- | --------- | -------- |
 | `"restore"` | anchor (if `#hash`) else top          | restore saved position      | no-op     | restore  |
 | `"top"`     | top                                   | top                         | top       | top      |
-| `"manual"`  | no-op                                 | no-op                       | no-op     | no-op    |
+| `"native"`  | browser default                       | browser default             | browser default | browser default |
 
 Without `@real-router/navigation-plugin`, direction is unknown — `"restore"` mode gracefully degrades to `"top"` semantics.
 
@@ -129,7 +133,7 @@ No throttled scroll listener, no `setTimeout` capture loop — just two discrete
 
 - **Mobile `pagehide`:** some mobile browsers skip `pagehide` when the app is killed. Accept the degradation — saved positions simply miss one update.
 - **Multiple `RouterProvider`s:** the utility flips `history.scrollRestoration = "manual"` on create and restores the previous value on destroy. With overlapping providers, the last destroy restores the pre-first-create value. Uncommon in practice.
-- **Default mode is `"restore"`:** when you opt in without options, restoration is active. Use `mode: "top"` or `mode: "manual"` for different policies.
+- **Default mode is `"restore"`:** when you opt in without options, restoration is active. Use `mode: "top"` to always scroll to top, or `mode: "native"` to disable the utility and let the browser handle restore (`history.scrollRestoration === "auto"`). Note: `mode: "native"` is the **opposite** of the DOM `"manual"` value — utility's `native` keeps the browser in charge; DOM `"manual"` puts the app in charge.
 
 ## See Also
 
