@@ -15,6 +15,7 @@
 - [Accessibility (A11y)](./Accessibility)
 - [Server-Side Rendering](./ssr)
 - [Data Loading](./Data-Loading)
+- [RSC Integration](./RSC-Integration)
 - [Testing](./Testing)
 - [Glossary](./glossary)
 
@@ -217,6 +218,11 @@
 ### SSR Data
 
 - [@real-router/ssr-data-plugin](./ssr-data-plugin)
+
+### RSC Server
+
+- [@real-router/rsc-server-plugin](./rsc-server-plugin)
+- [RSC Integration Guide](./RSC-Integration)
 
 ### Validation
 

@@ -423,6 +423,19 @@ The plugin system gives you the hook (`onTransitionSuccess`). What you put insid
 
 ---
 
+## Server-Rendered Data
+
+For SSR-driven data loading (per-route fetches resolved during `start()`, before HTML render), real-router ships two purpose-built plugins:
+
+| Plugin | Namespace | Loader return | Use for |
+| --- | --- | --- | --- |
+| [@real-router/ssr-data-plugin](./ssr-data-plugin) | `state.context.data` | `Promise<unknown>` | Plain JSON data hydrated into client React (theme, locale, user data, feature flags) |
+| [@real-router/rsc-server-plugin](./rsc-server-plugin) | `state.context.rsc` | `Promise<ReactNode> \| ReactNode` | Rendered React Server Component tree streamed via Flight |
+
+Both plugins claim distinct context namespaces and run side-by-side on the same router. For RSC applications — where the rendered Server Component tree **is** the data — see [RSC Integration](./RSC-Integration) for the end-to-end Vite + bundler setup, two-endpoint architecture, and Flight injection pattern.
+
+---
+
 ## Live Examples
 
 The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/react/data-loading) use the simple approach — a minimal plugin that demonstrates the pattern without external dependencies:

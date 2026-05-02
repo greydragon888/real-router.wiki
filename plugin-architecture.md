@@ -488,7 +488,7 @@ The timing of `claim.write()` depends on which hook or interceptor calls it:
 | --------------------------- | ----------------------------------- | ------------------- | ------------------------------- |
 | `onTransitionStart`         | Yes                                 | No                  | navigation-plugin (captured meta) |
 | `onTransitionSuccess`       | Yes                                 | No                  | browser-plugin, memory-plugin, persistent-params-plugin |
-| `start` interceptor         | No (fires after start resolves)     | No                  | ssr-data-plugin               |
+| `start` interceptor         | No (fires after start resolves)     | No                  | ssr-data-plugin, rsc-server-plugin |
 
 **Key rule:** Writes in `onTransitionSuccess` are visible in `subscribe()` callbacks because plugins fire before subscribers. Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
 
@@ -510,7 +510,7 @@ See [State -- State Context](./State#state-context) for the full list of built-i
 
 ### Built-in Context Namespaces
 
-Five plugins ship with context support:
+Six plugins ship with context support:
 
 | Namespace          | Plugin                           | Writes In               | Data Shape                                                                    |
 | ------------------ | -------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
@@ -519,6 +519,7 @@ Five plugins ship with context support:
 | `memory`           | memory-plugin                    | onTransitionSuccess     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }`      |
 | `persistentParams` | persistent-params-plugin         | onTransitionSuccess     | `Params` (frozen snapshot of current persistent parameters)                   |
 | `data`             | ssr-data-plugin                  | start interceptor       | `unknown` (loader result)                                                     |
+| `rsc`              | rsc-server-plugin                | start interceptor       | `ReactNode` (Server Component element, sync or async loader return)            |
 
 ## Router Extension
 
@@ -583,4 +584,4 @@ The practical rule: guards answer "should we go?", plugins answer "we went, now 
 
 ---
 
-**Related pages:** [usePlugin](./usePlugin) · [navigate](./navigate) · [start](./start) · [stop](./stop) · [getDependency](./getDependency) · [setDependency](./setDependency) · [browser-plugin](./browser-plugin) · [logger-plugin](./logger-plugin) · [persistent-params-plugin](./persistent-params-plugin) · [navigation-plugin](./Navigation-Plugin) · [memory-plugin](./memory-plugin) · [ssr-data-plugin](./ssr-data-plugin) · [addActivateGuard](./addActivateGuard) · [addDeactivateGuard](./addDeactivateGuard) · [State](./State)
+**Related pages:** [usePlugin](./usePlugin) · [navigate](./navigate) · [start](./start) · [stop](./stop) · [getDependency](./getDependency) · [setDependency](./setDependency) · [browser-plugin](./browser-plugin) · [logger-plugin](./logger-plugin) · [persistent-params-plugin](./persistent-params-plugin) · [navigation-plugin](./Navigation-Plugin) · [memory-plugin](./memory-plugin) · [ssr-data-plugin](./ssr-data-plugin) · [rsc-server-plugin](./rsc-server-plugin) · [addActivateGuard](./addActivateGuard) · [addDeactivateGuard](./addDeactivateGuard) · [State](./State)

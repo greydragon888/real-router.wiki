@@ -94,6 +94,11 @@ await router.start(JSON.parse(rawJson).path);
 `serializeRouterState(state)` strips:
 
 - `state.transition` — per-navigation `TransitionMeta`. Regenerated on commit.
+- Any namespace listed in `options.excludeContext` (second optional argument). Use this when a plugin populates `state.context.<ns>` with non-JSON-serializable values (e.g. `@real-router/rsc-server-plugin` writes a `ReactNode` to `state.context.rsc`):
+
+  ```ts
+  const json = serializeRouterState(state, { excludeContext: ["rsc"] });
+  ```
 
 XSS escapes (`<`, `>`, `&` → `<`, `>`, `&`) are inherited from the underlying `serializeState`, so the JSON is safe to embed inside `<script>`.
 
@@ -129,4 +134,5 @@ Bypassing those interceptors on the client (an alternative considered and reject
 - [#525](https://github.com/greydragon888/real-router/pull/525) — `navigateToState` primitive (used by `start(path)` since #525)
 - [Plugin Architecture](./plugin-architecture)
 - [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading on `start()`
+- [@real-router/rsc-server-plugin](./rsc-server-plugin) — Per-route ReactNode (RSC payload) loading on `start()`
 - [Server-Side Rendering](./ssr) — Full SSR overview
