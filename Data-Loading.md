@@ -434,6 +434,8 @@ For SSR-driven data loading (per-route fetches resolved during `start()`, before
 
 Both plugins claim distinct context namespaces and run side-by-side on the same router. For RSC applications — where the rendered Server Component tree **is** the data — see [RSC Integration](./RSC-Integration) for the end-to-end Vite + bundler setup, two-endpoint architecture, and Flight injection pattern.
 
+For non-RSC streaming SSR — `<Suspense>` + `use(promise)` for deferred sections that arrive after the shell — see [Streaming SSR](./Streaming-SSR). React 19 native streaming primitives work with `ssr-data-plugin` for critical data without any router-specific wrapper API.
+
 ---
 
 ## Live Examples

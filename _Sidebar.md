@@ -15,6 +15,7 @@
 - [Accessibility (A11y)](./Accessibility)
 - [Server-Side Rendering](./ssr)
 - [Data Loading](./Data-Loading)
+- [Streaming SSR](./Streaming-SSR)
 - [RSC Integration](./RSC-Integration)
 - [Testing](./Testing)
 - [Glossary](./glossary)
