@@ -180,7 +180,7 @@ If a loader throws (sync or async), the error propagates through the `start()` p
 
 For the full integration recipe — `@vitejs/plugin-rsc` setup, two-endpoint architecture (HTML + `/__rsc`), Flight injection via `rsc-html-stream`, client mount, and revalidation pattern — see the [**RSC Integration guide**](./RSC-Integration).
 
-The reference implementation is [`examples/web/react/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-rsc): Express server with dev/prod modes, three Server Components, Client Components for navigation and revalidation, plus a 5-scenario Playwright e2e suite (initial HTML load, client navigation, revalidation roundtrip, 404 handling, per-request isolation under concurrent load).
+The reference implementation is [`examples/web/react/ssr-examples/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc): Express server with dev/prod modes, three Server Components, Client Components for navigation and revalidation, plus a 5-scenario Playwright e2e suite (initial HTML load, client navigation, revalidation roundtrip, 404 handling, per-request isolation under concurrent load).
 
 ## 12. Related
 

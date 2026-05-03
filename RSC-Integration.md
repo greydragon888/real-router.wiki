@@ -395,7 +395,7 @@ const flight = renderToReadableStream(state.context.rsc);
 
 The complete working application — Express server, dev/prod modes, three Server Components, Client Components for navigation and revalidation, 5-scenario Playwright e2e suite — lives at:
 
-**[examples/web/react/ssr-rsc/](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-rsc)**
+**[examples/web/react/ssr-examples/ssr-rsc/](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc)**
 
 Read that example top-to-bottom before starting your own RSC app. It's deliberately small (~500 LOC including tests) and every architectural decision is annotated.
 
