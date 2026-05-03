@@ -233,6 +233,24 @@ The trade-off: RR7 packages everything into one loader return. Real-Router pushe
 
 ---
 
+## Vue Counterpart
+
+A Vue 3 port of this example lives at [`examples/web/vue/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-streaming) — same `cloneRouter()` per request, same `ssrDataPluginFactory(loaders)` for critical data, same `serializeRouterState` + `hydrateRouter` round-trip. The router-side code is identical; what changes is the framework's streaming primitive.
+
+| | React 19 (this page) | Vue 3 (counterpart) |
+| --- | --- | --- |
+| Streaming primitive | `renderToReadableStream` | `vue/server-renderer.renderToWebStream` |
+| Deferred-data API | `useMemo(() => fetchX())` + `use(promise)` | `async setup()` with top-level `await fetchX()` |
+| `<Suspense>` semantics in SSR | **Non-blocking** — emits fallback marker (`<!--$?-->`), real content follows in a later chunk; client swaps via inline `<script>` | **Blocking** — render of content *after* the boundary waits for every `async setup()` inside it to resolve before more HTML is emitted |
+| Selective hydration | Yes — hydrates resolved islands as chunks arrive | No — `app.mount("#root")` hydrates the whole tree atomically |
+| Error boundary | `componentDidCatch` (class component) | `onErrorCaptured` (returning `false` stops propagation) |
+
+What this means in practice: the Vue example **streams chunks of HTML as the render tree resolves** (better TTFB than buffered `renderToString`), and `<Suspense>` provides the canonical Vue pattern for awaitable deferred data inside a route. But you don't get the "fallback now, real content later, hydrate it independently" model that React 19 ships. True out-of-order streaming + lazy hydration in Vue is on the Vapor mode roadmap; the current example is honest about that gap rather than papering over it.
+
+For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, hydration round-trip — the React and Vue examples are interchangeable. The Vue port required **zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`**.
+
+---
+
 ## When to Use Streaming
 
 **Good fit:**

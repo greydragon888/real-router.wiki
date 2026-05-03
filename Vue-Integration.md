@@ -481,6 +481,83 @@ onDeactivated(() => {
 
 ---
 
+## Server-Side Rendering
+
+`@real-router/vue` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `vue/server-renderer` — Vue's SSR `renderToString` / `renderToWebStream` consume the component tree as-is.
+
+Three reference implementations in the monorepo, each a Vue port of the React counterpart with **zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`**:
+
+| Example | Mode | Highlights |
+| --- | --- | --- |
+| [`vue/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr) | Classical SSR | `renderToString`, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
+| [`vue/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-streaming) | Streaming SSR | `renderToWebStream` + `<Suspense>` + `async setup()`, `onErrorCaptured` boundary |
+| [`vue/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, `404.html`, `sitemap.xml` |
+
+### Server entry shape
+
+```ts
+import { UNKNOWN_ROUTE } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
+import { serializeRouterState } from "@real-router/core/utils";
+import { RouterProvider } from "@real-router/vue";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+
+export async function render(url: string, ctx: { currentUser: User | null }) {
+  const router = cloneRouter(baseRouter, ctx);
+  router.usePlugin(ssrDataPluginFactory(loaders));
+
+  try {
+    const state = await router.start(url);
+    const app = createSSRApp({
+      render: () => h(RouterProvider, { router }, { default: () => h(App) }),
+    });
+    const html = await renderToString(app);
+
+    return {
+      html,
+      ssrJson: serializeRouterState(state),
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    router.dispose();
+  }
+}
+```
+
+### Client entry shape
+
+```ts
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { hydrateRouter } from "@real-router/core/utils";
+import { RouterProvider } from "@real-router/vue";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { createSSRApp, h } from "vue";
+
+const router = createAppRouter({ currentUser: getCurrentUserFromDocument() });
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
+
+const ssrState = window.__SSR_STATE__;
+await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+
+createSSRApp({
+  render: () => h(RouterProvider, { router }, { default: () => h(App) }),
+}).mount("#root");
+```
+
+### Vue-specific gotchas under SSR
+
+- **Per-request `createSSRApp(...)`**. Never reuse a Vue app instance across requests — `RouterProvider`'s `provide()` lives on the app instance, and the router clone is per-request anyway.
+- **Composables return `Ref`s on the server too**. Read with `.value` (`route.value.context.data`, not `route.context.data`).
+- **`<Suspense>` in Vue 3 SSR is blocking**, not out-of-order. The render of content placed *after* a `<Suspense>` boundary waits for all `async setup()` children inside the boundary to resolve before any subsequent HTML is emitted. Streaming still helps TTFB by emitting the shell before the boundary, but you don't get React-style "fallback now, real content later" islands. See [Streaming SSR](./Streaming-SSR#vue-counterpart) for the full comparison.
+- **Hydration ordering**. `await hydrateRouter(router, ssrState)` must complete *before* `createSSRApp(...).mount("#root")` — otherwise the first render reads an unstarted router and Vue logs hydration mismatches.
+- **SSG entry-client picks the factory**. In SSG, the client may also run during dev (no SSR content present); detect with `rootElement.firstElementChild ? createSSRApp(...) : createApp(...)` and the same `mount()` call works in both modes.
+
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration).
+
+---
+
 ## Lazy Loading with Suspense
 
 Use Vue's `defineAsyncComponent` to code-split route components with automatic fallback rendering:

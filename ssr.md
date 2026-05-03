@@ -220,7 +220,9 @@ For the full hydration contract, recovery patterns, and `state.context` rehydrat
 
 ---
 
-## React Integration
+## Framework Integration
+
+### React
 
 `RouterProvider` and all hooks use `useSyncExternalStore` — SSR-safe by design. `RouteView` works in `renderToString()` too: the `Activity` wrapper (used for `keepAlive` on the client) renders children transparently during SSR.
 
@@ -251,6 +253,29 @@ function App() {
 ```
 
 No special SSR components. No conditional rendering. The same component tree works on both server and client.
+
+### Vue 3
+
+`@real-router/vue` is SSR-friendly without a dedicated entry point. `RouterProvider`, `RouteView`, `Link`, and composables (`useRoute`, `useRouter`, `useRouteNode`) work under `vue/server-renderer`'s `renderToString` / `renderToWebStream` exactly as they do in the browser — no `if (typeof window !== "undefined")` shims, no separate import path.
+
+```ts
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { RouterProvider } from "@real-router/vue";
+
+const app = createSSRApp({
+  render: () => h(RouterProvider, { router }, { default: () => h(App) }),
+});
+
+const html = await renderToString(app);
+```
+
+Caveats specific to Vue:
+
+- **Per request, `createSSRApp(...)`** — never reuse a Vue app across requests; `RouterProvider`'s `provide()` is scoped to the app, and the router clone is per-request anyway.
+- **Composables return `Ref`s** — read with `.value` on the server too: `route.value.context.data`, not `route.context.data`.
+- **`<Suspense>` in Vue 3 SSR is blocking**, not out-of-order. See [Streaming SSR — Vue Counterpart](./Streaming-SSR#vue-counterpart) for what that means in practice.
+- **Hydration boundary** — call `await hydrateRouter(router, ssrState)` *before* `createSSRApp(...).mount("#root")` so the first render reads the resolved state.
 
 ---
 
@@ -338,7 +363,7 @@ if (rootElement.firstElementChild) {
 }
 ```
 
-See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssg) for a complete working setup with React + Vite.
+See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssg) for a complete working setup with React + Vite, or the [Vue SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) for the same flow with Vue 3 (`createSSRApp` + `vue/server-renderer`).
 
 ---
 
@@ -351,5 +376,12 @@ See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/e
 - [cloneRouter](./clone) — Per-request router cloning
 - [ssr-data-plugin](./ssr-data-plugin) — Per-route data loading API
 - [start](./start) — Router start method
-- [SSR Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssr) — Full working SSR example with React + Vite + Express
-- [SSG Example](https://github.com/greydragon888/real-router/tree/master/examples/react/ssg) — Full working SSG example with React + Vite
+- React examples:
+  - [SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr) — classical `renderToString` with cookie auth, query params, nested loaders
+  - [Streaming SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-streaming) — React 19 `renderToReadableStream` with out-of-order `<Suspense>` placeholders
+  - [SSG](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssg) — build-time `renderToString` per route, `getStaticPaths`, `sitemap.xml`
+  - [RSC](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc) — React Server Components via `@vitejs/plugin-rsc`
+- Vue examples (Vue 3 ports of the same patterns, zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`):
+  - [SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr) — Vue `renderToString` with the same auth + nested-loader matrix as the React example
+  - [Streaming SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-streaming) — Vue 3 `renderToWebStream` + `<Suspense>` + `async setup()` (blocking Suspense — see [Streaming SSR](./Streaming-SSR) for the differences)
+  - [SSG](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) — same `getStaticPaths` + `meta.ts` + `sitemap.xml` flow with Vue

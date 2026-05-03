@@ -82,6 +82,61 @@ hydrateRoot(document.getElementById("root")!, <App />);
 await router.start(JSON.parse(rawJson).path);
 ```
 
+### Same flow in Vue 3
+
+The hydration contract is framework-agnostic — `serializeRouterState` and `hydrateRouter` know nothing about React. The Vue 3 version just swaps the renderer and the mount call:
+
+```ts
+// entry-server.ts
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { RouterProvider } from "@real-router/vue";
+
+export async function render(url: string, ctx: RenderContext) {
+  const router = cloneRouter(baseRouter, ctx);
+  router.usePlugin(ssrDataPluginFactory(loaders));
+
+  try {
+    const state = await router.start(url);
+    const app = createSSRApp({
+      render: () => h(RouterProvider, { router }, { default: () => h(App) }),
+    });
+    const html = await renderToString(app);
+
+    return {
+      html,
+      script: `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`,
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    router.dispose();
+  }
+}
+```
+
+```ts
+// entry-client.ts
+import { createSSRApp, h } from "vue";
+import { hydrateRouter } from "@real-router/core/utils";
+import { RouterProvider } from "@real-router/vue";
+
+const router = createAppRouter({ /* client deps */ });
+router.usePlugin(browserPluginFactory());
+
+const ssrState = window.__SSR_STATE__;
+if (ssrState) {
+  await hydrateRouter(router, ssrState);
+} else {
+  await router.start();
+}
+
+createSSRApp({
+  render: () => h(RouterProvider, { router }, { default: () => h(App) }),
+}).mount("#root");
+```
+
+The same invariant holds: `await hydrateRouter(...)` must complete *before* `mount("#root")`, otherwise Vue's first render reads an unstarted router and you'll see hydration mismatches in the console. See [Vue Integration — Server-Side Rendering](./Vue-Integration#server-side-rendering) for Vue-specific gotchas (per-request `createSSRApp`, blocking `<Suspense>` in SSR, SSG dev-mode factory detection).
+
 ## What gets serialized
 
 `serializeRouterState(state)` keeps:
