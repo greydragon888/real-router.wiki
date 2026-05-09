@@ -139,18 +139,25 @@ Preact has no equivalent of React 19's `<Activity>` API. `RouteView.Match` does 
 
 React's `Suspense` and `lazy` are stable. Preact's equivalents from `preact/compat` are experimental — test thoroughly before shipping to production. See [Lazy Loading with Suspense](#lazy-loading-with-suspense-experimental) below.
 
-### 6. Single Entry Point
+### 6. Two Entry Points (main + `/ssr`)
 
-React ships two entry points: main (React 19.2+) and `./legacy` (React 18+). Preact has a single entry point — `@real-router/preact` — that works with all supported Preact 10+ versions.
+React ships up to five entry points (main / `/ssr` / `/legacy` / `/legacy/ssr` / `/ink`). Preact ships two — `@real-router/preact` for the client API and `@real-router/preact/ssr` for SSR-feature components/hooks. Same single Preact 10+ runtime under the hood.
 
 ```tsx
-// React — two entry points
-import { RouteView } from "@real-router/react"; // React 19.2+
-import { useRoute } from "@real-router/react/legacy"; // React 18+
+// Client API
+import { RouteView, useRoute, Link } from "@real-router/preact";
 
-// Preact — single entry point
-import { RouteView, useRoute } from "@real-router/preact";
+// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+import {
+  ClientOnly,
+  ServerOnly,
+  Await,
+  Streamed,
+  useDeferred,
+} from "@real-router/preact/ssr";
 ```
+
+Preact's `<Await>` implements React 19's `use(promise)` semantics via thenable-throwing + `.status`/`.value`/`.reason` tagging on the deferred promise (Preact has no native `use(promise)` hook). The wire format (`__rrDefer__("key", json)` settle scripts) is identical to the other adapters — see [Streaming SSR](./Streaming-SSR) and [@real-router/ssr-data-plugin](./ssr-data-plugin).
 
 ---
 

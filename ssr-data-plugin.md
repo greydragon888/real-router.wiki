@@ -253,7 +253,7 @@ router.getState()?.context.data;  // same data via current state
 const unsubscribe = router.usePlugin(ssrDataPluginFactory(loaders));
 
 // Manual cleanup
-unsubscribe(); // removes start interceptor + releases "data" context claim
+unsubscribe(); // removes start interceptor + releases "data" / "ssrDataMode" / "ssrDataDeferred" / "ssrDataDeferredKeys" namespace claims
 
 // Or automatic via dispose
 router.dispose(); // triggers teardown for all plugins
@@ -262,11 +262,102 @@ router.dispose(); // triggers teardown for all plugins
 After teardown:
 
 - The `start` interceptor is removed
-- The `"data"` context namespace claim is released (available for reclaiming)
-- Existing `state.context.data` values remain on their state objects until garbage-collected
+- The `subscribeLeave` revalidation listener is removed
+- All four context namespace claims are released (`"data"`, `"ssrDataMode"`, `"ssrDataDeferred"`, `"ssrDataDeferredKeys"`)
+- Existing `state.context.*` values remain on their state objects until garbage-collected
+
+## 11. `defer({ critical, deferred })` — critical + streamed split
+
+Loaders may return `defer({ critical, deferred })` to declare a critical bundle (resolved before the shell renders) plus a record of deferred promises (streamed through inline `<script>__rrDefer__("key", "json")</script>` settle scripts emitted by `injectDeferredScripts`).
+
+```typescript
+import { defer } from "@real-router/ssr-data-plugin";
+import { LoaderNotFound } from "@real-router/ssr-data-plugin/errors";
+
+export const loaders: DataLoaderFactoryMap = {
+  "products.detail": () => (params) => {
+    const product = getProduct(params.id as string);
+    if (!product) throw new LoaderNotFound(`product:${params.id}`);
+
+    return defer({
+      critical: { product },
+      deferred: {
+        reviews: fetchReviews(params.id as string),
+        related: fetchRelated(params.id as string),
+      },
+    });
+  },
+};
+```
+
+The plugin writes:
+
+| Namespace | Server-side value | Client-side value (post-hydration) |
+|---|---|---|
+| `state.context.data` | `critical` (existing contract — no consumer change) | same — hydrated from `__SSR_STATE__` |
+| `state.context.ssrDataDeferred` | live promises from the loader | registry-backed promises that resolve as inline settle scripts land |
+| `state.context.ssrDataDeferredKeys` | declared key list | same — read from `__SSR_STATE__` and used to reconstruct the deferred map |
+
+### Server pipeline
+
+```typescript
+import {
+  getDeferBootstrapScript,
+  injectDeferredScripts,
+} from "@real-router/ssr-data-plugin/server";
+
+const reactStream = await renderToReadableStream(<App />);
+const deferred =
+  (state.context as { ssrDataDeferred?: Record<string, Promise<unknown>> })
+    .ssrDataDeferred ?? {};
+
+// Wrap the framework stream — settle scripts are interleaved in resolution order.
+const stream = injectDeferredScripts(reactStream, deferred, {
+  bootstrap: false, // emit bootstrap separately for cleaner React hydration
+});
+
+// Embed bootstrap once in <head>:
+const deferBootstrap = `<script>${getDeferBootstrapScript()}</script>`;
+```
+
+`injectDeferredScripts` returns a new `ReadableStream<Uint8Array>` that forwards every byte of the input HTML stream and interleaves settle scripts as each promise resolves. The combined stream stays open until **both** the HTML stream is exhausted AND every deferred promise has settled. Consumer cancellation propagates upstream. `Promise.resolve(thenable)` adopts duck-typed thenables safely; synchronous `.then` throws are converted to error settle scripts (`__rrDeferError__`) instead of crashing the stream.
+
+### Wire format and serialization
+
+- **Settle script shape**: `<script>__rrDefer__("key","json")</script>` (or `__rrDeferError__` for rejections — payload `{ name, message }`).
+- **Bootstrap**: `getDeferBootstrapScript()` returns ~600 bytes of ES5 that installs `__rrDeferRegistry__` (a `Map<string, { promise, resolve, reject }>`) and the two settle functions on `globalThis`. Idempotent — re-installing is a no-op.
+- **XSS hardening**: `escapeForScript` encodes `<`, `>`, `&`, U+2028, U+2029 as `\uXXXX` escapes inside the JS string literal. The same escape works for both the `key` (parsed as a JS literal) and the `value` (parsed as a JS literal containing JSON, then `JSON.parse`-ed). `</script>` substrings in payloads are neutralised.
+- **Custom serializer**: pass `{ serialize: devalue.stringify }` to `injectDeferredScripts` for non-JSON payloads (Date / Map / Set / RegExp / BigInt). The output must remain a JSON string the client `JSON.parse`-s.
+
+### Adapter consumers
+
+Adapter `/ssr` subpaths expose the consumer surface:
+
+| Adapter | API | Idiom |
+|---|---|---|
+| `@real-router/react/ssr` | `useDeferred(key)` + `<Await name>` + `<Streamed>` | `use(promise)` (React 19) |
+| `@real-router/preact/ssr` | same | thenable-throw + `.status`/`.value`/`.reason` tagging (Preact has no native `use(promise)`) |
+| `@real-router/solid/ssr` | `useDeferred(key)` returns `Accessor<Promise<T>>` + `<Await>` + `<Streamed>` | `createResource` + native `<Suspense>` |
+| `@real-router/vue/ssr` | `useDeferred(key)` returns `Promise<T>` + `<Await>` + `<Streamed>` | `defineComponent` + `async setup()` + native `<Suspense>` |
+| `@real-router/svelte/ssr` | `useDeferred(key)` returns `Promise<T>` + `<Await>` + `<Streamed>` `.svelte` components | native `{#await}` |
+| `@real-router/angular/ssr` | `injectDeferred<T>(key)` returns `Signal<T \| undefined>` | signals + `effect()`; no `<Await>`/`<Streamed>` (Angular asymmetric — different control flow) |
+
+All six adapters consume the same `state.context.ssrDataDeferred[key]` shape — one server-side `defer()` + `injectDeferredScripts` flow drives every framework. See [Streaming SSR](./Streaming-SSR) for the React end-to-end walkthrough.
+
+### When NOT to use `defer()`
+
+Some adapters' streaming examples deliberately stay on framework-native primitives:
+
+- **Solid**: `createResource` already serializes resolved values via `$df()` splice scripts — adding `__rrDefer__` settle scripts on top conflicts with Solid's own splice protocol. Use `createResource` directly.
+- **Vue**: `<Suspense>` is chunked-blocking in SSR — settle scripts inside body chunks trip the hydration walker. Use `async setup()` with per-component fetchers.
+- **Svelte**: no progressive HTTP-flush in Svelte 5 stable — `{#await}` already covers the same RSC-like deferred-data UX with no settle-script overhead.
+- **Angular**: native `@defer` blocks + `withIncrementalHydration()` cover chunk-level lazy hydration with first-class triggers (viewport / hover / interaction / idle / timer / predicate). `injectDeferred()` is exposed for cross-adapter parity but most Angular apps lean on `@defer`.
+
+The `defer()` API is opt-in. Adapters expose `<Await>` / `useDeferred` for cross-framework consistency; pick the framework-native pattern when it covers the use case more cleanly.
 
 ## See Also
 
+- [Streaming SSR](./Streaming-SSR) — React end-to-end walkthrough using `defer()` + `<Await>` + `injectDeferredScripts`
 - [SSR Hydration](./SSR-Hydration) — `serializeRouterState` + `hydrateRouter` for transporting `state.context.data` to the client
 - [Plugin Architecture](./plugin-architecture) — How plugins integrate with the router
 - [extendRouter](./extendRouter) — How plugins extend the router instance

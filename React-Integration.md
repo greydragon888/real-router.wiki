@@ -76,20 +76,28 @@ function UsersLayout() {
 
 ## Entry Points
 
-Three entry points via `package.json` `exports`:
+Five entry points via `package.json` `exports` (plus a `react-server` condition on `.` and `./ssr`):
 
 | Entry point | Import path                      | React version | Runtime   | What's included                                                            |
 | ----------- | -------------------------------- | ------------- | --------- | -------------------------------------------------------------------------- |
-| **Main**    | `@real-router/react`             | 19.2+         | DOM       | Full API including `RouteView` with `keepAlive` (React `<Activity>`)       |
-| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | All hooks and `Link`. `RouteView` is excluded (no `<Activity>` in 18)      |
+| **Main**    | `@real-router/react`             | 19.2+         | DOM       | Full client API including `RouteView` with `keepAlive` (React `<Activity>`). **No SSR-feature components** — those live at `/ssr` |
+| **SSR**     | `@real-router/react/ssr`         | 19.2+         | DOM (SSR-aware) | `<ClientOnly>`, `<ServerOnly>`, `<Await>`, `<Streamed>`, `useDeferred` — components/hooks that participate in the SSR pipeline |
+| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | Client API for React 18 (no `RouteView`, no SSR helpers)                    |
+| **Legacy SSR** | `@real-router/react/legacy/ssr` | 18+        | DOM (SSR-aware) | SSR-feature subset for React 18 — same as `/ssr` minus `<Await>` (which depends on React 19's `use(promise)`) |
 | **Ink**     | `@real-router/react/ink`         | 19.2+ + Ink 7+ | Terminal  | `InkRouterProvider` + `InkLink` + hooks; no `Link`, no `RouteView`, no `announceNavigation` |
 
 ```tsx
-// React 19.2+ (recommended)
+// React 19.2+ (recommended) — client-only API
 import { RouterProvider, useRouteNode, Link, RouteView } from "@real-router/react";
 
-// React 18+
+// React 19.2+ — SSR-feature components/hooks
+import { ClientOnly, ServerOnly, Await, Streamed, useDeferred } from "@real-router/react/ssr";
+
+// React 18+ — client-only API
 import { RouterProvider, useRouteNode, Link } from "@real-router/react/legacy";
+
+// React 18+ — SSR-feature subset (no <Await> — uses React 19's use())
+import { ClientOnly, ServerOnly, Streamed, useDeferred } from "@real-router/react/legacy/ssr";
 
 // Terminal UIs via Ink v7+
 import { InkRouterProvider, useRouteNode, InkLink } from "@real-router/react/ink";
@@ -97,11 +105,14 @@ import { InkRouterProvider, useRouteNode, InkLink } from "@real-router/react/ink
 
 **Decision matrix:**
 
-- On React 18 or unable to upgrade? → use `/legacy`.
+- Touching the SSR pipeline (`<Suspense>` + `defer()` consumers, hydration-aware boundaries)? → import from `/ssr`.
+- On React 18 or unable to upgrade? → use `/legacy` for client API + `/legacy/ssr` for SSR helpers.
 - Building a CLI / terminal UI? → use `/ink`. See [Ink Integration](./Ink-Integration).
-- New project or already on React 19.2+? → use the main entry for `RouteView.Match` + `keepAlive`.
+- New project or already on React 19.2+? → main entry + `/ssr` as needed.
 
-All three entries share the same hook code — switching between them is a purely mechanical import swap.
+The main entry under the `react-server` condition (Vite RSC, Webpack RSC, Turbopack, Parcel) resolves to a **type-only** entry — Server Components can import public API types without pulling client-only code into the server bundle. Per-request data fetching lives in [@real-router/rsc-server-plugin](./rsc-server-plugin), not the main entry. See [RSC Integration](./RSC-Integration).
+
+All entries share the same underlying source — switching between them is a purely mechanical import swap.
 
 ---
 

@@ -70,6 +70,24 @@ function UsersLayout() {
 }
 ```
 
+### Two Entry Points: main + `/ssr`
+
+```tsx
+// Client API
+import { RouterProvider, RouteView, Link, useRouteNode } from "@real-router/solid";
+
+// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+import {
+  ClientOnly,
+  ServerOnly,
+  Await,
+  Streamed,
+  useDeferred,
+} from "@real-router/solid/ssr";
+```
+
+`useDeferred(key)` returns `Accessor<Promise<T>>`; `<Await>` wraps it in `createResource` + native `<Suspense>` for the cross-adapter render-prop shape. The Solid streaming example uses `createResource` directly because Solid's `$df()` splice protocol already serializes resolved resources — see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+
 ---
 
 ## Key Differences from React / Preact
@@ -556,6 +574,94 @@ Use `onError` for logging or analytics without affecting the UI:
 ```
 
 See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
+## Server-Side Rendering
+
+`@real-router/solid` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `solid-js/web` — Solid's SSR `renderToString` / `renderToStream` consume the component tree as-is.
+
+Three reference implementations in the monorepo, each a Solid port of the React/Vue counterparts with **zero changes to `@real-router/solid` or `@real-router/ssr-data-plugin`**:
+
+| Example | Mode | Highlights |
+| --- | --- | --- |
+| [`solid/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssr) | Classical SSR | `renderToString` + `generateHydrationScript()`, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
+| [`solid/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssr-streaming) | Streaming SSR | `renderToStream` + non-blocking `<Suspense>` + `createResource` + `<ErrorBoundary>` (true OOO placeholders + selective hydration via `<template id="...">` chunks) |
+| [`solid/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, dual-mode mount (`hydrate` vs `render` ternary), `404.html`, `sitemap.xml` |
+
+### Server entry shape
+
+```tsx
+import { UNKNOWN_ROUTE } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
+import { serializeRouterState } from "@real-router/core/utils";
+import { RouterProvider } from "@real-router/solid";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { generateHydrationScript, renderToString } from "solid-js/web";
+
+export async function render(url: string, ctx: { currentUser: User | null }) {
+  const router = cloneRouter(baseRouter, ctx);
+  router.usePlugin(ssrDataPluginFactory(loaders));
+
+  try {
+    const state = await router.start(url);
+    const html = renderToString(() => (
+      <RouterProvider router={router}>
+        <App />
+      </RouterProvider>
+    ));
+
+    return {
+      html,
+      hydrationScript: generateHydrationScript(),
+      ssrJson: serializeRouterState(state),
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    router.dispose();
+  }
+}
+```
+
+The Express layer injects `hydrationScript` into a `<!--ssr-hydration-script-->` placeholder in `<head>` ahead of the streamed body. Without it, `_$HY` is undefined on the client and Solid emits hydration mismatch warnings.
+
+### Client entry shape
+
+```tsx
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { hydrateRouter } from "@real-router/core/utils";
+import { RouterProvider } from "@real-router/solid";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { hydrate } from "solid-js/web";
+
+const router = createAppRouter({ currentUser: getCurrentUserFromDocument() });
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
+
+const ssrState = window.__SSR_STATE__;
+await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+
+hydrate(
+  () => (
+    <RouterProvider router={router}>
+      <App />
+    </RouterProvider>
+  ),
+  document.querySelector("#root")!,
+);
+```
+
+### Solid-specific gotchas under SSR
+
+- **`generateHydrationScript()` is mandatory.** Without injecting the returned `<script>` into `<head>` ahead of the body, `_$HY` is undefined on the client and the streamed `<template id="...">` patches have nothing to splice into.
+- **`vite-plugin-solid({ ssr: true })` is mandatory.** Flips `hydratable: true` for both client and server bundles and `generate: 'ssr'` for the server. Without it, the client bundle has no hydration markers and the first render mismatches.
+- **`hydrate` and `render` are different functions.** Both live in `solid-js/web`; `render(fn, node)` mounts fresh, `hydrate(fn, node)` claims existing DOM. Mixing them silently produces flicker. SSG dual-mode mount: `const factory = rootElement.firstElementChild ? hydrate : render; factory(() => <RouterProvider>…</RouterProvider>, root)`.
+- **Top-level `<Show>` for UNKNOWN_ROUTE**, not `<RouteView.NotFound>`. Adding `<RouteView.NotFound>` as a sibling to multiple `<RouteView.Match>` blocks triggers a hydration mismatch in vite-plugin-solid 2.11.x ("Hydration Mismatch. Unable to find DOM nodes for hydration key"). The example apps use an app-level `<Show when={routeState().route.name !== UNKNOWN_ROUTE} fallback={<NotFound />}>` to keep RouteView free of conditional siblings.
+- **Resolve adapter sources via `ssr.resolve.conditions`.** `@real-router/solid` ships compiled DOM output in `dist/` (uses `solid-js/web.template()` at module init). Set both `resolve.conditions` and `ssr.resolve.conditions` to `["@real-router/internal-source", "development"]` plus `ssr.noExternal: ["@real-router/solid"]` so Vite recompiles the source `.tsx` for the SSR codegen.
+- **`onMount` is SSR-safe.** Solid guarantees that `onMount` callbacks never fire during `renderToString`/`renderToStream`. The adapter's `RouterProvider` uses `onMount` for `announceNavigation`/`scrollRestoration`/`viewTransitions` setup; all are correctly client-only by Solid runtime contract.
+- **No `browser-plugin` on the server.** Register it only in `entry-client.tsx`. The server uses bare `cloneRouter(...).start(url)` with the explicit URL; `browser-plugin` exists for client-side `popstate` + `pushState` and would touch `globalThis.history`/`window.location` during SSR.
+- **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(...)` — otherwise the first render reads an unstarted router and Solid emits mismatches.
+
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the OOO Suspense + chunked-stream comparison with React/Vue, see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart).
 
 ---
 

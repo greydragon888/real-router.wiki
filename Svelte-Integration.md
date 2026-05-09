@@ -80,6 +80,24 @@ npm install @real-router/svelte @real-router/core @real-router/browser-plugin
 </RouteView>
 ```
 
+### Two Entry Points: main + `/ssr`
+
+```ts
+// Client API
+import { RouterProvider, RouteView, Link, useRoute } from "@real-router/svelte";
+
+// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+import {
+  ClientOnly,
+  ServerOnly,
+  Await,
+  Streamed,
+  useDeferred,
+} from "@real-router/svelte/ssr";
+```
+
+`useDeferred(key)` returns `Promise<T>` for direct use in `{#await}` blocks; `<Await>` and `<Streamed>` are `.svelte` components that wrap the same primitive with the cross-adapter snippet shape. The Svelte streaming example uses native `{#await}` directly because Svelte 5 has no progressive HTTP-flush — `<Await>` ships for cross-framework consistency. See [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+
 ---
 
 ## Key Differences from React / Preact / Vue / Solid
@@ -567,6 +585,88 @@ Use the `onError` prop for logging or analytics without affecting the UI. The si
 Throwing inside `onError` is caught by the boundary, logged via `console.error`, and never breaks downstream reactivity.
 
 See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
+## Server-Side Rendering
+
+`@real-router/svelte` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `svelte/server` — Svelte 5's SSR `render()` consumes the component tree as-is.
+
+Three reference implementations in the monorepo, each a Svelte port of the React/Vue/Solid counterparts with **zero changes to `@real-router/svelte` or `@real-router/ssr-data-plugin`**:
+
+| Example | Mode | Highlights |
+| --- | --- | --- |
+| [`svelte/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssr) | Classical SSR | `await render()` + `<svelte:head>` injection via `head` field, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
+| [`svelte/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssr-streaming) | RSC-like deferred-data SSR | `{#await}` blocks ship pending UI in a single response; async resolution happens entirely on the client after `hydrate()`. **No chunked HTTP** — Svelte 5 stable does not stream. |
+| [`svelte/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, **explicit `if (firstElementChild) hydrate else mount`** dual-mode mount, `404.html`, `sitemap.xml` |
+
+### Server entry shape
+
+```ts
+import { UNKNOWN_ROUTE } from "@real-router/core";
+import { cloneRouter } from "@real-router/core/api";
+import { serializeRouterState } from "@real-router/core/utils";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { render } from "svelte/server";
+import App from "./App.svelte";
+
+export async function renderPage(url: string, ctx: { currentUser: User | null }) {
+  const router = cloneRouter(baseRouter, ctx);
+  router.usePlugin(ssrDataPluginFactory(loaders));
+
+  try {
+    const state = await router.start(url);
+
+    // RenderOutput is `SyncRenderOutput & PromiseLike<SyncRenderOutput>`.
+    // `await` covers both sync components and components with top-level
+    // `await` / `<svelte:boundary pending>` / `{#await}` blocks.
+    const { head, body } = await render(App, { props: { router } });
+
+    return {
+      html: body,
+      head,                                                  // <svelte:head> contributions go through <!--ssr-head-->
+      ssrJson: serializeRouterState(state),
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    router.dispose();
+  }
+}
+```
+
+The Express layer splices `head` into the `<!--ssr-head-->` placeholder in `<head>` ahead of the body so per-page `<svelte:head>` content survives. This is the alternative to manual `meta.ts` injection.
+
+### Client entry shape
+
+```ts
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { hydrateRouter } from "@real-router/core/utils";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { hydrate } from "svelte"; // ← separate function, NOT mount({ hydrate: true })
+import App from "./App.svelte";
+
+const router = createAppRouter({ currentUser: getCurrentUserFromDocument() });
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
+
+const ssrState = window.__SSR_STATE__;
+await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+
+hydrate(App, { target: document.querySelector("#root")!, props: { router } });
+```
+
+### Svelte-specific gotchas under SSR
+
+- **`hydrate` and `mount` are different functions in Svelte 5.** `hydrate(App, { target, props })` claims existing DOM, `mount(App, { target, props })` mounts fresh. There is **no** `mount({ hydrate: true })` option in Svelte 5 — that's the deprecated Svelte 4 compat surface via `asClassComponent`.
+- **Do NOT override `resolve.conditions` in vite config.** Setting `resolve: { conditions: ["development"] }` *replaces* Vite's default condition list, so the client build loses the implicit `"browser"` condition. svelte's `package.json` maps `"."` to `index-server.js` under the `default` condition (the SSR runtime, where `hydrate()`/`mount()` throw `lifecycle_function_unavailable`). Use only `dedupe: ["svelte"]`.
+- **`render()` is `PromiseLike` even for sync components.** `await render(App, { props })` covers both sync and async paths uniformly.
+- **`{#await}` blocks ship pending UI on the server, real content lands on the client.** Svelte 5 stable does NOT block the SSR response on `{#await}` resolution. The server emits the pending branch and returns immediately; deferred resolution happens after hydration. This is RSC-like (server shell + client data), not React 19/Solid streaming (chunked HTTP + OOO placeholders) — see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart) for the comparison.
+- **SSG dual-mode mount must branch explicitly:** `if (rootElement.firstElementChild) hydrate(...) else mount(...)`. The same client entry serves both pre-rendered SSG output and dev mode (no SSG content).
+- **`<Lazy>` ≠ SSR data.** `<Lazy>` uses `$effect` to fire its loader, and `$effect` does not run on the server — SSR HTML contains only the fallback. For SSR-critical data, use `state.context.data` (via `ssr-data-plugin`) or top-level `await` in `<script>`.
+- **Snippet names `notFound` and `self` are reserved** in `RouteView` (see `RESERVED_SLOT_NAMES`).
+- **No `browser-plugin` on the server.** Register it only in `entry-client.ts`.
+- **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(App, ...)` — otherwise the first render reads an unstarted router and you'll see hydration mismatches.
+
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the full streaming-model comparison with React/Vue/Solid, see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart).
 
 ---
 

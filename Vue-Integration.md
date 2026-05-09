@@ -106,6 +106,24 @@ const App = defineComponent({
 });
 ```
 
+### Two Entry Points: main + `/ssr`
+
+```ts
+// Client API
+import { RouterProvider, RouteView, Link, useRoute } from "@real-router/vue";
+
+// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+import {
+  ClientOnly,
+  ServerOnly,
+  Await,
+  Streamed,
+  useDeferred,
+} from "@real-router/vue/ssr";
+```
+
+`useDeferred(key)` returns `Promise<T>` for `await` inside `async setup()`; `<Await>` is the scoped-slot equivalent (`<Await name="reviews" v-slot="{ value }">…</Await>`). The Vue streaming example uses `async setup()` with per-component fetchers because Vue's `<Suspense>` is chunked-blocking — see [Streaming SSR — Vue Counterpart](./Streaming-SSR#vue-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+
 ---
 
 ## Key Differences from React / Preact / Solid
