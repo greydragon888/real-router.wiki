@@ -71,16 +71,27 @@ router.dispose();
 
 ## 4. Configuration
 
-The plugin accepts a single parameter `loaders` of type `RscLoaderFactoryMap`. Each value is a **factory function** `(router, getDependency) => loaderFn` that receives the router instance and a DI getter:
+The plugin accepts a single parameter `loaders` of type `RscLoaderFactoryMap`. Each value is either a **factory function** `(router, getDependency) => loaderFn` (short form) or an `{ ssr?, loader? }` object (long form, see [§4a](#4a-per-route-ssr-mode)). The factory receives the router instance and a DI getter:
 
 ```typescript
-type RscLoaderFn = (params: Params) => Promise<ReactNode> | ReactNode;
+type RscLoaderFn = (
+  params: Params,
+  context?: { signal: AbortSignal },
+) => Promise<ReactNode> | ReactNode;
+
 type RscLoaderFnFactory<Deps> = (
   router: Router<Deps>,
   getDependency: <K extends keyof Deps>(key: K) => Deps[K],
 ) => RscLoaderFn;
-type RscLoaderFactoryMap<Deps> = Record<string, RscLoaderFnFactory<Deps>>;
+
+type RscRouteEntry<Deps> =
+  | RscLoaderFnFactory<Deps>
+  | { ssr?: RscSsrMode | boolean | ((state: State) => RscSsrMode); loader?: RscLoaderFnFactory<Deps> };
+
+type RscLoaderFactoryMap<Deps> = Record<string, RscRouteEntry<Deps>>;
 ```
+
+The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidate) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§8a](#8a-cancellation-aware-loaders) for the recommended pattern.
 
 Keys are **route names** (e.g., `"users.profile"`), not paths. Loaders may return a `ReactNode` synchronously — `Promise.resolve` wrapping is not required:
 
@@ -98,7 +109,49 @@ const loaders: RscLoaderFactoryMap = {
 };
 ```
 
-Routes without a matching loader leave `state.context.rsc` as `undefined`.
+Routes without a matching loader leave `state.context.rsc` as `undefined` and `getSsrRscMode(state)` falls back to `"full"`.
+
+### 4a. Per-route SSR mode
+
+`rsc-server-plugin` accepts a strict subset of `SsrMode`: `"full"` and `"client-only"`. `"data-only"` is rejected at factory time (RSC has no semantically meaningful "data without component"):
+
+```typescript
+const loaders: RscLoaderFactoryMap = {
+  home: () => () => <HomePage />,                                 // short form, defaults to "full"
+  "admin.dashboard": { ssr: false },                              // false → "client-only", no loader runs
+  "users.profile": {
+    ssr: "full",
+    loader: () => async (params) => <UserProfile user={await fetchUser(params.id)} />,
+  },
+  "docs.detail": {                                                // function-form resolver, per-navigation
+    ssr: (state) => state.params.format === "pdf" ? "client-only" : "full",
+    loader: () => () => <Doc />,
+  },
+};
+```
+
+| `ssr` value                  | mode marker     | loader behaviour                |
+| ---------------------------- | --------------- | ------------------------------- |
+| omitted / `true` / `"full"`  | `"full"`        | runs                            |
+| `false` / `"client-only"`    | `"client-only"` | **skipped** unconditionally     |
+| `(state) => RscSsrMode`      | resolver result | resolved per-navigation         |
+
+The mode is published to `state.context.ssrRscMode` (typed via module augmentation). Read it via `getSsrRscMode(state)`:
+
+```typescript
+import { getSsrRscMode } from "@real-router/rsc-server-plugin";
+
+const mode = getSsrRscMode(state); // "full" | "client-only", "full" if no entry
+
+if (mode === "full") {
+  const flight = renderToReadableStream(buildRscPayload(state));
+  // pipe Flight + SSR HTML
+}
+// mode === "client-only": no Server Component rendered server-side; the
+// client requests the Flight stream over a separate /__rsc endpoint.
+```
+
+The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrRscMode`. Branch on `state.params`, `state.path`, or `state.name` instead.
 
 ## 5. Serialization
 
@@ -141,24 +194,237 @@ cloneRouter → usePlugin → start(url) → ReactNode resolved → state.contex
 
 For client-side re-fetch on navigation, the application uses a `/__rsc?route=…` endpoint pattern (caller's responsibility — the plugin runs the same `cloneRouter + usePlugin + start` recipe per request).
 
-## 8. Revalidation
+## 8. Revalidation with `invalidate(router, "rsc")`
 
-Revalidation after Server Actions or stale data is available via the existing `NavigationOptions.reload` flag:
+CSR revalidation after a mutation or Server Action is the explicit channel
+the plugin opens through a single `subscribeLeave` listener. Mark the
+`"rsc"` namespace stale, then any next navigation (including a same-route
+reload) re-runs the RSC loader for the **destination** route and overwrites
+`state.context.rsc` *before* `TRANSITION_SUCCESS` fires — so subscribers
+see the fresh `ReactNode`:
 
 ```typescript
-// Triggers fresh transition pipeline (bypasses SAME_STATES check),
-// re-runs all interceptors including rsc-server-plugin's start interceptor
-// when used in a per-request `cloneRouter + start(...)` recipe on the server.
-router.navigate(currentName, currentParams, { reload: true });
+import { invalidate } from "@real-router/rsc-server-plugin";
+
+// Fire-and-forget — stale until the user navigates somewhere.
+invalidate(router, "rsc");
+
+// Explicit await — pair with a same-route reload.
+invalidate(router, "rsc");
+await router.navigate(currentName, currentParams, { reload: true });
 ```
 
-Because the rsc-server-plugin interceptor is registered on `start()` (not `navigate()`), the production-grade revalidation pattern is: a fresh `cloneRouter` per request, `usePlugin(rscServerPluginFactory(loaders))`, then `await router.start(url)` for the new URL. Each new request gets a fresh `ReactNode`.
+The flag is **preserved** until a successful, non-cancelled loader write.
+A navigation that lands on a route without an entry, a `client-only`
+route, a mode-only entry, one cancelled mid-loader (newer `navigate()`
+aborts the older controller), or whose loader rejects all leave the flag
+set for the next attempt. Idempotent — multiple `invalidate()` calls
+between refreshes collapse to a single re-run. Surgical for multi-namespace
+routes — only `"rsc"` re-runs; a side-by-side
+[`@real-router/ssr-data-plugin`](./ssr-data-plugin) keeps its cached
+`state.context.data` unless its own `invalidate()` was also called.
 
-## 9. Per-request Isolation
+**Server-side per-request flow** (separate from the CSR revalidation
+channel above) remains the canonical SSR recipe: a fresh `cloneRouter`
+per request, `usePlugin(rscServerPluginFactory(loaders))`, then
+`await router.start(url)` for the new URL. Each new request gets a
+fresh `ReactNode` without `invalidate` ever being involved.
 
-`cloneRouter()` produces a router with its own `contextClaimRecords` — claims, interceptors, and state are per-instance. Concurrent SSR requests cannot leak `state.context.rsc` across each other. The package's stress suite verifies this with 500 concurrent `cloneRouter + start + dispose` cycles.
+### 8a. Cancellation-aware loaders
 
-## 10. Gotchas
+The `subscribeLeave` revalidation handler passes the navigation's
+`AbortController.signal` as the second loader argument so loaders can
+abort their in-flight work (DB query, downstream fetch, RSC stream)
+when a newer navigation supersedes:
+
+```typescript
+"users.profile": (_router, getDep) => async (params, ctx) => {
+  const db = getDep("db");
+  const user = await db.users.findById(params.id, { signal: ctx?.signal });
+
+  return <UserProfile user={user} />;
+},
+```
+
+The `start` interceptor calls the loader **without** a context — SSR
+boot path apps that need a request-scoped signal use
+`cloneRouter(base, { abortSignal })` + `getDep("abortSignal")` plus
+[`withTimeout({ upstreamSignal })`](#10-typed-loader-errors-and-withtimeout).
+
+**Robust loaders check `signal.aborted` upfront** — a signal aborted
+before `addEventListener("abort", …)` does NOT auto-fire the listener.
+Non-breaking via TypeScript contravariance — existing `(params) => …`
+loaders compile and work unchanged; they just don't observe cancellation.
+
+## 9. Server Actions with `rscActionPluginFactory`
+
+For RSC apps that ship Server Actions, register
+`rscActionPluginFactory(getResult)` alongside `rscServerPluginFactory` —
+it claims a separate `"rscAction"` namespace so the action result
+(returnValue / formState) becomes part of router state and can be
+serialized, inspected, or read by Server Components.
+
+```typescript
+import {
+  rscActionPluginFactory,
+  rscServerPluginFactory,
+  buildRscPayload,
+  type RscActionResult,
+} from "@real-router/rsc-server-plugin";
+import { decodeAction, decodeReply, loadServerAction } from "@vitejs/plugin-rsc/rsc";
+
+let actionResult: RscActionResult | undefined;
+
+if (request.method === "POST") {
+  // … decode + execute action …
+  actionResult = { returnValue: { ok: true, data: { saved: true } } };
+}
+
+const router = cloneRouter(baseRouter, requestDeps);
+router.usePlugin(
+  rscServerPluginFactory(loaders),
+  rscActionPluginFactory(() => actionResult),  // closure captures live mutation
+);
+
+const state = await router.start(pathname);
+
+state.context.rsc;        // ReactNode — Flight-stream
+state.context.rscAction;  // RscActionResult — JSON-serializable
+
+const flight = renderToReadableStream(buildRscPayload(state));
+```
+
+**Rules:**
+
+- `getResult` **must be a function** — validated at factory time. Passing
+  `null`/`undefined`/non-function throws `TypeError` synchronously
+  (consistent with `rscServerPluginFactory(loaders)` validation).
+- `getResult()` is invoked once per `start()`, **after** `await next(path)`,
+  **before** the caller reads `state`. Returning `undefined` skips the
+  write — `state.context.rscAction` stays `undefined`.
+- The result type is `RscActionResult<TReturn, TFormState> = { returnValue?: { ok: boolean; data: TReturn }, formState?: TFormState }`.
+  Both fields optional; typical flows write one or the other:
+  - `returnValue` — set by the hydrated client path (`setServerCallback` →
+    `loadServerAction` → `decodeReply`). Threaded into `useActionState` on
+    the client.
+  - `formState` — set by progressive enhancement (`<form action={fn}>` POST
+    without JS) via `decodeAction(formData)` + `decodeFormState(...)`.
+- Coexists with `rscServerPluginFactory` on the same router (distinct
+  namespaces). Plugin order does not affect outcome.
+- Double-registration on the same router throws
+  `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
+
+### 9a. `buildRscPayload(state, rootOverride?)` — wire-format helper
+
+Removes the repeated `{ root, returnValue, formState }` boilerplate.
+Reads `state.context.rsc` and `state.context.rscAction`; returns a
+`RscPayload<TReturn, TFormState>`. `returnValue` and `formState` are
+**omitted** (not set to `undefined`) when their source is missing —
+type-checks under `exactOptionalPropertyTypes: true`.
+
+```typescript
+import { buildRscPayload } from "@real-router/rsc-server-plugin";
+
+// Default — root = state.context.rsc:
+const flight = renderToReadableStream(buildRscPayload(state));
+
+// With wrapping override (Server Component composition):
+const wrapped = (
+  <>
+    <NotificationBanner action={state.context.rscAction} />
+    {state.context.rsc}
+  </>
+);
+const payload = buildRscPayload<MyData, ReactFormState>(state, wrapped);
+```
+
+Pass `null` as `rootOverride` to render nothing — `null` is a valid
+`ReactNode` and is preserved as-is, **not** treated as "fall back to
+default" (the implementation uses `=== undefined` rather than `??`).
+
+## 10. Typed loader errors and `withTimeout`
+
+The plugin is HTTP-agnostic — it only awaits the loader and writes the
+resulting `ReactNode` to `state.context.rsc`. To bridge loader failures
+to HTTP semantics (404, 30x, 504), import typed error classes from the
+`/errors` subpath and let your handler catch them. Same shape and
+structural `code` discriminator as the
+[`@real-router/ssr-data-plugin/errors`](./ssr-data-plugin) counterparts
+(shared source under `shared/ssr/errors.ts`):
+
+```typescript
+import {
+  LoaderNotFound,
+  LoaderRedirect,
+  LoaderTimeout,
+  withTimeout,
+} from "@real-router/rsc-server-plugin/errors";
+
+const loaders: RscLoaderFactoryMap = {
+  "users.profile": (_router, getDep) => (params) => {
+    const upstreamSignal = (
+      getDep as unknown as (k: string) => AbortSignal | undefined
+    )("abortSignal");
+
+    return withTimeout(
+      "users.profile",
+      250,
+      async ({ signal }) => {
+        const user = await fetchUser(params.id, { signal });
+        if (!user) throw new LoaderNotFound(`user:${params.id}`);
+        return <UserProfile user={user} />;
+      },
+      { upstreamSignal },
+    );
+  },
+  "users.legacy": () => (params) => {
+    throw new LoaderRedirect(`/users/${params.id}`, 301);
+  },
+};
+
+// In the RSC fetch handler:
+try {
+  const state = await router.start(pathname);
+  return new Response(renderToReadableStream(buildRscPayload(state)));
+} catch (error) {
+  if (error?.code === "LOADER_NOT_FOUND") return new Response("Not Found", { status: 404 });
+  if (error?.code === "LOADER_REDIRECT") return Response.redirect(error.target, error.status);
+  if (error?.code === "LOADER_TIMEOUT") return new Response("Timeout", { status: 504 });
+  throw error;
+}
+```
+
+`withTimeout` races the loader against a deadline and passes a composed
+`AbortSignal` so the loader can cancel cooperatively. `options.upstreamSignal`
+composes via `AbortSignal.any` (Node 20.3+) — typically the request-scoped
+signal threaded through `cloneRouter(base, { abortSignal })`.
+
+## 11. Post-hydration loader skip (#596)
+
+When the application uses `hydrateRouter()` from `@real-router/core/utils`,
+the parsed server-serialized state is briefly deposited on a one-shot
+internal scratchpad before `start()` runs. The plugin reads this
+scratchpad and **reuses the server-resolved value** if `state.context.rsc`
+is already present for the same route name — skipping the redundant
+client-side `ReactNode` resolution on first paint.
+
+In practice, RSC apps usually `excludeContext: ["rsc"]` from the JSON
+payload (a `ReactNode` tree contains functions/symbols and isn't
+JSON-serializable). In that case the scratchpad has no `rsc` namespace
+and the loader runs as today. The skip path matters when the
+bundler-specific Flight pipeline arranges to thread an already-resolved
+`ReactNode` through hydration.
+
+The skip is single-shot — only the first `start()` triggered by
+`hydrateRouter` consumes the scratchpad. Composes with per-route mode:
+`"client-only"` skips the loader regardless of scratchpad contents
+(mode wins).
+
+## 12. Per-request Isolation
+
+`cloneRouter()` produces a router with its own `contextClaimRecords` — claims, interceptors, and state are per-instance. Concurrent SSR requests cannot leak `state.context.rsc` across each other. The package's stress suite verifies this with 500 concurrent `cloneRouter + start + dispose` cycles, plus another 500-cycle composition stress for `rscServerPluginFactory` + `rscActionPluginFactory` running side-by-side.
+
+## 13. Gotchas
 
 ### Subscribers see `state.context.rsc === undefined`
 
@@ -166,23 +432,39 @@ Because the rsc-server-plugin interceptor is registered on `start()` (not `navig
 
 ### Serialization requires `excludeContext: ["rsc"]`
 
-JSON-serializing `state.context.rsc` will crash or produce garbage (functions, symbols inside ReactNode trees). Always pass `excludeContext` when transporting the router state to the client.
+JSON-serializing `state.context.rsc` will crash or produce garbage (functions, symbols inside ReactNode trees). Always pass `excludeContext` when transporting the router state to the client. `state.context.rscAction` is JSON-friendly and serializes without ceremony — strip it explicitly only if it carries server-only secrets.
 
-### One rsc-server-plugin per router
+### One `rscServerPluginFactory` (and one `rscActionPluginFactory`) per router
 
-The `"rsc"` namespace is exclusive (collision detection in `claimContextNamespace`). Registering two `rscServerPluginFactory` plugins on the same router throws `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
+Both `"rsc"` and `"rscAction"` namespaces are exclusive (collision detection in `claimContextNamespace`). Registering two plugins of the same kind on the same router throws `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
+
+### `getResult` is validated at factory time
+
+`rscActionPluginFactory(getResult)` throws `TypeError` synchronously if `getResult` isn't a function. The check runs **before** any namespace is claimed — a bad call site can't poison the router. Mirror of the loaders-map validation in `rscServerPluginFactory` and `ssrDataPluginFactory`.
 
 ### Loader errors propagate
 
-If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same as `ssr-data-plugin`.
+If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
 
-## 11. End-to-end integration
+### `invalidate(router, "rsc")` is fire-and-forget
+
+`invalidate()` returns `void`. The flag is consumed in the awaited LEAVE_APPROVE phase of the *next* navigation. An in-flight transition completes unchanged; the following navigation refreshes. This preserves "one transition = one `state.context` snapshot". Survives `cloneRouter()` boundaries — each clone has its own flag set (the registry is `WeakMap<Router, Set<string>>`).
+
+### Post-hydration scratchpad rarely fires for RSC
+
+The plugin honours `state.context.rsc` from the post-hydration scratchpad (#596) — but RSC apps typically `excludeContext: ["rsc"]` on the SSR JSON. With `rsc` stripped, the scratchpad has no entry and the loader runs as today. The skip path matters only when the bundler-specific Flight pipeline arranges to thread an already-resolved `ReactNode` through hydration. See [§11](#11-post-hydration-loader-skip-596).
+
+### Coverage report appears empty in stdout
+
+Vitest config uses `["text", { skipFull: true }]` — files at 100% coverage are omitted from the printed table. An empty `% Stmts` table means **all source files are at 100%**, not that coverage is missing. The full report is written to `coverage/` (lcov, json, json-summary).
+
+## 14. End-to-end integration
 
 For the full integration recipe — `@vitejs/plugin-rsc` setup, two-endpoint architecture (HTML + `/__rsc`), Flight injection via `rsc-html-stream`, client mount, and revalidation pattern — see the [**RSC Integration guide**](./RSC-Integration).
 
-The reference implementation is [`examples/web/react/ssr-examples/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc): Express server with dev/prod modes, three Server Components, Client Components for navigation and revalidation, plus a 5-scenario Playwright e2e suite (initial HTML load, client navigation, revalidation roundtrip, 404 handling, per-request isolation under concurrent load).
+The reference implementation is [`examples/web/react/ssr-examples/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc): Express server with dev/prod modes, three Server Components, Client Components for navigation and revalidation, plus a 5-scenario Playwright e2e suite (initial HTML load, client navigation, revalidation roundtrip, 404 handling, per-request isolation under concurrent load). The example wires `RevalidateButton` to `invalidate(router, "rsc")` and demonstrates the `cloneRouter + usePlugin + start` recipe per request.
 
-## 12. Related
+## 15. Related
 
 - [Data Loading](./Data-Loading) — overall data-loading patterns (router + store + UI)
 - [@real-router/ssr-data-plugin](./ssr-data-plugin) — sibling plugin for plain JSON data
