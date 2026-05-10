@@ -376,6 +376,108 @@ const flight = renderToReadableStream(state.context.rsc);
 
 ---
 
+## Server Actions via `rscActionPluginFactory`
+
+`@vitejs/plugin-rsc` ships the bundler-level pieces for Server Actions
+(the `'use server'` boundary, `decodeAction` / `decodeReply` /
+`loadServerAction` / `decodeFormState`). The plugin pairs that with a
+**second factory** — `rscActionPluginFactory(getResult)` — that
+publishes the action result to `state.context.rscAction` so it becomes
+part of router state on the same `start()` call as the per-route
+`ReactNode`.
+
+Why a separate factory? Action results are produced *outside* the
+loader pipeline (typically in the request fetch handler, before the
+router exists for that request). They have no per-route mapping, so
+they don't fit `RscLoaderFactoryMap`. Closing over a `let actionResult`
+in the request handler is the natural API.
+
+```typescript
+import {
+  buildRscPayload,
+  rscActionPluginFactory,
+  rscServerPluginFactory,
+  type RscActionResult,
+} from "@real-router/rsc-server-plugin";
+import {
+  decodeAction,
+  decodeFormState,
+  decodeReply,
+  loadServerAction,
+} from "@vitejs/plugin-rsc/rsc";
+import { renderToReadableStream } from "@vitejs/plugin-rsc/rsc";
+
+export async function handleRsc(request: Request): Promise<Response> {
+  let actionResult: RscActionResult | undefined;
+
+  if (request.method === "POST") {
+    const isFormRequest = request.headers
+      .get("content-type")
+      ?.includes("multipart/form-data");
+
+    if (isFormRequest) {
+      // Progressive enhancement path — POST without JS.
+      const formData = await request.formData();
+      const decoded = await decodeAction(formData);
+      const result = await decoded();
+      const formState = await decodeFormState(result, formData);
+
+      actionResult = formState ? { formState } : undefined;
+    } else {
+      // Hydrated client path — setServerCallback dispatched the call.
+      const actionId = request.headers.get("rsc-action") ?? "";
+      const fn = await loadServerAction(actionId);
+      const args = await decodeReply(await request.text());
+
+      actionResult = { returnValue: { ok: true, data: await fn(...args) } };
+    }
+  }
+
+  const router = cloneRouter(baseRouter, requestDeps);
+
+  router.usePlugin(
+    rscServerPluginFactory(loaders),
+    rscActionPluginFactory(() => actionResult),  // closure-captures live mutation
+  );
+
+  const state = await router.start(new URL(request.url).pathname);
+
+  // buildRscPayload reads state.context.rsc + state.context.rscAction
+  // and omits returnValue/formState when undefined — type-safe under
+  // exactOptionalPropertyTypes.
+  const flight = renderToReadableStream(buildRscPayload(state));
+
+  router.dispose();
+
+  return new Response(flight, {
+    headers: { "Content-Type": "text/x-component" },
+  });
+}
+```
+
+**Key points:**
+
+- `getResult` is **validated at factory time** as a function (eager fail
+  before the namespace is claimed); its **return value is validated per
+  start** to be `undefined` or a plain object — non-Promise, non-array,
+  non-primitive. The most common consumer mistake is wiring an `async`
+  getResult; the runtime guard surfaces that as a typed error pointing
+  back at the call site.
+- Returning `undefined` skips the write — useful for GET requests where
+  there's no action to surface. `state.context.rscAction` stays `undefined`.
+- The action result is JSON-friendly (no `ReactNode`), so it serialises
+  via `serializeRouterState(state)` without needing `excludeContext` —
+  unless the result contains server-only secrets, in which case pass
+  `excludeContext: ["rsc", "rscAction"]`.
+- Plugin order doesn't affect outcome — `rsc` and `rscAction` are
+  independent namespaces.
+
+For the full reference of `RscActionResult<TReturn, TFormState>`,
+`RscPayload<TReturn, TFormState>`, and `buildRscPayload(state, rootOverride?)`
+see [the plugin page](./rsc-server-plugin#9-server-actions-with-rscactionpluginfactory).
+
+---
+
 ## Per-Request Isolation, By Construction
 
 `cloneRouter()` produces a router with its own `contextClaimRecords` — claims, interceptors, and state are per-instance. Concurrent requests cannot leak `state.context.rsc` across each other. The plugin's stress suite verifies this with 500 concurrent `cloneRouter + start + dispose` cycles; the dogfooding example's e2e covers the HTTP-level case with 10 concurrent `/users/{0..9}` requests.
@@ -384,7 +486,12 @@ const flight = renderToReadableStream(state.context.rsc);
 
 ## What This Doesn't Cover
 
-- **Server Actions (`'use server'` functions)** — out of scope for this plugin. Server Actions are a bundler-level feature and don't go through the router.
+- **Server Action *transport*** — `decodeAction` / `decodeReply` /
+  `loadServerAction` / `decodeFormState` come from `@vitejs/plugin-rsc` (or
+  the equivalent in your bundler) and stay outside the router. The plugin's
+  contribution is `rscActionPluginFactory` — see the [Server Actions
+  section](#server-actions-via-rscactionpluginfactory) for the threading
+  recipe that turns the action's return value into part of router state.
 - **`<Activity>` API with RSC streaming** — out of scope. If you want React 19's keep-alive / activity coordination with RSC, that's a future RFC.
 - **`react-server` condition for `@real-router/react`** — not needed for this plugin. The current setup keeps RouterProvider and hooks in the `'use client'` boundary.
 - **CSR-only mounts without HTML SSR** — the example assumes the standard SSR + RSC + hydration flow. Pure CSR with RSC is a future variant.
