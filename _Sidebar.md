@@ -16,6 +16,7 @@
 - [Server-Side Rendering](./ssr)
 - [Data Loading](./Data-Loading)
 - [Streaming SSR](./Streaming-SSR)
+- [SSR Cancellation](./SSR-Cancellation)
 - [RSC Integration](./RSC-Integration)
 - [Testing](./Testing)
 - [Glossary](./glossary)
@@ -121,6 +122,7 @@
 
 - [Server-Side Rendering](./ssr)
 - [SSR Hydration](./SSR-Hydration)
+- [SSR Cancellation](./SSR-Cancellation)
 - [cloneRouter (clone)](./clone)
 - [getStaticPaths](./ssr#static-site-generation-ssg)
 
