@@ -186,9 +186,10 @@ The plugin uses an interceptor instead of lifecycle hooks for data loading. This
 
 ### Interception Mechanism
 
-| Interception                  | What It Does                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------- |
-| `addInterceptor("start", fn)` | After `start()` resolves a state, calls matching loader and writes to `state.context.data` |
+| Interception                       | What It Does                                                                                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addInterceptor("start", fn)`      | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`.                              |
+| `router.subscribeLeave(fn)`        | CSR revalidation channel (#605). Peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase. When stale + the destination has a loader entry, re-runs the loader and writes fresh payload **before** `TRANSITION_SUCCESS` fires. Cheap when not stale (`WeakMap.get → Set.has → return`). |
 
 ### State Context: `state.context.data`
 
@@ -227,18 +228,36 @@ router.start(url)
     ├── state = await next(path)
     │     └── core resolves route (guards → state change)
     │
-    ├── loader = compiledLoaders.get(state.name)
-    │     ├── found: data = await loader(state.params)
-    │     │          claim.write(state, data) → state.context.data = data
-    │     └── not found: skip
+    ├── entry = compiledLoaders.get(state.name)
+    │     └── not found → skip (no data, no mode for this route)
+    │
+    ├── mode = resolveMode(entry.ssr, state)       (function-form resolver called once)
+    ├── modeClaim.write(state, mode)               → state.context.ssrDataMode
+    │
+    ├── mode === "client-only"? → skip loader (no data written)
+    │
+    ├── hydration scratchpad hit?
+    │     └── reuse server-resolved `data`; reconstruct deferred map
+    │         from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
+    │         (registry-backed promises settle as inline scripts land)
+    │
+    ├── data = await entry.loader(state.params)
+    │
+    ├── isDeferred(data)?
+    │     yes: dataClaim.write(state, data.critical)             → state.context.data
+    │          deferredClaim.write(state, data.deferred)         → state.context.ssrDataDeferred
+    │          deferredKeysClaim.write(state, Object.keys(...))  → state.context.ssrDataDeferredKeys
+    │     no:  dataClaim.write(state, data)                      → state.context.data
     │
     └── return state  →  start() promise resolves
                           │
                           ▼
-                     state.context.data  (available on the returned state)
+                     state.context.{data, ssrDataMode, ssrDataDeferred?, ssrDataDeferredKeys?}
 ```
 
-**Timing note:** Because the write happens inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behavior for SSR -- you read data from the state directly, not from a subscription.
+The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek `isStale`, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, then `clearStale` only on a successful, non-cancelled write. See [§9](#9-revalidation-with-invalidate) for the full semantics.
+
+**Timing note:** Because the writes happen inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behaviour for SSR — read from the returned state, not from a subscription.
 
 ## 6. SSR Usage Pattern
 
@@ -556,7 +575,9 @@ const deferBootstrap = `<script>${getDeferBootstrapScript()}</script>`;
 - **Settle script shape**: `<script>__rrDefer__("key","json")</script>` (or `__rrDeferError__` for rejections — payload `{ name, message }`).
 - **Bootstrap**: `getDeferBootstrapScript()` returns ~600 bytes of ES5 that installs `__rrDeferRegistry__` (a `Map<string, { promise, resolve, reject }>`) and the two settle functions on `globalThis`. Idempotent — re-installing is a no-op.
 - **XSS hardening**: `escapeForScript` encodes `<`, `>`, `&`, U+2028, U+2029 as `\uXXXX` escapes inside the JS string literal. The same escape works for both the `key` (parsed as a JS literal) and the `value` (parsed as a JS literal containing JSON, then `JSON.parse`-ed). `</script>` substrings in payloads are neutralised.
-- **Custom serializer**: pass `{ serialize: devalue.stringify }` to `injectDeferredScripts` for non-JSON payloads (Date / Map / Set / RegExp / BigInt). The output must remain a JSON string the client `JSON.parse`-s.
+- **Custom serializer (`serialize`)**: pass `{ serialize: devalue.stringify }` to `injectDeferredScripts` for non-JSON payloads (Date / Map / Set / RegExp / BigInt). The output must remain a JSON string the client `JSON.parse`-s. Default is `JSON.stringify`. The `Serializer` type alias is exported from `@real-router/ssr-data-plugin/server` for app-side typing of wrappers.
+- **Custom error serializer (`serializeError`)**: pass `{ serializeError: (e) => JSON.stringify({ name, message, code: e.code }) }` to enrich the wire-format error shape — the result lands inside `__rrDeferError__("key", json)` and is reconstructed on the client as a fresh `Error` with `{ name, message }`. Default is `JSON.stringify({ name, message })`. A throwing `serializeError` is wrapped by a last-resort panic fallback (`{"name":"Error","message":"deferred error"}`) so a buggy serializer can never crash the stream.
+- **Bootstrap suppression (`bootstrap: false`)**: by default `injectDeferredScripts` prepends `<script>${getDeferBootstrapScript()}</script>` to the stream. When set to `false`, the bootstrap is omitted — the application is responsible for emitting it separately (typically in `<head>`, *before* the streamed body, so React hydration sees a pristine `#root`). Pair with `getDeferBootstrapScript()` directly.
 
 ### Adapter consumers
 
@@ -583,6 +604,50 @@ Some adapters' streaming examples deliberately stay on framework-native primitiv
 - **Angular**: native `@defer` blocks + `withIncrementalHydration()` cover chunk-level lazy hydration with first-class triggers (viewport / hover / interaction / idle / timer / predicate). `injectDeferred()` is exposed for cross-adapter parity but most Angular apps lean on `@defer`.
 
 The `defer()` API is opt-in. Adapters expose `<Await>` / `useDeferred` for cross-framework consistency; pick the framework-native pattern when it covers the use case more cleanly.
+
+## 15. Composition with `@real-router/rsc-server-plugin`
+
+`@real-router/ssr-data-plugin` and `@real-router/rsc-server-plugin` share the **same factory pattern** (claim-based namespace + `start()` interceptor + `subscribeLeave` revalidation listener) and are designed to run **side-by-side** on the same router. Their namespaces are distinct, so neither interferes with the other:
+
+| Plugin                                   | `state.context.*`     | Payload type                 |
+| ---------------------------------------- | --------------------- | ---------------------------- |
+| `ssr-data-plugin`                        | `data`                | plain JSON / `unknown`       |
+| `rsc-server-plugin`                      | `rsc`                 | `ReactNode` / RSC payload    |
+
+```typescript
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import { rscServerPluginFactory } from "@real-router/rsc-server-plugin";
+
+router.usePlugin(
+  ssrDataPluginFactory({
+    "users.profile": () => async (params) => ({
+      preferences: await prefs.get(params.id),
+    }),
+  }),
+  rscServerPluginFactory({
+    "users.profile": () => async (params) => {
+      const user = await db.users.findById(params.id);
+      return <UserProfile user={user} />;
+    },
+  }),
+);
+
+const state = await router.start("/users/42");
+
+state.context.data; // JSON — hydrate via window.__SSR_STATE__
+state.context.rsc;  // ReactNode — render Flight stream separately
+
+const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
+const flight = renderToReadableStream(state.context.rsc); // bundler's renderer
+```
+
+Each plugin owns its own four claims (`data` / `ssrDataMode` / `ssrDataDeferred` / `ssrDataDeferredKeys` vs `rsc` / `ssrRscMode` / `ssrRscDeferred` / `ssrRscDeferredKeys`), so:
+
+- `invalidate(router, "data")` re-runs only `ssr-data-plugin`'s loader; the cached `rsc` payload survives until `invalidate(router, "rsc")` is called.
+- Teardown of one plugin doesn't touch the other's claims — independent unsubscribe lifecycle.
+- Composition is verified by `rsc-server-plugin`'s property tests (invariants 14-15) and the `composition-with-rsc.test.ts` functional anchor in `ssr-data-plugin`.
+
+See [@real-router/rsc-server-plugin](./rsc-server-plugin) for the RSC payload side, and [RSC Integration](./RSC-Integration) for the React-side hydration pattern.
 
 ## See Also
 
