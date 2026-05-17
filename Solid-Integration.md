@@ -88,6 +88,10 @@ import {
 
 `useDeferred(key)` returns `Accessor<Promise<T>>`; `<Await>` wraps it in `createResource` + native `<Suspense>` for the cross-adapter render-prop shape. The Solid streaming example uses `createResource` directly because Solid's `$df()` splice protocol already serializes resolved resources — see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
 
+> **`<Await>` gates on `resource.state === "ready"`, not truthiness.** Falsy resolved values (`0`, `false`, `null`, `""`) still reach `children(value)` — important when the deferred loader can legitimately yield a falsy result. A naive `value && children(value)` check inside `<Await>` would suppress those.
+
+> **`useDeferred(key)` on a missing key returns a forever-pending promise** (`NEVER_PROMISE` sentinel). Wrapping `<Await name="typo">` in `<Suspense fallback={<Spinner/>}>` surfaces loader/consumer key drift as a visible loading state rather than silently filling in `undefined`.
+
 ---
 
 ## Key Differences from React / Preact
@@ -168,10 +172,9 @@ Unique to the Solid adapter. Bridges `@real-router/sources` `RouterSource<T>` �
 
 ```tsx
 import { createSignalFromSource } from "@real-router/solid";
-import {
-  createRouteSource,
-  createTransitionSource,
-} from "@real-router/sources";
+import { createRouteSource } from "@real-router/sources";
+
+import type { Router } from "@real-router/core";
 
 // Create a custom signal from any RouterSource
 function useCustomRouteSignal(router: Router) {
@@ -188,17 +191,20 @@ This is the building block used internally by `useRoute`, `useRouteNode`, `useRo
 
 ## RouteView: Marker Object Pattern
 
-React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid doesn't have element types in the same way — components execute once and return DOM nodes.
+React/Preact RouteView identifies `Match`/`Self`/`NotFound` children by checking `child.type === Match`. Solid doesn't have element types in the same way — components execute once and return DOM nodes.
 
-The Solid adapter uses **Symbol-based markers**: `Match` and `NotFound` return plain objects with a `$$type` Symbol property. `RouteView` collects these via `children()` and matches them.
+The Solid adapter uses **Symbol-based markers**: `Match`, `Self`, and `NotFound` return plain objects with a `$$type` Symbol property. `RouteView` collects these via `children()` and matches them.
 
 This is an internal implementation detail — the JSX API is identical across all three adapters:
 
 ```tsx
 // Same API in React, Preact, and Solid
-<RouteView nodeName="">
-  <RouteView.Match segment="users">
-    <UsersPage />
+<RouteView nodeName="users">
+  <RouteView.Self>
+    <UsersIndex /> {/* renders when active route is exactly "users" */}
+  </RouteView.Self>
+  <RouteView.Match segment="profile">
+    <UserProfile /> {/* renders for "users.profile" and any descendant */}
   </RouteView.Match>
   <RouteView.NotFound>
     <NotFoundPage />
@@ -206,23 +212,43 @@ This is an internal implementation detail — the JSX API is identical across al
 </RouteView>
 ```
 
+`RouteView.Self` is the exact-name counterpart of `RouteView.Match`: it fires when the active route name equals the parent's `nodeName` and **no descendant** match activates. It accepts an optional `fallback` prop (`JSX.Element`), symmetric with `Match.fallback` — wraps children in Solid's `<Suspense>` for `lazy()`-loaded index components.
+
+**Precedence inside one `<RouteView>`** (`helpers.tsx` `buildRenderList`):
+
+1. `<Match>` first-wins — if any `<Match>` activates, both `<Self>` and `<NotFound>` are suppressed
+2. `<Self>` first-wins — only the first `<RouteView.Self>` contributes; later instances are ignored
+3. `<Self>` wins over `<NotFound>` when no `<Match>` activates (rare edge — applies only when `nodeName === UNKNOWN_ROUTE`)
+
+> **SSR caveat:** `<RouteView.NotFound>` as a sibling to multiple `<RouteView.Match>` blocks currently triggers a hydration mismatch in `vite-plugin-solid` 2.11.x. Use a top-level `<Show when={routeState().route.name !== UNKNOWN_ROUTE} fallback={<NotFoundPage />}>` instead — see the SSR section below.
+
 ---
 
 ## Build: rollup + babel-preset-solid
 
 Unlike the React and Preact adapters (which use tsdown), the Solid adapter uses **rollup** with **babel-preset-solid** for JSX compilation. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass.
 
-Output structure matches the monorepo convention:
+Output structure is dual-entry (main + `/ssr` subpath), each emitted as ESM + CJS:
 
 ```
 dist/
 ├── esm/
 │   ├── index.mjs
-│   └── index.d.mts
+│   ├── index.d.mts
+│   ├── ssr.mjs
+│   └── ssr.d.mts
 └── cjs/
     ├── index.js
-    └── index.d.ts
+    ├── index.d.ts
+    ├── ssr.js
+    └── ssr.d.ts
 ```
+
+The `/ssr` subpath (`@real-router/solid/ssr`) ships the SSR-aware boundary
+components (`ClientOnly`, `ServerOnly`, `Streamed`, `Await`), the
+`HttpStatusCode` / `HttpStatusProvider` + `createHttpStatusSink` utilities,
+and the `useDeferred` hook. See [Server-Side Rendering](#server-side-rendering)
+below.
 
 ---
 
@@ -265,7 +291,7 @@ dist/
 | [`useRouter()`](./useRouter)                     | `Router`                             | Router instance (stable)                                                          |
 | [`useNavigator()`](./useNavigator)               | `Navigator`                          | Navigator for `navigate()`, `getState()` (stable)                                 |
 | [`useRoute()`](./useRoute)                       | `Accessor<RouteState>`               | Current route + previousRoute (reactive)                                          |
-| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node (reactive)                                           |
+| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node — emits when the node's slice changes (activation, deactivation, or params change inside the subtree) |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                                                       |
 | `useRouteStore()`                                | `RouteState` (store)                 | Granular per-property reactivity                                                  |
@@ -280,6 +306,18 @@ dist/
 | [`Link`](./Link)                               | Navigation link with active state detection |
 | [`RouteView`](./RouteView)                     | Declarative route matching (no keepAlive)   |
 | [`RouterErrorBoundary`](./RouterErrorBoundary) | Declarative navigation error handling       |
+
+### SSR Components & Utilities (`@real-router/solid/ssr`)
+
+| Export | Description |
+| --- | --- |
+| `<ClientOnly fallback={…}>` / `<ServerOnly fallback={…}>` | SSR/CSR boundary — `createSignal(false)` + `onMount` + `<Show>`. |
+| `<Streamed fallback={…}>` | Cross-adapter alias for Solid's `<Suspense fallback={…}>`. |
+| `<Await<T> name="key">{(value) => …}</Await>` | Reads a deferred promise via `createResource`. Gates on `resource.state === "ready"` (falsy values reach `children`). |
+| `<HttpStatusCode code={N} />` | Render-time HTTP status declaration. Writes to the nearest `<HttpStatusProvider>` sink, returns `null`. No-op without provider. **Last write wins.** Under `renderToStream`, mount in the shell (above any `<Suspense>` that could delay it) or switch to `renderToStringAsync` — otherwise the sink write may land after headers flush and be lost. |
+| `<HttpStatusProvider sink={…}>` | Provides an `HttpStatusSink` to descendant `<HttpStatusCode />`. |
+| `useDeferred<T>(key)` | Returns the deferred-promise accessor. Missing key → forever-pending (`NEVER_PROMISE`). |
+| `createHttpStatusSink()` | Fresh `{ code: number \| undefined }`. Construct one per request; read `sink.code` after `renderToString` / `renderToStream`. Pass a valid HTTP integer (100-999) — Node's `res.end()` throws on `NaN`, `0`, negative, or `> 999`. |
 
 ### Directives
 
@@ -303,14 +341,24 @@ dist/
 
 ### Types
 
-| Export                     | Description                             |
-| -------------------------- | --------------------------------------- |
-| `RouteState`               | `{ route, previousRoute }`              |
-| `LinkProps`                | Props for `<Link>`                      |
-| `LinkDirectiveOptions`     | Options for `use:link` directive        |
-| `RouteViewProps`           | Props for `<RouteView>`                 |
-| `Navigator`                | Re-exported from `@real-router/core`    |
-| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` |
+| Export                       | Description                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `RouteState`                 | `{ route, previousRoute }`                                                                 |
+| `LinkProps`                  | Props for `<Link>` (DOM)                                                                   |
+| `LinkDirectiveOptions`       | Options for `use:link` directive                                                           |
+| `RouteViewProps`             | Props for `<RouteView>`                                                                    |
+| `RouteViewMatchProps`        | Props for `<RouteView.Match>` (`segment`, `exact?`, `fallback?`, `children`)               |
+| `RouteViewSelfProps`         | Props for `<RouteView.Self>` (`fallback?`, `children`)                                     |
+| `RouteViewNotFoundProps`     | Props for `<RouteView.NotFound>` (`children`)                                              |
+| `RouterErrorBoundaryProps`   | Props for `<RouterErrorBoundary>` (`fallback`, `onError?`, `children`)                     |
+| `RouteExitContext`           | Argument shape passed to `useRouteExit` handler                                            |
+| `RouteExitHandler`           | Function signature for `useRouteExit` handler — may return `Promise` to block transition  |
+| `UseRouteExitOptions`        | Options bag for `useRouteExit` (`skipSameRoute?`)                                          |
+| `RouteEnterContext`          | Argument shape passed to `useRouteEnter` handler                                           |
+| `RouteEnterHandler`          | Function signature for `useRouteEnter` handler — fire-and-forget                          |
+| `UseRouteEnterOptions`       | Options bag for `useRouteEnter` (`skipSameRoute?`, `skipInitial?`)                         |
+| `Navigator`                  | Re-exported from `@real-router/core`                                                       |
+| `RouterTransitionSnapshot`   | Re-exported from `@real-router/sources` — includes `isLeaveApproved` field                 |
 
 ---
 
@@ -326,6 +374,26 @@ function UserProfile() {
   return <h1>User: {routeState().route?.params.id}</h1>;
 }
 ```
+
+### Typed Route Params via Generic (`useRoute<P>`)
+
+`useRoute<P>()` accepts an optional generic so `route.params` is typed at the call site without an `as` cast. The cast happens once inside the hook — there is no runtime change.
+
+```tsx
+import { useRoute } from "@real-router/solid";
+import type { Params } from "@real-router/core";
+
+type SearchParams = { q: string; sort: "asc" | "desc" } & Params;
+
+function SearchView() {
+  const routeState = useRoute<SearchParams>();
+  // q is typed as string, sort as 'asc' | 'desc'
+  const { q, sort } = routeState().route.params;
+  return <p>Query: {q} ({sort})</p>;
+}
+```
+
+`<Link<P>>` and `LinkDirectiveOptions<P>` accept the same generic for type-safe `routeParams`.
 
 ### Conditional Rendering with `<Show>`
 
@@ -411,7 +479,7 @@ function GlobalProgress() {
 ### Using `createSignalFromSource` Directly
 
 ```tsx
-import { createSignalFromSource } from "@real-router/solid";
+import { createSignalFromSource, useRouter } from "@real-router/solid";
 import { createActiveRouteSource } from "@real-router/sources";
 import type { JSX } from "solid-js";
 
@@ -481,9 +549,12 @@ import { link } from "@real-router/solid";
 </li>
 ```
 
-> **Important:** the directive value must be a **function** (accessor) returning the options
-> object — not the object itself. Solid invokes the accessor once during directive setup.
-> See the "use:link Options Are Captured Once" gotcha in the package CLAUDE.md.
+> **Accessor or object literal — both work.** The directive expects an accessor (`() => options`),
+> and Solid's `babel-preset-solid` also auto-wraps an object literal at compile time:
+> `use:link={{ routeName: "home" }}` is accepted the same as `use:link={() => ({ routeName: "home" })}`.
+> Either form is captured **once** at directive setup — reactive values inside the object/accessor
+> are NOT tracked. See the "use:link Options Are Captured Once" gotcha in the package CLAUDE.md.
+> For reactive route switching, use the `<Link>` component instead.
 
 ### LinkDirectiveOptions
 
@@ -521,7 +592,15 @@ Signal-based hooks (`useRoute`, `useRouteNode`) remain available for simpler use
 
 Links with `activeStrict: true`, custom `routeParams`, or `ignoreQueryParams: false` fall back to per-link `createActiveRouteSource` subscriptions.
 
-> **Slow-path reactivity limitation**: On the slow path, `routeName`, `routeParams`, `activeStrict`, and `ignoreQueryParams` are captured at component init time and are **not reactive**. If a parent dynamically changes these props, the active class won't update. Use static props on Link, or key the component to force remount: `<Link routeName={route()} key={route()} />`.
+> **Slow-path reactivity limitation**: On the slow path, `routeName`, `routeParams`, `activeStrict`, and `ignoreQueryParams` are captured at component init time and are **not reactive**. If a parent dynamically changes these props, the active class won't update. Use static props on Link, or force a fresh mount per route via `<Show keyed>` (Solid has no React-style `key` prop on components — passing `key={...}` to Link is silently ignored):
+>
+> ```tsx
+> <Show keyed when={route()}>
+>   {(routeName) => <Link routeName={routeName} activeStrict />}
+> </Show>
+> ```
+>
+> `<Show keyed>` throws away the inner subtree and creates a fresh one whenever the `when` value changes — that's the idiomatic Solid lever for forcing reinit. `<Index>` / `<For>` are the list-shaped counterparts.
 
 > **Fire-and-forget navigation**: `Link` and `use:link` call `router.navigate().catch(() => {})` — navigation errors are silently swallowed. Use `router.navigate()` directly in an event handler if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
 
