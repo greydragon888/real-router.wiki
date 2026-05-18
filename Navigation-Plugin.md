@@ -420,11 +420,12 @@ All navigation methods return `Promise<State>`:
 
 ### Edge Cases
 
-- **Hash preservation**: Hash is always preserved when navigating to the same path. Navigating to a different route clears the hash.
+- **Hash preservation (#532, tri-state default)**: Hash is preserved by default across **any** navigation — same path or different — when `opts.hash` is omitted (`undefined`). Pass `opts.hash: ""` to explicitly clear the fragment on a cross-path navigation, or `opts.hash: "value"` to set a new one. Section [6a](#6a-state-context-statecontexturl-532) documents the full tri-state contract. Prior to #532 (plugin v0.7.0) the heuristic dropped the hash on cross-path navigation; that behavior is gone.
 - **SSR safety**: In a non-browser environment, the plugin falls back to no-ops via `createNavigationFallbackBrowser`. No errors, methods return safe defaults.
 - **CANNOT_DEACTIVATE / RouterError URL sync**: When a guard rejects (or the router raises any `RouterError` — `CANNOT_DEACTIVATE`, `CANNOT_ACTIVATE`, `SAME_STATES`, `CANCELLED`), the plugin calls `syncUrlToRouterState` internally — `browser.navigate(url, { history: "replace" })` back to the router's current state. URL and router state stay in sync in a single visible transition. `navigation.navigate().finished` resolves (URL is valid, pointing back to the previous route); rejection-interested callers observe the error via the router's `TRANSITION_ERROR` / `TRANSITION_CANCEL` events. Manual sync is used instead of relying on Navigation API's native rollback on intercept rejection, which in Chromium headless and some cross-origin setups leaves a visible "committed-then-reverted" URL window that races with UI tests. Changed in plugin v0.6.0 (#524) — previously `RouterError` was silently swallowed and URL/state desynchronized.
 - **Error recovery**: `recoverFromNavigateError` handles non-RouterError exceptions (unexpected crashes) — logs `[navigation-plugin] Critical error in navigate handler` and calls the same `syncUrlToRouterState` helper.
-- **Router-driven mutations re-enter the navigate handler**: `nav.navigate(...)` and `nav.navigate({ history: "replace" })` (used by `browser.navigate`/`browser.replaceState`/`browser.updateCurrentEntry`/`browser.traverseTo`) fire navigate events synchronously. Each plugin instance owns a per-instance `SyncingFlag` and wraps every `NavigationBrowser` mutation through `wrapNavigationBrowserWithSyncing`: the flag is raised before the underlying call and lowered after, including the throw path. The handler reads the flag through `isSyncingFromRouter()` and short-circuits with a noop interceptor when `true`. The wrap is applied to whatever browser the factory hands the plugin — the built-in `createNavigationBrowser`, SSR fallback, or a user-supplied `NavigationBrowser` (test mocks, custom transports) — so consumers don't manage the flag manually.
+- **Router-driven mutations re-enter the navigate handler (#518, #580)**: `nav.navigate(...)` and `nav.traverseTo(...)` fire navigate events. Chromium delivers them synchronously inside the call; Safari 26.2 WKWebView delivers them on a subsequent task. Detection is identity-based on `event.info`: `createNavigationBrowser` tags every router-driven mutation with `info: PLUGIN_SYNC_INFO` (a stable string constant exported from the package), and the navigate-event handler checks `event.info === PLUGIN_SYNC_INFO` to short-circuit with a noop intercept. The bare `return` is not enough — per Navigation API spec, a same-origin `canIntercept` event left un-intercepted triggers Chromium's cross-document fallback (full reload). Consumers supplying a custom `NavigationBrowser` must pass `PLUGIN_SYNC_INFO` as `info` in their own `nav.navigate` / `nav.traverseTo` calls.
+- **Same-URL guard in `onTransitionSuccess` (#580)**: when the destination URL of a transition is canonically equal to the browser's current URL (initial transition into a route whose path already matches the bootstrap URL, `router.navigate(name, params, { reload: true })` to current state, `forwardTo` redirects that don't change the path), the plugin writes router state via `browser.updateCurrentEntry({ state })` instead of `browser.navigate(url, { history: "replace" })`. Both leave a single history entry, but `updateCurrentEntry` does not fire a navigate event — avoiding both the Chromium event round-trip and a WKWebView quirk under custom protocols (`tauri://`, `app://`) where same-URL `nav.navigate({history:"replace"})` was treated as a cross-document navigation that discarded the JS context and triggered a render-loop on macOS 26.2 Tauri releases (#580). **Behavioural consequence**: same-URL transitions no longer fire navigate events. Consumers that branched on navigate events for state-only changes should use `router.subscribe` instead; `state.context.navigation.navigationType` still reflects the logical type (`reload` / `replace`). URL comparison uses the `URL` constructor, so `scheme://host` and `scheme://host/` compare equal.
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` via `api.emitTransitionError()` and throws in the `event.intercept()` handler so the Navigation API auto-rolls back the URL. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Defensive entry URL parsing**: `entryToState` and the `traverseToLast` entry lookup delegate URL parsing to `safeParseUrl` (via `extractPathFromAbsoluteUrl`). Malformed entry URLs from mocks, extensions, or non-spec sources resolve to `undefined` instead of throwing from the `navigate` event handler — the Navigation API event proceeds through the "no matching route" branch.
 - **`nav.navigate` options forwarding**: `browser.navigate(url, options)` forwards the full `options` object to the Navigation API. Callers can pass `info`, `downloadRequest`, and any future Navigation API options transparently.
@@ -443,14 +444,20 @@ Navigation metadata is available on `state.context.navigation` after each transi
 
 ## 10. Browser Support
 
-| Browser | Minimum Version | Notes        |
-| ------- | --------------- | ------------ |
-| Chrome  | 102+            | Full support |
-| Firefox | 147+            | Full support |
-| Safari  | 26.2+           | Full support |
-| Opera   | 88+             | Full support |
+The plugin uses two API levels with different baselines:
 
-~89% global coverage as of 2026. For the remaining ~11%, use the [Feature Detection](#7-feature-detection) pattern to fall back to `browser-plugin`.
+| Browser | Navigation API (`navigation`) | `navigation.activation` priming (#531) |
+| ------- | ----------------------------- | -------------------------------------- |
+| Chrome  | 102+                          | 123+                                   |
+| Edge    | 102+                          | 123+                                   |
+| Opera   | 88+                           | 109+                                   |
+| Firefox | 147+                          | 147+                                   |
+| Safari  | 26.2+                         | 26.2+                                  |
+
+- **Navigation API baseline (col. 2)** — `globalThis.navigation` plus `event.intercept` are present. All core flows (URL sync, `navigate` event handling, history extensions) work. Below this, the factory throws (`"Navigation API is not supported"`) and you should fall back to `browser-plugin` via [Feature Detection](#7-feature-detection).
+- **Activation priming baseline (col. 3)** — `navigation.activation.navigationType` is exposed. On these browsers the first transition after a cross-document load (F5, back/forward across pages, fresh URL bar entry) reports the correct `state.context.navigation.navigationType` (`"reload"`, `"traverse"`, `"push"`, `"replace"`). On the lower tier (Chrome 102–122, Opera 88–108), `getActivationType()` returns `undefined` and the first transition falls back to the legacy `"replace"` classification. Same-document navigation is unaffected. See [§6b Cross-document load priming](#cross-document-load-priming).
+
+~89% global coverage as of 2026 for col. 2; the priming tier (col. 3) is Baseline 2026. For the remaining ~11%, use the [Feature Detection](#7-feature-detection) pattern to fall back to `browser-plugin`.
 
 ## 11. Migration from browser-plugin
 
