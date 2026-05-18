@@ -81,17 +81,31 @@ React 18+ ships `useSyncExternalStore` natively. Preact has no native equivalent
 function useSyncExternalStore<T>(
   subscribe: (onStoreChange: () => void) => () => void,
   getSnapshot: () => T,
+  _getServerSnapshot?: () => T,
 ): T {
-  const [state, setState] = useState(getSnapshot);
+  const [value, setValue] = useState(getSnapshot);
+
   useEffect(() => {
-    setState(getSnapshot());
-    return subscribe(() => setState(getSnapshot()));
+    const sync = (): void => {
+      // Object.is bail-out: when the snapshot is referentially stable,
+      // skip the state update so consumers do not re-render.
+      setValue((prev) => {
+        const next = getSnapshot();
+        return Object.is(prev, next) ? prev : next;
+      });
+    };
+
+    sync();
+    return subscribe(sync);
   }, [subscribe, getSnapshot]);
-  return state;
+
+  return value;
 }
 ```
 
-**Impact:** Behavior is equivalent for router use cases, but does not support concurrent rendering (Preact has no Concurrent Mode).
+**Impact:** Behavior is equivalent for router use cases, but does not support concurrent rendering (Preact has no Concurrent Mode). The optional `_getServerSnapshot` argument is accepted for signature parity with React's native hook but intentionally ignored — Preact's `preact-render-to-string` calls `useState(getSnapshot)` on the server and does not commit effects, so the initial render already uses `getSnapshot()`. Real-Router's sources return the same value on server and client given the same router, so passing `getSnapshot` itself as the third argument at every call site is the symmetric SSR contract.
+
+**Stable-reference contract:** `subscribe` and `getSnapshot` are deps of the effect — passing inline closures every render would cause an unsub+resub cycle. All built-in hooks pass cached factories from `@real-router/sources`; mirror that pattern for any external use.
 
 ### 2. `Context.Provider` Syntax
 
@@ -171,7 +185,7 @@ The polyfill (`src/useSyncExternalStore.ts`) is the primitive used by all reacti
 
 ## RouteView: Same Pattern as React
 
-The Preact `RouteView` is functionally identical to the React version (minus `keepAlive`). Child identification uses the same `child.type === Match` check via `toChildArray` from Preact:
+The Preact `RouteView` is functionally identical to the React version (minus `keepAlive`). Child identification uses the same `child.type === Match` / `Self` / `NotFound` check via `toChildArray` from Preact:
 
 ```tsx
 // Same API in React and Preact (except no keepAlive in Preact)
@@ -185,20 +199,56 @@ The Preact `RouteView` is functionally identical to the React version (minus `ke
 </RouteView>
 ```
 
+### `<RouteView.Self>` and `<RouteView.NotFound>`
+
+Three fallback slots compose inside a `<RouteView nodeName="…">`:
+
+| Element                | Fires when                                                                            | Props                              | Render position                 |
+| ---------------------- | ------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------- |
+| `<RouteView.Match>`    | Active route segment matches `segment` (or descendant when `exact={false}`)           | `segment` / `exact` / `fallback` / `children` | Inline at source position       |
+| `<RouteView.Self>`     | Active route name **exactly equals** parent's `nodeName`                              | `fallback` / `children`            | Appended after Match elements   |
+| `<RouteView.NotFound>` | Active route name is `UNKNOWN_ROUTE` AND no Match activated                            | `children`                         | Appended after Match elements   |
+
+**Precedence:**
+
+1. `<Match>` first-wins — duplicate segments short-circuit; subsequent `<Match>` with the same segment are not rendered.
+2. `<Self>` first-wins — only the first `<RouteView.Self>` contributes; subsequent ones are ignored.
+3. An activating `<Match>` suppresses both `<Self>` and `<NotFound>`.
+4. When no `<Match>` activates: `<Self>` wins over `<NotFound>` if both would fire (occurs only when `nodeName === UNKNOWN_ROUTE`).
+
+```tsx
+<RouteView nodeName="users">
+  <RouteView.Self>
+    <UsersIndex />            {/* route name === "users" → renders */}
+  </RouteView.Self>
+  <RouteView.Match segment="profile">
+    <UserProfile />           {/* "users.profile" and descendants → renders */}
+  </RouteView.Match>
+  <RouteView.NotFound>
+    <NotFoundPage />          {/* UNKNOWN_ROUTE → renders */}
+  </RouteView.NotFound>
+</RouteView>
+```
+
 ---
 
 ## Build: tsdown
 
-Same as the Vue adapter — tsdown with `createIsomorphicConfig()`. Single entry, dual ESM/CJS output:
+tsdown with `createIsomorphicConfig()`. Dual entry (main + `/ssr`), dual ESM/CJS output, with a shared chunk hoisted by tsdown:
 
 ```
 dist/
 ├── esm/
 │   ├── index.mjs
-│   └── index.d.mts
+│   ├── index.d.mts
+│   ├── ssr.mjs
+│   ├── ssr.d.mts
+│   └── useRoute-*.mjs       # Shared chunk
 └── cjs/
     ├── index.js
-    └── index.d.ts
+    ├── index.d.ts
+    ├── ssr.js
+    └── ssr.d.ts
 ```
 
 ---
@@ -241,19 +291,20 @@ dist/
 | ------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | [`useRouter()`](./useRouter)                     | `Router`                                  | Router instance (stable)                                                          |
 | [`useNavigator()`](./useNavigator)               | `Navigator`                               | Navigator for `navigate()`, `getState()` (stable)                                 |
-| [`useRoute()`](./useRoute)                       | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive)                                          |
+| [`useRoute<P>()`](./useRoute)                    | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive). Optional `<P extends Params>` generic types `route.params`. Throws when router has no active state |
 | [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)                                           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                                                     |
-| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, toRoute, fromRoute }` | Transition state (reactive)                                                       |
+| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, isLeaveApproved, toRoute, fromRoute }` | Transition state (reactive). `isLeaveApproved` flips between deactivate-guards passing and activation completing |
 | [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                                    | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` |
 | [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                    | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in   |
 
 ### Components
 
-| Export                     | Description                                 |
-| -------------------------- | ------------------------------------------- |
-| [`Link`](./Link)           | Navigation link with active state detection |
-| [`RouteView`](./RouteView) | Declarative route matching (no `keepAlive`) |
+| Export                                              | Description                                                                                                                                  |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`Link`](./Link)                                    | Navigation link with active state detection                                                                                                  |
+| [`RouteView`](./RouteView)                          | Declarative route matching (no `keepAlive`). Compound exports: `RouteView.Match`, `RouteView.Self`, `RouteView.NotFound`                     |
+| [`RouterErrorBoundary`](./RouterErrorBoundary)      | Declarative navigation-error handling — `fallback(error, resetError)`, optional `onError`. Auto-resets on next successful navigation         |
 
 ### Contexts
 
@@ -265,14 +316,24 @@ dist/
 
 ### Types
 
-| Export                     | Description                             |
-| -------------------------- | --------------------------------------- |
-| `RouteState`               | `{ route, previousRoute }`              |
-| `LinkProps`                | Props for `<Link>`                      |
-| `RouteViewProps`           | Props for `<RouteView>`                 |
-| `MatchProps`               | Props for `<RouteView.Match>`           |
-| `Navigator`                | Re-exported from `@real-router/core`    |
-| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` |
+| Export                       | Description                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `RouteState<P>`              | `{ route, previousRoute }`. Optional `<P extends Params>` generic typing `route.params`                    |
+| `RouteContext<P>`            | `{ navigator, route, previousRoute }` — value carried by `RouteContext`                                    |
+| `LinkProps`                  | Props for `<Link>` (`routeName`, `routeParams`, `routeOptions`, `hash`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, …) |
+| `RouteViewProps`             | Props for `<RouteView>` (`nodeName`, `children`)                                                            |
+| `RouteViewMatchProps`        | Props for `<RouteView.Match>` (`segment`, `exact`, `fallback`, `children`)                                  |
+| `RouteViewSelfProps`         | Props for `<RouteView.Self>` (`fallback`, `children`) — fires when active route name equals `nodeName`     |
+| `RouteViewNotFoundProps`     | Props for `<RouteView.NotFound>` (`children`) — fires on `UNKNOWN_ROUTE`                                    |
+| `RouterErrorBoundaryProps`   | Props for `<RouterErrorBoundary>` (`fallback`, `onError?`, `children`)                                     |
+| `UseRouteExitOptions`        | Options for `useRouteExit` (`skipSameRoute?` default `true`)                                               |
+| `RouteExitHandler`           | Signature: `(ctx: RouteExitContext) => void \| Promise<void>` — router awaits returned promise             |
+| `RouteExitContext`           | `{ route, nextRoute, signal }` — passed to `useRouteExit` handler                                          |
+| `UseRouteEnterOptions`       | Options for `useRouteEnter` (`skipSameRoute?` default `true`) — skip-initial behaviour is built in via `route.transition.from` (no flag exposed) |
+| `RouteEnterHandler`          | Signature: `(ctx: RouteEnterContext) => void` — fire-and-forget                                            |
+| `RouteEnterContext`          | `{ route, previousRoute }` — passed to `useRouteEnter` handler                                             |
+| `Navigator`                  | Re-exported from `@real-router/core`                                                                       |
+| `RouterTransitionSnapshot`   | Re-exported from `@real-router/sources` — shape returned by `useRouterTransition`                          |
 
 ---
 
@@ -476,6 +537,78 @@ Use `onError` for logging or analytics without affecting the UI:
 ```
 
 See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
+
+---
+
+## SSR Feature Surface — `@real-router/preact/ssr`
+
+All SSR-aware components, hooks, and utilities live at the `/ssr` subpath — mirror of `@real-router/react/ssr` with the same API surface. Eight exports total:
+
+| Export                              | Kind      | Purpose                                                                                                                                                  |
+| ----------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<ClientOnly fallback={…}>`         | component | Server emits `fallback` (default `null`); a single `useEffect` post-hydration swaps in `children`. For browser-API consumers, ad slots, dynamic widgets   |
+| `<ServerOnly fallback={…}>`         | component | Symmetric inverse — server emits `children`; client swaps to `fallback` after mount. For SEO-only meta strips                                            |
+| `<Streamed fallback={…}>`           | component | Cross-adapter alias for Preact's `<Suspense>` (`preact/compat`) — symmetric naming across adapters                                                       |
+| `<Await<T> name="key">{(v) => …}</Await>` | component | Reads a deferred promise published by `defer({ deferred: { <name>: Promise } })`. Throws-then-renders pattern via Preact `<Suspense>` thenable convention |
+| `<HttpStatusCode code={N}/>`        | component | Render-time HTTP status declaration. Writes `code` to the nearest `<HttpStatusProvider>`'s sink during render and returns `null`. Last write wins         |
+| `<HttpStatusProvider sink={...}>`   | component | Provides an `HttpStatusSink` to descendant `<HttpStatusCode />` via Preact context                                                                       |
+| `useDeferred<T>(key)`               | hook      | Reads `state.context.ssrDataDeferred[key]` published by `ssr-data-plugin`'s `defer()` API. Returns the deferred Promise                                  |
+| `createHttpStatusSink()`            | utility   | Returns a fresh `HttpStatusSink` (`{ code: number \| undefined }`). Construct one per request, read `sink.code` after `renderToString`                   |
+
+```tsx
+import {
+  ClientOnly,
+  ServerOnly,
+  Streamed,
+  Await,
+  useDeferred,
+  HttpStatusCode,
+  HttpStatusProvider,
+  createHttpStatusSink,
+} from "@real-router/preact/ssr";
+
+<ClientOnly fallback={<Skeleton />}>
+  <BrowserApiWidget />
+</ClientOnly>
+
+<Streamed fallback={<Spinner />}>
+  <Await<Review[]> name="reviews">
+    {(reviews) => <ReviewList items={reviews} />}
+  </Await>
+</Streamed>
+
+// Render-time HTTP status decision
+function NotFound() {
+  return (
+    <>
+      <HttpStatusCode code={404} />
+      <h1>Page not found</h1>
+    </>
+  );
+}
+
+// entry-server.tsx
+import { renderToString } from "preact-render-to-string";
+
+const sink = createHttpStatusSink();
+const html = renderToString(
+  <HttpStatusProvider sink={sink}>
+    <RouterProvider router={router}>
+      <App />
+    </RouterProvider>
+  </HttpStatusProvider>,
+);
+response.status(sink.code ?? 200).send(html);
+```
+
+**Implementation notes:**
+
+- `<ClientOnly>`/`<ServerOnly>`: `useState(false)` + `useEffect(() => setMounted(true), [])` from `preact/hooks`. The intentional post-hydration re-render keeps server HTML identical to client first paint.
+- `<Streamed>`: thin wrapper over `Suspense` from `preact/compat` — pick `<Streamed>` for cross-adapter naming alignment.
+- `<Await>` + `useDeferred`: pair with `defer()` from `@real-router/ssr-data-plugin` and `injectDeferredScripts` server-side wire format. End-to-end example: [`examples/web/preact/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples/ssr-streaming).
+- `<HttpStatusCode>` writes to `sink.code` during render via `useContext`. With no `<HttpStatusProvider>` mounted (typical client-side case) it is a silent no-op. Loader-driven errors (`LoaderNotFound` → 404, `LoaderRedirect` → 30x) keep working as before.
+
+End-to-end dogfooding lives in [`examples/web/preact/ssr-examples/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples) (four runnable apps: `ssg`, `ssr`, `ssr-mixed`, `ssr-streaming`).
 
 ---
 

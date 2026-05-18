@@ -76,13 +76,16 @@ function UsersLayout() {
 // Client API
 import { RouterProvider, RouteView, Link, useRouteNode } from "@real-router/solid";
 
-// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+// SSR-feature surface (defer() consumers, boundary components, HTTP status sink)
 import {
   ClientOnly,
   ServerOnly,
   Await,
   Streamed,
   useDeferred,
+  HttpStatusCode,
+  HttpStatusProvider,
+  createHttpStatusSink,
 } from "@real-router/solid/ssr";
 ```
 
@@ -334,16 +337,18 @@ below.
 
 ### Contexts
 
-| Export          | Description                                                    |
-| --------------- | -------------------------------------------------------------- |
-| `RouterContext` | `{ router, navigator, routeSelector }` — for advanced use      |
-| `RouteContext`  | `Accessor<RouteState>` — for advanced use                      |
+| Export                | Description                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `RouterContext`       | `{ router, navigator, routeSelector }` — for advanced use                                         |
+| `RouteContext`        | `Accessor<RouteState>` — for advanced use                                                         |
+| `RouterContextValue`  | Type alias for the `RouterContext` value shape — re-export for custom hook wrappers (advanced)    |
 
 ### Types
 
 | Export                       | Description                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `RouteState`                 | `{ route, previousRoute }`                                                                 |
+| `RouterContextValue`         | `{ router, navigator, routeSelector }` — shape of `RouterContext` (advanced)               |
 | `LinkProps`                  | Props for `<Link>` (DOM)                                                                   |
 | `LinkDirectiveOptions`       | Options for `use:link` directive                                                           |
 | `RouteViewProps`             | Props for `<RouteView>`                                                                    |
@@ -561,7 +566,7 @@ import { link } from "@real-router/solid";
 | Option              | Type                               | Description                                                         |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------- |
 | `routeName`         | `string`                           | Route name to navigate to (required)                                |
-| `routeParams`       | `Record<string, string \| number>` | Route parameters (optional)                                         |
+| `routeParams`       | `Params` (= `Record<string, unknown>` from `@real-router/core`) | Route parameters (optional)                            |
 | `routeOptions`      | `Record<string, unknown>`          | Navigation options passed through to `router.navigate()` (optional) |
 | `activeClassName`   | `string`                           | CSS class applied when route is active (optional)                   |
 | `activeStrict`      | `boolean`                          | Require exact match for active state (default: `false`)             |

@@ -112,13 +112,17 @@ const App = defineComponent({
 // Client API
 import { RouterProvider, RouteView, Link, useRoute } from "@real-router/vue";
 
-// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries)
+// SSR-feature surface (defer() consumers, ClientOnly/ServerOnly boundaries,
+// HTTP status sink) — eight exports, symmetric with @real-router/react/ssr
 import {
   ClientOnly,
   ServerOnly,
   Await,
   Streamed,
   useDeferred,
+  HttpStatusCode,
+  HttpStatusProvider,
+  createHttpStatusSink,
 } from "@real-router/vue/ssr";
 ```
 
@@ -177,11 +181,13 @@ const routeState = useRoute(); // must use routeState().route
 
 Vue uses 3 `InjectionKey` contexts via `provide/inject`:
 
-| InjectionKey   | Value                                                         |
-| -------------- | ------------------------------------------------------------- |
-| `RouterKey`    | `Router` — stable, never reactive                             |
-| `NavigatorKey` | `Navigator` — stable                                          |
-| `RouteKey`     | `{ navigator, route: ShallowRef, previousRoute: ShallowRef }` |
+| InjectionKey   | Value                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `RouterKey`    | `Router` — stable, never reactive                                                                    |
+| `NavigatorKey` | `Navigator` — stable                                                                                 |
+| `RouteKey`     | `RouteContext` — `{ navigator, route: Readonly<Ref<State>>, previousRoute: Readonly<Ref<State \| undefined>> }` (backed by `shallowRef`; `useRouteNode` derives via `computed`) |
+
+A fourth `HTTP_STATUS_KEY` is `@internal` — not exported from `@real-router/vue`. It is provided/injected automatically by `<HttpStatusProvider>` / `<HttpStatusCode>` from `@real-router/vue/ssr` and never participates in the public surface.
 
 ### 4. No Memoization Primitives
 
@@ -234,21 +240,27 @@ This is the building block used internally by `useRoute`, `useRouteNode`, `useRo
 
 ## RouteView: VNode Type Checking
 
-React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid uses Symbol-based markers (`$$type`).
+React/Preact RouteView identifies `Match` / `Self` / `NotFound` children by checking `child.type === Match`. Solid uses Symbol-based markers (`$$type`).
 
-Vue uses the same approach as React/Preact — `Match` and `NotFound` are real `defineComponent` instances that render `null`. RouteView reads `slots.default?.()` and checks `vnode.type === Match` to identify markers:
+Vue uses the same approach as React/Preact — `Match`, `Self`, and `NotFound` are real `defineComponent` instances that render `null`. RouteView reads `slots.default?.()` and checks `vnode.type === Match` (or `=== Self` / `=== NotFound`) to identify markers:
 
 ```typescript
 // Same API across React, Preact, Solid, and Vue
-<RouteView nodeName="">
-  <RouteView.Match segment="users">
-    <UsersPage />
+<RouteView nodeName="users">
+  <RouteView.Self>
+    {/* renders only when route.name === "users" (the node itself) */}
+    <UsersIndex />
+  </RouteView.Self>
+  <RouteView.Match segment="users.list">
+    <UsersList />
   </RouteView.Match>
   <RouteView.NotFound>
     <NotFoundPage />
   </RouteView.NotFound>
 </RouteView>
 ```
+
+`<RouteView.Self>` activates when `route.name === nodeName` and outranks `<RouteView.NotFound>`. See [RouteView wiki page → RouteView.Self](./RouteView#routeviewself) for the full precedence rules.
 
 ### keepAlive Implementation
 
@@ -282,7 +294,7 @@ dist/
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime via `watch([router, announceNavigation], …)`. See [Accessibility](./Accessibility) for full details.
 
 ```vue
 <RouterProvider :router="router" announceNavigation>
@@ -343,17 +355,18 @@ dist/
 
 ### Types
 
-| Export                     | Description                                     |
-| -------------------------- | ----------------------------------------------- |
-| `RouteContext`             | `{ navigator, route: Ref, previousRoute: Ref }` |
-| `LinkProps`                | Props for `<Link>`                              |
-| `LinkDirectiveValue`       | Value for `v-link` directive                    |
-| `RouteViewProps`           | Props for `<RouteView>`                         |
-| `RouteViewMatchProps`      | Props for `<RouteView.Match>`                   |
-| `RouteViewNotFoundProps`   | Props for `<RouteView.NotFound>`                |
-| `Navigator`                | Re-exported from `@real-router/core`            |
-| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`         |
-| `RouterErrorBoundaryProps` | Props for `<RouterErrorBoundary>`               |
+| Export                     | Description                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `RouteContext`             | `{ navigator, route: Readonly<Ref<State>>, previousRoute: Readonly<Ref<State \| undefined>> }`                                    |
+| `LinkProps`                | Props for `<Link>` — `routeName`, `routeParams`, `routeOptions`, `class`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `target`, `hash` (#532) |
+| `LinkDirectiveValue`       | Value for `v-link` directive                                                                                                      |
+| `RouteViewProps`           | Props for `<RouteView>`                                                                                                           |
+| `RouteViewMatchProps`      | Props for `<RouteView.Match>` — `segment`, `exact?`, `keepAlive?`, `fallback?`                                                    |
+| `RouteViewSelfProps`       | Props for `<RouteView.Self>` — `fallback?` (Suspense fallback when content suspends)                                              |
+| `RouteViewNotFoundProps`   | Props for `<RouteView.NotFound>`                                                                                                  |
+| `Navigator`                | Re-exported from `@real-router/core`                                                                                              |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`                                                                                           |
+| `RouterErrorBoundaryProps` | Props for `<RouterErrorBoundary>`                                                                                                 |
 
 ---
 
@@ -666,29 +679,31 @@ All composables, the `v-link` directive, and `<RouteView>` work identically — 
 
 Declarative error handling for navigation errors. Shows a fallback alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
 
-SFC template with named slots:
+> **`fallback` is a render-function prop, not a `<template #fallback>` slot.** The component invokes `props.fallback(error, resetError)` inside `setup()`; passing it as a slot would trigger a Vue "Missing required prop: fallback" warning and render nothing. Children of `<RouterErrorBoundary>` go into the `default` slot and are always rendered; the fallback is appended only while an error is active.
+
+SFC template — pass `fallback` as a prop (typically via a `<script setup>` render function):
 
 ```vue
 <template>
-  <RouterErrorBoundary :onError="handleError">
-    <template #default>
-      <nav>
-        <Link routeName="home">Home</Link>
-        <Link routeName="admin">Admin (guarded)</Link>
-      </nav>
-    </template>
-    <template #fallback="{ error, resetError }">
-      <div class="error-toast">
-        {{ error.code }}
-        <button @click="resetError">×</button>
-      </div>
-    </template>
+  <RouterErrorBoundary :fallback="errorFallback" :onError="handleError">
+    <nav>
+      <Link routeName="home">Home</Link>
+      <Link routeName="admin">Admin (guarded)</Link>
+    </nav>
   </RouterErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import { h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
 import type { RouterError } from "@real-router/core";
+
+function errorFallback(error: RouterError, resetError: () => void) {
+  return h("div", { class: "error-toast" }, [
+    error.code,
+    h("button", { onClick: resetError }, "×"),
+  ]);
+}
 
 function handleError(error: RouterError) {
   analytics.track("navigation_error", { code: error.code });
@@ -696,7 +711,7 @@ function handleError(error: RouterError) {
 </script>
 ```
 
-With `h()` and slots:
+With `h()` only:
 
 ```typescript
 import { defineComponent, h } from "vue";
@@ -705,26 +720,21 @@ import type { RouterError } from "@real-router/core";
 
 const Navigation = defineComponent({
   setup() {
+    const errorFallback = (error: RouterError, resetError: () => void) =>
+      h("div", { class: "error-toast" }, [
+        error.code,
+        h("button", { onClick: resetError }, "×"),
+      ]);
+
     return () =>
       h(
         RouterErrorBoundary,
-        {},
+        { fallback: errorFallback },
         {
           default: () => [
             h(Link, { routeName: "home" }, { default: () => "Home" }),
             h(Link, { routeName: "admin" }, { default: () => "Admin" }),
           ],
-          fallback: ({
-            error,
-            resetError,
-          }: {
-            error: RouterError;
-            resetError: () => void;
-          }) =>
-            h("div", { class: "error-toast" }, [
-              error.code,
-              h("button", { onClick: resetError }, "×"),
-            ]),
         },
       );
   },

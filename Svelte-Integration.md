@@ -287,7 +287,7 @@ dist/
 | ------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [`useRouter()`](./useRouter)                     | `Router`                                                        | Router instance (stable)                                                          |
 | [`useNavigator()`](./useNavigator)               | `Navigator`                                                     | Navigator for `navigate()`, `getState()` (stable)                                 |
-| [`useRoute()`](./useRoute)                       | `{ navigator, route: { current }, previousRoute: { current } }` | Current route state (reactive)                                                    |
+| [`useRoute()`](./useRoute)                       | `{ navigator, route: { current: State<P> }, previousRoute: { current } }` | Current route state (reactive). **Throws** if router has no active state (unstarted/stopped/disposed) — `route.current` is non-nullable by contract |
 | [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route: { current }, previousRoute: { current } }` | Route state filtered by node (reactive)                                           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                                                    | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `{ current: RouterTransitionSnapshot }`                         | Transition state (reactive)                                                       |
@@ -296,12 +296,27 @@ dist/
 
 ### Components
 
+**Main entry** — `@real-router/svelte`:
+
 | Export                                            | Description                             |
 | ------------------------------------------------- | --------------------------------------- |
-| [`Link`](./Link)                                  | Navigation link with active state       |
-| [`RouteView`](./RouteView)                        | Declarative route matching via snippets |
+| [`Link`](./Link)                                  | Navigation link with active state, `hash` prop (#532) |
+| [`RouteView`](./RouteView)                        | Declarative route matching via snippets (`self`, `notFound` reserved) |
 | [`Lazy`](./Lazy)                                  | Lazy-load components with fallback      |
 | [`RouterErrorBoundary`](./RouterErrorBoundary)    | Declarative navigation error handling   |
+
+**SSR entry** — `@real-router/svelte/ssr` (8 exports, see "Two Entry Points" above):
+
+| Export                | Description                                                              |
+| --------------------- | ------------------------------------------------------------------------ |
+| `<ClientOnly>`        | Server emits `fallback`; `$effect` swaps in `children` after hydration   |
+| `<ServerOnly>`        | Symmetric inverse — server emits `children`, client swaps to `fallback`  |
+| `<Streamed>`          | Cross-adapter alias for Svelte's native `{#await}` block                 |
+| `<Await name="key">`  | Reads `useDeferred(name)` and renders via `{#await}`                     |
+| `<HttpStatusCode code={N}>` | Writes `sink.code = N` to nearest `<HttpStatusProvider>` at init   |
+| `<HttpStatusProvider sink>` | Provides an `HttpStatusSink` via `setContext`                      |
+| `useDeferred<T>(key)` | Reads the deferred Promise from `state.context.ssrDataDeferred[key]`     |
+| `createHttpStatusSink()` | Returns a fresh `{ code: undefined }` sink per request                |
 
 ### Actions
 
@@ -322,8 +337,10 @@ dist/
 | Export                     | Description                                                     |
 | -------------------------- | --------------------------------------------------------------- |
 | `RouteContext`             | `{ navigator, route: { current }, previousRoute: { current } }` |
-| `LinkProps`                | Props for `<Link>`                                              |
+| `LinkProps`                | Props for `<Link>` — includes `hash`, `onclick`, `target`, `children`, plus rest-props for arbitrary `<a>` attributes |
 | `LinkActionParams`         | Parameters for `createLinkAction`                               |
+| `RouteExitContext`, `RouteExitHandler`, `UseRouteExitOptions` | `useRouteExit` API surface — `{ signal, route, nextRoute }` context; handler signature; per-call options |
+| `RouteEnterContext`, `RouteEnterHandler`, `UseRouteEnterOptions` | `useRouteEnter` API surface — `{ route, previousRoute }` context; handler signature; per-call options |
 | `Navigator`                | Re-exported from `@real-router/core`                            |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`                         |
 | `RouterErrorSnapshot`      | Re-exported from `@real-router/sources` — used by `RouterErrorBoundary` |
@@ -361,6 +378,8 @@ dist/
 ```
 
 ### Subscribing to Confirmed Departures
+
+> **Prefer [`useRouteExit`](./useRouteExit)** for the common case (cleanup, draft autosave, exit animations). It wraps `subscribeLeave` with abort + same-route guards and accepts async handlers with an `AbortSignal`. The raw `$effect`-based pattern below stays useful for low-level / non-cleanup cases where you need direct control over the subscription lifecycle.
 
 `subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. In Svelte 5, return the unsubscribe function directly from `$effect` — Svelte treats the return value as the cleanup:
 

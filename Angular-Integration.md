@@ -91,15 +91,22 @@ import {
   injectRoute,
 } from "@real-router/angular";
 
-// SSR-feature surface (defer() consumer, ClientOnly/ServerOnly boundaries)
+// SSR-feature surface (full 8-export list)
 import {
-  ClientOnly,
-  ServerOnly,
-  injectDeferred,
+  ClientOnly,            // <client-only [fallback]="tpl"> — server emits fallback, client swaps
+  ServerOnly,            // <server-only> — symmetric inverse
+  HttpStatusCode,        // <http-status-code [code]="404" /> — render-time HTTP status decision
+  injectDeferred,        // Signal<T | undefined> reader for state.context.ssrDataDeferred[key]
+  provideHttpStatusSink, // Provider helper for HTTP_STATUS_SINK
+  HTTP_STATUS_SINK,      // InjectionToken<HttpStatusSink>
+  createHttpStatusSink,  // Returns { code: number | undefined } — construct one per request
+  type HttpStatusSink,
 } from "@real-router/angular/ssr";
 ```
 
 Built as an **ng-packagr secondary entry-point** (`packages/angular/ssr/`) — separate FESM2022 bundle and `.d.ts`. **Asymmetric Angular**: no `<Await>` / `<Streamed>` adapter components — Angular has no native `<Suspense>` / `use(promise)` analogue. `injectDeferred<T>(key)` returns `Signal<T | undefined>` (starts undefined, updates when the deferred promise settles); compose with `@if (signal()) { … } @else { … }`, the `async` pipe, or native `@defer` blocks. The Angular streaming example uses native `@defer` directly — see [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+
+**HTTP status decision (render-time):** Drop `<http-status-code [code]="404" />` inside a not-found template — it writes to the optional `HttpStatusSink` injected via `provideHttpStatusSink(sink)`. On the server, read `sink.code` after `await bootstrapApplication(...)` to set the response status. Loader-driven errors (`LoaderNotFound`, `LoaderRedirect`) keep working as before; `<http-status-code>` covers render-time decisions only. See [packages/angular/CLAUDE.md → SSR-feature surface](https://github.com/greydragon888/real-router/blob/master/packages/angular/CLAUDE.md#ssr-feature-surface--real-routerangularssr) for the full implementation contract.
 
 ---
 
@@ -317,9 +324,10 @@ dist/
 
 | Export                                                     | Description                                                                                                                       |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. `options.scrollRestoration` and `options.viewTransitions` enable opt-in DOM utilities. |
+| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. **Expects a router that has already been started** (`await router.start()` before `bootstrapApplication`). `options.scrollRestoration` and `options.viewTransitions` enable opt-in DOM utilities. |
+| [`provideRealRouterFactory(options)`](#server-side-rendering--provideRealRouterFactory) | Per-request router factory for SSR (`@angular/ssr`) and SSG (`renderApplication`). **Accepts a non-started `baseRouter`** and runs `router.start(url)` itself via `provideAppInitializer`, deriving the URL from Angular's `REQUEST` token. Clones the base per request, disposes on `DestroyRef`. |
 
-`provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
+`provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. `provideRealRouterFactory` provides the same tokens but resolves them lazily via `useFactory` for per-request scoping. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
 
 For scroll restoration, pass the second `options` arg:
 
@@ -363,10 +371,11 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 
 | Export                                           | Description                                               |
 | ------------------------------------------------ | --------------------------------------------------------- |
-| [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class |
+| [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class (hash-aware via `[hash]`) |
 | `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active    |
 | [`RouteMatch` (`routeMatch`)](./RouteView)       | `ng-template` marker for route segment matching           |
-| [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback               |
+| `RouteSelf` (`routeSelf`)                        | `ng-template` exact-match slot for the parent `<route-view>`'s node — renders only when the active route name equals the `routeNode` input |
+| [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback (renders when `state.name === UNKNOWN_ROUTE`) |
 
 ### Injection Tokens
 
@@ -567,8 +576,19 @@ import type { RouterError } from "@real-router/core";
   `,
 })
 export class NavigationComponent {
-  handleError(error: RouterError): void {
-    analytics.track("navigation_error", { code: error.code });
+  // `onError` is an Angular output() that emits `{ error, toRoute, fromRoute }`
+  // — NOT a bare `RouterError`. Destructure the payload to grab the bits you
+  // need.
+  handleError(payload: {
+    error: RouterError;
+    toRoute: State | null;
+    fromRoute: State | null;
+  }): void {
+    analytics.track("navigation_error", {
+      code: payload.error.code,
+      from: payload.fromRoute?.name,
+      to: payload.toRoute?.name,
+    });
   }
 }
 ```
@@ -642,9 +662,9 @@ Subscriptions created by `sourceToSignal` and the directives clean up automatica
 
 The adapter is signal-first and does not depend on Zone.js. It works with `provideExperimentalZonelessChangeDetection()` out of the box.
 
-### ngOnInit for Input-Dependent Setup
+### Reactive Source Setup via `effect()` (#630)
 
-`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources in `ngOnInit`, not the constructor. Signal inputs (`input()`) are not available during construction, so setup that reads inputs must be deferred to `ngOnInit`.
+`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when `[realLink]`, `[routeParams]`, `[hash]`, `[realLinkActive]`, or `[routeNode]` change in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. The legacy `ngOnInit` setup captured inputs once at mount and produced a real AOT bug (#630). Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
 
 ### Empty `routeName` Emits `console.error`
 
@@ -778,7 +798,7 @@ bootstrapApplication(AppComponent, {
 
 1. `AngularNodeAppEngine.handle(req)` populates the `REQUEST: InjectionToken<Request | null>` token in the per-request Injector.
 2. `provideRealRouterFactory`'s `useFactory` runs → calls `inject(REQUEST, { optional: true })` → derives per-request deps via `deps?.(request)` → `cloneRouter(baseRouter, requestDeps)` → applies plugins via `usePlugin(...pluginList)` → registers `DestroyRef.onDestroy(() => router.dispose())`.
-3. `provideAppInitializer` (registered internally by `provideRealRouterFactory`) awaits `router.start(request.url)` — loaders run, `state.context.data` populated. Errors propagate (Option A from RFC §10): the bootstrap fails → `bootstrapApplication` rejects → custom `app.use((req, res, next) => angularApp.handle(req).catch(...))` middleware in `server.ts` translates `CANNOT_ACTIVATE` to 302 redirect.
+3. `provideAppInitializer` (registered internally by `provideRealRouterFactory`) awaits `router.start(path)` — `path` is derived from REQUEST via `deriveStartPath(request)` (pathname + search, not the full `request.url` URL string). Loaders run, `state.context.data` populated. Errors propagate (Option A from RFC §10): the bootstrap fails → `bootstrapApplication` rejects → custom `app.use((req, res, next) => angularApp.handle(req).catch(...))` middleware in `server.ts` translates `CANNOT_ACTIVATE` to 302 redirect.
 4. Components render with populated route state.
 5. After response sent, application Injector destroys → `router.dispose()` runs → all subscriptions and plugins teardown.
 
@@ -801,9 +821,10 @@ bootstrapApplication(AppComponent, {
 
 ### Working examples
 
-- [`examples/web/angular/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr) — Classical SSR with Express + AngularNodeAppEngine, cookie-based DI, auth guards, nested loaders. **26 e2e scenarios.**
-- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + `withIncrementalHydration()`. **11 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
-- [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **15 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr) — Classical SSR with Express + AngularNodeAppEngine, cookie-based DI, auth guards, nested loaders. **50 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-mixed) — Mixed SSR/CSR routes — server-rendered + CSR-only in the same app. **8 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + `withIncrementalHydration()`. **28 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
+- [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **24 e2e scenarios.**
 
 See also [SSR Hydration — Same flow in Angular 21](./SSR-Hydration#same-flow-in-angular-21) for the hydration round-trip diagram.
 

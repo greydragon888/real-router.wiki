@@ -1,6 +1,6 @@
 # React Integration
 
-`@real-router/react` — React adapter for Real-Router. Ships three entry points: modern (React 19.2+ with `<Activity>`), legacy (React 18+), and Ink (terminal UIs).
+`@real-router/react` — React adapter for Real-Router. Ships five named subpath entries (main client, `/ssr`, `/legacy`, `/legacy/ssr`, `/ink`) plus type-only `react-server` condition entries on `.` and `/ssr` for Server Components.
 
 ```bash
 npm install @real-router/react @real-router/core @real-router/browser-plugin
@@ -253,37 +253,53 @@ Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based 
 | [`useRoute()`](./useRoute)                       | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive)                                          |
 | [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)                                           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                                                     |
-| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, toRoute, fromRoute }` | Transition state (reactive)                                                       |
+| [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, isLeaveApproved, toRoute, fromRoute }` | Transition state (reactive). `isLeaveApproved` is `true` between `TRANSITION_LEAVE_APPROVE` and `TRANSITION_SUCCESS/ERROR/CANCEL` — useful for "deactivation done, activation pending" loading states. |
 | [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                                    | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` |
 | [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                    | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in   |
 
-### Components
+### Components (main entry — `@real-router/react`)
 
 | Export                                                 | Description                                                      |
 | ------------------------------------------------------ | ---------------------------------------------------------------- |
 | [`Link`](./Link)                                       | Navigation link with memo + active state                         |
-| [`RouteView`](./RouteView)                             | Declarative route matching (main entry only, supports `keepAlive`) |
+| [`RouteView`](./RouteView)                             | Declarative route matching (main entry only, supports `keepAlive`) — compound `.Match` / `.Self` / `.NotFound` |
 | [`RouterErrorBoundary`](./RouterErrorBoundary)         | Declarative navigation error handling                            |
 | `InkRouterProvider` / `InkLink` (`/ink` entry)         | Terminal UI primitives — see [Ink Integration](./Ink-Integration) |
 
-### Contexts
+### SSR-feature components / hooks (`@real-router/react/ssr` + `/legacy/ssr`)
 
-| Export             | Description                                              |
-| ------------------ | -------------------------------------------------------- |
-| `RouterContext`    | Raw `Router` — for advanced use                          |
-| `NavigatorContext` | `Navigator` — for advanced use                           |
-| `RouteContext`     | `{ navigator, route, previousRoute }` — for advanced use |
+| Export                            | Kind      | Description                                                                                                                                                |
+| --------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<ClientOnly fallback={…}>`       | component | Server emits `fallback`; client swaps to `children` after first mount. For browser-API consumers, ad slots, dynamic widgets.                              |
+| `<ServerOnly fallback={…}>`       | component | Symmetric inverse — server emits `children`, client swaps to `fallback` after mount. SEO-only meta strips, zero-JS sections.                              |
+| `<Streamed fallback={…}>`         | component | Cross-adapter alias for `<Suspense fallback={…}>`. Same DOM output — naming convenience for cross-framework consistency.                                   |
+| `<Await<T> name="key">`           | component | React 19.2+ render-prop wrapper around `use(useDeferred(name))`. Reads deferred promise published by `ssr-data-plugin`'s `defer()`. **Main `/ssr` only.** |
+| `useDeferred<T>(key)`             | hook      | Returns the deferred promise for `key` (paired with `defer()`). Compose with `use()` or `<Await>`.                                                          |
+| `<HttpStatusCode code={N} />`     | component | Render-time HTTP status declaration. Writes `N` to the nearest `<HttpStatusProvider>`'s sink during render; last write wins. No-op without a provider.     |
+| `<HttpStatusProvider sink={…}>`   | component | Supplies an `HttpStatusSink` to descendant `<HttpStatusCode />` via React context.                                                                          |
+| `createHttpStatusSink()`          | utility   | Returns a fresh `{ code: number \| undefined }` sink — construct one per request, read `sink.code` after `renderToString`/`renderToReadableStream`.        |
 
-### Types
+`/legacy/ssr` ships the same set **minus `<Await>`** (which depends on React 19's `use(promise)`). Pair with `@real-router/ssr-data-plugin` for the end-to-end deferred-data pipeline.
 
-| Export                     | Description                             |
-| -------------------------- | --------------------------------------- |
-| `RouteState`               | `{ route, previousRoute }`              |
-| `LinkProps`                | Props for `<Link>`                      |
-| `RouteViewProps`           | Props for `<RouteView>`                 |
-| `MatchProps`               | Props for `<RouteView.Match>` (includes `keepAlive`, `fallback`) |
-| `Navigator`                | Re-exported from `@real-router/core`    |
-| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` |
+### Types (exported from `@real-router/react`)
+
+| Export                       | Description                                                  |
+| ---------------------------- | ------------------------------------------------------------ |
+| `LinkProps`                  | Props for `<Link>`                                           |
+| `RouteViewProps`             | Props for `<RouteView>`                                      |
+| `RouteViewMatchProps`        | Props for `<RouteView.Match>` (includes `keepAlive`, `fallback`) |
+| `RouteViewSelfProps`         | Props for `<RouteView.Self>` (includes `fallback`)           |
+| `RouteViewNotFoundProps`     | Props for `<RouteView.NotFound>`                             |
+| `RouterErrorBoundaryProps`   | Props for `<RouterErrorBoundary>`                            |
+| `RouteContext<P>`            | Shape consumed by `useRoute()` / `useRouteNode()`            |
+| `UseRouteExitOptions` / `RouteExitContext` / `RouteExitHandler` | Types for `useRouteExit` |
+| `UseRouteEnterOptions` / `RouteEnterContext` / `RouteEnterHandler` | Types for `useRouteEnter` |
+| `Navigator`                  | Re-exported from `@real-router/core`                         |
+| `RouterTransitionSnapshot`   | Re-exported from `@real-router/sources`                      |
+
+**Not public:** React contexts (`RouterContext`, `RouteContext`, `NavigatorContext`) live in `src/context.ts` and are intentionally **not** exported — consumers use hooks (`useRouter`, `useRoute`, `useNavigator`) instead. This isolates the public API from changes to the context shape.
+
+`/ssr` adds the SSR-feature prop types (`AwaitProps`, `StreamedProps`, `ClientOnlyProps`, `ServerOnlyProps`, `HttpStatusCodeProps`, `HttpStatusProviderProps`, `HttpStatusSink`).
 
 ---
 
@@ -300,7 +316,7 @@ function UserProfile() {
 
 ### Typed Route Parameters
 
-`useRoute<P>()` and `useRouteNode<P>()` accept an optional generic to type `route.params` without `as` casts at the call site.
+`useRoute<P>()` accepts an optional generic to type `route.params` without `as` casts at the call site. `useRouteNode()` does not (yet) accept a generic — the inferred `Params` type is sufficient for the nullable-node usage pattern below.
 
 ```typescript
 type SearchParams = { q: string; sort: string } & Params;
@@ -315,11 +331,22 @@ function SearchPage() {
 
 ### Conditional Rendering
 
+`useRoute()` is non-nullable — it throws when the router has no active state instead of returning `undefined`. Defensive `if (!route)` checks are obsolete. Use the hook only inside a `<RouterProvider>` whose router has resolved its initial `start()`:
+
 ```tsx
-function ProtectedRoute() {
-  const { route } = useRoute();
-  if (!route) return <div>Loading...</div>;
-  return <div>Page: {route.name}</div>;
+function ProfilePage() {
+  const { route } = useRoute<{ id: string }>();
+  return <div>User: {route.params.id}</div>; // route is guaranteed defined
+}
+```
+
+For node-scoped subscriptions where inactivity is a legitimate value, use `useRouteNode()` and treat `route?` as a real signal:
+
+```tsx
+function UsersLayout() {
+  const { route } = useRouteNode("users");
+  if (!route) return null; // "users" subtree is not active
+  return <div>Active: {route.name}</div>;
 }
 ```
 
