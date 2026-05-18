@@ -117,7 +117,7 @@ Options:
 
 | Field              | Type                                 | Default     | Purpose                                                                                               |
 | ------------------ | ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `mode`             | `"restore" \| "top" \| "manual"`     | `"restore"` | `restore`: capture on leave, restore on back. `top`: always scroll to top. `manual`: utility no-op.   |
+| `mode`             | `"restore" \| "top" \| "native"`     | `"restore"` | `restore`: capture on leave, restore on back. `top`: always scroll to top. `native`: utility no-op — defer to browser's built-in `history.scrollRestoration` ("auto"). |
 | `anchorScrolling`  | `boolean`                            | `true`      | On push, scroll to `document.getElementById(hash)` if `#hash` present in URL.                         |
 | `scrollContainer`  | `() => HTMLElement \| null`          | `window`    | Custom scroll root for virtual scrollers. Invoked lazily on every event.                              |
 

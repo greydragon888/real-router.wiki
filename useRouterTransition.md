@@ -180,8 +180,8 @@ The hook tracks four router events:
 - **Router not started**: Hook returns idle state
 - **Sync guards only**: `isTransitioning` may never be observed as `true` due to React batching
 - **`navigateToNotFound()`**: Bypasses the transition pipeline — no `TRANSITION_START` is emitted, only `TRANSITION_SUCCESS`. Hook stays idle
-- **Mount mid-transition**: If a component mounts while a transition is already in progress, it will see `isTransitioning: false` because the `TRANSITION_START` event was already fired before the component subscribed. This is a known limitation of the event-based approach
-- **Multiple subscribers**: All components using `useRouterTransition` share the same snapshot values but each creates its own `TransitionSource` instance (one per `useMemo` per router)
+- **Mount mid-transition**: A component mounting mid-transition sees the **current** snapshot (e.g. `isTransitioning: true`, populated `toRoute`/`fromRoute`). The shared `getTransitionSource` is **eager** and **per-router cached** — it subscribes once when first requested and maintains the snapshot for the router's lifetime, so late subscribers don't miss the `TRANSITION_START` (fixed in issue #H12).
+- **Multiple subscribers**: All components using `useRouterTransition` share the same source via `getTransitionSource(router)` — one router subscription regardless of consumer count. `destroy()` on the returned wrapper is a no-op (cached source survives external teardown calls).
 
 ### Guarantees
 

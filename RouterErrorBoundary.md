@@ -350,18 +350,28 @@ function Navigation() {
 
 ### Vue
 
-With `h()` and slots:
+> **`fallback` is a render-function prop, not a `<template #fallback>` slot.** The component invokes `props.fallback(error, resetError)` inside `setup()`; passing it as a slot triggers a Vue "Missing required prop: fallback" warning and renders nothing. Children always go into the `default` slot and remain mounted; the fallback is appended only while an error is active.
+
+With `h()` only:
 
 ```typescript
 import { defineComponent, h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
+import type { RouterError } from "@real-router/core";
 
 const Navigation = defineComponent({
   setup() {
+    const errorFallback = (error: RouterError, resetError: () => void) =>
+      h("div", { class: "error-toast" }, [
+        error.code,
+        h("button", { onClick: resetError }, "×"),
+      ]);
+
     return () =>
       h(
         RouterErrorBoundary,
         {
+          fallback: errorFallback,
           onError: (error, toRoute, fromRoute) => {
             console.error(error.code, toRoute?.name, fromRoute?.name);
           },
@@ -371,46 +381,35 @@ const Navigation = defineComponent({
             h(Link, { routeName: "home" }, { default: () => "Home" }),
             h(Link, { routeName: "admin" }, { default: () => "Admin" }),
           ],
-          fallback: ({
-            error,
-            resetError,
-          }: {
-            error: RouterError;
-            resetError: () => void;
-          }) =>
-            h("div", { class: "error-toast" }, [
-              error.code,
-              h("button", { onClick: resetError }, "×"),
-            ]),
         },
       );
   },
 });
 ```
 
-SFC template:
+SFC template — `fallback` passed as a prop (defined in `<script setup>` as a render function):
 
 ```vue
 <template>
-  <RouterErrorBoundary :onError="handleError">
-    <template #default>
-      <nav>
-        <Link routeName="home">Home</Link>
-        <Link routeName="admin">Admin (guarded)</Link>
-      </nav>
-    </template>
-    <template #fallback="{ error, resetError }">
-      <div class="error-toast">
-        {{ error.code }}
-        <button @click="resetError">×</button>
-      </div>
-    </template>
+  <RouterErrorBoundary :fallback="errorFallback" :onError="handleError">
+    <nav>
+      <Link routeName="home">Home</Link>
+      <Link routeName="admin">Admin (guarded)</Link>
+    </nav>
   </RouterErrorBoundary>
 </template>
 
 <script setup lang="ts">
+import { h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
 import type { RouterError } from "@real-router/core";
+
+function errorFallback(error: RouterError, resetError: () => void) {
+  return h("div", { class: "error-toast" }, [
+    error.code,
+    h("button", { onClick: resetError }, "×"),
+  ]);
+}
 
 function handleError(error: RouterError) {
   console.error("Navigation error:", error.code);

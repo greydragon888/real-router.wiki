@@ -10,7 +10,7 @@ Framework-agnostic subscription layer for Real-Router. Provides minimal reactive
 2. **Change deduplication** — skip updates when the relevant state hasn't actually changed
 3. **Framework compatibility** — expose a `subscribe` / `getSnapshot` interface compatible with patterns like React's `useSyncExternalStore`
 
-The package provides five source factories plus two shared-instance variants, a derived dismissable error source, an O(1) active-name selector, and small option helpers. Most return a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume.
+The package provides seven `create*` factories plus two cached `get*` variants (`getTransitionSource` / `getErrorSource`), and small option helpers. Eight of the nine factories return a `RouterSource<T>` — a minimal, uniform interface that any UI framework can consume. `createActiveNameSelector` is the exception: it returns an `ActiveNameSelector` whose `subscribe` accepts a route-name argument, optimised for the Link fast-path.
 
 ### Cached vs non-cached factories
 
@@ -261,10 +261,11 @@ function createActiveRouteSource(
 
 **Options:**
 
-| Option              | Type      | Default | Description                                                |
-| ------------------- | --------- | ------- | ---------------------------------------------------------- |
-| `strict`            | `boolean` | `false` | When `true`, only matches the exact route, not descendants |
-| `ignoreQueryParams` | `boolean` | `true`  | When `true`, ignores query parameters when matching        |
+| Option              | Type                  | Default     | Description                                                                                                                                                                                                              |
+| ------------------- | --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `strict`            | `boolean`             | `false`     | When `true`, only matches the exact route, not descendants                                                                                                                                                               |
+| `ignoreQueryParams` | `boolean`             | `true`      | When `true`, ignores query parameters when matching                                                                                                                                                                      |
+| `hash`              | `string \| undefined` | `undefined` | When set, the source also requires `state.context.url.hash` to equal this value (issue #532). Tab-style UIs like `/settings#profile` ↔ `/settings#billing` flip per-hash. Under hash-plugin runtime returns always `false` because the `url` namespace is not claimed. |
 
 **Returns:** `RouterSource<boolean>`
 
@@ -364,13 +365,16 @@ unsubscribe();
 
 **Transition lifecycle:**
 
-| Event                | `isTransitioning` | `toRoute`      | `fromRoute`               |
-| -------------------- | ----------------- | -------------- | ------------------------- |
-| (idle)               | `false`           | `null`         | `null`                    |
-| `TRANSITION_START`   | `true`            | target `State` | current `State` or `null` |
-| `TRANSITION_SUCCESS` | `false`           | `null`         | `null`                    |
-| `TRANSITION_ERROR`   | `false`           | `null`         | `null`                    |
-| `TRANSITION_CANCEL`  | `false`           | `null`         | `null`                    |
+| Event                       | `isTransitioning` | `isLeaveApproved` | `toRoute`      | `fromRoute`               |
+| --------------------------- | ----------------- | ----------------- | -------------- | ------------------------- |
+| (idle)                      | `false`           | `false`           | `null`         | `null`                    |
+| `TRANSITION_START`          | `true`            | `false`           | target `State` | current `State` or `null` |
+| `TRANSITION_LEAVE_APPROVE`  | `true`            | `true`            | target `State` | current `State` or `null` |
+| `TRANSITION_SUCCESS`        | `false`           | `false`           | `null`         | `null`                    |
+| `TRANSITION_ERROR`          | `false`           | `false`           | `null`         | `null`                    |
+| `TRANSITION_CANCEL`         | `false`           | `false`           | `null`         | `null`                    |
+
+`isLeaveApproved` flips to `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending) and resets to `false` on every terminal event. UIs can use it to distinguish "loading next route" from "evaluating guards".
 
 **Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
 
@@ -556,13 +560,13 @@ Key-order-stable JSON serialization — sorts object keys at every level before 
 canonicalJson({ a: 1, b: 2 }) === canonicalJson({ b: 2, a: 1 });  // true
 ```
 
-Throws on `BigInt` (standard `JSON.stringify` behaviour) — consumers should handle the exception if passing non-serializable values.
+Throws a `TypeError` on values that cannot be serialised without ambiguity: `BigInt`, `Map`, `Set`, `WeakMap`, `WeakSet`, `RegExp`, and circular references. (Map / Set / Weak\* / RegExp would otherwise collapse to `"{}"` and collide on cache keys; circular references would otherwise overflow the call stack.) `Symbol`-valued fields are dropped silently, matching native `JSON.stringify`. Callers (such as `createActiveRouteSource`) catch the exception and fall back to a fresh non-cached source.
 
 ---
 
 ### `RouterSource<T>` Interface
 
-All four factory functions return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system.
+All `create*` / `get*` snapshot-source factories return a `RouterSource<T>` — a minimal interface designed for interoperability with any UI framework's reactivity system. The lone exception is `createActiveNameSelector`, which returns an `ActiveNameSelector` (per-name `subscribe` API, no `getSnapshot`).
 
 ```typescript
 interface RouterSource<T> {
@@ -575,7 +579,7 @@ interface RouterSource<T> {
 | Method        | Description                                                                                                                                                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.                                                                                                                                                                                |
-| `getSnapshot` | Returns the current snapshot synchronously. For `createRouteNodeSource` and `createActiveRouteSource`, returns the same reference if the state hasn't changed (referential stability). `createRouteSource` creates a new snapshot object on every transition. |
+| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` deduplicates by `path` (+ `state.context.url.hash` since #532, + `state.transition.reload`). Two transitions to the same URL (non-reload) yield the same snapshot reference. See [INVARIANTS.md #6](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md). |
 | `destroy`     | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
@@ -589,13 +593,13 @@ interface RouterSource<T> {
 Full router state returned by `createRouteSource`.
 
 ```typescript
-interface RouteSnapshot {
-  route: State | undefined;
+interface RouteSnapshot<P extends Params = Params> {
+  route: State<P> | undefined;
   previousRoute: State | undefined;
 }
 ```
 
-- `route` — current router state (frozen `State` object), or `undefined` if the router hasn't started
+- `route` — current router state (frozen `State` object), or `undefined` if the router hasn't started. The optional generic `P` typesafes `route.params` for typed-route consumers (added in 0.7.0).
 - `previousRoute` — state before the last navigation, or `undefined`
 
 ---
@@ -605,8 +609,8 @@ interface RouteSnapshot {
 Node-scoped state returned by `createRouteNodeSource`.
 
 ```typescript
-interface RouteNodeSnapshot {
-  route: State | undefined;
+interface RouteNodeSnapshot<P extends Params = Params> {
+  route: State<P> | undefined;
   previousRoute: State | undefined;
 }
 ```
@@ -625,12 +629,14 @@ Transition lifecycle state returned by `createTransitionSource`.
 ```typescript
 interface RouterTransitionSnapshot {
   isTransitioning: boolean;
+  isLeaveApproved: boolean;
   toRoute: State | null;
   fromRoute: State | null;
 }
 ```
 
 - `isTransitioning` — `true` while a navigation is in progress, `false` otherwise
+- `isLeaveApproved` — `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending). Resets to `false` on `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, or `TRANSITION_CANCEL`.
 - `toRoute` — target route of the current transition, or `null` when idle
 - `fromRoute` — source route of the current transition, or `null` when idle
 
@@ -644,6 +650,13 @@ Options for `createActiveRouteSource`.
 interface ActiveRouteSourceOptions {
   strict?: boolean;
   ignoreQueryParams?: boolean;
+  /**
+   * Hash-aware matching (#532). When set, the source returns `true` only if
+   * the route matches AND `state.context.url.hash === hash`. Tab-style UIs
+   * (`/settings#profile` ↔ `/settings#billing`) flip per hash. Under
+   * hash-plugin runtime (no `url` namespace) the source returns `false`.
+   */
+  hash?: string;
 }
 ```
 

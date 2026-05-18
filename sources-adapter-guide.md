@@ -40,7 +40,7 @@ Non-cached `create*` variants (`createRouteSource`, `createTransitionSource`, `c
 | `createRouteSource`         | `RouteSnapshot`            | no                   | Root provider, global route display                                       |
 | `createRouteNodeSource`     | `RouteNodeSnapshot`        | per-(router, node)   | Nested layouts, scoped components                                         |
 | `createActiveRouteSource`   | `boolean`                  | per-(router, args)   | Navigation links with custom params / strict / ignoreQueryParams flags    |
-| `createActiveNameSelector`  | selector API (not a `RouterSource<T>`) | per-router | Link fast-path — default-options Link components; O(1) shared subscribe   |
+| `createActiveNameSelector`  | selector API (not a `RouterSource<T>`; `subscribe(name, listener)` is two-arg, see note below) | per-router | Link fast-path — default-options Link components; O(1) shared subscribe   |
 | `getTransitionSource`       | `RouterTransitionSnapshot` | per-router           | Loading indicators, progress bars                                         |
 | `getErrorSource`            | `RouterErrorSnapshot`      | per-router           | Raw error feed (rare — prefer `createDismissableError` for UI)            |
 | `createDismissableError`    | `DismissableErrorSnapshot` | per-router           | `RouterErrorBoundary` — error feed with integrated dismissal + resetError |
@@ -593,6 +593,8 @@ interface ActiveNameSelector {
 }
 ```
 
+> **Note:** `selector.subscribe(routeName, listener)` takes **two arguments** and is **not interchangeable** with `RouterSource<T>['subscribe'](listener)` (one-arg, `useSyncExternalStore`-shaped). The selector is a per-name registry, not a single observable — callers pass the name they care about up front, and the selector multiplexes one router subscription across all names. Adapters that bridge a name to `useSyncExternalStore` typically wrap it: `(listener) => selector.subscribe(name, listener)`.
+
 Per-router cached. `destroy()` is a no-op.
 
 **When to opt into the fast path:** `Link` components with default options — `activeStrict: false`, `ignoreQueryParams: true`, no custom `routeParams`. These are the common navigation-link case.
@@ -617,6 +619,50 @@ const isActive = useFastPath
 ```
 
 React/Preact/Vue/Svelte/Angular currently use only the slow path — every Link creates a cached `createActiveRouteSource`. This is fine because the source itself is cached per-(router, canonical args): N Links to `"users.profile"` share ONE subscription, not N. Opting into `createActiveNameSelector` for the common case is an available optimization that replaces `N` subscriptions with a single shared one — worth considering for Link-heavy UIs.
+
+#### When to migrate a Link component to the fast path
+
+A Link is a fast-path candidate when ALL of:
+
+- `activeStrict` is `false` (default) — non-strict matching with descendants.
+- `ignoreQueryParams` is `true` (default).
+- `routeParams` is absent or empty — no per-Link param disambiguation.
+- The `Link` does NOT take an `opts.hash` (#532) — fast path is hash-agnostic.
+
+For each Link that meets all four, replace:
+
+```typescript
+// Slow path: one cached source per (router, name, args, options) tuple.
+// Each Link instance subscribes through the router.
+const source = createActiveRouteSource(router, routeName, undefined);
+const unsub = source.subscribe(onChange);
+// ...
+unsub();
+```
+
+With:
+
+```typescript
+// Fast path: ONE selector per router multiplexes all distinct routeNames.
+// 1000 Links → 1 router subscription, not 1000.
+const selector = createActiveNameSelector(router);
+const unsub = selector.subscribe(routeName, onChange);
+// ...
+unsub();
+```
+
+**Concrete cost difference** at N Links spread across M distinct route names (M ≪ N):
+
+| Metric                                     | Slow path                                  | Fast path                          |
+| ------------------------------------------ | ------------------------------------------ | ---------------------------------- |
+| `router.subscribe` handles                 | M (one per distinct cached source key)    | 1 (per-router shared selector)     |
+| `areRoutesRelated()` calls per navigation  | 2 × M (each source pre-filters separately) | 2 × M (one map iteration per nav)  |
+| `BaseSource` instances retained            | M                                          | 0 (selector has its own state)     |
+| Allocation per Link mount                  | 1 cached source lookup + N=1 listener      | 1 selector lookup + 1 listener     |
+
+The fast path wins on `router.subscribe` handle count (1 vs M), which matters when M grows — but the per-navigation work is identical (still O(M)) because both have to evaluate every watched name. The real saving is in **router-level subscription pressure** and **`BaseSource` instances retained**: for 1000 Links sharing 20 names, slow path keeps 20 BaseSource instances live, fast path keeps 0.
+
+> **Mixing is supported.** A Link that needs custom params or strict matching can keep `createActiveRouteSource` while sibling Links use `createActiveNameSelector` — they're independent per-router caches. Adapter implementations can branch at the Link level on default-vs-custom options (see `@real-router/solid` for a reference implementation in `RouterProvider.tsx`).
 
 ### Click handling rules (applies to all frameworks)
 
@@ -915,12 +961,13 @@ export function createLinkActiveSelector(router: Router) {
 
 ### Snapshot deduplication
 
-`createRouteNodeSource` and `createActiveRouteSource` implement deduplication — they only notify listeners when the snapshot actually changes:
+All route-state sources implement deduplication via `stabilizeState` — they only notify listeners when the snapshot actually changes:
 
-- `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
+- `createRouteSource` — preserves reference identity for `route`/`previousRoute` when `path` (and `state.context.url.hash` since #532) are equal. A same-path non-reload transition does not produce a new snapshot and does not notify listeners. Reload navigations bypass the dedup (via `state.transition.reload`), so a forced reload always emits.
+- `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` (post-stabilization) changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
 - `createActiveRouteSource` — only notifies when the boolean value changes (`Object.is()` comparison)
 
-`createRouteSource` does **not** deduplicate — it creates a new snapshot object and notifies all listeners on every router transition. This is by design: `createRouteSource` is the "no filtering" source that forwards all state changes.
+The "no filtering" idea was inverted by `stabilizeState` (introduced for `useRoute` hook stability and reaffirmed in #532 / #605). See [INVARIANTS.md](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md) #6 for the formal statement.
 
 ### shouldUpdateNode caching
 

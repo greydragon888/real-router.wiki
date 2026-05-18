@@ -47,7 +47,7 @@ function App() {
 | Prop       | Type        | Required | Default | Description                                             |
 | ---------- | ----------- | -------- | ------- | ------------------------------------------------------- |
 | `nodeName` | `string`    | Yes      | —       | Route tree node to subscribe to. `""` for root.         |
-| `children` | `ReactNode` | Yes      | —       | `<RouteView.Match>` and `<RouteView.NotFound>` elements |
+| `children` | `ReactNode` | Yes      | —       | `<RouteView.Match>`, `<RouteView.Self>`, and `<RouteView.NotFound>` elements |
 
 ### `<RouteView.Match>`
 
@@ -55,9 +55,18 @@ function App() {
 | ----------- | ----------- | -------- | ------- | ---------------------------------------------------------- |
 | `segment`   | `string`    | Yes      | —       | Route segment to match against                             |
 | `exact`     | `boolean`   | No       | `false` | Exact match only (no descendants)                          |
-| `keepAlive` | `boolean`   | No       | `false` | Preserve component state when deactivated (React Activity) |
+| `keepAlive` | `boolean`   | No       | `false` | **React 19.2+ and Vue only.** Preserve component state when deactivated (React Activity; Vue native `<KeepAlive>`). **Preact / Solid / Svelte / Angular adapters do not accept this prop** — the active match unmounts on navigation. |
 | `fallback`  | `ReactNode` | No       | —       | Fallback UI while content is loading (wrapped in Suspense) |
 | `children`  | `ReactNode` | Yes      | —       | Content to render when matched                             |
+
+### `<RouteView.Self>`
+
+Renders when the active route name **exactly equals** the parent `<RouteView>`'s `nodeName`. Use for leaf pages where the parent route itself is the destination — e.g. `<RouteView nodeName="users">` rendering a directory index when the active route is `users` (not `users.profile`).
+
+| Prop       | Type        | Required | Default | Description                                                                                |
+| ---------- | ----------- | -------- | ------- | ------------------------------------------------------------------------------------------ |
+| `fallback` | `ReactNode` | No       | —       | Fallback UI while content is loading (wrapped in Suspense) — symmetric with `Match.fallback`. |
+| `children` | `ReactNode` | Yes      | —       | Content to render when `route.name === parent's nodeName`.                                  |
 
 ### `<RouteView.NotFound>`
 
@@ -65,10 +74,17 @@ function App() {
 | ---------- | ----------- | -------- | ------- | ------------------------------------ |
 | `children` | `ReactNode` | Yes      | —       | Content to render on `UNKNOWN_ROUTE` |
 
+**Precedence rules** (between Match / Self / NotFound):
+
+1. `<Match>` first-wins — duplicate segments are short-circuited; only the first matching `<Match>` activates.
+2. `<Self>` first-wins — only the first `<RouteView.Self>` element contributes if multiple are present.
+3. An activating `<Match>` suppresses both `<Self>` and `<NotFound>` from the render output.
+4. `<NotFound>` fires only on `UNKNOWN_ROUTE` AND when no `<Match>` activated. When both `<Self>` and `<NotFound>` would fire (edge case: `nodeName === UNKNOWN_ROUTE`), `<Self>` wins.
+
 ## 4. Children
 
 - **Type**: `ReactNode`
-- **Description**: Only `<RouteView.Match>` and `<RouteView.NotFound>` elements are recognized. Other elements are traversed for nested Match/NotFound (e.g., inside `<Fragment>`). Non-element children are ignored.
+- **Description**: Only `<RouteView.Match>`, `<RouteView.Self>`, and `<RouteView.NotFound>` elements are recognized. Other elements are traversed for nested Match/Self/NotFound (e.g., inside `<Fragment>`). Non-element children are ignored.
 
 ```tsx
 <RouteView nodeName="">
@@ -240,13 +256,29 @@ Component does not directly affect accessibility — it's a structural routing c
 ### Used Hooks
 
 - `useRouteNode(nodeName)` — subscribes to the specified route node, re-renders only when that node's active/inactive state changes
-- `useRef` — tracks which `keepAlive` segments have been activated (lazy mount)
+- `useRef` — tracks which `keepAlive` segments have been activated (lazy mount). Used by React and Vue adapters; Preact / Solid / Svelte / Angular do not implement this path.
 
-### React APIs
+### Adapter-specific runtime APIs
+
+**React** (`@real-router/react`):
 
 - `Activity` (React 19.2+) — wraps `keepAlive` matches for state preservation
-- `Children.toArray`, `isValidElement` — child element collection
-- `Fragment` — key-able wrapper for non-keepAlive matches
+- `Children.toArray`, `isValidElement` from `react` — child element collection
+- `Fragment` from `react` — key-able wrapper for non-keepAlive matches
+
+**Preact** (`@real-router/preact`):
+
+- `toChildArray`, `isValidElement` from `preact` — child element collection (no `Activity`)
+- `Fragment` from `preact` — key-able wrapper
+
+**Vue** (`@real-router/vue`):
+
+- `<KeepAlive>` (native Vue 3) — wraps `keepAlive` matches; cache lifecycle matches Vue's standard `<KeepAlive>` semantics
+- Component slot machinery (`<slot>`, `defineComponent`) — child collection
+
+**Solid / Svelte / Angular**:
+
+- Active match is unmounted on navigation (no `Activity` / `KeepAlive` equivalent in the adapter). Use the framework's own state-persistence primitives (Solid stores, Svelte stores, Angular signals) at the route-component boundary if you need to retain state across navigations.
 
 ## 9. Events
 

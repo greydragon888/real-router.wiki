@@ -43,7 +43,7 @@ function Navigation() {
 | `routeName`         | `string`            | Yes      | —          | Target route name                             |
 | `routeParams`       | `Params`            | No       | `{}`       | Route parameters                              |
 | `routeOptions`      | `NavigationOptions` | No       | `{}`       | Navigation options (e.g. `{ replace: true }`) |
-| `className`         | `string`            | No       | —          | CSS class                                     |
+| `className`         | `string`            | No       | —          | CSS class. **Solid / Vue / Svelte** spell it `class` (matches the framework's JSX/template attribute), **React / Preact** keep `className`. The active-state class merging works the same on every adapter |
 | `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state                    |
 | `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check                         |
 | `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params                           |
@@ -51,6 +51,7 @@ function Navigation() {
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
 | `target`            | `string`            | No       | —          | HTML target attribute                         |
+| `style`             | `CSSProperties`     | No       | —          | Inline styles. Inherited from `HTMLAttributes<HTMLAnchorElement>` and tracked by Link's memo comparator (`areLinkPropsEqual`) — passing a stable object reference avoids re-renders |
 | `children`          | `ReactNode`         | No       | —          | Link content                                  |
 
 > **Note**: `Link` gets `router` automatically from `RouterProvider` context. All navigation props including `routeOptions` are supported directly.
