@@ -152,6 +152,8 @@
 - [useRouterTransition](./useRouterTransition)
 - [useRouteExit](./useRouteExit)
 - [useRouteEnter](./useRouteEnter)
+- [useRouteStore](./useRouteStore) *(Solid only)*
+- [useRouteNodeStore](./useRouteNodeStore) *(Solid only)*
 
 ### Components
 
@@ -159,6 +161,19 @@
 - [RouteView](./RouteView)
 - [RouterErrorBoundary](./RouterErrorBoundary)
 - [InkLink / InkRouterProvider](./Ink-Integration#inklink) (terminal)
+
+### SSR Components & Hooks
+
+> SSR-feature subpath — `@real-router/{adapter}/ssr`. Symmetric across React/Preact/Solid/Vue/Svelte.
+
+- [Lazy](./Lazy) (Svelte only — dynamic component import)
+- [Await](./Await) — read deferred SSR data by key
+- [Streamed](./Streamed) — Suspense-style boundary
+- [ClientOnly](./ClientOnly) — server fallback → client children swap
+- [ServerOnly](./ServerOnly) — server children, removed after hydration
+- [HttpStatusCode](./HttpStatusCode) — render-time HTTP status declaration
+- [HttpStatusProvider](./HttpStatusProvider) — provides sink to descendant `<HttpStatusCode>`
+- [useDeferred](./useDeferred) — read deferred Promise by key
 
 ### DOM Utilities
 
