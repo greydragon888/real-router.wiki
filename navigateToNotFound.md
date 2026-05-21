@@ -35,6 +35,7 @@ router.navigateToNotFound(path: string): State;
 - **Event triggers**:
   - `TRANSITION_SUCCESS` — emitted directly (no `TRANSITION_START` precedes it)
   - Plugins receive `onTransitionSuccess(toState, fromState, opts)` where `opts.replace === true`
+  - Subscribers (`router.subscribe`) see the same intent via `state.transition.replace === true` on the resulting state — symmetric with plugin visibility. Portable across URL plugins (browser, hash, navigation, memory, none).
 - **Browser history**: Always uses `replaceState` — the not-found entry replaces the current history entry
 - **Guards**: None are executed — the transition pipeline is bypassed entirely
 

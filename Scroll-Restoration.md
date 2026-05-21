@@ -72,7 +72,7 @@ interface ScrollRestorationOptions {
 
 ## Behavior Matrix
 
-Navigation direction comes from `state.context.navigation.direction` (published by `@real-router/navigation-plugin`).
+Push/replace/reload disambiguation is **portable**: `state.transition.replace` and `state.transition.reload` are written by core and visible under any URL plugin (browser, hash, navigation, memory, none). Direction and `traverse` classification still come from `state.context.navigation` (published by `@real-router/navigation-plugin`).
 
 | Mode        | `push` (forward, new entry)           | `back` / `traverse`         | `replace` | `reload` |
 | ----------- | ------------------------------------- | --------------------------- | --------- | -------- |
@@ -80,9 +80,25 @@ Navigation direction comes from `state.context.navigation.direction` (published 
 | `"top"`     | top                                   | top                         | top       | top      |
 | `"native"`  | browser default                       | browser default             | browser default | browser default |
 
-Without `@real-router/navigation-plugin`, direction is unknown — `"restore"` mode gracefully degrades to `"top"` semantics.
+The `replace` and `reload` columns work under **any URL plugin**, including `@real-router/browser-plugin` — `route.transition.replace` and `route.transition.reload` (set by core from `NavigationOptions`) drive the disambiguation. Under `@real-router/navigation-plugin` the same columns additionally trigger on `state.context.navigation.navigationType === "replace" | "reload"`, which covers events the browser classifies without a `router.navigate(...)` call (e.g. F5 priming, see below).
 
-**F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+). The plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition — which is the signal `scroll-restore.ts` checks. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
+Without `@real-router/navigation-plugin`, the `back` / `traverse` column degrades to `"top"` semantics — direction is browser-classified and there is no portable analogue today.
+
+**F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+) **and** the navigation-plugin priming: the plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition. `route.transition.reload` is **not** set on F5 (no `opts.reload` is passed), so the navigation-plugin priming is what makes F5 restoration work — `scroll-restore.ts` reads `route.transition.reload || nav?.navigationType === "reload"` to cover both paths. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. Under `@real-router/browser-plugin` there is no equivalent priming, so F5 restoration is not available today (out of scope; would require a core-level F5 priming). See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
+
+### Behaviour change under `browser-plugin`
+
+Before this change, scroll-restore had no portable way to read `replace` under `@real-router/browser-plugin` and always called `scrollToHashOrTop` on every transition under `mode: "restore"`. After this change:
+
+| Transition (`mode: "restore"` under `browser-plugin`)                                          | Before                                          | After                            |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------- |
+| Programmatic replace (`navigate(..., { replace: true })`, OAuth callback, params canonicalization, `navigateToNotFound()`, auto-force from `UNKNOWN_ROUTE`) | snap to top / `#hash`                           | **skip** (preserve scroll)       |
+| Programmatic reload (`navigate(..., { reload: true })`)                                        | snap to top / `#hash`                           | **restore** from `sessionStorage`|
+| Forward push (`<Link>` without `replace`), browser back/forward (popstate), F5 cross-document  | snap to top / `#hash`                           | unchanged                        |
+
+If you were relying on snap-on-every-transition, opt out with `mode: "top"`.
+
+Under `@real-router/navigation-plugin` there is **no behaviour change** — the same branches (`replace` / `reload` / `traverse` / `direction === "back"`) fire as before; the new core flags are short-circuiting checks slightly earlier with identical observable results.
 
 ## Hash Source Resolution (#532)
 

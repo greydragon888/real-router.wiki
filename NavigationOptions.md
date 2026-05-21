@@ -36,6 +36,17 @@ router.navigate("confirmation", {}, { replace: true });
 
 > **Auto-forced from UNKNOWN_ROUTE**: When navigating away from a not-found state (`UNKNOWN_ROUTE`), `replace: true` is automatically applied even if not explicitly passed. This prevents browser history pollution with 404 entries.
 
+> **Visible to subscribers via `state.transition.replace`**: after the transition resolves, the flag is lifted into `state.transition.replace` — symmetric with `reload` and `redirected`. Subscribers can portably discriminate push vs replace under any URL plugin (browser, hash, navigation, memory, or none):
+>
+> ```typescript
+> router.subscribe(({ route }) => {
+>   if (route.transition.replace) return; // skip programmatic replaces (OAuth callback, canonicalization, navigateToNotFound, auto-force from UNKNOWN_ROUTE)
+>   analytics.pageView(route.path);
+> });
+> ```
+>
+> This includes the auto-forced case above (`UNKNOWN_ROUTE` → real route) and `navigateToNotFound()` itself. Reading `state.context.navigation.navigationType === "replace"` is still valid under `@real-router/navigation-plugin` — both signals complement each other. See [State#TransitionMeta](State#transitionmeta).
+
 ### reload
 
 | Property | Type      | Default | Description                                            |
