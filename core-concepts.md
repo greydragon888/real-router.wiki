@@ -161,6 +161,7 @@ stateDiagram-v2
     IDLE --> STARTING : start()
     STARTING --> READY : initialization complete
     STARTING --> IDLE : initialization failed
+    STARTING --> DISPOSED : dispose() (safety net)
     READY --> TRANSITION_STARTED : navigate()
     READY --> IDLE : stop() / dispose()
     TRANSITION_STARTED --> LEAVE_APPROVED : canDeactivate guards pass
@@ -173,6 +174,8 @@ stateDiagram-v2
     IDLE --> DISPOSED : dispose()
     DISPOSED --> [*]
 ```
+
+> `dispose()` is the only way out of `STARTING`. The orchestrated path (`stop() → IDLE → dispose()`) cannot be used here because `stop()` is a no-op while the router is initializing — it only acts on `READY` or in-flight transitions. The direct `STARTING → DISPOSED` transition guarantees `dispose()` always terminates the router, even if a start interceptor throws and leaves the FSM stuck mid-initialization.
 
 ### What each state means for you
 
