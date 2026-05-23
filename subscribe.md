@@ -153,6 +153,37 @@ expect(spy1).toHaveBeenCalled();
 expect(spy2).toHaveBeenCalled();
 ```
 
+### Duplicate Registration — Independent
+
+`subscribe()` does **not** deduplicate by reference. Each call registers a **distinct** subscription; passing the same function twice produces two independent subscriptions that both fire on every successful navigation. The returned `unsubscribe` is paired with its specific call.
+
+```typescript
+const spy = vi.fn();
+
+const unsubA = router.subscribe(spy);
+const unsubB = router.subscribe(spy);   // second, independent subscription
+
+await router.navigate("users");
+expect(spy).toHaveBeenCalledTimes(2);    // fired twice — both registrations active
+
+unsubB();                                // removes only the second registration
+
+await router.navigate("orders");
+expect(spy).toHaveBeenCalledTimes(3);    // fired once more via unsubA's slot
+```
+
+This contract differs from [`addEventListener`](addEventListener), which **throws** on duplicate same-reference registration. `subscribe()` is silent because it's the end-user surface (UI bindings register from per-component effects and may legitimately re-subscribe across re-renders). If you want idempotent registration, gate yourself:
+
+```typescript
+let unsub: (() => void) | undefined;
+
+function ensureSubscribed() {
+  if (!unsub) unsub = router.subscribe(spy);
+}
+```
+
+See also: [`subscribeLeave` duplicate registration](leave#duplicate-registration--independent-with-internal-quirk).
+
 ### Unsubscribe
 
 ```typescript

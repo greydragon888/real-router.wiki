@@ -170,6 +170,42 @@ router.subscribeLeave(async ({ signal }) => {
 });
 ```
 
+## Duplicate Registration — Independent (with internal quirk)
+
+`subscribeLeave()` does **not** deduplicate by reference. Each call pushes the listener onto an internal array; passing the same function twice produces two array entries. Both fire from the same closure on every leave, so the observable behaviour for a stateless `listener` is identical to a single registration.
+
+```typescript
+const spy = vi.fn();
+
+const unsubA = router.subscribeLeave(spy);
+const unsubB = router.subscribeLeave(spy);   // independent entry
+
+await router.navigate("users");
+expect(spy).toHaveBeenCalledTimes(2);        // both array entries fire
+
+unsubB();                                    // removes ONE of the two entries
+await router.navigate("orders");
+expect(spy).toHaveBeenCalledTimes(3);        // one entry survived
+```
+
+**Internal quirk — irrelevant in practice.** Because `Array.prototype.indexOf` returns the **first** match, the `unsubscribe` from the second call actually splices the first array entry (the one returned by `unsubA`'s call). The function reference is the same, so the surviving entry behaves identically — but if you ever reflect on the internal array, the slot indices won't match call order. Don't write code that depends on the physical slot order.
+
+For idempotent registration, gate at the call site:
+
+```typescript
+let unsub: (() => void) | undefined;
+
+function ensureSubscribed() {
+  if (!unsub) unsub = router.subscribeLeave(handler);
+}
+```
+
+This contract is symmetric with [`subscribe()`](subscribe#duplicate-registration--independent) and differs from [`addEventListener`](addEventListener), which **throws** on duplicate same-reference registration.
+
+## Payload Immutability
+
+The `{ route, nextRoute, signal }` object passed to your listener is `Object.freeze`d. Attempting to mutate it (`payload.route = …`, `(payload as any).extra = "..."`) throws in strict mode. `payload.route` and `payload.nextRoute` are themselves deeply frozen `State` objects (router-wide immutability invariant); `payload.signal` is the standard `AbortSignal` — readable but obviously not mutable.
+
 ## Error Handling
 
 Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR`. Each listener runs independently — a failure in one does **not** prevent others from executing (Promise.allSettled semantics). The first error is re-thrown after all listeners complete.

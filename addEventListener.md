@@ -118,13 +118,28 @@ unsub(); // Safe
 
 ## 5. Possible Errors
 
-| Condition                  | Error Type    | Message                                                    |
-| -------------------------- | ------------- | ---------------------------------------------------------- |
-| Router is disposed         | `RouterError` | `DISPOSED`                                                 |
-| Invalid event name         | `Error`       | `Invalid event name: {eventName}`                          |
-| Callback is not a function | `TypeError`   | `Expected callback to be a function for event {eventName}` |
+| Condition                                            | Error Type    | Message                                                    |
+| ---------------------------------------------------- | ------------- | ---------------------------------------------------------- |
+| Router is disposed                                   | `RouterError` | `DISPOSED`                                                 |
+| Invalid event name                                   | `Error`       | `Invalid event name: {eventName}`                          |
+| Callback is not a function                           | `TypeError`   | `Expected callback to be a function for event {eventName}` |
+| Same callback reference registered twice for one event | `Error`     | `Duplicate listener for "{eventName}"`                     |
 
-Validation order: disposed check runs first, then event name, then callback type.
+Validation order: disposed check runs first, then event name, then callback type, then duplicate-reference check on `on()`.
+
+### Duplicate-Registration Contract — Strict (throws)
+
+`addEventListener` rejects same-reference duplicates loudly because plugin authors are expected to register each callback exactly once. This contract differs from the end-user-facing [`subscribe()`](subscribe#duplicate-registration--independent) and [`subscribeLeave()`](leave#duplicate-registration--independent-with-internal-quirk), which silently accept duplicates because UI bindings may legitimately re-register across component re-renders.
+
+```typescript
+const handler = () => {};
+
+pluginApi.addEventListener("transition_success", handler);
+pluginApi.addEventListener("transition_success", handler);
+// → throws: Duplicate listener for "transition_success"
+```
+
+To re-register, unsubscribe first or wrap each registration in a fresh closure (rare; usually the underlying intent is "I want N independent listeners with the same body", which is exactly what `subscribe()` already supports).
 
 ## 6. Related Methods
 
