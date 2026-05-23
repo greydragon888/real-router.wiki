@@ -50,6 +50,8 @@ app.get("/{*path}", async (req, res) => {
 
 The second argument merges dependencies into the clone. This is how you inject per-request context — auth state, user locale, feature flags — into guards and plugins without global mutable state.
 
+> **SSR safety rule.** `cloneRouter` shallow-merges dependencies. Values stored in `baseRouter.dependencies` (DB clients, loggers, config) are shared **by reference** with every clone — that's how singleton pooling works. Per-request mutable state — `currentUser`, `traceId`, `sessionId` — **must** go through the second argument, not into `baseRouter.dependencies`. Cross-request data leaks are only possible when this rule is violated. See [cloneRouter — SSR multi-tenancy](./clone#ssr-multi-tenancy--dependency-reference-sharing) for the full sharing semantics.
+
 See [cloneRouter](./clone) for full API details.
 
 ### 2. `router.start(url)` — Route Resolution

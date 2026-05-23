@@ -89,6 +89,59 @@ const clonedRouter = cloneRouter(router);
 | `isActive` status     | Clone starts as not active |
 | Subscribers/listeners | Event isolation            |
 
+## SSR multi-tenancy — dependency reference sharing
+
+`cloneRouter` merges `base.dependencies` and the override **by shallow spread**:
+
+```typescript
+// internal
+const mergedDeps = { ...sourceDeps, ...dependencies };
+```
+
+Top-level keys are new objects, but **values are shared by reference**. A `Map`, `Set`, class instance, function, or nested plain object in `base.dependencies` is the **same instance** in every clone. Mutating it from one clone is visible in the base and in every sibling clone.
+
+This is **intentional**. `structuredClone` is not applied to dependency values because it would:
+
+- strip class prototypes (`new DbClient()` → plain object, methods lost)
+- reject functions and symbols (`DataCloneError`)
+- fragment singleton pools (one pool per request — pool semantics destroyed)
+- reject circular references
+
+### Singletons vs per-request state
+
+Place values in `base.dependencies` by their lifecycle:
+
+| Where                                    | Examples                                              | Sharing semantics                                              |
+| ---------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- |
+| `base.dependencies` (createRouter)       | DB client, connection pool, logger, config, feature flags | Shared by reference across all clones — **process-wide pooling depends on it** |
+| Override (`cloneRouter`'s 2nd arg)       | `currentUser`, `traceId`, `sessionId`, `requestId`    | Fresh per call; applied last in the merge — wins over base keys |
+| `deps` of [`createRequestScope`](createRequestScope) | Same as above + automatic `abortSignal` injection | Fresh per request                                              |
+
+Cross-request data leaks are **only possible** when per-request mutable state is incorrectly placed in `base.dependencies`. The override slot is the safe channel.
+
+### Correct pattern
+
+```typescript
+// Server boot — singletons only
+const base = createRouter(routes, options, {
+  db: new DbClient(dbUrl),    // shared by reference (correct)
+  logger,
+  config,
+});
+
+// Per request — fresh override per call
+function handle(req: Request) {
+  const clone = cloneRouter(base, {
+    currentUser: req.user,    // unique per request
+    traceId: req.headers["x-trace-id"],
+  });
+  // clone.deps.db === base.deps.db      ✓ shared pool
+  // clone.deps.currentUser              ✓ unique
+}
+```
+
+For Node `http.IncomingMessage` / Web `Request`, prefer [`createRequestScope`](createRequestScope) — it injects `abortSignal` automatically and provides `dispose()` for `try/finally` cleanup.
+
 ## Possible Errors
 
 | Condition                       | Error                   | Description                                      |
