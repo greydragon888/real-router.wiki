@@ -178,6 +178,7 @@
 ### DOM Utilities
 
 - [Scroll Restoration](./Scroll-Restoration)
+- [Scroll Spy](./Scroll-Spy)
 - [View Transitions](./View-Transitions)
 
 ### Patterns

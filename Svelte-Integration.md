@@ -273,6 +273,14 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `scrollSpy` prop. Reactive via `$effect` — primitive fields (`selector`, `rootMargin`) wrapped in `$derived`, so inline `scrollSpy={{ selector: "[id]" }}` doesn't thrash on re-renders; `scrollContainer` getter is pulled via `untrack` (identity changes don't retrigger). See [Scroll Spy](./Scroll-Spy).
+
+```svelte
+<RouterProvider {router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
+  <App />
+</RouterProvider>
+```
+
 `RouterProvider` also accepts an optional `viewTransitions` boolean prop. Reactive via `$effect` — toggling creates/destroys the utility. When `true`, the browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transitions_API) is wired into the router pipeline. URL and UI stay in lock-step. No-op on SSR and browsers without `document.startViewTransition`. See [View Transitions](./View-Transitions).
 
 ```svelte

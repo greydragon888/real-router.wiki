@@ -380,7 +380,7 @@ Setting `hash` forces the slow path (the fast-path `routeSelector` is hash-agnos
 <a [realLink]="'settings'" [hash]="'account'">Account</a>
 ```
 
-For the full surface (encoding contract, F5 priming, hash-aware sources, hash-plugin limitation) see [Hash](Hash). Live demo: [`examples/web/react/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash).
+For the full surface (encoding contract, F5 priming, hash-aware sources, hash-plugin limitation) see [Hash](Hash). Live demo: [`examples/web/react/hash-examples/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/hash-examples/link-hash).
 
 ---
 

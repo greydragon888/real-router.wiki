@@ -494,6 +494,8 @@ provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 
 See [Scroll Restoration](./Scroll-Restoration) for the behavior matrix, virtual-scroll recipe, and design trade-offs.
 
+> **Companion utility — Scroll Spy.** For long-form articles where the URL hash should *track* the visible section (opposite direction — scroll → URL), see [Scroll Spy](./Scroll-Spy). Pair `RouterProvider.scrollSpy={{ selector: "[id]:is(h2,h3)" }}` with `<Link hash>` for a TOC sidebar that auto-highlights as the user scrolls. The two utilities compose cleanly: scroll-restoration skips scroll-spy emits via the portable `state.transition.replace` flag, so they don't fight over scroll position.
+
 ### Manual plugin (pre-#497, or for custom semantics)
 
 Below remains as a reference if you need scroll behavior that differs from the builtin (e.g. scroll-to-top on push without hash handling, or restoration tied to a custom history model):

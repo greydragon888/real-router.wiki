@@ -310,6 +310,14 @@ dist/
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `scrollSpy` prop. Reactive — toggling via `ref` creates/destroys the utility through the shared `watchToggleableUtility` helper (now wires four reactive utilities: announcer / scroll-restorer / scroll-spy / view-transitions). The watch is keyed on primitive fields (`selector`, `rootMargin`), so inline objects with the same values do not thrash. See [Scroll Spy](./Scroll-Spy).
+
+```vue
+<RouterProvider :router="router" :scroll-spy="{ selector: '[id]:is(h2,h3)' }">
+  <App />
+</RouterProvider>
+```
+
 `RouterProvider` also accepts an optional `viewTransitions` boolean prop. Reactive — toggling creates/destroys the utility. When `true`, the browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transitions_API) is wired into the router pipeline. URL and UI stay in lock-step. No-op on SSR and browsers without `document.startViewTransition`. See [View Transitions](./View-Transitions).
 
 ```vue

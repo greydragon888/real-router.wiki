@@ -47,9 +47,10 @@ function App() {
 | `children`           | `ReactNode`                 | Yes      | —           | Application child components                                                                             |
 | `announceNavigation` | `boolean`                   | No       | `false`     | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility)  |
 | `scrollRestoration`  | `ScrollRestorationOptions`  | No       | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration)         |
+| `scrollSpy`          | `ScrollSpyOptions`          | No       | `undefined` | Opt-in `IntersectionObserver`-driven URL hash spy — the URL hash tracks the topmost visible anchor as the user scrolls. See [Scroll Spy](./Scroll-Spy) |
 | `viewTransitions`    | `boolean`                   | No       | `false`     | Opt-in browser View Transitions API integration. See [View Transitions](./View-Transitions)              |
 
-> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration` и `viewTransitions` передаются во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
+> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration`, `scrollSpy` и `viewTransitions` передаются во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
 
 ### Props Details
 
@@ -143,6 +144,51 @@ provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 ```
 
 See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix, virtual-scroll recipe, and trade-offs (composite route-identity key, single rAF timing).
+
+#### scrollSpy
+
+When set to an options object with a non-empty `selector`, enables router-coordinated `IntersectionObserver`-driven URL hash spy (#575). The URL hash tracks the topmost visible anchor inside the configured scroll container as the user scrolls, syncing `state.context.url.hash` so sibling `<Link hash>` components re-highlight via the standard `createActiveRouteSource` pipeline.
+
+```tsx
+<RouterProvider router={router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
+  <App />
+</RouterProvider>
+```
+
+Options:
+
+| Field             | Type                            | Default                | Purpose                                                                                                                              |
+| ----------------- | ------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `selector`        | `string`                        | required               | CSS selector for anchor candidates. Empty `""` → NOOP. Common values: `"[id]"`, `"[id]:is(h2,h3)"`, `"section[id]"`.                  |
+| `rootMargin`      | `string`                        | `"-20% 0px -60% 0px"`  | `IntersectionObserver` `rootMargin`. Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles.                  |
+| `scrollContainer` | `() => HTMLElement \| null`     | `window`               | Custom scroll root. Invoked lazily on every event — `null` returns fall back to window viewport transparently.                       |
+
+Emits a forced same-route transition with `{ hash, replace: true, force: true, hashChange: true }` — same write API as `<Link hash>` (#532), `replace: true` so the spy doesn't pollute history. Three anti-flicker gates (`isTransitioning`, `coolingDown` cleared on `scrollend` or 500 ms fallback, `selfEmitting`).
+
+**Per-framework syntax:**
+
+```svelte
+<!-- Svelte -->
+<RouterProvider {router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
+  <App />
+</RouterProvider>
+```
+
+```vue
+<!-- Vue template -->
+<RouterProvider :router="router" :scroll-spy="{ selector: '[id]:is(h2,h3)' }">
+  <App />
+</RouterProvider>
+```
+
+```typescript
+// Angular
+provideRealRouter(router, { scrollSpy: { selector: "[id]:is(h2,h3)" } });
+```
+
+Requires `browser-plugin` or `navigation-plugin` for `state.context.url` claim. Under `hash-plugin` / `memory-plugin` / no URL plugin → warn-once + NOOP. SSR / browsers without `IntersectionObserver` = NOOP.
+
+See [Scroll Spy](./Scroll-Spy) for the full API, behavior matrix, anti-flicker architecture, plugin compatibility, edge cases, and three recipes (custom IO alongside spy, per-route config, TOC sidebar).
 
 #### viewTransitions
 

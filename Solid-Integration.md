@@ -279,6 +279,14 @@ below.
 </RouterProvider>
 ```
 
+`RouterProvider` also accepts an optional `scrollSpy` prop. When the URL hash should track the topmost visible anchor (long-form articles, TOC sidebars), pass `{ selector }`. Wired through a dedicated `onMount` block (not the shared `mountFeature` helper) so the `selector === ""` opt-out branches before the spy factory runs. Read once on mount — `onMount` is non-reactive, consistent with `scrollRestoration` / `viewTransitions`. See [Scroll Spy](./Scroll-Spy).
+
+```tsx
+<RouterProvider router={router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
+  <App />
+</RouterProvider>
+```
+
 `RouterProvider` also accepts an optional `viewTransitions` boolean prop. Read once on mount (non-reactive). When `true`, the browser's [View Transitions API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transitions_API) is wired into the router pipeline. URL and UI stay in lock-step. No-op on SSR and browsers without `document.startViewTransition`. See [View Transitions](./View-Transitions).
 
 ```tsx
@@ -741,7 +749,7 @@ hydrate(
 - **`hydrate` and `render` are different functions.** Both live in `solid-js/web`; `render(fn, node)` mounts fresh, `hydrate(fn, node)` claims existing DOM. Mixing them silently produces flicker. SSG dual-mode mount: `const factory = rootElement.firstElementChild ? hydrate : render; factory(() => <RouterProvider>…</RouterProvider>, root)`.
 - **Top-level `<Show>` for UNKNOWN_ROUTE**, not `<RouteView.NotFound>`. Adding `<RouteView.NotFound>` as a sibling to multiple `<RouteView.Match>` blocks triggers a hydration mismatch in vite-plugin-solid 2.11.x ("Hydration Mismatch. Unable to find DOM nodes for hydration key"). The example apps use an app-level `<Show when={routeState().route.name !== UNKNOWN_ROUTE} fallback={<NotFound />}>` to keep RouteView free of conditional siblings.
 - **Resolve adapter sources via `ssr.resolve.conditions`.** `@real-router/solid` ships compiled DOM output in `dist/` (uses `solid-js/web.template()` at module init). Set both `resolve.conditions` and `ssr.resolve.conditions` to `["@real-router/internal-source", "development"]` plus `ssr.noExternal: ["@real-router/solid"]` so Vite recompiles the source `.tsx` for the SSR codegen.
-- **`onMount` is SSR-safe.** Solid guarantees that `onMount` callbacks never fire during `renderToString`/`renderToStream`. The adapter's `RouterProvider` uses `onMount` for `announceNavigation`/`scrollRestoration`/`viewTransitions` setup; all are correctly client-only by Solid runtime contract.
+- **`onMount` is SSR-safe.** Solid guarantees that `onMount` callbacks never fire during `renderToString`/`renderToStream`. The adapter's `RouterProvider` uses `onMount` for `announceNavigation` / `scrollRestoration` / `scrollSpy` / `viewTransitions` setup; all are correctly client-only by Solid runtime contract.
 - **No `browser-plugin` on the server.** Register it only in `entry-client.tsx`. The server uses bare `cloneRouter(...).start(url)` with the explicit URL; `browser-plugin` exists for client-side `popstate` + `pushState` and would touch `globalThis.history`/`window.location` during SSR.
 - **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(...)` — otherwise the first render reads an unstarted router and Solid emits mismatches.
 

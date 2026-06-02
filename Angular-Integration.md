@@ -324,7 +324,7 @@ dist/
 
 | Export                                                     | Description                                                                                                                       |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. **Expects a router that has already been started** (`await router.start()` before `bootstrapApplication`). `options.scrollRestoration` and `options.viewTransitions` enable opt-in DOM utilities. |
+| [`provideRealRouter(router, options?)`](./RouterProvider)  | Environment providers for DI -- pass to `bootstrapApplication`. **Expects a router that has already been started** (`await router.start()` before `bootstrapApplication`). `options.scrollRestoration`, `options.scrollSpy`, and `options.viewTransitions` enable opt-in DOM utilities. |
 | [`provideRealRouterFactory(options)`](#server-side-rendering--provideRealRouterFactory) | Per-request router factory for SSR (`@angular/ssr`) and SSG (`renderApplication`). **Accepts a non-started `baseRouter`** and runs `router.start(url)` itself via `provideAppInitializer`, deriving the URL from Angular's `REQUEST` token. Clones the base per request, disposes on `DestroyRef`. |
 
 `provideRealRouter` sets up three injection tokens: `ROUTER`, `NAVIGATOR`, and `ROUTE`. `provideRealRouterFactory` provides the same tokens but resolves them lazily via `useFactory` for per-request scoping. For screen reader announcements, add `<navigation-announcer />` as a standalone component instead of a provider-level prop. See [Accessibility](./Accessibility) for full details.
@@ -336,6 +336,14 @@ provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 ```
 
 Options are a bootstrap-time snapshot — not reactive to runtime changes. The utility is wired via `provideEnvironmentInitializer` and torn down through `inject(DestroyRef)`. See [Scroll Restoration](./Scroll-Restoration).
+
+For scroll spy (URL hash tracks the topmost visible anchor as the user scrolls), pass `scrollSpy`:
+
+```typescript
+provideRealRouter(router, { scrollSpy: { selector: "[id]:is(h2,h3)" } });
+```
+
+The same option is available on `provideRealRouterFactory` for SSR/SSG (NOOPs correctly on the server pass — `document` is undefined). The utility is wired via `provideEnvironmentInitializer` calling the shared `installScrollSpy` helper, torn down through `inject(DestroyRef)`. Options are a bootstrap-time snapshot — not reactive. See [Scroll Spy](./Scroll-Spy).
 
 For View Transitions, pass `viewTransitions: true`:
 

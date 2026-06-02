@@ -218,7 +218,7 @@ Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based 
 
 | Export                               | Description                                                                                                |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`, `viewTransitions`. |
+| [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`, `scrollSpy`, `viewTransitions`. |
 
 `RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
@@ -232,6 +232,14 @@ Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based 
 
 ```tsx
 <RouterProvider router={router} scrollRestoration={{ mode: "restore" }}>
+  <App />
+</RouterProvider>
+```
+
+`RouterProvider` also accepts an optional `scrollSpy` prop. When the URL hash should track the topmost visible anchor (long-form articles, TOC sidebars), pass `{ selector }`. The React adapter watches primitive fields (`selector`, `rootMargin`), so inline objects with the same values do not re-create the utility. See [Scroll Spy](./Scroll-Spy).
+
+```tsx
+<RouterProvider router={router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
   <App />
 </RouterProvider>
 ```

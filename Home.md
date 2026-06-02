@@ -140,6 +140,7 @@ New to Real Router? Start with the conceptual guides:
 - **[Guards](./guards)** — How activation and deactivation guards control navigation flow
 - **[Plugin Architecture](./plugin-architecture)** — Plugin hooks, the factory pattern, and writing custom plugins
 - **[Scroll Restoration](./Scroll-Restoration)** — Opt-in scroll capture/restore across navigations via `RouterProvider.scrollRestoration`
+- **[Scroll Spy](./Scroll-Spy)** — Opt-in `IntersectionObserver`-driven URL hash spy via `RouterProvider.scrollSpy` — the URL tracks the topmost visible anchor as the user scrolls
 - **[Glossary](./glossary)** — Quick reference for all key terms used in the documentation
 
 ---

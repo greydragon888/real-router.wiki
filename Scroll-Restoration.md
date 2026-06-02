@@ -95,8 +95,11 @@ Before this change, scroll-restore had no portable way to read `replace` under `
 | Programmatic replace (`navigate(..., { replace: true })`, OAuth callback, params canonicalization, `navigateToNotFound()`, auto-force from `UNKNOWN_ROUTE`) | snap to top / `#hash`                           | **skip** (preserve scroll)       |
 | Programmatic reload (`navigate(..., { reload: true })`)                                        | snap to top / `#hash`                           | **restore** from `sessionStorage`|
 | Forward push (`<Link>` without `replace`), browser back/forward (popstate), F5 cross-document  | snap to top / `#hash`                           | unchanged                        |
+| **Scroll-spy emit** (forced same-route same-params, `replace: true`)                           | snap to top / `#hash`                           | **skip** (no magnetic snap during scroll)       |
 
 If you were relying on snap-on-every-transition, opt out with `mode: "top"`.
+
+The scroll-spy interaction is critical: spy emits with `replace: true`, so `state.transition.replace === true` makes scroll-restoration skip them. Without this, every spy emit would call `scrollToHashOrTop` → viewport jump on every scroll-tick → magnetic-snap loop. The same portable flag handles the interaction under both `browser-plugin` and `navigation-plugin`. See [Scroll Spy](./Scroll-Spy) for the full anti-flicker architecture.
 
 Under `@real-router/navigation-plugin` there is **no behaviour change** — the same branches (`replace` / `reload` / `traverse` / `direction === "back"`) fire as before; the new core flags are short-circuiting checks slightly earlier with identical observable results.
 
@@ -153,5 +156,8 @@ No throttled scroll listener, no `setTimeout` capture loop — just two discrete
 
 ## See Also
 
+- [Scroll Spy](./Scroll-Spy) — opposite direction (scroll position → URL hash). Composes cleanly with restoration via the portable `state.transition.replace` flag.
+- [Hash](./Hash) — `<Link hash>`, `state.context.url`, hash-aware active state.
+- [View Transitions](./View-Transitions) — sibling `shared/dom-utils/` utility with the same adapter pattern.
 - [`shared/dom-utils/route-announcer.ts`](https://github.com/greydragon888/real-router/blob/master/shared/dom-utils/route-announcer.ts) — precedent utility (WCAG `aria-live` announcer) with the same adapter pattern.
 - [`@real-router/navigation-plugin`](./Navigation-Plugin) — publishes `state.context.navigation.direction` / `navigationType`.

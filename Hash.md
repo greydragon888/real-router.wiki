@@ -154,7 +154,7 @@ Setting `hash` forces the slow path (the fast-path `routeSelector` is hash-agnos
 The default `activeClassName="active"` is hash-aware: only the matching variant lights up. Combined with subscribing to `state.context.url.hash`, that's all you need for a tab UI:
 
 ```tsx
-// React example — full pattern. See examples/web/react/link-hash/ for a runnable demo.
+// React example — full pattern. See examples/web/react/hash-examples/link-hash/ for a runnable demo.
 import { Link, useRoute } from "@real-router/react";
 
 const TABS = ["profile", "account", "billing"] as const;
@@ -187,7 +187,7 @@ A few subtleties worth calling out:
 - **Hash-aware `stabilizeState`**. `useRoute()` re-renders on same-path-different-hash navigation because `@real-router/sources` compares both `path` AND `state.context.url.hash` in `stabilizeState` — without this, tab clicks would not re-render.
 - **Auto-active**. The Link's default `activeClassName="active"` matches by route AND hash when `hash` is set. No `activeStrict={true}` workaround needed.
 
-Live, runnable demo: [`examples/web/react/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash). Behavior is identical across adapters — only template syntax differs.
+Live, runnable demo: [`examples/web/react/hash-examples/link-hash/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/hash-examples/link-hash). Behavior is identical across adapters — only template syntax differs.
 
 ## Cross-Path Hash Preservation
 
@@ -263,21 +263,56 @@ This applies to **render-relevant** context only. Transient transition metadata 
 
 If you need URL fragments, use `browser-plugin` or `navigation-plugin` instead. See [hash-plugin](hash-plugin) for the full limitation list.
 
-## Comparison: Hash vs Scroll Restoration Anchor Scrolling
+## Comparison: Hash Features
 
-Two related but distinct features:
+Three URL-fragment features ship under different layers — same `state.context.url.hash` source, different directions of effect:
 
-| Aspect | `<Link hash>` (this page) | `anchorScrolling` ([Scroll Restoration](Scroll-Restoration)) |
-| --- | --- | --- |
-| Owned by | URL plugins (`browser-plugin` / `navigation-plugin`) | `shared/dom-utils/scroll-restore.ts` |
-| Trigger | URL fragment change (`#section`) | URL fragment change (`#section`) — same source |
-| Side effect | None (URL state, active class) | `element.scrollIntoView()` on matching `id` |
-| Tab UIs | ✅ Primary use case | ❌ Wrong tool — would jump-scroll on every tab click |
-| Anchor links | ✅ URL is bookmarkable | ✅ Pair with this for "scroll to anchor on click" |
+| Aspect          | `<Link hash>` (this page)                              | `anchorScrolling` ([Scroll Restoration](Scroll-Restoration)) | `createScrollSpy` ([Scroll Spy](Scroll-Spy))            |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------- |
+| Owned by        | URL plugins (`browser-plugin` / `navigation-plugin`)   | `shared/dom-utils/scroll-restore.ts`                         | `shared/dom-utils/scroll-spy.ts`                        |
+| Direction       | URL → user click + active class                        | URL → scroll position                                        | Scroll position → URL                                   |
+| Trigger         | Click / popstate                                       | URL fragment change                                          | `IntersectionObserver` notification                     |
+| Side effect     | URL state, active class                                | `element.scrollIntoView()`                                   | `router.navigate({ hash, replace, force, hashChange })` |
+| Tab UIs         | ✅ Primary use case                                    | ❌ Wrong tool — jump-scrolls on every tab click              | ❌ Wrong tool — no scroll involved                      |
+| Long-form docs  | ✅ Manual section links                                | ✅ Anchor jump on initial / back                             | ✅ Primary use case (URL tracks scroll)                 |
+| Bookmark fidelity | ✅ Copy-paste URL re-renders correct tab/section     | ✅ Pair with this for "scroll to anchor on link click"       | ✅ URL always reflects visible section                  |
 
 When `scrollRestoration` is opted in **and** a URL fragment is set, `anchorScrolling` reads the hash from `state.context.url.hash` (decoded) rather than `globalThis.location.hash` (encoded). This avoids double-decode bugs on percent-escape edge cases and stays SSR-safe.
 
-For tab-style UIs you typically want `<Link hash>` **without** `scrollRestoration` — see the [`link-hash` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/link-hash) for the no-scroll pattern.
+For tab-style UIs you typically want `<Link hash>` **without** `scrollRestoration` — see the [`link-hash` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/hash-examples/link-hash) for the no-scroll pattern. For long-form articles with TOC sidebar, pair `<Link hash>` (write path) with `scrollSpy` (read path) — see the [`scroll-spy` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/hash-examples/scroll-spy) for the full pattern.
+
+## Filtering Hash-only Transitions
+
+The `hashChanged: true` flag is **symmetric on the bus** — every subscriber on `router.subscribe` sees a hash-only transition identically, whether it came from a `<Link hash>` click, browser back/forward across a hash-only diff, or a `createScrollSpy` emit. Data loaders, analytics trackers, and `document.title` syncs that should **not** fire on every hash-only event need to filter:
+
+```ts
+router.subscribe(({ route }) => {
+  if (route.context.url?.hashChanged) return;
+  loadData(route.params);
+});
+```
+
+For lifecycle-plugin route hooks, filter inside the callback:
+
+```ts
+{
+  name: "users",
+  onNavigate: () => (toState) => {
+    if (toState.context.url?.hashChanged) return;
+    loadUsers(toState.params);
+  },
+}
+```
+
+**Pipeline cost on hash-only transitions.** For same-route same-params hash-only navigations, [`getTransitionPath`](https://github.com/greydragon888/real-router/blob/master/packages/core/src/transitionPath.ts) returns empty `toDeactivate` / `toActivate` arrays. As a consequence:
+
+- `canActivate` / `canDeactivate` guards **do not run**.
+- `lifecycle-plugin` `onLeave` / `onEnter` **do not fire** (different routes required).
+- `lifecycle-plugin` `onStay` + `onNavigate` **do fire** — filter inside the callback as shown above.
+- `router.subscribe` listeners **do fire** with full context including `route.context.url`.
+- Components using `useRoute()` / `useRouteNode()` **do re-render** because `@real-router/sources` `stabilizeState` compares both path AND hash for reference equality.
+
+This is intentional — `state.context.url.hashChanged` provides the disambiguation signal user-land needs without forcing a plugin-level branch.
 
 ## See Also
 
@@ -286,5 +321,6 @@ For tab-style UIs you typically want `<Link hash>` **without** `scrollRestoratio
 - [browser-plugin](browser-plugin) — `state.context.url` writer #1
 - [Navigation-Plugin](Navigation-Plugin) — `state.context.url` writer #2
 - [hash-plugin](hash-plugin) — documented limitation
-- [Scroll Restoration](Scroll-Restoration) — anchor scrolling sibling feature
-- [IMPLEMENTATION_NOTES.md](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md) — section "URL Fragment ('hash') Support — Plugin-Layer Design (#532)" for full design rationale
+- [Scroll Restoration](Scroll-Restoration) — anchor scrolling sibling feature (URL → scroll)
+- [Scroll Spy](Scroll-Spy) — opposite direction (scroll → URL); pair with `<Link hash>` for TOC sidebars
+- [IMPLEMENTATION_NOTES.md](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md) — sections "URL Fragment ('hash') Support — Plugin-Layer Design (#532)" and "Scroll Spy via Forced Same-States Transition (#575)" for full design rationale
