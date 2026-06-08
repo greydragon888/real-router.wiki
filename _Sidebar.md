@@ -79,6 +79,7 @@
 - [get (getRoute)](./getRoute)
 - [has (hasRoute)](./hasRoute)
 - [update (updateRoute)](./updateRoute)
+- [subscribeChanges (Routes Mutation Event)](./Routes-Mutation-Event)
 
 ### Dependencies — `getDependenciesApi(router)`
 

@@ -216,6 +216,7 @@ routesApi.add({ name: "x", path: "/x" });
 | [`getRoutesApi().get`](getRoute)       | Get route information      |
 | [`getRoutesApi().has`](hasRoute)       | Check if route exists      |
 | [`getRoutesApi().update`](updateRoute) | Update route configuration |
+| [`getRoutesApi().subscribeChanges`](Routes-Mutation-Event) | Observe route-tree mutations (add/remove/update/replace/clear) |
 
 ## 8. Behavior
 
