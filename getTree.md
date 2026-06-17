@@ -41,7 +41,6 @@ interface RouteTree {
   readonly parent: RouteTree | null; // Parent node (null for root)
   readonly nonAbsoluteChildren: readonly RouteTree[]; // Children without absolute paths
   readonly fullName: string; // Pre-computed full name (e.g., "users.profile")
-  readonly staticPath: string | null; // Pre-computed static path (if no params)
   readonly paramTypeMap: Readonly<Record<string, "url" | "query">>; // Param type map
 }
 ```
