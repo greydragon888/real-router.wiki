@@ -203,7 +203,7 @@ interface QueryParamsOptions {
 | -------------- | ----------------------- | --------------------------------------------------------------------- |
 | `"auto"` (default) | `true` → `?flag=true`, `false` → `?flag=false` | `?flag=true` → `{ flag: true }`, `?flag` → `{ flag: null }`           |
 | `"none"`       | `true` → `?flag=true`   | `?flag=true` → `{ flag: "true" }` (string), `?flag` → `{ flag: null }` |
-| `"empty-true"` | `true` → `?flag`, `false` → `?flag=false` | `?flag` → `{ flag: true }`                                            |
+| `"empty-true"` | `true` → `?flag`, `false` → `?flag=false` | `?flag` → `{ flag: true }`, `?flag=false` → `{ flag: false }` (boolean) |
 
 #### nullFormat
 
