@@ -113,12 +113,16 @@ printRoutes(tree);
 
 ### Immutability
 
-The returned tree is **deeply frozen** — all nodes and their properties are read-only. Do not attempt to mutate the tree:
+The returned tree is **deeply frozen** — every node, its `children` Map, `paramTypeMap`, `nonAbsoluteChildren`, and the nested `paramMeta` object with its `urlParams`/`queryParams`/`spatParams` arrays are read-only. Do not attempt to mutate the tree:
 
 ```typescript
 const tree = pluginApi.getTree();
 tree.name = "modified"; // TypeError: Cannot assign to read only property 'name'
+const node = tree.children.get("users");
+node.paramMeta.urlParams.push("x"); // TypeError: Cannot add property … object is not extensible
 ```
+
+> **Note:** `paramMeta.constraintPatterns` is a `Map`. `Object.freeze` cannot make a `Map` read-only, so it is typed `ReadonlyMap` (compile-time protection) but not runtime-frozen. Treat it as read-only.
 
 ### Tree Updates
 
