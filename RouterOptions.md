@@ -221,18 +221,18 @@ interface QueryParamsOptions {
 | `"none"` | `?page=1`   | `{ page: "1" }`  |
 | `"auto"` | `?page=1`   | `{ page: 1 }`    |
 
-Detects integers and decimals (e.g., `42`, `12.5`). Non-numeric strings are unaffected. No encoding change — numbers are serialized identically regardless of format.
+Detects canonical decimal numbers — integers, decimals, and **negatives** (e.g., `42`, `12.5`, `-10`). Non-numeric strings are unaffected. Leading-zero values (`007`), exponent notation (`1e3`), and unsafe integers are deliberately kept as strings to preserve their exact text. No encoding change — numbers are serialized identically regardless of format, so a value keeps the same type whether it arrives from a URL or a programmatic `navigate()`.
 
 ```typescript
 const router = createRouter(routes, {
   queryParams: { numberFormat: "auto" },
 });
 
-// /users?page=3&limit=20&sort=name
-// → state.params: { page: 3, limit: 20, sort: "name" }
+// /users?page=3&limit=20&offset=-5&sort=name
+// → state.params: { page: 3, limit: 20, offset: -5, sort: "name" }
 ```
 
-**Roundtrip gotcha:** `numberFormat: "auto"` means `{ id: "42" }` (string) round-trips as `{ id: 42 }` (number) after a navigate — type changes silently. If you need strings to remain strings, set `numberFormat: "none"` or use `@real-router/search-schema-plugin` with explicit Zod types.
+**Roundtrip gotcha:** `numberFormat: "auto"` means `{ id: "42" }` (string) round-trips as `{ id: 42 }` (number) after a navigate — type changes silently (the same applies to negatives: `"-5"` → `-5`). If you need strings to remain strings, set `numberFormat: "none"` or use `@real-router/search-schema-plugin` with explicit Zod types.
 
 #### Params Contract (`undefined`-strip)
 
