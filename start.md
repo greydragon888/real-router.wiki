@@ -123,7 +123,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
-- Fire-and-forget usage is safe: expected errors (`TRANSITION_CANCELLED`, `ROUTE_NOT_FOUND`) are suppressed, matching `navigate()` behavior
+- Fire-and-forget usage is safe: expected errors (`TRANSITION_CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior
 
 ### Event Lifecycle
 

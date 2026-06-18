@@ -147,7 +147,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 - Promise resolves or rejects exactly once
 - Guards execute in normal order
 - Options validation happens before navigation starts with clear error message
-- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `TRANSITION_CANCELLED`, `ROUTER_NOT_STARTED` — are internally suppressed, so no `unhandledRejection` is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection
+- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `TRANSITION_CANCELLED`, `ROUTER_NOT_STARTED`, and `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` for guard blocks — are internally suppressed, so no `unhandledRejection` or spurious error log is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection
 
 ---
 
