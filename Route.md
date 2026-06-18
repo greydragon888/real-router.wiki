@@ -59,6 +59,8 @@ interface Route<
 // Matches: /files/a/b/c → { path: "a/b/c" }
 ```
 
+> **A marker must be named.** A bare `:` or `*` with no name (e.g. `/files/*`, `/users/:`) is rejected at registration — a name-less marker would capture under an empty key while building emits a literal `:`/`*`. Always give the parameter a name: `*path`, `:id`.
+
 ### Query Parameters
 
 ```typescript
