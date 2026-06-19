@@ -108,6 +108,7 @@ function events$(router: Router): RxObservable<RouterEvent>;
 ```typescript
 type RouterEvent =
   | { type: "TRANSITION_START"; toState: State; fromState?: State }
+  | { type: "TRANSITION_LEAVE_APPROVE"; toState: State; fromState?: State }
   | {
       type: "TRANSITION_SUCCESS";
       toState: State;
@@ -136,6 +137,8 @@ events$(router)
     console.error("Navigation error:", event.error);
   });
 ```
+
+> `TRANSITION_LEAVE_APPROVE` fires in the LEAVE_APPROVED phase — after all deactivation guards pass (departure confirmed) but before activation guards run. Use it to observe a confirmed route departure.
 
 ---
 
@@ -169,6 +172,69 @@ from(observable(router)).subscribe(({ route }) => {
 ```
 
 > **Divergence from TC39 / RxJS — `error` is non-terminal.** In the TC39 proposal and RxJS, `error` is a terminal event that completes the stream and triggers cleanup. In `@real-router/rx` the subscription stays open after `error()`: values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal. This is intentional — `state$`/`events$` are infinite router streams, so one throwing subscriber must not permanently kill the stream for everyone. When wrapping with RxJS `from()`, do not rely on `error` completing the chain.
+
+---
+
+### `RxObservable<T>` (class)
+
+The observable primitive returned by `state$`, `events$`, and `observable`. Construct one directly for custom sources (as in the `takeUntil` example).
+
+**Constructor:**
+
+```typescript
+new RxObservable<T>(subscribe: (observer: Observer<T>) => void | (() => void));
+```
+
+The `subscribe` function receives an `Observer` and may return a teardown function, run once when the subscription terminates (`unsubscribe()` or `complete()`).
+
+**`subscribe(observerOrNext, options?)` → `Subscription`**
+
+Accepts an `Observer` object **or** a bare `next` callback:
+
+```typescript
+const sub = state$(router).subscribe({
+  next: ({ route }) => console.log(route.name),
+  error: (err) => console.error(err),
+  complete: () => console.log("done"),
+});
+
+// Shorthand — bare next callback:
+state$(router).subscribe(({ route }) => console.log(route.name));
+
+sub.unsubscribe(); // stop receiving; afterwards sub.closed === true
+```
+
+**Subscribe options (`ObservableOptions`):**
+
+| Option   | Type          | Description                                                                                                                             |
+| -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `signal` | `AbortSignal` | Auto-unsubscribe when the signal aborts. An already-aborted signal returns a closed subscription immediately and never runs the source. |
+| `replay` | `boolean`     | `state$` only — replay the current state on subscribe (default `true`).                                                                |
+
+**Error handling & terminal semantics** (apply to every subscription, not only `observable()`):
+
+- An error thrown inside a `next` handler is caught and forwarded to the `error` handler; errors thrown inside `error`/`complete` handlers are swallowed.
+- If the stream emits `error()` but the observer has **no** `error` handler, the error is logged via `console.error` — never re-thrown to a global handler.
+- **`error` is non-terminal** (deliberate divergence from TC39/RxJS — see `observable` above): the subscription stays open, values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal; either runs the teardown **exactly once** (calling `unsubscribe()` after `complete()` is a no-op).
+
+`RxObservable` also implements `pipe(...operators)` (see [Pipe Composition](#pipe-composition)) and `[Symbol.observable]()` / `[Symbol.asyncIterator]()` (see [Async Iteration](#async-iteration)).
+
+---
+
+### Types
+
+All exported from `@real-router/rx`:
+
+| Type                  | Shape                                                                            |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `Observer<T>`         | `{ next?: (v: T) => void; error?: (e: unknown) => void; complete?: () => void }` |
+| `Subscription`        | `{ unsubscribe(): void; readonly closed: boolean }`                              |
+| `ObservableOptions`   | `{ signal?: AbortSignal; replay?: boolean }`                                     |
+| `SubscribeFn<T>`      | `(observer: Observer<T>) => void \| (() => void)`                                |
+| `Operator<T, R>`      | `(source: RxObservable<T>) => RxObservable<R>`                                   |
+| `UnaryFunction<T, R>` | `(source: T) => R`                                                               |
+| `SubscribeState`      | `{ route: State; previousRoute?: State }` (re-exported from core)                |
+| `RouterEvent`         | Discriminated union of all router events (see `events$` above)                   |
 
 ---
 
@@ -220,7 +286,7 @@ state$(router)
 
 ### `debounceTime<T>(duration: number)`
 
-Delays emissions by the specified duration (milliseconds), emitting only the last value.
+Delays emissions by the specified duration (milliseconds), emitting only the last value. Throws `RangeError` synchronously if `duration` is negative, `NaN`, or not finite.
 
 **Signature:**
 
