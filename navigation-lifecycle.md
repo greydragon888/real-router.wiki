@@ -142,16 +142,15 @@ Navigation can fail at several points. Each failure produces a specific error co
 | Router not started         | `ROUTER_NOT_STARTED`   | None                                      |
 | Route doesn't exist        | `ROUTE_NOT_FOUND`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Same state, no reload      | `SAME_STATES`          | `TRANSITION_ERROR`, `onTransitionError`   |
-| Deactivation guard blocked | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
-| Activation guard blocked   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
-| Navigation cancelled       | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
-| Guard threw an error       | `TRANSITION_ERR`       | `TRANSITION_ERROR`, `onTransitionError`   |
+| Deactivation guard blocked or threw | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
+| Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
+| Navigation cancelled                | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 
 **ROUTER_NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
 **CANNOT_DEACTIVATE** and **CANNOT_ACTIVATE** both carry a `segment` field on the error, telling you which route segment's guard blocked the navigation. This is useful for debugging when you have guards on multiple segments.
 
-**TRANSITION_ERR** wraps unexpected errors thrown inside guards. The original error is available via `error.getField('originalError')`.
+A guard that **throws** (instead of returning `false`) still rejects with its phase code — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE`, not a separate `TRANSITION_ERR`. The thrown error's `message` is preserved on the `RouterError`, and its `cause` is carried through when the thrown error had one.
 
 When a guard blocks navigation, the router emits `TRANSITION_ERROR` and calls `onTransitionError(toState, fromState, err)` on all plugins. Note that `toState` can be `undefined` in some edge cases (for example, when the route doesn't exist and no target state could be constructed).
 

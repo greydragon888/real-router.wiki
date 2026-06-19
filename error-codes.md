@@ -235,24 +235,19 @@ router.navigate("dashboard").catch((error) => {
 | ---------------- | ------------------ |
 | `TRANSITION_ERR` | `"TRANSITION_ERR"` |
 
-**Description**: Generic transition or navigation failure.
+**Description**: Reserved generic failure code.
 
-**When thrown**:
+**When thrown**: Core's navigation pipeline does **not** currently emit `TRANSITION_ERR`. Guard failures — whether a guard returns `false`, throws, or rejects — surface as `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`; cancellations surface as `TRANSITION_CANCELLED`. You only encounter `TRANSITION_ERR` if you construct it yourself (e.g. in a plugin).
 
-- Promise rejection in lifecycle hooks
-- Invalid return type from guards
-- Unexpected errors during transition
-
-**How to fix**: Check error details and fix the underlying issue.
+**How to fix**: Match on the specific code (`CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` / `TRANSITION_CANCELLED`). When a guard threw, the original message is on `error.message` and its `cause` (if the thrown error had one) on `error.cause`.
 
 ```typescript
 router.navigate("users").catch((error) => {
-  if (error.code === "TRANSITION_ERR") {
-    console.error("Transition failed:", error.message);
-    // Check for original error
-    const originalError = error.getField("originalError");
-    if (originalError) {
-      console.error("Caused by:", originalError);
+  // Guard failures arrive as CANNOT_ACTIVATE / CANNOT_DEACTIVATE — never TRANSITION_ERR
+  if (error.code === "CANNOT_ACTIVATE") {
+    console.error("Activation blocked:", error.message);
+    if (error.cause) {
+      console.error("Caused by:", error.cause);
     }
   }
 });

@@ -326,8 +326,9 @@ router.transitionToState(toState, fromState, opts, callback);
 
 // Code after migration (Real Router)
 const pluginApi = getPluginApi(router);
-const state = await pluginApi.navigateToState(toState, fromState, opts);
-// Promise-based, no callback or emitSuccess parameter
+const state = await pluginApi.navigateToState(toState, opts);
+// Promise-based: no callback, no fromState, no emitSuccess parameter
+// (the router derives the previous state from router.getState())
 ```
 
 #### Options Validation (MEDIUM)

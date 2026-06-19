@@ -169,7 +169,7 @@ const myBrowserPlugin: PluginFactory = (router) => {
     }
 
     try {
-      await api.navigateToState(state, router.getState(), { replace: true });
+      await api.navigateToState(state, { replace: true });
     } catch {
       // Handle navigation error
     }
