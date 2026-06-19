@@ -444,7 +444,7 @@ Both `"rsc"` and `"rscAction"` namespaces are exclusive (collision detection in 
 
 ### Loader errors propagate
 
-If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
+If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. On the `start()` path the loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` (#763) — on SSR the per-request router is discarded, on the client it stays consistent with the observed success. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
 
 ### `invalidate(router, "rsc")` is fire-and-forget
 

@@ -490,8 +490,8 @@ router.getState()?.context.data;  // same data via current state
 
 | Scenario               | Behavior                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------- |
-| Loader throws          | Error propagates through `start()` promise — caller's `try/catch` handles it |
-| Guard blocks `start()` | `next()` rejects — loader never runs                                         |
+| Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` (#763). On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
+| Guard blocks `start()` | `next()` rejects before commit — loader never runs, router stays not started   |
 | No matching loader     | `state.context.data` is `undefined`                                          |
 | Router disposed        | `teardown` runs automatically, removes interceptor and releases claim        |
 

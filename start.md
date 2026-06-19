@@ -50,7 +50,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **Type**: `Promise<State>`
 - **Successful result**: Promise resolves with State; router is marked as started, state is set
-- **Unsuccessful result**: Promise rejects with `RouterError`; router remains not started
+- **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error (#763)
 - **Special cases**:
   - On repeated call to started router rejects with `ROUTER_ALREADY_STARTED`
 
@@ -120,6 +120,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - `getState()` is defined only after successful transition
 - `ROUTER_START` is emitted only on success
 - `TRANSITION_ERROR` is emitted for ALL error types
+- A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error (#763)
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
