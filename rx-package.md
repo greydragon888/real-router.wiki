@@ -68,6 +68,8 @@ state$(router, { replay: false }).subscribe((state) => {
 });
 ```
 
+> **Replay ordering.** When `replay: true`, the current state is delivered via a microtask. If you navigate **synchronously** right after subscribing, the live transition is emitted first and the deferred replay is suppressed — subscribers never receive the stale pre-navigation state *after* the fresh one (no out-of-order rollback for "latest emission" consumers).
+
 **With AbortSignal (on subscribe):**
 
 ```typescript
