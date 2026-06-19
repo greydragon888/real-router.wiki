@@ -18,19 +18,20 @@ import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 
 pluginApi.navigateToState(
-  toState: State,
-  fromState: State | undefined,
-  opts: NavigationOptions,
+  state: State,
+  options?: NavigationOptions,
 ): Promise<State>
 ```
 
+> The router derives the previous state internally from `router.getState()` —
+> there is **no** `fromState` parameter.
+
 ### Parameters
 
-| Parameter   | Type                 | Required | Description                                               |
-| ----------- | -------------------- | -------- | --------------------------------------------------------- |
-| `toState`   | `State`              | Yes      | Target state to navigate to (must have `name` and `path`) |
-| `fromState` | `State \| undefined` | Yes      | Current state, or `undefined` for initial navigation      |
-| `opts`      | `NavigationOptions`  | Yes      | Navigation options (can be `{}`)                          |
+| Parameter | Type                | Required | Description                                               |
+| --------- | ------------------- | -------- | --------------------------------------------------------- |
+| `state`   | `State`             | Yes      | Target state to navigate to (must have `name` and `path`) |
+| `options` | `NavigationOptions` | No       | Navigation options (defaults to `{}`)                     |
 
 ### NavigationOptions
 
@@ -61,10 +62,9 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 
 | Error                             | Condition                                                        |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()`                         |
-| `TypeError`                       | `toState` is not a valid State object (missing `name` or `path`) |
-| `TypeError`                       | `fromState` is neither a valid State object nor `undefined`      |
-| `TypeError`                       | `opts` is not a plain object (e.g. `null`, `string`, `number`)   |
+| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()`                          |
+| `TypeError`                       | `state` is not a valid State object (missing `name` or `path`)    |
+| `TypeError`                       | `options` is not a plain object (e.g. `null`, `string`, `number`) |
 
 The `ROUTER_DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
 
@@ -74,7 +74,7 @@ const api = getPluginApi(router);
 
 // Throws synchronously --- not a rejected Promise
 try {
-  void api.navigateToState(state, undefined, {});
+  void api.navigateToState(state, {});
 } catch (err) {
   // RouterError with code ROUTER_DISPOSED
 }
@@ -108,7 +108,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 `navigateToState` runs the full transition pipeline:
 
 ```
-pluginApi.navigateToState(toState, fromState, opts)
+pluginApi.navigateToState(state, opts)
        |
    FSM send(NAVIGATE) --> emitTransitionStart()
        |
@@ -127,35 +127,33 @@ On error at any step: FSM send(`FAIL`) --> `emitTransitionError()` --> Promise r
 
 ### Options Passed to Events
 
-The `opts` object is available to plugins via the `TRANSITION_SUCCESS` event:
+The `options` object is available to plugins via the `TRANSITION_SUCCESS` event:
 
 ```typescript
-await pluginApi.navigateToState(state, fromState, {
+await pluginApi.navigateToState(state, {
   replace: true,
   source: "popstate",
 });
 // TRANSITION_SUCCESS event receives opts: { replace: true, source: "popstate" }
 ```
 
-### fromState Should Match Current State
+### The Previous State Is Resolved Automatically
 
-For correct transition handling (guard execution order, segment diff), `fromState` should be the current router state:
+`navigateToState` does not take a `fromState` argument. The router uses its own current state (`router.getState()`) as the transition origin, deriving guard execution order and the segment diff from it. On the very first navigation the current state is `undefined` and the router handles that internally:
 
 ```typescript
-const fromState = router.getState(); // Current state
-await pluginApi.navigateToState(newState, fromState, {});
+const newState = pluginApi.makeState("users", {}, "/users");
+await pluginApi.navigateToState(newState); // options are optional
 ```
-
-Pass `undefined` for the initial navigation (no previous state).
 
 ### State Must Be Valid
 
-The `toState` must have at least `name` (string) and `path` (string). Use [`makeState()`](./makeState) to create valid State objects:
+The `state` must have at least `name` (string) and `path` (string). Use [`makeState()`](./makeState) to create valid State objects:
 
 ```typescript
 const api = getPluginApi(router);
 const state = api.makeState("users", {}, "/users");
-await api.navigateToState(state, router.getState(), {});
+await api.navigateToState(state);
 ```
 
 ## 8. Plugin Usage Example
@@ -170,11 +168,10 @@ const browserPlugin: PluginFactory = (router) => {
   const pluginApi = getPluginApi(router);
 
   async function onPopState(evt: PopStateEvent) {
-    const fromState = router.getState();
     const toState = buildStateFromHistoryEvent(evt, pluginApi);
 
     try {
-      await pluginApi.navigateToState(toState, fromState, {
+      await pluginApi.navigateToState(toState, {
         replace: true,
         source: "popstate",
       });
@@ -221,16 +218,16 @@ The method moved from the router instance to the plugin API:
 
 ```typescript
 // Before (removed)
-router.navigateToState(toState, fromState, opts);
+router.navigateToState(state, opts);
 
 // After
 import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
-pluginApi.navigateToState(toState, fromState, opts);
+pluginApi.navigateToState(state, opts);
 ```
 
-The signature and behavior are unchanged. Only the access path changed.
+Behaviour is unchanged --- only the access path moved from the router instance to the plugin API.
 
 ## See Also
 
