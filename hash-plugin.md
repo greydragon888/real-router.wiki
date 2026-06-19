@@ -245,6 +245,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
 - **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
+- **Factory pool — one live router per factory (last-wins)**: A factory created by `hashPluginFactory(...)` keeps a single shared `popstate` registration. Each router that starts with the same factory **replaces** the previous router's `popstate` listener. This is fine for a pool where routers are created/destroyed sequentially, but if you keep **two or more routers from the same factory live at the same time** on one window, only the **last-started** one reacts to back/forward — earlier routers silently stop syncing with the URL. For genuinely concurrent routers, create a **separate factory** for each.
 
 ## 10. Usage Examples
 

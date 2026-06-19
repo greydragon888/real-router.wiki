@@ -334,6 +334,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 - **Server configuration required**: All paths must fallback to `index.html`. For deployments without server config, use [`@real-router/hash-plugin`](./hash-plugin) instead.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
+- **Factory pool — one live router per factory (last-wins)**: A factory created by `browserPluginFactory(...)` keeps a single shared `popstate` registration. Each router that starts with the same factory **replaces** the previous router's `popstate` listener. This is fine for a pool where routers are created/destroyed sequentially (the common case), but if you keep **two or more routers from the same factory live at the same time** on one window, only the **last-started** one reacts to back/forward — earlier routers silently stop syncing with the URL. There is a single `popstate` stream and one URL, so this mutual exclusivity is inherent. For genuinely concurrent routers, create a **separate factory** for each: `r1.usePlugin(browserPluginFactory())`, `r2.usePlugin(browserPluginFactory())`.
 
 ## 10. Usage Examples
 
