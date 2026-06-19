@@ -8,7 +8,7 @@ Reactive Observable API for Real-Router. Zero-cost opt-in for reactive programmi
 
 - **State streams** — Reactive router state changes
 - **Event streams** — Typed router event streams
-- **TC39 Observable** — Standards-compliant Observable wrapper
+- **TC39 Observable** — `Symbol.observable` interop wrapper (TC39-style)
 - **Operators** — Composable stream transformations
 - **Async iteration** — `for await...of` support
 - **AbortSignal** — Cancellation support
@@ -141,7 +141,7 @@ events$(router)
 
 ### `observable(router)`
 
-Creates a TC39 Observable-compliant wrapper for RxJS interop.
+Creates a **TC39-style** Observable wrapper (`Symbol.observable`) for RxJS interop.
 
 **Signature:**
 
@@ -167,6 +167,8 @@ from(observable(router)).subscribe(({ route }) => {
   console.log("Route:", route.name);
 });
 ```
+
+> **Divergence from TC39 / RxJS — `error` is non-terminal.** In the TC39 proposal and RxJS, `error` is a terminal event that completes the stream and triggers cleanup. In `@real-router/rx` the subscription stays open after `error()`: values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal. This is intentional — `state$`/`events$` are infinite router streams, so one throwing subscriber must not permanently kill the stream for everyone. When wrapping with RxJS `from()`, do not rely on `error` completing the chain.
 
 ---
 
