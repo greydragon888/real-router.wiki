@@ -327,7 +327,7 @@ for await (const { route } of state$(router)) {
 }
 ```
 
-**Note:** Uses latest-value semantics — rapid emissions may skip intermediate values.
+**Note:** Uses latest-value semantics — rapid emissions may skip intermediate values. The final value emitted right before completion is still delivered, and an error (including one thrown synchronously on subscribe) is propagated to the `for await` loop.
 
 ---
 
