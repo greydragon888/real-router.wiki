@@ -120,6 +120,8 @@ router.subscribe(({ route }) => {
 router.back();
 ```
 
+A `navigate()` fired in the **same tick** as `back()`/`forward()`/`go()` — the cancel-and-redirect pattern, e.g. `router.back(); router.navigate("login")` — is recorded as a normal forward push, not swallowed as a history replay. The history-restore commit and its bookkeeping are observed synchronously, so the immediate `navigate()` truncates the forward leg and lands at the correct index ([#807](https://github.com/greydragon888/real-router/issues/807)).
+
 ### Guard Interaction
 
 Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` navigation. The plugin uses **optimistic index updates**:
