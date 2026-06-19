@@ -149,7 +149,9 @@ router.back(); // retries "admin" — succeeds this time
 
 If `back()` or `forward()` would land on a history entry whose `path` equals the current router state path (e.g. history `[home, home]` after a `replace`), the plugin updates `#index` synchronously and skips `router.navigate()`. `canGoBack()`/`canGoForward()` reflect the new index immediately.
 
-`state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index. The state object reference is preserved (no full transition), but UI code that keys animation off `context.memory.direction` receives the same signal as for a full navigation. Fixed in [#508](https://github.com/greydragon888/real-router/issues/508).
+`state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index, so a **synchronous** `router.getState().context.memory` read right after `back()`/`forward()` reflects the move (fixed in [#508](https://github.com/greydragon888/real-router/issues/508)). The state object reference is preserved (no full transition).
+
+A short-circuit emits **no transition event**, however: it returns before `navigateToState`, so `router.subscribe` listeners and framework adapters (which re-render on `TRANSITION_SUCCESS`) are **not** notified. A same-path `back()`/`forward()` is a metadata-only move — the visible route does not change — so event-based consumers read the updated `context.memory` only on the next emitted transition ([#808](https://github.com/greydragon888/real-router/issues/808)).
 
 ## 6. History Management
 
