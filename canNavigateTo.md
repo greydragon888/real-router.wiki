@@ -92,14 +92,14 @@ function AdminLink() {
 - **Type**: `Params` (Record<string, string | number | boolean>)
 - **Purpose**: Route parameters for parameterized routes
 - **Default**: `{}` (empty object)
-- **Usage**: Required for routes with dynamic segments (e.g., `/users/:id`)
+- **Usage**: Needed for routes with dynamic segments (e.g., `/users/:id`). Omitting a required path param makes the target unbuildable, so the predicate returns `false` (it does not throw) — supply the params to get a guard-based answer.
 
 ## 4. Return Value
 
 - **Type**: `boolean`
 - **Values**:
   - `true` — navigation would be allowed (all guards pass)
-  - `false` — navigation would be blocked (at least one guard fails, or route doesn't exist)
+  - `false` — navigation would be blocked (at least one guard fails, the route doesn't exist, or a required path param is missing so the target can't be built)
 
 ## 5. Side Effects
 
@@ -114,6 +114,7 @@ This method does **not** throw errors. All error conditions return `false`:
 
 - Non-existent route → `false`
 - Invalid route name → `false`
+- Missing required path param (target path can't be built) → `false`
 - Async guard encountered → `false` + console warning
 - Guard throws error → `false`
 
