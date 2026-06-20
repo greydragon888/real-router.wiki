@@ -287,7 +287,7 @@ expect(() => router.areStatesEqual(validState, null)).not.toThrowError();
 
 #### Optimizations
 
-- **urlParams caching**: `urlParamsCache = new Map<string, string[]>()` — O(1) lookup for repeated calls
+- **urlParams caching**: a `Map<string, string[]>` cache of path-param names per route gives O(1) lookups for repeated calls. The cache lives at the routes layer (alongside `getUrlParams`) and is cleared on every route-tree rebuild, so comparisons stay correct after `getRoutesApi(router).replace(...)` and other tree mutations
 - **Single getUrlParams call**: Since `state1.name === state2.name` is guaranteed, single call is sufficient
 - **Early return**: Quick exit on different names
 
