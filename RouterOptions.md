@@ -297,6 +297,8 @@ See [`trailingSlash: "preserve"`](#trailingslash) for how these two options inte
 | -------- | ----------------------- | ----------- | -------------------------------------------- |
 | `logger` | `Partial<LoggerConfig>` | `undefined` | Logger configuration for centralized logging |
 
+> **Note — the logger is process-global.** `@real-router/logger` is a singleton, so `options.logger` configures one shared logger for the **entire process**. If you build several routers (or `cloneRouter()` per request) with different `logger` configs, the **last** `configure()` wins — per-router log levels are not isolated. The `options` object you pass is **not** mutated (the `logger` key is read, not deleted).
+
 ```typescript
 interface LoggerConfig {
   level: "all" | "warn-error" | "error-only" | "none";
