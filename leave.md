@@ -13,7 +13,7 @@ type LeaveState = { route: State; nextRoute: State; signal: AbortSignal }
 
 - `route` — the route being departed (current route at the time of the callback)
 - `nextRoute` — the destination route
-- `signal` — `AbortSignal` for cooperative cancellation (aborted on concurrent navigation, `router.stop()`, or `router.dispose()`)
+- `signal` — `AbortSignal` for cooperative cancellation. Aborts **only** when the navigation is cancelled (concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `signal` abort) and **never** on a successful navigation — identically whether or not the route has guards. A listener that stashes the signal still sees `aborted === false` after the transition commits.
 - Returns an `Unsubscribe` function
 - Returning a `Promise<void>` **blocks the navigation pipeline** until resolved — activation guards run only after all leave listeners complete
 
