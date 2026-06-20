@@ -413,6 +413,7 @@ const router = createRouter(routes, {
 | `maxPlugins`           | `number` | `50`    | `1000`   | Maximum registered plugins                 |
 | `maxDependencies`      | `number` | `100`   | `10000`  | Maximum injected dependencies              |
 | `maxListeners`         | `number` | `10000` | `100000` | Maximum event listeners per event type     |
+| `warnListeners`        | `number` | `1000`  | `100000` | Per-event listener count that logs a one-time memory-leak warning (once per event; the hard `maxListeners` throw takes precedence) |
 | `maxEventDepth`        | `number` | `5`     | `100`    | Maximum recursive event propagation depth  |
 | `maxLifecycleHandlers` | `number` | `200`   | `10000`  | Maximum canActivate/canDeactivate handlers |
 
