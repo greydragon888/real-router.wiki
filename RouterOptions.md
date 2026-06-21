@@ -221,7 +221,7 @@ interface QueryParamsOptions {
 | `"none"` | `?page=1`   | `{ page: "1" }`  |
 | `"auto"` | `?page=1`   | `{ page: 1 }`    |
 
-Detects canonical decimal numbers — integers, decimals, and **negatives** (e.g., `42`, `12.5`, `-10`). Non-numeric strings are unaffected. Leading-zero values (`007`), exponent notation (`1e3`), and unsafe integers are deliberately kept as strings to preserve their exact text. No encoding change — numbers are serialized identically regardless of format, so a value keeps the same type whether it arrives from a URL or a programmatic `navigate()`.
+Detects canonical decimal numbers — integers, decimals, and **negatives** (e.g., `42`, `12.5`, `-10`). Non-numeric strings are unaffected. Leading-zero values (`007`), exponent notation (`1e3`), unsafe integers, and negative zero (`-0`) are deliberately kept as strings to preserve their exact text and round-trip. No encoding change — numbers are serialized identically regardless of format, so a value keeps the same type whether it arrives from a URL or a programmatic `navigate()`.
 
 ```typescript
 const router = createRouter(routes, {
