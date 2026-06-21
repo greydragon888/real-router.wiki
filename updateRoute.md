@@ -2,12 +2,13 @@
 
 ## 1. Overview
 
-- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`, `canActivate`, `canDeactivate`. Use `null` to remove a property.
+- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`, `canActivate`, `canDeactivate`, and plugin-defined **custom fields** (lifecycle hooks, `preload`, `searchSchema`, …). Use `null` to remove a property.
 - **When to use**:
   - Dynamic redirect changes (`forwardTo`)
   - Updating default parameters
   - Replacing encoder/decoder functions
   - Changing guards at runtime
+  - Hot-swapping plugin config — lifecycle hooks, `preload`, `searchSchema` — at runtime (#797)
   - Hot reload of route configuration
 
 ## 2. Signature
@@ -140,6 +141,7 @@ routesApi.update("dashboard", {
 
 - **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
 - **Lifecycle update**: Registers/removes `canActivate` and `canDeactivate` handlers
+- **Custom fields**: Shallow-merges plugin-defined fields into `routeCustomFields` (`null` removes a field); read lazily via `getPluginApi(router).getRouteConfig(name)`
 - **Forward cache**: On `forwardTo` change -- revalidation and chain caching
 - **matchPath/buildPath**: Changes apply immediately
 
@@ -386,6 +388,34 @@ routesApi.update("editor", { canDeactivate: newGuard });
 routesApi.update("editor", { canDeactivate: null });
 // Guard cleared, navigation allowed
 ```
+
+### Custom fields (plugin-defined)
+
+Plugins add **custom fields** to routes via module augmentation — lifecycle hooks (`onEnter`/`onStay`/`onLeave`/`onNavigate`), `preload`, `searchSchema`, etc. `update` patches these too, symmetric with `add`/`replace`, so you can hot-swap plugin config at runtime:
+
+```typescript
+// Hot-swap a lifecycle hook (requires @real-router/lifecycle-plugin)
+routesApi.update("dashboard", { onNavigate: () => () => track("dashboard") });
+
+// Swap a preload factory (requires @real-router/preload-plugin)
+routesApi.update("users", { preload: () => (params) => fetchUsers(params) });
+
+// Swap a search schema (requires @real-router/search-schema-plugin)
+routesApi.update("search", { searchSchema: nextSchema });
+
+// Remove a custom field
+routesApi.update("dashboard", { onNavigate: null });
+```
+
+**Merge semantics** mirror the structural fields:
+
+- Shallow-merge by patch key — sibling custom fields are preserved.
+- `null` removes a single field; removing the last one drops the route's custom-field record entirely (`getPluginApi(router).getRouteConfig(name)` returns `undefined`).
+- `undefined` (or an absent key) is a no-op.
+
+**Typing:** custom fields are typed precisely only when the owning plugin augments `RouteConfigUpdate` (each does, mirroring its `Route` augmentation). The interface stays closed — typos in structural field names remain compile errors.
+
+**Pickup is lazy:** a custom-field-only update emits no `Routes-Mutation-Event` (consumers — lifecycle/preload/search-schema — read the field lazily, so the next read/navigation observes the new value). A custom-field getter that throws aborts the update before any write (atomic), and a previously [cloned](clone) router is unaffected by later updates on the source.
 
 ### Atomicity
 
