@@ -50,7 +50,7 @@ await router.start("/");
 | Namespace     | Validated operations                                                                                                                                                                          |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Routes        | `buildPath`, `matchPath`, `isActiveRoute`, `shouldUpdateNode`, `addRoute`, `removeRoute`, `updateRoute`, `forwardTo` targets and cycles                                                       |
-| Options       | `limits` object shape, individual limit values; cross-field `warnListeners ≤ maxListeners`; `logger.callbackIgnoresLevel` requires `logger.callback`; `defaultRoute` callback return value    |
+| Options       | `limits` object shape, individual limit values; cross-field `warnListeners ≤ maxListeners`; `defaultRoute` callback return value (logger config is validated by core at construction, not here)    |
 | Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                                                            |
 | Plugins       | Plugin count vs `maxPlugins` limit, `addInterceptor` args (method enum + function type)                                                                                                       |
 | Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                                                      |
