@@ -223,7 +223,7 @@ const router = createRouter(routes, {
 ## 6. Side Effects
 
 - **Config object creation**: Internal `Config` is initialized with `decoders`, `encoders`, `defaultParams`, `forwardMap`
-- **Logger configuration**: If `options.logger` is provided, the global logger is configured
+- **Logger configuration**: If `options.logger` is provided, the **process-global** `@real-router/logger` singleton is configured — not a per-router logger, so the last `createRouter` call wins process-wide (in SSR, configure the logger once per process, not per request). The caller's `options` object is read, not mutated. See [RouterOptions › `logger`](./RouterOptions#logger).
 
 ## 7. Possible Errors
 
