@@ -401,7 +401,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - **Immutability**: Internal state protected via `Object.freeze()`
 - **teardown**: Full restoration of original router methods
 - **navigate override**: `navigate` override with all overloads
-- **Double initialization protection**: Symbol marker `PLUGIN_MARKER`
+- **Double initialization protection**: core `claimContextNamespace("persistentParams")` collision (`CONTEXT_NAMESPACE_ALREADY_CLAIMED`) — the plugin holds no own marker
 - **Prototype pollution protection**: `Object.hasOwn` and `extractOwnParams`
 - **Development warnings**: Warnings about frequent parameter changes
 
