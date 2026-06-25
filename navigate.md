@@ -211,7 +211,7 @@ For declarative error handling without `try/catch`, see [RouterErrorBoundary](./
 | ------------ | -------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | **CRITICAL** | Promise-based API          | Callback-based: `navigate(name, cb)` returns `CancelFn`           | Promise-based: `navigate(name)` returns `Promise<State>`               | All callback-based navigate calls must be rewritten  |
 | **CRITICAL** | CancelFn removed           | `const cancel = router.navigate(...)` returned cancel function    | Concurrent `navigate()` cancels previous; use `stop()`/`dispose()`     | All cancel patterns must be rewritten                |
-| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Use route config `canActivate` (ActivationFn) for redirects            | Code with redirects in guards will break             |
+| **CRITICAL** | Redirects from guards      | Guards could return `{ redirect: { name, params } }` for redirect | Guards return `boolean` only; use `forwardTo` route config, or block + imperative `navigate()` | Code with redirects in guards will break             |
 | **CRITICAL** | Error format               | `{ code: string }` — plain object                                 | `RouterError` — class with methods                                     | Check `err.code` works, but `instanceof` will change |
 | **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `getPluginApi(router).navigateToState()`                    | Code with `router.transitionToState()` will break    |
 | **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                   | `getLifecycleApi(router).addActivateGuard()` / `.addDeactivateGuard()` | Guard registration calls must be renamed             |
@@ -272,8 +272,12 @@ router.dispose();
 
 #### Redirects from Guards (CRITICAL)
 
+Guards return `boolean` only — `GuardFn = (toState, fromState, signal?) => boolean | Promise<boolean>`. A guard **cannot** return a `State` or a redirect object: returning a non-boolean does not trigger a redirect (and a state-like return is rejected). Use `forwardTo` route config for redirects, or block in a guard and redirect imperatively.
+
 ```typescript
-import { getPluginApi } from "@real-router/core/api";
+import { getLifecycleApi } from "@real-router/core/api";
+import { errorCodes } from "@real-router/core";
+
 // Code that will break (router5)
 router.canActivate("protected", () => (toState, fromState, done) => {
   if (!isAuthenticated) {
@@ -285,18 +289,32 @@ router.canActivate("protected", () => (toState, fromState, done) => {
 });
 
 // Code after migration (Real Router)
-// Use route config canActivate (ActivationFn) for redirects
+// Option 1 — block in a guard (return false), then redirect imperatively.
+// A blocked activation rejects navigate() with CANNOT_ACTIVATE:
+const lifecycle = getLifecycleApi(router);
+lifecycle.addActivateGuard(
+  "protected",
+  (router, getDependency) => () =>
+    getDependency("auth").isAuthenticated === true, // false → blocks (CANNOT_ACTIVATE)
+);
+
+router.navigate("protected").catch((err) => {
+  if (err.code === errorCodes.CANNOT_ACTIVATE) {
+    router.navigate("login");
+  }
+});
+
+// Option 2 — declarative redirect via `forwardTo` route config (no guard).
+// A dynamic forwardTo resolves the target at navigation time from dependencies
+// (callback must be synchronous; see the Route page):
 const routes = [
+  { name: "admin", path: "/admin" },
+  { name: "user", path: "/user" },
   {
-    name: "protected",
-    path: "/protected",
-    canActivate: (router) => (toState, fromState) => {
-      if (!isAuthenticated) {
-        // ActivationFn can return State for redirect
-        return getPluginApi(router).buildState("login");
-      }
-      return true;
-    },
+    name: "landing",
+    path: "/landing",
+    forwardTo: (getDependency) =>
+      getDependency("auth").isAdmin ? "admin" : "user",
   },
 ];
 ```
@@ -346,7 +364,7 @@ router.navigate("users", {}, { replace: true }); // boolean, not string
 
 - [ ] **Replace callback-based navigate** with async/await and try/catch
 - [ ] **Replace CancelFn pattern** (`const cancel = router.navigate(...)`) — use concurrent navigation, `stop()`, or `dispose()`
-- [ ] **Remove redirects from guards** — use route config `canActivate` (ActivationFn can return State)
+- [ ] **Remove redirects from guards** — guards return `boolean`; use `forwardTo` route config, or block (`return false`) + imperative `navigate()`
 - [ ] **Replace `canActivate`** with `getLifecycleApi(router).addActivateGuard()`
 - [ ] **Replace `canDeactivate`** with `getLifecycleApi(router).addDeactivateGuard()`
 - [ ] **Replace `transitionToState`** with `getPluginApi(router).navigateToState()`

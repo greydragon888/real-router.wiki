@@ -61,8 +61,8 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
   - `isActive() === true` during and after transition
   - Sets current state via `setState()`
 - **Event triggers** (in order of invocation on success):
-  1. `TRANSITION_START` — transition begins
-  2. `ROUTER_START` — router successfully started
+  1. `ROUTER_START` — router successfully started (two-phase: fires before the transition)
+  2. `TRANSITION_START` — transition begins
   3. `TRANSITION_SUCCESS` — transition completed
 - **On error**:
   - `TRANSITION_ERROR` — instead of `TRANSITION_SUCCESS`
@@ -74,8 +74,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 | Condition                        | Error Code                              | Description                                                  |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
 | Router already started           | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately         |
-| Empty path and no `defaultRoute` | `NO_START_PATH_OR_STATE`                | Cannot determine initial state; Promise rejects              |
-| Path doesn't match any route     | `ROUTE_NOT_FOUND`                       | Route not found (if `allowNotFound: false`); Promise rejects |
+| Path doesn't match any route     | `ROUTE_NOT_FOUND`                       | Route not found when `allowNotFound: false`; Promise rejects |
 | Guard blocked transition         | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                      |
 | Transition cancelled             | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects     |
 
@@ -95,9 +94,9 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 ### Main Scenarios
 
 - **Start with path**: Matches path to routes via `matchPath()`
-- **Start with empty path**: Falls back to `defaultRoute` from router options. If `defaultRoute` is a callback function, it is resolved at this point using `getDependency`
-- **Two-phase start**: Router is marked as started ONLY after successful transition
-- **Events in correct order**: `TRANSITION_START` → `ROUTER_START` → `TRANSITION_SUCCESS`
+- **Start with empty path**: `""` is normalized to the root path `"/"` and matched like any other path — it resolves to the root route if one is defined (e.g. a route at `/`), otherwise rejects with `ROUTE_NOT_FOUND` (or produces an `UNKNOWN_ROUTE` state when `allowNotFound: true`). `defaultRoute` is **not** an implicit fallback (see `allowNotFound` below)
+- **Two-phase start**: `getState()` becomes defined ONLY after the successful transition (`TRANSITION_SUCCESS`)
+- **Events in correct order**: `ROUTER_START` → `TRANSITION_START` → `TRANSITION_SUCCESS`
 
 ### Options Affecting Behavior
 
@@ -112,7 +111,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
-- **Empty string as path**: Falls back to `defaultRoute`
+- **Empty string as path**: normalized to `"/"` — resolves to the root route if defined, else `ROUTE_NOT_FOUND` (no `defaultRoute` fallback; see `allowNotFound`)
 
 ### Guarantees
 
@@ -131,29 +130,29 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 ```
 start() called
        |
-   isActive() = true
-       |
-  TRANSITION_START
-       |
- guards execute
+   isActive() = true   (FSM: IDLE → STARTING)
        |
 +-----------------------------------+
 |  Success                          |
 |       |                           |
 |  FSM: STARTING → READY           |
 |       |                           |
-|  ROUTER_START                     |
+|  ROUTER_START                     |  (two-phase: before the transition)
+|       |                           |
+|  TRANSITION_START                 |
+|       |                           |
+|  guards execute                   |
 |       |                           |
 |  TRANSITION_SUCCESS               |
 |       |                           |
 |  Promise resolves with state      |
 +-----------------------------------+
 +-----------------------------------+
-|  Error                            |
+|  Error (e.g. no route match)      |
 |       |                           |
 |  FSM: STARTING → IDLE            |
 |       |                           |
-|  TRANSITION_ERROR                 |
+|  TRANSITION_ERROR                 |  (ROUTER_START NOT emitted)
 |       |                           |
 |  Promise rejects with error       |
 +-----------------------------------+
