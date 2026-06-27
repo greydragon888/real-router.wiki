@@ -142,6 +142,7 @@ routesApi.add({
 | Router disposed                  | `RouterError` | `ROUTER_DISPOSED`                                              |
 | Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        |
 | Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                |
+| Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
 | Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      |
 | Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     |
 | Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              |
@@ -330,6 +331,8 @@ expect(() => {
 // "new" is NOT added (atomicity)
 routesApi.has("new"); // false
 ```
+
+> **Atomic for malformed guards too (#956).** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path) *and* throwing guard factories.
 
 ### forwardTo Chains
 

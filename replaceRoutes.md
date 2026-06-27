@@ -60,14 +60,14 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 ## 5. Side Effects
 
 - **Route store**: Route tree, definitions, matcher, config are completely replaced
-- **State**:
-  - **Preserved** if current route exists in the new set (`matchPath(currentPath)` revalidates)
-  - **Cleared** (`undefined`) if current route was removed from the new set
+- **State** (revalidated against the new tree, then **subscribers are notified** — #950):
+  - **Preserved + re-emitted** if current route still matches (`matchPath(currentPath)` revalidates) — the revalidated state is committed and `TRANSITION_SUCCESS` fires
+  - **`UNKNOWN_ROUTE`** if current route was removed — surfaced as not-found (`getState()` becomes `UNKNOWN_ROUTE`, **not** `undefined`) and `TRANSITION_SUCCESS` fires, so adapters re-render
 - **Lifecycle handlers**:
   - **Definition guards** (from route `canActivate`/`canDeactivate`) — cleared and re-registered from new routes
   - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved**
 - **Tree rebuilds**: Exactly **1** (not 2 like `clear() + add()`)
-- **No plugin events**: Does not trigger `onStop`/`onStart`
+- **Plugin events**: Does not trigger `onStop`/`onStart`, but the state revalidation **does** emit `TRANSITION_SUCCESS` (so `onTransitionSuccess` fires) — #950
 
 ### Comparison with `clear() + add()`
 
@@ -90,6 +90,8 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 | Whitespace in path | `Error`       | `[router.addRoute] whitespace not allowed`              |
 | Duplicate in batch | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`   |
 
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `ROUTER_DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard since #968 — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), and the core `forwardTo` errors (`Circular forwardTo`, async callback, chain-depth, invalid path constraint). The name/path **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
+
 ### Blocking (error log + no-op)
 
 | Condition              | Action                                                          |
@@ -98,14 +100,14 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 
 ### Atomicity
 
-Validation happens **before** any mutations. If new routes fail validation, the old route tree is unchanged:
+The new set is built into temporary structures first (build-then-swap); if any route fails a check — including core-level ones like a circular `forwardTo`, which throw **even without** the validation-plugin — the swap never happens and the old tree is unchanged:
 
 ```typescript
 routesApi.replace([
-  { name: "valid", path: "/valid" },
-  { name: "valid", path: "/duplicate" }, // duplicate name!
+  { name: "a", path: "/a", forwardTo: "b" },
+  { name: "b", path: "/b", forwardTo: "a" }, // circular forwardTo!
 ]);
-// Error thrown — old routes still intact
+// Error thrown (core-level) — old routes still intact
 ```
 
 ## 7. Related Methods
@@ -136,12 +138,14 @@ routesApi.replace([
   },
   { name: "settings", path: "/settings" },
 ]);
-router.getState()?.name; // "users.profile" — preserved
+router.getState()?.name; // "users.profile" — preserved (TRANSITION_SUCCESS emitted)
 
-// Route removed — state cleared
+// Route removed — surfaced as not-found
 routesApi.replace([{ name: "settings", path: "/settings" }]);
-router.getState(); // undefined — "users.profile" no longer exists
+router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 ```
+
+> **Revalidation notifies subscribers (#950).** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` routes through `navigateToNotFound` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`) and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
 
 ### Guard Origin Tracking
 
@@ -264,12 +268,12 @@ routesApi.replace([{ name: "home", path: "/" }]);
 
 ### Edge Cases
 
-- **Empty array `[]`**: Clears all routes and state, preserves external guards
+- **Empty array `[]`**: Clears all routes; if the router was navigated, the active route surfaces as `UNKNOWN_ROUTE` (not-found) and `TRANSITION_SUCCESS` fires (#950). Preserves external guards
 - **Single route (not array)**: Wraps in array, works as expected
-- **Unstarted router**: Works — state remains `undefined`
+- **Unstarted router**: Works — no active state to revalidate, so `getState()` stays `undefined` (no event)
 - **Stopped router**: Works — no state revalidation (state is already `undefined`)
 - **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
-- **During navigation**: Silent no-op with `logger.error`
+- **During navigation**: Logged no-op (`logger.error`) — not silent
 - **Nested routes**: Fully supported via `children`
 - **Validation**: Requires [@real-router/validation-plugin](./validation-plugin). External guards are preserved regardless of validation mode
 

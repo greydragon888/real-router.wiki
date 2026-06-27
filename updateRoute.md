@@ -153,6 +153,7 @@ routesApi.update("dashboard", {
 | `name`     | Route name cannot be changed           |
 | `path`     | Route path cannot be changed           |
 | `children` | Children cannot be modified via update |
+| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, { reload: true })` to rebuild it. |
 
 ## 6. Possible Errors
 
@@ -180,11 +181,15 @@ routesApi.update("dashboard", {
 | `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
 | `forwardTo` target requires unavailable params | `Error`          | `[real-router] forwardTo target "X" requires params [Y] that are not available in source "Z"` |
 
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `ROUTER_DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and — **since #967** — an **async `forwardTo` callback** are always thrown. The async check is now a core guard (`forwardTo callback cannot be async for route "X"`, parity with `add`/`replace`); with the plugin its own `forwardTo callback cannot be an async function` message fires first (row above), without it core's message does — either way `update` rejects it at registration instead of deferring a `TypeError` to navigation. The type-validation rows, `route does not exist`, and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a silent no-op. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
+
 ### Warning (non-blocking)
 
 | Condition              | Action                              |
 | ---------------------- | ----------------------------------- |
 | Navigation in progress | `console.error()`, update continues |
+
+Unlike `replaceRoutes` / `clearRoutes` (which **no-op** during an in-flight navigation) and `removeRoute` (which blocks removing the active route), `update` only logs a warning and **proceeds** — an in-flight navigation that reads the route's guard/encoder *after* the update sees the new config (no snapshot isolation). Prefer updating outside an active transition.
 
 ### Error Examples
 
@@ -364,6 +369,8 @@ routesApi.update("secure", { canActivate: null });
 // Navigation now allowed
 ```
 
+> **`null` clears the route-config (definition) guard only (#952).** A guard added independently via `getLifecycleApi().addActivateGuard(name, …)` (an *external* guard) **survives** `update(name, { canActivate: null })` — and likewise for `canDeactivate`. Clear an external guard with `getLifecycleApi().removeActivateGuard(name)` instead.
+
 ### canDeactivate
 
 ```typescript
@@ -419,16 +426,30 @@ routesApi.update("dashboard", { onNavigate: null });
 
 ### Atomicity
 
+`update` is **all-or-nothing across the whole patch** (prepare-then-commit, #951): every field is computed and validated before any field is written, so a throw from ANY field leaves the route's prior config fully intact — including **core-level** throws that fire without the validation-plugin.
+
 ```typescript
-// If validation fails -- nothing is applied
+// A validation-plugin error (defaultParams type) -- nothing is applied
 expect(() =>
   routesApi.update("route", {
     forwardTo: "target",
-    defaultParams: "invalid" as any, // TypeError
+    defaultParams: "invalid" as any, // TypeError (with validation-plugin)
   }),
 ).toThrowError(/defaultParams must be an object/);
-
 // forwardTo was NOT applied
+
+// A CORE throw also rolls back the whole patch — no plugin needed (#951).
+// A guard factory that throws on compile, an async forwardTo (#967), or a
+// cyclic forwardTo aborts before ANY field (incl. a sibling forwardTo) commits:
+expect(() =>
+  routesApi.update("route", {
+    forwardTo: "target", // valid
+    canActivate: () => {
+      throw new Error("boom"); // throws on compile
+    },
+  }),
+).toThrowError("boom");
+// Neither forwardTo nor the guard was applied.
 ```
 
 ### Edge Cases
