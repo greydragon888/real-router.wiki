@@ -106,7 +106,8 @@ function AdminLink() {
 - **No side effects**: Method does NOT modify router state or trigger any events
 - **No navigation**: Does not perform actual navigation
 - **No state change**: Current route remains unchanged
-- **Console warning**: Logs warning if async guard is encountered (returns `false` in this case)
+- **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin (#958)
+- **Throwing-guard diagnostic**: A guard that *throws* resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent (#959). `navigate()` surfaces the same throw via `TRANSITION_ERROR`
 
 ## 6. Possible Errors
 
@@ -115,8 +116,8 @@ This method does **not** throw errors. All error conditions return `false`:
 - Non-existent route → `false`
 - Invalid route name → `false`
 - Missing required path param (target path can't be built) → `false`
-- Async guard encountered → `false` + console warning
-- Guard throws error → `false`
+- Async guard encountered → `false` (warning logged only under `@real-router/validation-plugin`; core is silent)
+- Guard throws error → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked, #959)
 
 ## 7. Related Methods
 
@@ -135,9 +136,9 @@ This method does **not** throw errors. All error conditions return `false`:
 - **All guards pass**: Returns `true`
 - **Any guard fails**: Returns `false`
 - **Non-existent route**: Returns `false`
-- **Before `start()`**: Returns `true` (no current state to deactivate from)
+- **Before `start()`**: Activation guards still run (returns their verdict) — only deactivation is skipped, since there is no current route to leave
 - **Same route (current)**: Returns `true`
-- **Async guard**: Returns `false` + console warning
+- **Async guard**: Returns `false` (warning only under `@real-router/validation-plugin`; core is silent)
 
 ### Guard Execution Order
 
@@ -151,6 +152,24 @@ For navigation from `users.profile` to `admin.dashboard`:
    - `admin.dashboard` activation guard
 
 If **any** guard returns `false`, the method immediately returns `false` without checking remaining guards.
+
+### Parity with `navigate` — shared ancestors are not re-checked
+
+`canNavigateTo` evaluates **exactly** the guard set `navigate()` would run — no more. A guard on a route segment that is a **shared ancestor** of the current route and the target is **not** re-run: that segment stays mounted across the transition, so `navigate()` never re-activates or deactivates it, and neither does the predicate.
+
+```typescript
+await router.start("/users/1"); // current: users.view (inside the `users` section)
+
+// Block leaving the `users` section (e.g. an "unsaved changes" deactivate guard)
+getLifecycleApi(router).addDeactivateGuard("users", false);
+
+// `users` is the common ancestor of users.view and users.list — it stays mounted
+// across an intra-section move, so its deactivate guard never runs in navigate(),
+// and the predicate agrees: the in-section link is NOT wrongly disabled.
+router.canNavigateTo("users.list"); // true  — mirrors navigate(), which resolves
+```
+
+This is what makes the headline `disabled={!canNavigateTo(...)}` / `onClick={() => navigate(...)}` pattern correct: whenever `navigate` would succeed, the button stays enabled (#970).
 
 ### Test Examples
 
@@ -182,9 +201,9 @@ expect(router.canNavigateTo("users.profile", { id: "456" })).toBe(false);
 // Non-existent route
 expect(router.canNavigateTo("nonexistent")).toBe(false);
 
-// Before start()
+// Before start() — admin has no activation guard, so it passes
 const router = createRouter(routes);
-expect(router.canNavigateTo("admin")).toBe(true); // No current state
+expect(router.canNavigateTo("admin")).toBe(true); // no guard → true (a blocking activate guard would return false)
 
 // Same route (current)
 await router.start("/admin");
@@ -203,9 +222,11 @@ lifecycle.addActivateGuard("premium", async () => {
   return hasAccess;
 });
 
-// Async guard returns false + console warning
+// Async guard cannot be evaluated synchronously → returns false
 expect(router.canNavigateTo("premium")).toBe(false);
-// Console: "Guard for route 'premium' is asynchronous. Returning false for canNavigateTo."
+// Core emits NO console output. With @real-router/validation-plugin registered, logs:
+//   [router.canNavigateTo] Guard for "premium" returned a Promise.
+//   Sync check cannot resolve async guards — returning false.
 ```
 
 **Migration path**: Pre-load authorization data and use synchronous guards:
@@ -223,6 +244,21 @@ getDependenciesApi(router).set("currentUser", await fetchUser());
 lifecycle.addActivateGuard("premium", (router, getDep) => {
   return () => getDep("currentUser").isPremium;
 });
+```
+
+#### Throwing Guards
+
+A guard that throws is caught and treated as navigation-blocking (`false`). Unlike `navigate()` — which surfaces the throw via `TRANSITION_ERROR` — the synchronous predicate has no error channel, so core logs the throw directly via `logger.warn` (no plugin required) to keep a crashed guard from vanishing silently (#959):
+
+```typescript
+getLifecycleApi(router).addActivateGuard("admin", () => () => {
+  throw new Error("permission check failed");
+});
+
+expect(router.canNavigateTo("admin")).toBe(false);
+// core logs:
+//   [router.canNavigateTo] Guard for "admin" threw — treated as
+//   navigation-blocking (returned false)   Error: permission check failed
 ```
 
 #### Forwarded Routes
@@ -257,15 +293,30 @@ expect(router.canNavigateTo("nonexistent")).toBe(false);
 
 #### Before `start()`
 
+Activation guards run even before `start()` (the target is being *activated*); only
+deactivation is skipped, because there is no current route to leave. So a route's
+own activation guard is enforced, while a deactivation guard has nothing to act on.
+
 ```typescript
 const router = createRouter(routes);
-getLifecycleApi(router).addActivateGuard("admin", false);
 
-// Before start(), no current state to deactivate from
-expect(router.canNavigateTo("admin")).toBe(true); // ⚠️ Returns true!
+// A blocking ACTIVATION guard IS enforced before start() — activation always runs:
+getLifecycleApi(router).addActivateGuard("admin", false);
+expect(router.canNavigateTo("admin")).toBe(false); // ✅ activation guard runs → false
 
 await router.start("/home");
-expect(router.canNavigateTo("admin")).toBe(false); // Now checks guard
+expect(router.canNavigateTo("admin")).toBe(false); // still false (same activation guard)
+```
+
+A blocking *deactivation* guard, by contrast, is not consulted before `start()` —
+there is no current route to deactivate:
+
+```typescript
+const router = createRouter(routes);
+getLifecycleApi(router).addDeactivateGuard("admin", false);
+
+// No current route → nothing to deactivate → target's (absent) activation guard passes:
+expect(router.canNavigateTo("admin")).toBe(true);
 ```
 
 ### Guarantees
@@ -274,7 +325,7 @@ expect(router.canNavigateTo("admin")).toBe(false); // Now checks guard
 - **No side effects**: Does not modify router state or trigger events
 - **Consistent**: Same result for same input (unless guards depend on external state)
 - **Safe**: Never throws errors (returns `false` on error conditions)
-- **Full hierarchy**: Checks all parent and child guards in correct order
+- **Parity with `navigate`**: Checks exactly the guards `navigate` would run — the parent and child guards along the transition, trimming any ancestor shared with the current route (it stays mounted, so it is not re-checked) (#970)
 
 ## Use Cases
 
@@ -348,10 +399,10 @@ function handleNavigation(routeName: string) {
 
 ## Notes
 
-- **Synchronous only**: Async guards return `false` with console warning
+- **Synchronous only**: Async guards return `false` (a warning is emitted only under `@real-router/validation-plugin`; core is silent)
 - **No caching**: Result is not cached (guards may depend on external state that changes)
-- **Full hierarchy**: Checks all parent guards for nested routes
+- **Parity with `navigate`**: Checks the same guards `navigate` would run for nested routes — ancestors shared with the current route are trimmed (not re-checked), exactly as `navigate` leaves them mounted (#970)
 - **Forwarding resolved**: Forwarded routes are resolved before checking guards
-- **Before `start()`**: Returns `true` (no current state to deactivate from)
+- **Before `start()`**: Activation guards run (only deactivation is skipped — no current route to leave); returns `true` only if the target's activation guards pass
 - **Same route**: Returns `true` (no transition needed)
 - **Best practice**: Pre-load authorization data and use synchronous guards for best performance
