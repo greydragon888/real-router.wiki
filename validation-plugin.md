@@ -115,14 +115,16 @@ If the pass fails, the plugin rolls back cleanly (`ctx.validator = null`), and t
 
 ## 6. Core Invariant Guards
 
-Even **without** this plugin, core has two invariant guards that always run:
+Even **without** this plugin, core runs four invariant guards that always apply:
 
 - **`subscribe(listener)`** — throws `TypeError` if listener is not a function. Includes hint: "For Observable pattern use @real-router/rx package".
 - **`navigateToNotFound(path)`** — throws `TypeError` if path is provided but not a string. Prevents silent state corruption (`state.path = 42`).
+- **`start(path)`** — throws `TypeError` if the path is not a string, checked **after** any browser-plugin interceptor override so location injection still wins. Turns a cryptic `codePointAt` crash deep in path-matcher into an actionable error (#939).
+- **`claimContextNamespace(namespace)`** (plugin API) — throws `CONTEXT_NAMESPACE_ALREADY_CLAIMED` when two plugins claim the same `state.context` namespace.
 
 Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
 
-**No argument validation exists for navigation methods** (`navigate`, `buildPath`, `start`, etc.) without this plugin. Invalid arguments will produce native JavaScript errors.
+**Beyond these guards, core does not validate navigation arguments** (`navigate`, `buildPath`, etc.) without this plugin — invalid arguments produce native JavaScript errors or are silently accepted. In particular, this plugin additionally rejects param **values** that cannot round-trip through a URL path — `Symbol` / `BigInt`, and NUL / C0 / DEL control characters — with actionable messages (#934 / #942). Bare core accepts a Symbol path-param silently (the raw Symbol is kept in `state.params` and the path never matches back) and percent-encodes control characters into `state.path` (`%00`).
 
 ## 7. Migration from noValidate
 

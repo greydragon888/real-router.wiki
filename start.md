@@ -74,6 +74,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 | Condition                        | Error Code                              | Description                                                  |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
 | Router already started           | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately         |
+| Path is not a string             | `TypeError` (native, no `code`)         | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` (#939) |
 | Path doesn't match any route     | `ROUTE_NOT_FOUND`                       | Route not found when `allowNotFound: false`; Promise rejects |
 | Guard blocked transition         | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                      |
 | Transition cancelled             | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects     |
@@ -108,6 +109,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **Breaking (pre-1.0)**: When `allowNotFound: true` and the start path doesn't match any route, the resulting state now has `params: {}` instead of `params: { path: "/..." }`. The unmatched path is available via `state.path`.
 - **Repeated start**: Rejects with `ROUTER_ALREADY_STARTED` immediately
+- **`start(undefined)` without browser-plugin**: rejects with a `TypeError` (`[router.start] path must be a string …`). Core is platform-agnostic — a non-string path with no browser-plugin to inject a location is a programmer error, not a cryptic `codePointAt` crash (#939). The FSM still recovers (STARTING → IDLE) so a later well-formed `start()` succeeds. The guard runs **after** the start interceptor chain, so a browser-plugin's location injection is unaffected.
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
@@ -120,6 +122,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - `ROUTER_START` is emitted only on success
 - `TRANSITION_ERROR` is emitted for ALL error types
 - A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error (#763)
+- An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not `router.navigate` — so operators can filter start failures distinctly from navigation failures (#931)
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
