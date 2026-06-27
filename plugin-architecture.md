@@ -178,11 +178,11 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 **Reacting to specific routes leaving or entering** requires choosing the right hook for each direction:
 
-**Leave logic** belongs in `onTransitionLeaveApprove(toState, fromState?)` or `router.subscribeLeave()`. Both fire after deactivation guards pass but before activation guards run — guaranteeing the callback only executes when departure is confirmed. At this point `router.getState()` still returns the current route, so scroll positions, form state, and DOM are all intact.
+**Leave logic** belongs in `onTransitionLeaveApprove(toState, fromState?)` or `router.subscribeLeave()`. Both fire after deactivation guards pass but before activation guards run — the callback executes when departure is **approved**, but tentative: an activation guard can still reject (or the target route be removed mid-transition), so use the `subscribeLeave` payload `signal` to roll back non-idempotent effects. At this point `router.getState()` still returns the current route, so scroll positions, form state, and DOM are all intact.
 
 **Enter logic** belongs in `onTransitionSuccess(toState, fromState?)`. By that point the state has changed and `toState.transition.segments` tells you exactly which segments were activated.
 
-This separation means side-effects only run when departure is guaranteed — no more mixing decision and side-effect in a single guard function.
+This separation keeps decision (guards) and side-effect (leave/enter hooks) apart — no more mixing the two in a single guard function.
 
 ```typescript
 const routeReactionsPlugin: PluginFactory = (router) => {

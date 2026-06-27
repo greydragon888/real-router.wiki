@@ -187,7 +187,7 @@ stateDiagram-v2
 
 **`TRANSITION_STARTED`** — A navigation is in progress. `canDeactivate` guards are running. Starting a new navigation here cancels the current one.
 
-**`LEAVE_APPROVED`** — An intermediate phase entered after all `canDeactivate` guards pass and before `canActivate` guards run. The current route hasn't changed yet, but departure is confirmed. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire here. The router returns to `READY` when the transition completes, fails, or is cancelled.
+**`LEAVE_APPROVED`** — An intermediate phase entered after all `canDeactivate` guards pass and before `canActivate` guards run. The current route hasn't changed yet, and departure is **approved but tentative** — an activation guard can still reject, returning to `READY` on the current route. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire here. The router returns to `READY` when the transition completes, fails, or is cancelled.
 
 **`DISPOSED`** — The router has been permanently terminated via `dispose()`. No further navigation is possible. All mutating methods throw an error. This state is terminal — there's no way back.
 

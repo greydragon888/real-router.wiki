@@ -1,6 +1,6 @@
 # router.subscribeLeave()
 
-Subscribe to confirmed route departures. Fires after `canDeactivate` guards pass but before `canActivate` guards run — guaranteeing the callback only executes when the user has actually left.
+Subscribe to approved route departures. Fires after `canDeactivate` guards pass but before `canActivate` guards run — the departure is **approved but not yet committed**: an activation (`canActivate`) guard can still reject and leave the user on the current route, so treat the leave as tentative.
 
 ## API
 
@@ -13,7 +13,7 @@ type LeaveState = { route: State; nextRoute: State; signal: AbortSignal }
 
 - `route` — the route being departed (current route at the time of the callback)
 - `nextRoute` — the destination route
-- `signal` — `AbortSignal` for cooperative cancellation. Aborts **only** when the navigation is cancelled (concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `signal` abort) and **never** on a successful navigation — identically whether or not the route has guards. A listener that stashes the signal still sees `aborted === false` after the transition commits.
+- `signal` — `AbortSignal` for cooperative cancellation. Aborts when the navigation is **cancelled** (concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `signal` abort) **or fails** (a sync leave throw, a rejecting `canActivate` guard), and **never** on a successful navigation — identically whether or not the route has guards. A listener that stashes the signal still sees `aborted === false` after the transition commits.
 - Returns an `Unsubscribe` function
 - Returning a `Promise<void>` **blocks the navigation pipeline** until resolved — activation guards run only after all leave listeners complete
 
@@ -29,7 +29,7 @@ type LeaveState = { route: State; nextRoute: State; signal: AbortSignal }
 
 ## When to Use
 
-Use `subscribeLeave()` for side-effects that must only run when a route departure is **confirmed**:
+Use `subscribeLeave()` for side-effects tied to an **approved** route departure — all `canDeactivate` guards have passed. The departure is tentative (an activation guard can still keep the user on the current route), so the payload `signal` aborts to let you roll back non-idempotent effects:
 
 - **Exit animations** (async) — animate out the current page before the new one mounts
 - **View Transitions API** (async) — coordinate CSS transitions with route changes
@@ -204,11 +204,11 @@ This contract is symmetric with [`subscribe()`](subscribe#duplicate-registration
 
 ## Payload Immutability
 
-The `{ route, nextRoute, signal }` object passed to your listener is `Object.freeze`d. Attempting to mutate it (`payload.route = …`, `(payload as any).extra = "..."`) throws in strict mode. `payload.route` and `payload.nextRoute` are themselves deeply frozen `State` objects (router-wide immutability invariant); `payload.signal` is the standard `AbortSignal` — readable but obviously not mutable.
+The `{ route, nextRoute, signal }` wrapper passed to your listener is `Object.freeze`d. Attempting to mutate it (`payload.route = …`, `(payload as any).extra = "..."`) throws in strict mode. `payload.route` (the current state) is a deeply frozen `State` object. **`payload.nextRoute` is the *pending* target and is NOT yet frozen during the leave phase** — the destination state is deep-frozen later, on commit — so do not mutate it; treat it as read-only. `payload.signal` is the standard `AbortSignal` — readable but not mutable.
 
 ## Error Handling
 
-Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR`. Each listener runs independently — a failure in one does **not** prevent others from executing (Promise.allSettled semantics). The first error is re-thrown after all listeners complete.
+Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR` and reject `navigate()` with the original error (a sync throw is **not** converted to `TRANSITION_CANCELLED`). Each listener runs independently — a failure in one does **not** prevent others from executing (sync listeners all run; async listeners settle via `Promise.allSettled`). Error precedence is **sync-first**: a synchronous throw takes priority over any async rejection. Among multiple sync throws the first wins; with async rejections only (no sync throw) the first in registration order is re-thrown.
 
 ```typescript
 router.subscribeLeave(({ route }) => {
@@ -220,9 +220,11 @@ router.subscribeLeave(({ route }) => {
 });
 ```
 
+> **Caveat — the leave fires before commit.** Because the listener runs before `canActivate`, an activation guard can still reject and keep the user on the current route *after* your callback ran. For idempotent side-effects (analytics, scroll capture) this is acceptable; for non-idempotent ones (committing a draft, firing a one-shot mutation) verify the outcome — check `signal.aborted` after an `await`, or move the work to a plugin's `onTransitionSuccess` hook.
+
 ### Signal cancellation
 
-When a concurrent navigation starts during an async leave listener, the `signal` is aborted. Well-behaved listeners should check `signal.aborted` or pass `signal` to cancellable APIs:
+When the navigation is cancelled or fails during an async leave listener, the `signal` is aborted. Well-behaved listeners should check `signal.aborted` or pass `signal` to cancellable APIs:
 
 ```typescript
 router.subscribeLeave(async ({ signal }) => {

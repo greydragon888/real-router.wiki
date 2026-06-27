@@ -114,7 +114,7 @@ See: [Guards](./guards), [addActivateGuard](./addActivateGuard), [addDeactivateG
 
 ### LEAVE_APPROVED
 
-An FSM state entered after all `canDeactivate` guards pass and before `canActivate` guards run. The route has not yet changed, but departure is confirmed. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire during this phase.
+An FSM state entered after all `canDeactivate` guards pass and before `canActivate` guards run. The route has not yet changed, and departure is **approved but tentative** — an activation guard can still reject, returning to `READY` on the current route. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire during this phase.
 
 See: [core-concepts](./core-concepts), [subscribeLeave](./subscribeLeave)
 

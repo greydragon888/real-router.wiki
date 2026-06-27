@@ -61,7 +61,7 @@ flowchart TD
 
 **8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard returns a falsy value, navigation stops with `CANNOT_DEACTIVATE`.
 
-**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. Listeners receive `{ route, nextRoute, signal: AbortSignal }` and may return `Promise<void>` to block the pipeline (e.g., exit animations). All listeners run in parallel via `Promise.allSettled` — one listener's failure does not prevent others from executing. At this point the current route has not yet changed — `router.getState()` still returns the old state — but departure is confirmed. Activation guards run only after all leave listeners complete.
+**8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. Listeners receive `{ route, nextRoute, signal: AbortSignal }` and may return `Promise<void>` to block the pipeline (e.g., exit animations). All listeners run in parallel via `Promise.allSettled` — one listener's failure does not prevent others from executing. At this point the current route has not yet changed — `router.getState()` still returns the old state — and departure is **approved, not yet committed**: an activation guard can still reject and leave the user on the current route (the payload `signal` aborts if so). Activation guards run only after all leave listeners complete.
 
 **9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard returns a falsy value, navigation stops with `CANNOT_ACTIVATE`.
 
@@ -228,9 +228,9 @@ canDeactivate ✓  →  canActivate ✗  →  nothing changed, still on the orig
 canDeactivate ✓  →  canActivate ✓  →  state updated, route was actually left
 ```
 
-However, the transition pipeline now has a named intermediate phase: after all `canDeactivate` guards pass, the FSM enters `LEAVE_APPROVED`. At this point the current route has not yet changed, but departure is confirmed.
+However, the transition pipeline now has a named intermediate phase: after all `canDeactivate` guards pass, the FSM enters `LEAVE_APPROVED`. At this point the current route has not yet changed, and departure is **approved but still tentative** — an activation guard can still reject.
 
-This is the safe window for side-effects: `router.subscribeLeave()` callbacks fire here, giving code a chance to save scroll positions, abort fetch requests, and track analytics — with the guarantee that these effects only run when the user has genuinely left.
+This is the window for leave side-effects: `router.subscribeLeave()` callbacks fire here, giving code a chance to save scroll positions, abort fetch requests, and track analytics. Because the departure is tentative, the payload `signal` aborts (with the failure reason) if activation fails — use it to roll back non-idempotent effects.
 
 ### The LEAVE_APPROVED Phase
 

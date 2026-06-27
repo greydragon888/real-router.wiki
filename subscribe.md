@@ -86,13 +86,16 @@ useEffect(() => {
 
 ## 6. Possible Errors
 
-| Condition                  | Error Type  | Message                                     |
-| -------------------------- | ----------- | ------------------------------------------- |
-| Listener is not a function | `TypeError` | `[router.subscribe] Expected a function...` |
-| Listener is null           | `TypeError` | `[router.subscribe] Expected a function...` |
-| Listener is an object      | `TypeError` | `[router.subscribe] Expected a function...` |
+| Condition                  | Error Type                        | Message                                       |
+| -------------------------- | --------------------------------- | --------------------------------------------- |
+| Listener is not a function | `TypeError`                       | `[router.subscribe] Expected a function...`   |
+| Listener is null           | `TypeError`                       | `[router.subscribe] Expected a function...`   |
+| Listener is an object      | `TypeError`                       | `[router.subscribe] Expected a function...`   |
+| Called after `dispose()`   | `RouterError` (`ROUTER_DISPOSED`) | also via a reference bound before disposal (#946) |
 
 **Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
+
+**Async listener rejections are isolated by core (#944)** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener. A reentrant `router.navigate()` from a listener is likewise safe fire-and-forget: the bounded `RecursionDepthError` it can raise at the `maxEventDepth` ceiling is suppressed (#945), symmetric with `subscribeLeave`.
 
 ## 7. Related Methods
 
@@ -266,7 +269,7 @@ router.subscribeLeave(({ route, nextRoute }) => {
 });
 ```
 
-`subscribeLeave()` only fires when departure is confirmed — after all `canDeactivate` guards pass. If a guard blocks the navigation, the callback never runs.
+`subscribeLeave()` fires when departure is **approved** — after all `canDeactivate` guards pass, but before `canActivate` guards run. A `canDeactivate` guard that blocks prevents the callback from running at all; a `canActivate` guard can still reject **after** it has run, so treat the departure as tentative — the payload `signal` aborts (with the failure reason) if the navigation does not commit.
 
 See [leave.md](leave.md) for `subscribeLeave()` full documentation.
 
@@ -312,7 +315,7 @@ unsubscribe();
 // Object — TypeError
 router.subscribe({ next: (state) => console.log(state) });
 // TypeError: [router.subscribe] Expected a function.
-// For Observable pattern use router[Symbol.observable]().subscribe(observer)
+// For Observable pattern use observable(router) from @real-router/rx
 ```
 
 **Impact:** Code using `router.subscribe({ next: fn })` will stop working. Migration to `@real-router/rx` Observable API required.
