@@ -250,7 +250,9 @@ bootstrapApplication(AppComponent, {
 
 ### 7. No Memoization Primitives
 
-React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals. Params stabilization lives one level below in `@real-router/sources` (via `canonicalJson` in `createActiveRouteSource`), shared by all adapters.
+React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals.
+
+One adapter-level stabilization remains necessary, though: `RealLink` / `RealLinkActive` route `[routeParams]` through `createStableParams` (`computed` + `shallowEqual`) before their source-creation `effect()` reads it. A signal input's `Object.is` equality does **not** collapse an inline `[routeParams]="{ id: 1 }"` literal that Angular re-allocates on every change detection, so without this the effect would re-create the active-route source (`canonicalJson` cache-key churn) and re-run `buildHref` on every navigation even when param content is unchanged (#988 -- mirrors the Vue `<Link>` fix). The deeper `canonicalJson`-based stabilization in `@real-router/sources` (`createActiveRouteSource`) still applies once the content-stable reference reaches it, shared by all adapters.
 
 ### 8. No keepAlive
 
@@ -673,6 +675,8 @@ The adapter is signal-first and does not depend on Zone.js. It works with `provi
 ### Reactive Source Setup via `effect()` (#630)
 
 `RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when `[realLink]`, `[routeParams]`, `[hash]`, `[realLinkActive]`, or `[routeNode]` change in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. The legacy `ngOnInit` setup captured inputs once at mount and produced a real AOT bug (#630). Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
+
+In `RealLink` / `RealLinkActive` the `[routeParams]` read is content-stabilized via `createStableParams` (`shallowEqual`) before the effect consumes it, so an inline-literal binding re-allocated on every change detection only re-creates the source on real content change (#988). See [No Memoization Primitives](#7-no-memoization-primitives) above.
 
 ### Empty `routeName` Emits `console.error`
 
