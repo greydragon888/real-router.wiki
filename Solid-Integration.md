@@ -553,21 +553,24 @@ Solid directive to turn any element into a router link without wrapping in a `<L
 ```tsx
 import { link } from "@real-router/solid";
 
-<button use:link={() => ({ routeName: "home", activeClassName: "active" })}>
+<button use:link={{ routeName: "home", activeClassName: "active" }}>
   Home
 </button>
 
-<li use:link={() => ({ routeName: "users.profile", routeParams: { id: "123" } })}>
+<li use:link={{ routeName: "users.profile", routeParams: { id: "123" } }}>
   View Profile
 </li>
 ```
 
-> **Accessor or object literal — both work.** The directive expects an accessor (`() => options`),
-> and Solid's `babel-preset-solid` also auto-wraps an object literal at compile time:
-> `use:link={{ routeName: "home" }}` is accepted the same as `use:link={() => ({ routeName: "home" })}`.
-> Either form is captured **once** at directive setup — reactive values inside the object/accessor
-> are NOT tracked. See the "use:link Options Are Captured Once" gotcha in the package CLAUDE.md.
-> For reactive route switching, use the `<Link>` component instead.
+> **Pass the options object directly — not an accessor (#976).** Solid's compiler wraps a
+> directive value into an accessor at compile time (`use:link={X}` → `link(el, () => X)`), so
+> the value you write *is* the options object. The **object form** `use:link={{ routeName: "home" }}`
+> is canonical. The **accessor form** `use:link={() => ({ routeName: "home" })}` double-wraps into
+> `() => (() => options)` — the directive then receives a function, so the element gets no `href`
+> and clicks navigate nowhere; TypeScript rejects it with TS2322. The options are captured **once**
+> at directive setup — reactive values inside the object are NOT tracked. See the
+> "use:link Options Are Captured Once" gotcha in the package CLAUDE.md. For reactive route
+> switching, use the `<Link>` component instead.
 
 ### LinkDirectiveOptions
 
