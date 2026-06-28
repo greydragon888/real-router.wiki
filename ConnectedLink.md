@@ -28,7 +28,7 @@ function Navigation() {
 | Prop                | Type                | Required | Default    | Description                |
 | ------------------- | ------------------- | -------- | ---------- | -------------------------- |
 | `routeName`         | `string`            | Yes      | —          | Target route name          |
-| `routeParams`       | `Params`            | No       | `{}`       | Route parameters           |
+| `routeParams`       | `Params`            | No       | `undefined`| Route parameters (omitted → `undefined`, #776) |
 | `className`         | `string`            | No       | —          | CSS class                  |
 | `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state |
 | `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check      |

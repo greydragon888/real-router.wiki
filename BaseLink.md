@@ -35,7 +35,7 @@ function Navigation() {
 | ------------------- | --------------- | -------- | ---------- | ------------------------------------------ |
 | `router`            | `Router`        | Yes      | —          | Router instance                            |
 | `routeName`         | `string`        | Yes      | —          | Target route name                          |
-| `routeParams`       | `Params`        | No       | `{}`       | Route parameters                           |
+| `routeParams`       | `Params`        | No       | `undefined`| Route parameters (omitted → `undefined`; shares one active-route source with `useIsActiveRoute(name)`, #776) |
 | `routeOptions`      | `object`        | No       | `{}`       | Navigation options (`reload`, `replace`)   |
 | `className`         | `string`        | No       | —          | CSS class                                  |
 | `activeClassName`   | `string`        | No       | `"active"` | CSS class for active state                 |

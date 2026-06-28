@@ -604,19 +604,22 @@ Per-router cached. `destroy()` is a no-op.
 ```tsx
 // @real-router/solid — Link.tsx (simplified, uses inline equivalent in RouterProvider)
 const useFastPath =
+  props.hash === undefined &&
   !props.activeStrict &&
   props.ignoreQueryParams &&
-  props.routeParams === EMPTY_PARAMS;
+  props.routeParams === undefined; // raw `undefined`, NOT EMPTY_PARAMS (#776)
 
 const isActive = useFastPath
   ? () => ctx.routeSelector(props.routeName)          // O(1), shared selector
   : createSignalFromSource(createActiveRouteSource(   // full source, cached
       router,
       props.routeName,
-      props.routeParams,
+      props.routeParams,                              // undefined → cache key "" (#776)
       { strict: props.activeStrict, ignoreQueryParams: props.ignoreQueryParams },
     ));
 ```
+
+> **Pass the raw `routeParams` (possibly `undefined`) into `createActiveRouteSource`, never an `EMPTY_PARAMS` (`{}`) default (#776).** The source keys params as `params === undefined ? "" : canonicalJson(params)`, so a no-params `<Link routeName="x">` that defaulted to `{}` would key `"{}"` and split into a second cached source — and a second eager router subscription — from a manual `useIsActiveRoute("x")` / `createActiveRouteSource(router, "x")` (key `""`) asking the same question. Default to `EMPTY_PARAMS` only at the navigation / `buildHref` call sites that need a concrete object. All six adapters follow this rule.
 
 React/Preact/Vue/Svelte/Angular currently use only the slow path — every Link creates a cached `createActiveRouteSource`. This is fine because the source itself is cached per-(router, canonical args): N Links to `"users.profile"` share ONE subscription, not N. Opting into `createActiveNameSelector` for the common case is an available optimization that replaces `N` subscriptions with a single shared one — worth considering for Link-heavy UIs.
 

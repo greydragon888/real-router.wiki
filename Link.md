@@ -41,7 +41,7 @@ function Navigation() {
 | Prop                | Type                | Required | Default    | Description                                   |
 | ------------------- | ------------------- | -------- | ---------- | --------------------------------------------- |
 | `routeName`         | `string`            | Yes      | —          | Target route name                             |
-| `routeParams`       | `Params`            | No       | `{}`       | Route parameters                              |
+| `routeParams`       | `Params`            | No       | `undefined`| Route parameters. Omitted → `undefined`, so a no-params `<Link>` shares one cached active-route source / router subscription with `useIsActiveRoute(name)` instead of keying `"{}"` (#776) |
 | `routeOptions`      | `NavigationOptions` | No       | `{}`       | Navigation options (e.g. `{ replace: true }`) |
 | `className`         | `string`            | No       | —          | CSS class. **Solid / Vue / Svelte** spell it `class` (matches the framework's JSX/template attribute), **React / Preact** keep `className`. The active-state class merging works the same on every adapter |
 | `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state                    |

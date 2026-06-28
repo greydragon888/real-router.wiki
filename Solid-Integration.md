@@ -512,7 +512,7 @@ function CustomActiveIndicator(props: {
 }
 ```
 
-`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `{}` as `routeParams` when no params are needed; pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
+`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `undefined` (or omit) as `routeParams` when no params are needed — it keys the cache `""` and shares one source with `<Link>` / `useIsActiveRoute(name)`; passing `{}` keys `"{}"` and creates a **separate** cached source / router subscription for the same question (#776). Pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
 
 ---
 
