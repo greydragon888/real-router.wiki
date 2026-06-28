@@ -96,13 +96,14 @@ The plugin implements **all** lifecycle hooks:
 
 | Hook                  | Implemented | Description                                                   |
 | --------------------- | ----------- | ------------------------------------------------------------- |
-| `onStart`             | ✅          | Logs "Router started", creates performance mark               |
-| `onStop`              | ✅          | Logs "Router stopped", creates measure router:lifetime        |
-| `onTransitionStart`   | ✅          | Opens console.group, logs transition start, shows params diff |
-| `onTransitionSuccess` | ✅          | Logs success with timing, closes group                        |
-| `onTransitionError`   | ✅          | Logs error with code and timing, closes group                 |
-| `onTransitionCancel`  | ✅          | Logs cancellation with timing, closes group                   |
-| `teardown`            | ✅          | Closes open groups, resets timing                             |
+| `onStart`                  | ✅          | Logs "Router started", creates performance mark               |
+| `onStop`                   | ✅          | Logs "Router stopped", creates measure router:lifetime        |
+| `onTransitionStart`        | ✅          | Opens console.group, logs transition start, shows params diff |
+| `onTransitionLeaveApprove` | ✅          | Creates mark router:leave-approved, logs "Leave approved"     |
+| `onTransitionSuccess`      | ✅          | Logs success with timing, closes group                        |
+| `onTransitionError`        | ✅          | Logs error with code and timing, closes group                 |
+| `onTransitionCancel`       | ✅          | Logs cancellation with timing, closes group                   |
+| `teardown`                 | ✅          | Closes open groups, resets timing                             |
 
 ### Hook Implementation Details
 
@@ -120,11 +121,16 @@ The plugin implements **all** lifecycle hooks:
 
 #### onTransitionStart
 
-- Opens console.group "Router transition"
+- Opens console.group "Router transition" — only when the level logs transitions (`"all"`/`"transitions"`); suppressed at `"errors"`/`"none"` so the plugin stays completely silent (a `console.group` is itself output)
 - Records start time for timing
 - Creates mark `router:transition-start:{from}→{to}`
 - Logs "Transition: {from} → {to}" with from/to objects
 - Calls logParamsDiff if route hasn't changed
+
+#### onTransitionLeaveApprove
+
+- Creates mark `router:leave-approved:{label}`
+- Logs "Leave approved" with to/from objects
 
 #### onTransitionSuccess
 
@@ -277,6 +283,7 @@ When `usePerformanceMarks: true`:
 | `router:start`                         | On router start            |
 | `router:stop`                          | On router stop             |
 | `router:transition-start:{from}→{to}`  | On transition start        |
+| `router:leave-approved:{from}→{to}`    | On leave approval          |
 | `router:transition-end:{from}→{to}`    | On successful completion   |
 | `router:transition-cancel:{from}→{to}` | On transition cancellation |
 | `router:transition-error:{from}→{to}`  | On transition error        |
@@ -289,6 +296,18 @@ When `usePerformanceMarks: true`:
 | `router:transition:{label}`           | transition-start | transition-end    |
 | `router:transition-cancelled:{label}` | transition-start | transition-cancel |
 | `router:transition-failed:{label}`    | transition-start | transition-error  |
+
+### Buffer cleanup
+
+The User Timing buffer is unbounded per spec, so the plugin clears **its own**
+marks and measures by name as each transition terminates (the `measure()` call
+reclaims its start/end marks and the measure; the standalone `leave-approved`
+mark is cleared on reset). This keeps a long dev session bounded without
+touching the app's own marks. The trace events for an in-progress DevTools
+recording are emitted when the mark/measure is created, so clearing does not
+remove them from the timeline — it only affects programmatic
+`performance.getEntriesByType()` reads, which will not retain the router's
+entries.
 
 ## 11. Usage Examples
 
