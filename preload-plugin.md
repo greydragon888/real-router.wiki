@@ -210,7 +210,7 @@ Works in all frameworks via prop pass-through:
 | Route without `preload` field             | Silently skipped                                          |
 | External link (different origin)          | `matchUrl` returns `undefined` → skipped                  |
 | Link with `data-no-preload`               | Skipped before route resolution                           |
-| `preload` throws an error                 | Caught silently (`.catch(() => {})`) — data-layer concern |
+| `preload` throws an error                 | Caught silently — data-layer concern. Covers a rejected promise, a **synchronous throw**, and a **non-Promise return** (#806) |
 | Hover → leave before delay                | Timer cancelled, preload never fires                      |
 | Hover anchor A → hover anchor B           | A's timer cancelled, B's timer starts                     |
 | Touch → scroll (>10px vertical)           | Touch timer cancelled                                     |
@@ -334,7 +334,7 @@ When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` 
 
 ### Single-use semantics
 
-`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot.
+`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot. Any structural route mutation (`add`/`update`/`remove`/`replace`/`clear`) also clears the cache wholesale, so a snapshot can never outlive the config it was minted under — an `update` that changes `forwardTo`/`defaultParams`, or an `add` that intercepts the href, invalidates it (#805).
 
 ### When NOT to use the cached State
 
