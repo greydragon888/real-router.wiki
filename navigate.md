@@ -84,7 +84,7 @@ await router.navigate("slow-route", {}, { signal: AbortSignal.timeout(5000) });
 - **Default value**: `{}`
 - **Error behavior**:
   - `null`/`undefined` -> interpreted as `{}`
-  - `NaN`, `Infinity`, `-Infinity` values in params -> Promise rejects with `TypeError` (not serializable)
+  - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and stores `null` in `state.params`, so the navigation resolves.
 
 **`undefined` values in params are stripped.** `router.navigate("x", { a: 1, b: undefined })` produces the same URL and `state.params` as `router.navigate("x", { a: 1 })` — the `b` key is absent from both. This contract is guaranteed by `@real-router/core` itself (not by the query-string engine), so it also holds when plugins inject `undefined` via `forwardState` interceptors.
 
@@ -149,7 +149,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
 | Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**          | Validate input data                                                             |
 | Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                                                                |
-| Invalid params (NaN/Infinity)          | —                      | **Promise rejects with TypeError**          | Use finite numbers                                                              |
+| Invalid params (NaN/Infinity)          | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`) | Add the validation plugin; use finite numbers |
 
 For declarative error handling without `try/catch`, see [RouterErrorBoundary](./RouterErrorBoundary).
 
@@ -216,7 +216,7 @@ For declarative error handling without `try/catch`, see [RouterErrorBoundary](./
 | **HIGH**     | `transitionToState` method | Public method on router                                           | Renamed to `getPluginApi(router).navigateToState()`                    | Code with `router.transitionToState()` will break    |
 | **HIGH**     | Guard registration API     | `canActivate` / `canDeactivate`                                   | `getLifecycleApi(router).addActivateGuard()` / `.addDeactivateGuard()` | Guard registration calls must be renamed             |
 | **MEDIUM**   | Options validation         | No validation — any values accepted                               | Strict field type validation                                           | Invalid options will throw TypeError                 |
-| **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError                                   | Code with NaN in params will break                   |
+| **MEDIUM**   | Params validation          | No validation                                                     | NaN/Infinity rejected with TypeError (**via `@real-router/validation-plugin`**; bare core stays tolerant) | Code with NaN in params will break                   |
 | **MEDIUM**   | Name validation            | No validation — silently failed                                   | null/undefined rejected with TypeError                                 | Early error detection                                |
 | **LOW**      | TRANSITION_START event     | After cancel() of previous                                        | Before cancel()                                                        | Event order changed                                  |
 | **LOW**      | meta.redirected            | Always false                                                      | Removed — use `state.transition?.redirected` instead                   | Check redirect status via transition field           |
@@ -369,7 +369,7 @@ router.navigate("users", {}, { replace: true }); // boolean, not string
 - [ ] **Replace `canDeactivate`** with `getLifecycleApi(router).addDeactivateGuard()`
 - [ ] **Replace `transitionToState`** with `getPluginApi(router).navigateToState()`
 - [ ] **Check options types** — `replace`, `reload`, `force` must be boolean
-- [ ] **Check params for NaN/Infinity** — will be rejected
+- [ ] **Check params for NaN/Infinity** — rejected only with `@real-router/validation-plugin` (bare core builds the path tolerantly)
 - [ ] **Update error handling** — err is now RouterError (but err.code works)
 
 ### Finding Problematic Code
