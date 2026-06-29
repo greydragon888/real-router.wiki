@@ -61,6 +61,8 @@ interface Route<
 
 > **A marker must be named.** A bare `:` or `*` with no name (e.g. `/files/*`, `/users/:`) is rejected at registration — a name-less marker would capture under an empty key while building emits a literal `:`/`*`. Always give the parameter a name: `*path`, `:id`.
 
+> **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration (#1050) — `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, so the two would disagree on the route's shape. Use a boundary marker (`/users/:id`).
+
 ### Query Parameters
 
 ```typescript

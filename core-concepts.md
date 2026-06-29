@@ -242,6 +242,8 @@ Route paths use a pattern syntax built into Real Router's internal `path-matcher
 | `~` prefix     | `~/absolute`       | Absolute path (ignores parent)  |
 | `<constraint>` | `/:id<\\d+>`       | Regex constraint on a parameter |
 
+> **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration (#1050), because `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, and the two would disagree. (A bare, name-less marker is likewise rejected — #858.)
+
 Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`.
 
 For the full path syntax reference and examples, see [Route](./Route).
