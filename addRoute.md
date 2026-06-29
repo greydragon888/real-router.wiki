@@ -332,7 +332,7 @@ expect(() => {
 routesApi.has("new"); // false
 ```
 
-> **Atomic for malformed guards too (#956).** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path) *and* throwing guard factories.
+> **Atomic for malformed guards too (#956, #1046).** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. With `@real-router/validation-plugin` installed, the per-type lifecycle-handler limit (`maxLifecycleHandlers`) is also pre-flighted before the swap (#1046), so an at-limit batch that adds a new guard slot aborts **before** any mutation rather than throwing after it. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path), throwing guard factories, *and* the handler-limit `RangeError`.
 
 ### forwardTo Chains
 
