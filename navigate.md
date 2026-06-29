@@ -147,6 +147,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event  | Check guard logic                                                               |
 | Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`                                                     |
 | Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
+| Reentrant `navigate()` from a transition listener | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site (isolated by listener-error handling when thrown inside a listener) | Defer with `queueMicrotask` / `await`, or move the navigation to the call site (see [Behavior](#reentrant-navigation-from-a-transition-listener-banned)) |
 | Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**          | Validate input data                                                             |
 | Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                                                                |
 | Invalid params (NaN/Infinity)          | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`) | Add the validation plugin; use finite numbers |
@@ -182,8 +183,32 @@ For declarative error handling without `try/catch`, see [RouterErrorBoundary](./
 - **Pre-aborted signal**: If `opts.signal` is already aborted, navigation rejects immediately without starting a transition
 - **AbortError in guards**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is auto-converted to `TRANSITION_CANCELLED`
 - **Promise in guard resolves after cancellation**: Ignored (Promise not resolved/rejected again)
+- **Non-cooperative / never-settling guard**: an async guard whose Promise *never settles* (and ignores its `signal`) does not wedge `navigate()` forever. The guard await is raced against the navigation's abort (#1018), so a superseding `navigate()`, `stop()`, `dispose()`, or an external `opts.signal` abort still reject the parked navigation with `TRANSITION_CANCELLED` instead of hanging. Cooperative guards should still observe their `signal` (3rd argument) to abort their own work (e.g. `fetch(url, { signal })`)
+- **External `opts.signal` abort recovers the FSM**: aborting a supplied `opts.signal` cancels the in-flight navigation through the *same* path as `stop()` / `dispose()` / supersede — the FSM is the single owner of cancellation (FSM `CANCEL`), so the router settles back to a usable `READY` state. After the abort `router.isActive()` stays `true`, `router.isLeaveApproved()` is `false`, and route mutations (`getRoutesApi(router).replace()` / `clear()`) are not silently blocked (#1030)
 - **Dot notation edge cases** (`.users`, `users.`, `users..view`) — `ROUTE_NOT_FOUND`
 - **Case-sensitive**: Routes are case-sensitive (`Users` != `users`)
+
+### Reentrant navigation from a transition listener (banned)
+
+Calling `navigate()` (or `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`) **synchronously from inside a transition-event listener** — a `subscribe` callback, a `subscribeLeave` listener, or a plugin `onTransition*` hook — *while a transition is being dispatched* throws `RouterError(REENTRANT_NAVIGATION)` (#1030). Thrown inside a listener, it is surfaced by the router's listener-error isolation (visible, non-fatal); it does not corrupt the in-flight transition or crash the dispatch.
+
+**Deferred navigation is allowed** — it runs after the current transition settles (FSM back in `READY`):
+
+```ts
+router.subscribe(({ route }) => {
+  // ❌ throws REENTRANT_NAVIGATION — synchronous reentry during dispatch
+  // router.navigate("orders");
+
+  // ✅ defer past the dispatch
+  queueMicrotask(() => void router.navigate("orders").catch(() => {}));
+});
+
+// ✅ or sequence at the call site (no reentry)
+await router.navigate("users");
+await router.navigate("orders");
+```
+
+An `async` listener that `await`s before navigating is likewise fine — the `await` yields past the dispatch. This replaces the former "allow-but-bound" behavior that threw `RecursionDepthError` at a recursion-depth ceiling (#945, removed).
 
 ### Guarantees
 
