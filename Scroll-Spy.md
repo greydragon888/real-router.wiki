@@ -86,7 +86,7 @@ interface ScrollSpyOptions {
 | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `selector`        | required                   | CSS selector for anchor candidates. Empty string `""` disables the spy (returns NOOP handle). Common values: `"[id]"`, `"[id]:is(h1,h2,h3)"`, `"section[id]"`. |
 | `rootMargin`      | `"-20% 0px -60% 0px"`      | `IntersectionObserver` `rootMargin`. The default produces a narrow band near the viewport top — an anchor becomes "active" once it crosses into the top 20% of the viewport (or scroll container). Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles where sections are taller than the band. |
-| `scrollContainer` | `window`                   | Custom scroll root for virtual scrollers. Invoked lazily on every event — `null` returns fall back to window viewport transparently. |
+| `scrollContainer` | `window`                   | Custom scroll root for virtual scrollers. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured (#780) — `null` returns fall back to the window viewport transparently. |
 
 **Hardcoded internals** (promote only with evidence — see [RFC §11](https://github.com/greydragon888/real-router/blob/master/.claude/rfc-scroll-spy-utility-short.md)):
 

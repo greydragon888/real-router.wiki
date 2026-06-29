@@ -161,7 +161,7 @@ Options:
 | ----------------- | ------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `selector`        | `string`                        | required               | CSS selector for anchor candidates. Empty `""` → NOOP. Common values: `"[id]"`, `"[id]:is(h2,h3)"`, `"section[id]"`.                  |
 | `rootMargin`      | `string`                        | `"-20% 0px -60% 0px"`  | `IntersectionObserver` `rootMargin`. Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles.                  |
-| `scrollContainer` | `() => HTMLElement \| null`     | `window`               | Custom scroll root. Invoked lazily on every event — `null` returns fall back to window viewport transparently.                       |
+| `scrollContainer` | `() => HTMLElement \| null`     | `window`               | Custom scroll root. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured (#780) — `null` returns fall back to the window viewport transparently.                       |
 
 Emits a forced same-route transition with `{ hash, replace: true, force: true, hashChange: true }` — same write API as `<Link hash>` (#532), `replace: true` so the spy doesn't pollute history. Three anti-flicker gates (`isTransitioning`, `coolingDown` cleared on `scrollend` or 500 ms fallback, `selfEmitting`).
 
