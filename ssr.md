@@ -258,7 +258,7 @@ No special SSR components. No conditional rendering. The same component tree wor
 
 ### Vue 3
 
-`@real-router/vue` is SSR-friendly without a dedicated entry point. `RouterProvider`, `RouteView`, `Link`, and composables (`useRoute`, `useRouter`, `useRouteNode`) work under `vue/server-renderer`'s `renderToString` / `renderToWebStream` exactly as they do in the browser — no `if (typeof window !== "undefined")` shims, no separate import path.
+`@real-router/vue` is SSR-friendly without a dedicated entry point. `RouterProvider`, `RouteView`, `Link`, and composables (`useRoute`, `useRouter`, `useRouteNode`) work under `vue/server-renderer`'s `renderToString` / `renderToWebStream` exactly as they do in the browser — no `typeof window` shims in your app code, no separate import path. (Internally `RouterProvider` skips the client-only `v-link` directive-stack push on the server to avoid a per-request router leak; this is invisible to your code.)
 
 ```ts
 import { createSSRApp, h } from "vue";
