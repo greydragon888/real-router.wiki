@@ -4,7 +4,7 @@
 
 - **Name**: Hash Plugin
 - **Package**: `@real-router/hash-plugin`
-- **Purpose**: Integrates Real Router with hash-based URL routing, synchronizing router state with the URL hash fragment and handling back/forward button navigation.
+- **Purpose**: Integrates Real Router with hash-based URL routing, synchronizing router state with the URL hash fragment and handling back/forward button navigation as well as external fragment changes (native anchors, address-bar edits, `location.hash = ...`).
 - **Typical scenarios**: SPA applications on static hosting (GitHub Pages, S3, Netlify) where server-side configuration is not available; legacy browser support; simple deployments without URL rewriting.
 
 ## 2. Installation and Setup
@@ -89,8 +89,8 @@ The plugin implements the following hooks:
 
 | Hook                  | Implemented | Description                                    |
 | --------------------- | ----------- | ---------------------------------------------- |
-| `onStart`             | ✅          | Subscribes to browser `popstate` events        |
-| `onStop`              | ✅          | Unsubscribes from `popstate` events            |
+| `onStart`             | ✅          | Subscribes to browser `popstate` **and** `hashchange` events |
+| `onStop`              | ✅          | Unsubscribes from `popstate` and `hashchange` events |
 | `onTransitionStart`   | ❌          | Not used                                       |
 | `onTransitionSuccess` | ✅          | Updates `history.state` and browser URL        |
 | `onTransitionError`   | ❌          | Not used                                       |
@@ -101,8 +101,8 @@ The plugin implements the following hooks:
 
 #### onStart
 
-- Subscribes to browser `popstate` event
-- Removes existing listener if plugin is restarted
+- Subscribes to browser `popstate` **and** `hashchange` events ([#759](https://github.com/greydragon888/real-router/issues/759)) — `hashchange` is what makes **external** fragment changes (a native `<a href="#/x">`, a manual address-bar hash edit, or `location.hash = "..."` from app code) sync the router. A hash-changing back/forward fires both events; the plugin dedups the pair so exactly one navigation runs (see [§8 Behavior](#8-behavior))
+- Removes existing listeners if plugin is restarted
 
 #### onTransitionSuccess
 
@@ -144,8 +144,8 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 | -------------------- | ------------------------------------------------------------------------------------------------ |
 | `buildPath`          | Building path from route name                                                                    |
 | `buildUrl`           | Building full hash URL (plugin's own method)                                                     |
-| `navigate`           | Navigation triggered by popstate event                                                           |
-| `navigateToNotFound` | Set not-found state on unmatched popstate (when `allowNotFound: true`)                           |
+| `navigate`           | Navigation triggered by popstate **or** hashchange event                                          |
+| `navigateToNotFound` | Set not-found state on unmatched popstate/hashchange (when `allowNotFound: true`)                 |
 | `getState`           | Getting current state (error recovery path, used to restore URL via `replaceState`)              |
 
 > **Removed after [#483](https://github.com/greydragon888/real-router/issues/483):** the popstate handler no longer calls `navigateToDefault` as an implicit fallback when a URL does not match any route under `allowNotFound: false`. Instead, it emits a `ROUTE_NOT_FOUND` `$$error` and rolls the URL back to the current router state.
@@ -180,7 +180,7 @@ if (isState(history.state)) {
 
 - **History API**: `pushState`, `replaceState`, `history.state`
 - **Location**: `location.hash`, `location.search`, `location.origin`
-- **Events**: `addEventListener/removeEventListener` for `popstate`
+- **Events**: `addEventListener/removeEventListener` for `popstate` **and** `hashchange` ([#759](https://github.com/greydragon888/real-router/issues/759))
 
 ### Console
 
@@ -218,10 +218,12 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **URL Matching**: `matchUrl` parses URL hash, strips prefix, matches against route tree
 - **Browser History**: `pushState` for new transitions, `replaceState` for replacement
 - **Popstate**: Handling back/forward buttons with full lifecycle transition
+- **Hashchange** ([#759](https://github.com/greydragon888/real-router/issues/759)): Handling **external** fragment changes — native `<a href="#/x">`, manual address-bar hash edits, and `location.hash = "..."` from app/third-party code — which fire `hashchange` **only** (never `popstate`; the plugin's own `pushState`/`replaceState` writes never fire `hashchange` either)
 
 ### Edge Cases
 
-- **Concurrent transitions**: Deferred popstate handling during active transition
+- **Concurrent transitions**: Deferred popstate/hashchange handling during active transition
+- **popstate + hashchange dedup** ([#759](https://github.com/greydragon888/real-router/issues/759)): A hash-changing back/forward fires **both** events synchronously. The plugin dedups the pair (order-independent, microtask-scoped) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins (see [#496](https://github.com/greydragon888/real-router/issues/496)). Route matching still rejects URLs whose hash does not start with the configured prefix.
@@ -245,7 +247,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
 - **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
-- **Factory pool — one live router per factory (last-wins)**: A factory created by `hashPluginFactory(...)` keeps a single shared `popstate` registration. Each router that starts with the same factory **replaces** the previous router's `popstate` listener. This is fine for a pool where routers are created/destroyed sequentially, but if you keep **two or more routers from the same factory live at the same time** on one window, only the **last-started** one reacts to back/forward — earlier routers silently stop syncing with the URL. For genuinely concurrent routers, create a **separate factory** for each.
+- **Factory pool — one live router per factory (last-wins)**: A factory created by `hashPluginFactory(...)` keeps a single shared `popstate`/`hashchange` registration (both listeners share one slot via a combined remover). Each router that starts with the same factory **replaces** the previous router's listeners. This is fine for a pool where routers are created/destroyed sequentially, but if you keep **two or more routers from the same factory live at the same time** on one window, only the **last-started** one reacts to back/forward and external hash changes — earlier routers silently stop syncing with the URL. For genuinely concurrent routers, create a **separate factory** for each.
 
 ## 10. Usage Examples
 
