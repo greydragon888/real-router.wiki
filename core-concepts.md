@@ -244,6 +244,8 @@ Route paths use a pattern syntax built into Real Router's internal `path-matcher
 
 > **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration (#1050), because `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, and the two would disagree. (A bare, name-less marker is likewise rejected — #858.)
 
+> **A `<...>` constraint must be balanced and non-empty.** Write `/:id<\\d+>`, not `/:id<\\d+` (unbalanced) or `/:id<>` (empty) — both are rejected at registration (#804). An unbalanced delimiter desyncs match vs build (`buildPath` would emit a URL the matcher rejects); an empty `<>` compiles to a never-matching pattern.
+
 Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`.
 
 For the full path syntax reference and examples, see [Route](./Route).
