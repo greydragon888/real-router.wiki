@@ -97,9 +97,11 @@ On successful navigation:
 
 1. Iterates through all tracked parameters
 2. If parameter is present in `toState.params` — updates internal state
-3. If parameter is `undefined` or absent — removes from persistent storage
+3. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site, #803)
 4. Creates new frozen object only when changes exist
 5. In development mode outputs warning on frequent changes (< 1 sec)
+
+Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptors only inject params and record the pending removal for the current transition; they do not mutate the persisted state before the transition commits.
 
 ```typescript
 onTransitionSuccess(toState) {
@@ -288,6 +290,8 @@ await router.navigate("users", { debug: undefined });
 await router.navigate("home");
 // URL: /?mode=dev (debug no longer added)
 ```
+
+> **Removal only commits on a successful navigation (#803).** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.params` and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
 
 ### Advanced Example with Unsubscription
 
