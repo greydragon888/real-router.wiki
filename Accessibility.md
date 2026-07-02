@@ -32,7 +32,7 @@ On each route change, a singleton DOM element (appended to `document.body`) upda
 
 Text resolution priority:
 
-1. Custom `getAnnouncementText` callback (if provided via `createRouteAnnouncer`)
+1. Custom `getAnnouncementText` callback (via the `announceNavigation` options or `createRouteAnnouncer`)
 2. First `<h1>` element's text content
 3. `document.title`
 4. Current route name (e.g., `"users.profile"`)
@@ -118,9 +118,77 @@ import { NavigationAnnouncer } from "@real-router/angular";
 export class AppComponent {}
 ```
 
+## Customizing the Announcement Text
+
+`announceNavigation` accepts `boolean | RouteAnnouncerOptions`. Pass an object to
+customize the announcement without dropping down to `createRouteAnnouncer`:
+
+| Option                | Type                       | Default           | Description                                                                                                 |
+| --------------------- | -------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `prefix`              | `string`                   | `"Navigated to "` | Prefix prepended to the resolved text                                                                     |
+| `getAnnouncementText` | `(route: State) => string` | —                 | Full custom text. Falls back to the default `h1 → title → route-name` chain when it returns `""` or throws |
+
+### React / Preact / Solid
+
+```tsx
+<RouterProvider
+  router={router}
+  announceNavigation={{
+    getAnnouncementText: (route) => `Now on the ${route.name} page`,
+  }}
+>
+  <App />
+</RouterProvider>
+```
+
+### Vue
+
+```ts
+h(
+  RouterProvider,
+  {
+    router,
+    announceNavigation: {
+      getAnnouncementText: (route) => `Now on the ${route.name} page`,
+    },
+  },
+  () => [h(App)],
+);
+```
+
+### Svelte
+
+```svelte
+<RouterProvider
+  {router}
+  announceNavigation={{
+    getAnnouncementText: (route) => `Now on the ${route.name} page`,
+  }}
+>
+  <App />
+</RouterProvider>
+```
+
+### Angular
+
+The `<navigation-announcer>` component exposes `[prefix]` and `[getAnnouncementText]` signal inputs:
+
+```typescript
+@Component({
+  imports: [NavigationAnnouncer],
+  template: `<navigation-announcer [getAnnouncementText]="announce" />`,
+})
+export class AppComponent {
+  announce = (route: State): string => `Now on the ${route.name} page`;
+}
+```
+
+`getAnnouncementText` overrides the whole resolution chain; `prefix` only replaces
+the `"Navigated to "` lead while keeping the `h1 → title → route-name` fallback.
+
 ## Advanced: `createRouteAnnouncer`
 
-For advanced use cases (custom text, manual lifecycle), use `createRouteAnnouncer` directly:
+For manual lifecycle control — or to wire an announcer outside `RouterProvider` — use `createRouteAnnouncer` directly. For custom text alone, prefer the [`announceNavigation` options](#customizing-the-announcement-text) above:
 
 ```typescript
 import { createRouteAnnouncer } from "dom-utils";
