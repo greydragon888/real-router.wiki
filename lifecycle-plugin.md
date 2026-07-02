@@ -191,7 +191,7 @@ Hooks fire only for the **leaf route** (`toState.name` / `fromState.name`), not 
 
 ### Error Handling
 
-Errors from hooks propagate to the EventEmitter, which logs them to stderr. The router continues operating — transitions are never blocked by hook errors.
+Each hook is invoked with **per-hook exception isolation** (#798): a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. (Before #798 a throwing hook propagated synchronously through the router's EventEmitter "Error in listener" sink and could swallow `onNavigate`.)
 
 ### Edge Cases
 
@@ -201,7 +201,7 @@ Errors from hooks propagate to the EventEmitter, which logs them to stderr. The 
 | Non-function value in hook field      | Silently skipped (`typeof` check)         |
 | Initial `router.start()`             | `onEnter` fires with `fromState = undefined` |
 | `onLeave` on initial start           | Does not fire (no previous route)         |
-| Hook throws an error                  | Error logged to stderr, transition continues |
+| Hook throws an error                  | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
 | `onLeave` + transition fails at activation | `onLeave` already fired (leave-approve phase) |
 
 ## 7. Integration with Other Plugins
