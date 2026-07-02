@@ -465,10 +465,16 @@ export async function handleRsc(request: Request): Promise<Response> {
   back at the call site.
 - Returning `undefined` skips the write — useful for GET requests where
   there's no action to surface. `state.context.rscAction` stays `undefined`.
-- The action result is JSON-friendly (no `ReactNode`), so it serialises
-  via `serializeRouterState(state)` without needing `excludeContext` —
-  unless the result contains server-only secrets, in which case pass
-  `excludeContext: ["rsc", "rscAction"]`.
+- The action result is plain JSON (no `ReactNode`), so it serialises via
+  `serializeRouterState(state)` without needing `excludeContext` — but that
+  JSON is for **server-side inspection / logging**, not a client transport:
+  `hydrateRouter` restores no context namespace without a claim writer, so a
+  serialised `rscAction` evaporates on the client
+  (`hydrated.context.rscAction === undefined`). The action result reaches the
+  client via the **Flight payload** — `buildRscPayload(state)` folds
+  `returnValue`/`formState` into the RSC stream, read there with React's
+  `useActionState`. Pass `excludeContext: ["rsc", "rscAction"]` to keep it out
+  of the JSON entirely (server-only secrets).
 - Plugin order doesn't affect outcome — `rsc` and `rscAction` are
   independent namespaces.
 

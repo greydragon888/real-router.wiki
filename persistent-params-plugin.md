@@ -195,12 +195,22 @@ router.subscribe((state) => {
 
 ## 7. Integration with Other Plugins
 
-| Plugin                        | Interaction                                              |
-| ----------------------------- | -------------------------------------------------------- |
-| `@real-router/browser-plugin` | Compatible — parameters automatically appear in URL      |
-| `@real-router/logger-plugin`  | Compatible — logs transitions with persistent parameters |
+| Plugin                               | Interaction                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `@real-router/browser-plugin`        | Compatible — parameters automatically appear in URL                                         |
+| `@real-router/logger-plugin`         | Compatible — logs transitions with persistent parameters                                    |
+| `@real-router/search-schema-plugin`  | Ordering-sensitive — register **before** it so injected persistent params are validated (see below) |
 
 **Important**: Plugin must be connected before `@real-router/browser-plugin` for parameters to correctly appear in initial URL.
+
+### Composition with `@real-router/search-schema-plugin`
+
+`search-schema-plugin` **validates** params in a `forwardState` interceptor; this plugin **injects** persistent params in its own `forwardState` interceptor. Core composes interceptors in **LIFO** order (last-registered = outermost), so whichever plugin is registered **last** wraps the other — and that decides whether the injected persistent params pass through the schema:
+
+- **persistent-params first, search-schema second (recommended):** search-schema is outermost → it validates the persistent params this plugin injected → an invalid persisted value is stripped and its default restored.
+- **search-schema first, persistent-params second:** this plugin is outermost → it injects _after_ the schema already validated → persistent params bypass schema validation.
+
+Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
 
 ## 8. Behavior
 

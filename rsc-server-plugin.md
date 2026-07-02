@@ -432,7 +432,7 @@ The skip is single-shot — only the first `start()` triggered by
 
 ### Serialization requires `excludeContext: ["rsc"]`
 
-JSON-serializing `state.context.rsc` will crash or produce garbage (functions, symbols inside ReactNode trees). Always pass `excludeContext` when transporting the router state to the client. `state.context.rscAction` is JSON-friendly and serializes without ceremony — strip it explicitly only if it carries server-only secrets.
+JSON-serializing `state.context.rsc` will crash or produce garbage (functions, symbols inside ReactNode trees). Always pass `excludeContext` when transporting the router state to the client. `state.context.rscAction` is plain JSON and serializes without ceremony — but that JSON copy is for server-side inspection/logging: `hydrateRouter` restores no context namespace without a claim writer, so a serialized `rscAction` evaporates on the client (`hydrated.context.rscAction === undefined`). The action result reaches the client via the Flight payload (`buildRscPayload` → `returnValue`/`formState` → `useActionState`); strip it with `excludeContext: ["rsc", "rscAction"]` only if it carries server-only secrets.
 
 ### One `rscServerPluginFactory` (and one `rscActionPluginFactory`) per router
 
