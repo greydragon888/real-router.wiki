@@ -95,7 +95,9 @@ useEffect(() => {
 
 **Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
 
-**Async listener rejections are isolated by core (#944)** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener. A reentrant `router.navigate()` from a listener is likewise safe fire-and-forget: the bounded `RecursionDepthError` it can raise at the `maxEventDepth` ceiling is suppressed (#945), symmetric with `subscribeLeave`.
+**Async listener rejections are isolated by core (#944)** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener.
+
+**A synchronous reentrant `router.navigate()` from inside a listener is banned (#1030, RFC §4)** — it throws `RouterError(REENTRANT_NAVIGATION)` synchronously. Inside a listener the throw is isolated per-listener (surfaced via the error sink, non-fatal: other listeners still run and the outer navigation commits), but the listener's own navigation does **not** happen. To navigate in reaction to a transition, defer it: use an `async` listener (navigate after the first `await`), `queueMicrotask(() => router.navigate(...))`, or `router.navigate(...).catch(...)` outside the listener body. (The former model — a bounded `RecursionDepthError` at the `maxEventDepth` ceiling, suppressed per #945 — was removed in #1033: re-entrant emits are now coalesced at the emitter and the depth bound no longer exists.)
 
 ## 7. Related Methods
 
