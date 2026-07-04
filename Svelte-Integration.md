@@ -525,6 +525,17 @@ Create a reusable link action for adding navigation behavior to any DOM element:
 | `params`  | `Record<string, string \| number>` | Route parameters (optional)                                |
 | `options` | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional) |
 
+### Event delegation (#1253)
+
+`use:link` does **not** attach listeners per element. Every `use:link` node for
+one router shares **one** delegated `click` + `keydown` listener on `document`
+(O(1) listeners for any number of links — the same technique sv-router uses),
+which is part of why it is the light path for link-heavy pages. Two edge-case
+consequences to be aware of: a descendant that calls `event.stopPropagation()`
+before the click reaches `document` blocks navigation, and an element removed
+from the DOM _without_ Svelte unmount (`element.remove()`) stops navigating.
+Under the normal `use:` lifecycle neither applies.
+
 ---
 
 ## `createReactiveSource` — Public Reactive Primitive
