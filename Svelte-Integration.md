@@ -502,6 +502,8 @@ The `fallback` component displays while the lazy component loads. The `loader` f
 
 Create a reusable link action for adding navigation behavior to any DOM element:
 
+> **Performance — prefer `use:link` for link-heavy pages.** `use:link` enhances a plain element instead of instantiating a Svelte component per link, so it skips the per-instance component overhead `<Link>` pays. Mounting a large batch of `use:link` anchors costs roughly **half** the script time of the same batch of `<Link>`s (directional, measured on ~1000 links). Reach for it on nav menus, sitemaps, mega-menus and paginated lists — set `href` yourself via `router.buildPath(name, params)` for real, middle-clickable anchors. Keep `<Link>` for automatic active state and `hash` support on ordinary links.
+
 ```svelte
 <script lang="ts">
   import { createLinkAction } from "@real-router/svelte";
