@@ -132,17 +132,25 @@ Rewrite semantics (forwardTo, encoders, `defaultParams` merge) still apply — o
 
 ### caseSensitive
 
-| Property        | Type      | Default | Description                            |
-| --------------- | --------- | ------- | -------------------------------------- |
-| `caseSensitive` | `boolean` | `false` | Whether route names are case-sensitive |
+| Property        | Type      | Default | Description                                          |
+| --------------- | --------- | ------- | ---------------------------------------------------- |
+| `caseSensitive` | `boolean` | `true`  | Whether route **path** matching is case-sensitive    |
+
+Default `true` (spec-correct — RFC 3986 §6.2.2.1 treats URL paths as case-sensitive). Set `false` to match a mixed-case URL against a lower-case route:
 
 ```typescript
-const router = createRouter(routes, {
-  caseSensitive: true,
+const router = createRouter([{ name: "team", path: "/team" }], {
+  caseSensitive: false,
 });
 
-// "Users" and "users" are different routes
+// "/Team" and "/TEAM" now resolve to the "team" route.
+// Only STATIC literal segments are compared case-insensitively —
+// dynamic param VALUES keep their original case (/user/AbC → { id: "AbC" }).
 ```
+
+> **Opt-in, off by default — and this diverges from some routers.** React Router v7, TanStack Router and vue-router all default to case-**insensitive**; real-router defaults to case-**sensitive** (matching Angular / Next.js) and makes insensitive an explicit opt-in. If you migrate expecting `/Team` to match `/team` out of the box, set `caseSensitive: false`.
+>
+> **Niche.** Case-insensitive client-side routing only genuinely helps where no server/edge layer can normalize the URL first — **hash routing** (the server never sees `#/Team`), **static-hosted / desktop / terminal SPAs** (SPA-fallback hosts, Electron/Tauri `file://`, Ink + `memory-plugin`), and **legacy internal-app migration** (old PascalCase URLs). For public SSR/edge apps, prefer a canonical-lowercase 301 redirect at the server (SEO / dedup) instead.
 
 ### urlParamsEncoding
 

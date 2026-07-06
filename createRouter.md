@@ -39,7 +39,7 @@ interface Options {
   defaultRoute: string; // Default: ""
   defaultParams: Params; // Default: {}
   trailingSlash: "strict" | "never" | "always" | "preserve"; // Default: "preserve"
-  caseSensitive: boolean; // Default: false
+  caseSensitive: boolean; // Default: true (opt-in insensitive path matching)
   urlParamsEncoding: "default" | "uri" | "uriComponent" | "none"; // Default: "default"
   queryParamsMode: QueryParamsMode; // Default: "loose"
   queryParams?: QueryParamsOptions;
@@ -130,7 +130,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 | `defaultRoute`       | `string`                                         | `""`         | Default route               |
 | `defaultParams`      | `Params`                                         | `{}`         | Parameters for defaultRoute |
 | `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"` | Trailing slash handling     |
-| `caseSensitive`      | `boolean`                                        | `false`      | Case sensitivity for names  |
+| `caseSensitive`      | `boolean`                                        | `true`       | Case-sensitive path matching (insensitive is opt-in) |
 | `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | URL parameter encoding      |
 | `queryParamsMode`    | `QueryParamsMode`                                | `"loose"`    | Query parameters mode       |
 | `queryParams`        | `QueryParamsOptions`                             | `undefined`  | Query parsing settings      |
