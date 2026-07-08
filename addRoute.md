@@ -34,11 +34,21 @@ const routesApi = getRoutesApi(router);
 // Single route
 routesApi.add({ name: "users", path: "/users" });
 
-// Array of routes (batch) — preferred over loop
+// Array of routes (batch) — preferred over loop.
+// Nest children INSIDE the batch entry. A flat dotted name like "users.view" is
+// NOT auto-nested — it would mount standalone at "/:id" (not "/users/:id"), and
+// `@real-router/validation-plugin` rejects it ("cannot contain dots"). Use a
+// `children` array (below) or the `{ parent }` option instead.
 routesApi.add([
-  { name: "users", path: "/users" },
-  { name: "users.view", path: "/:id" },
-  { name: "users.edit", path: "/:id/edit" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "view", path: "/:id" }, // → users.view at /users/:id
+      { name: "edit", path: "/:id/edit" }, // → users.edit at /users/:id/edit
+    ],
+  },
+  { name: "about", path: "/about" },
 ]);
 
 // Route with options
