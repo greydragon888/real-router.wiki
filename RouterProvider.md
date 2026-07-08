@@ -63,8 +63,11 @@ import { createRouter } from "@real-router/core";
 
 const router = createRouter([
   { name: "home", path: "/" },
-  { name: "users", path: "/users" },
-  { name: "users.profile", path: "/:id" },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "profile", path: "/:id" }], // → users.profile at /users/:id
+  },
 ]);
 
 // Optional: start the router

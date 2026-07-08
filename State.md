@@ -230,13 +230,13 @@ Real-world example — a table with filters and sorting:
 
 ```typescript
 const routes = [
-  { name: "services.catalog", path: "/catalog?q&sort&dir" },
+  { name: "catalog", path: "/catalog?q&sort&dir" },
 ];
 
 router.subscribe((state) => {
-  if (state.name !== "services.catalog") return;
+  if (state.name !== "catalog") return;
 
-  if (state.transition.from !== "services.catalog") {
+  if (state.transition.from !== "catalog") {
     // Entered from another route — full page setup
     initScrollPosition();
     loadServices(state.params);

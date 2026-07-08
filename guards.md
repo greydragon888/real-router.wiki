@@ -298,7 +298,6 @@ Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would 
 ```typescript
 const routes = [
   { name: "login", path: "/login" },
-  { name: "admin.dashboard", path: "/admin/dashboard" },
   {
     name: "admin",
     path: "/admin",
@@ -307,6 +306,7 @@ const routes = [
       const auth = getDependency("auth");
       return auth.isAdmin() ? "admin.dashboard" : "login";
     },
+    children: [{ name: "dashboard", path: "/dashboard" }], // → admin.dashboard at /admin/dashboard
   },
 ];
 ```

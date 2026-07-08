@@ -49,30 +49,22 @@ Each node in this tree corresponds to a segment. When you navigate to `users.pro
 
 ### Flat list vs. children
 
-You can define routes as a flat list using full dot-separated names, or as a nested tree using `children`. Both produce the same route tree:
+Nest related routes with a `children` array (or the `{ parent }` option on `getRoutesApi(router).add()`). A child's `name` is the **simple segment** — the router derives the full dotted name (`users.profile`) and the full path (`/users/:id`) from the nesting.
 
 ```typescript
-// Flat list
-const routes = [
-  { name: "users", path: "/users" },
-  { name: "users.list", path: "/list" },
-  { name: "users.profile", path: "/:id" },
-];
-
-// Nested (children)
 const routes = [
   {
     name: "users",
     path: "/users",
     children: [
-      { name: "list", path: "/list" },
-      { name: "profile", path: "/:id" },
+      { name: "list", path: "/list" }, // → users.list at /users/list
+      { name: "profile", path: "/:id" }, // → users.profile at /users/:id
     ],
   },
 ];
 ```
 
-Use `children` when you want to co-locate related routes. Use the flat list when routes are spread across modules or when you're building routes dynamically.
+> **A flat dotted `name` is NOT auto-nested.** `{ name: "users.profile", path: "/:id" }` in the list mounts a **standalone** node at `/:id` (not `/users/:id`), and `@real-router/validation-plugin` rejects it (`cannot contain dots`). Use `children` or `{ parent }` for nesting; a flat list is for **independent top-level** routes.
 
 ---
 

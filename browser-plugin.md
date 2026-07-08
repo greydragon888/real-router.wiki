@@ -346,8 +346,11 @@ import { browserPluginFactory } from "@real-router/browser-plugin";
 
 const routes = [
   { name: "home", path: "/" },
-  { name: "users", path: "/users" },
-  { name: "users.view", path: "/view/:id" },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "view", path: "/view/:id" }], // → users.view at /users/view/:id
+  },
 ];
 
 const router = createRouter(routes, {

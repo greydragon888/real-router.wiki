@@ -319,8 +319,11 @@ import { loggerPluginFactory } from "@real-router/logger-plugin";
 
 const routes = [
   { name: "home", path: "/" },
-  { name: "users", path: "/users" },
-  { name: "users.view", path: "/:id" },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "view", path: "/:id" }], // → users.view at /users/:id
+  },
 ];
 
 const router = createRouter(routes);

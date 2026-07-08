@@ -72,9 +72,14 @@ import { browserPluginFactory } from "@real-router/browser-plugin";
 // Define routes
 const routes = [
   { name: "home", path: "/" },
-  { name: "users", path: "/users" },
-  { name: "users.view", path: "/:id" },
-  { name: "users.edit", path: "/:id/edit" },
+  {
+    name: "users",
+    path: "/users",
+    children: [
+      { name: "view", path: "/:id" }, // → users.view at /users/:id
+      { name: "edit", path: "/:id/edit" }, // → users.edit at /users/:id/edit
+    ],
+  },
 ];
 
 // Create router with options

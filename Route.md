@@ -84,8 +84,11 @@ import { createRouter } from "@real-router/core";
 const routes = [
   { name: "home", path: "/" },
   { name: "about", path: "/about" },
-  { name: "users", path: "/users" },
-  { name: "users.profile", path: "/:id" },
+  {
+    name: "users",
+    path: "/users",
+    children: [{ name: "profile", path: "/:id" }], // → users.profile at /users/:id
+  },
 ];
 
 const router = createRouter(routes);
@@ -100,11 +103,11 @@ const routes = [
     name: "admin",
     path: "/admin",
     children: [
-      { name: "admin.dashboard", path: "/dashboard" },
-      { name: "admin.users", path: "/users" },
+      { name: "dashboard", path: "/dashboard" }, // → admin.dashboard
       {
-        name: "admin.users.edit",
-        path: "/:id/edit",
+        name: "users",
+        path: "/users",
+        children: [{ name: "edit", path: "/:id/edit" }], // → admin.users.edit
       },
     ],
   },

@@ -25,7 +25,7 @@ import { preloadPluginFactory } from "@real-router/preload-plugin";
 
 const routes = [
   {
-    name: "users.profile",
+    name: "userProfile",
     path: "/users/:id",
     preload: async (params) => {
       await queryClient.prefetchQuery({
@@ -35,7 +35,7 @@ const routes = [
     },
   },
   {
-    name: "products.detail",
+    name: "productDetail",
     path: "/products/:slug",
     preload: async (params) => {
       await productStore.prefetch(params.slug);
@@ -252,7 +252,7 @@ const queryClient = new QueryClient();
 
 const routes = [
   {
-    name: "users.profile",
+    name: "userProfile",
     path: "/users/:id",
     preload: async (params) => {
       await queryClient.prefetchQuery({
@@ -269,7 +269,7 @@ const routes = [
 ```typescript
 const routes = [
   {
-    name: "products.detail",
+    name: "productDetail",
     path: "/products/:slug",
     preload: async (params) => {
       await productStore.prefetch(params.slug);

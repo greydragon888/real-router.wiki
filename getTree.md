@@ -74,8 +74,8 @@ const routes = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
 
 routes.add({ name: "users", path: "/users" });
-routes.add({ name: "users.profile", path: "/:id" });
-routes.add({ name: "users.settings", path: "/settings" });
+routes.add({ name: "profile", path: "/:id" }, { parent: "users" }); // → users.profile
+routes.add({ name: "settings", path: "/settings" }, { parent: "users" }); // → users.settings
 
 const tree = pluginApi.getTree();
 // tree.name === "" (root)

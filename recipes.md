@@ -41,12 +41,14 @@ const routes = [
     title: "Users",
     loadData: (params: Params, api: ApiClient) => api.getUsers(params),
     cleanup: (store: Store) => store.users.clear(),
-  },
-  {
-    name: "users.profile",
-    path: "/:id",
-    title: "User Profile",
-    loadData: (params: Params, api: ApiClient) => api.getUser(params.id),
+    children: [
+      {
+        name: "profile", // → users.profile at /users/:id
+        path: "/:id",
+        title: "User Profile",
+        loadData: (params: Params, api: ApiClient) => api.getUser(params.id),
+      },
+    ],
   },
   {
     name: "settings",
@@ -131,13 +133,15 @@ const routes = [
         sort: params.sort ?? "name",
       }),
     cleanup: (store) => store.users.clear(),
-  },
-  {
-    name: "users.profile",
-    path: "/:id",
-    title: "User Profile",
-    loadData: (params, api) => api.getUser(params.id),
-    cleanup: (store) => store.users.clearProfile(),
+    children: [
+      {
+        name: "profile", // → users.profile at /users/:id
+        path: "/:id",
+        title: "User Profile",
+        loadData: (params, api) => api.getUser(params.id),
+        cleanup: (store) => store.users.clearProfile(),
+      },
+    ],
   },
 ];
 
@@ -176,8 +180,14 @@ Set `document.title` on every navigation. Prefer the [config-driven approach](#c
 ```typescript
 const routes = [
   { name: "home", path: "/", title: "Home — My App" },
-  { name: "users", path: "/users", title: "Users — My App" },
-  { name: "users.profile", path: "/:id", title: "User Profile — My App" },
+  {
+    name: "users",
+    path: "/users",
+    title: "Users — My App",
+    children: [
+      { name: "profile", path: "/:id", title: "User Profile — My App" }, // → users.profile
+    ],
+  },
 ];
 
 const titlePlugin: PluginFactory = (router) => {
@@ -209,7 +219,7 @@ const titlePlugin: PluginFactory = (router) => {
 };
 
 // In route config:
-// { name: "users.profile", path: "/:id", title: (params) => `User ${params.id} — My App` }
+// { name: "profile", path: "/:id", title: (params) => `User ${params.id} — My App` } (child of users)
       default:
         document.title = titles[toState.name] ?? "My App";
     }

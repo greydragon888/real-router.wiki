@@ -268,9 +268,15 @@ A route can declare a `forwardTo` property in its configuration. When the router
 
 ```typescript
 const routes = [
-  { name: "settings", path: "/settings", forwardTo: "settings.general" },
-  { name: "settings.general", path: "/settings/general" },
-  { name: "settings.security", path: "/settings/security" },
+  {
+    name: "settings",
+    path: "/settings",
+    forwardTo: "settings.general",
+    children: [
+      { name: "general", path: "/general" }, // → settings.general at /settings/general
+      { name: "security", path: "/security" }, // → settings.security at /settings/security
+    ],
+  },
 ];
 ```
 

@@ -29,7 +29,7 @@ import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
 const routes = [
   {
     // Recommended default — same logic on entry and param-change
-    name: "services.catalog",
+    name: "catalog",
     path: "/catalog?q&sort&dir",
     onNavigate: () => (toState) => loadServices(toState.params),
   },
@@ -40,7 +40,7 @@ const routes = [
     onLeave: () => () => autosaveTimer.clear(),
   },
   {
-    name: "users.view",
+    name: "userView",
     path: "/users/:id",
     onStay: () => (toState, fromState) => {
       console.log("User changed:", fromState.params.id, "→", toState.params.id);
@@ -231,7 +231,7 @@ Most routes need the same side-effect on entry and on param-change — use `onNa
 ```typescript
 const routes = [
   {
-    name: "services.catalog",
+    name: "catalog",
     path: "/catalog?q&sort&dir",
     onNavigate: () => (toState) => {
       // Fires on entry AND on filter/sort/pagination changes
@@ -275,7 +275,7 @@ const routes = [
 ```typescript
 const routes = [
   {
-    name: "users.view",
+    name: "userView",
     path: "/users/:id",
     onStay: () => (toState) => {
       userStore.loadUser(toState.params.id);
