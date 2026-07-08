@@ -60,12 +60,15 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 ## 5. Side Effects
 
 - **Route store**: Route tree, definitions, matcher, config are completely replaced
-- **State** (revalidated against the new tree, then **subscribers are notified** — #950):
-  - **Preserved + re-emitted** if current route still matches (`matchPath(currentPath)` revalidates) — the revalidated state is committed and `TRANSITION_SUCCESS` fires
+- **State** (revalidated against the new tree, then **subscribers are notified** — #950; hybrid guard check #1201):
+  - **Survivor** — if the URL still maps to the **same route name**, the state is kept and re-committed, carrying its plugin `context` (#1236) and route-meta; guards are **not** re-run (the user was already legitimately here — parity with `update()`)
+  - **Route-identity change** — if the URL now maps to a **different** route (an ownership reshuffle, or a newly-added `forwardTo`), that route's activation guards are consulted (#1201): committed on pass, routed to `navigateToNotFound` on a block (or an async guard that can't be evaluated synchronously) — a guarded route is **never silently activated**
   - **`UNKNOWN_ROUTE`** if current route was removed — surfaced as not-found (`getState()` becomes `UNKNOWN_ROUTE`, **not** `undefined`) and `TRANSITION_SUCCESS` fires, so adapters re-render
+  - The revalidation `TRANSITION_SUCCESS` carries a distinguishable `revalidate: true` opt (#1201) so a plugin's `onTransitionSuccess` can tell it apart from a real navigation
 - **Lifecycle handlers**:
   - **Definition guards** (from route `canActivate`/`canDeactivate`) — cleared and re-registered from new routes
-  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved**
+  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved** in behavior, not just the store: for a name that also held a definition guard, the compiled slot is recompiled from the surviving external factory (#1192)
+  - A malformed new batch (a guard factory that throws on compile) aborts `replace()` with **both** the tree AND the old definition guards intact (#1193)
 - **Tree rebuilds**: Exactly **1** (not 2 like `clear() + add()`)
 - **Plugin events**: Does not trigger `onStop`/`onStart`, but the state revalidation **does** emit `TRANSITION_SUCCESS` (so `onTransitionSuccess` fires) — #950
 
@@ -146,6 +149,8 @@ router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 ```
 
 > **Revalidation notifies subscribers (#950).** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` routes through `navigateToNotFound` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`) and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
+>
+> **Guards are consulted on a route-identity change (#1201).** Revalidation is a hybrid: if the URL still maps to the **same** route it survives untouched (keeping its plugin `context` — #1236 — and route-meta); if the URL now maps to a **different** route (a reshuffle, or a newly-added `forwardTo`), that route's activation guards run — a block routes to `navigateToNotFound` rather than silently activating a guarded route. So a `role`-switching `replace()` cannot land a user on a `canActivate`-blocked route by URL ownership alone. The revalidation emit carries `opts.revalidate === true` for plugins that special-case it.
 
 ### Guard Origin Tracking
 
