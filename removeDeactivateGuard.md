@@ -2,11 +2,13 @@
 
 ## 1. Overview
 
-- **What it does**: Removes a previously registered deactivation guard from a route
+- **What it does**: Removes an **external** deactivation guard (one registered via [`addDeactivateGuard`](./addDeactivateGuard)) from a route
 - **When to use**:
   - For dynamically changing route exit protection based on application state
   - For cleaning up guards when features are disabled
   - For testing scenarios where guards need to be reset
+
+> **External-only.** `removeDeactivateGuard` is the inverse of `addDeactivateGuard`: it clears only the external guard and leaves a route-**config** `canDeactivate` intact. To remove a config guard, use `getRoutesApi(router).update(name, { canDeactivate: null })`.
 
 ## 2. Signature
 

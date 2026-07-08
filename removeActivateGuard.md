@@ -2,11 +2,13 @@
 
 ## 1. Overview
 
-- **What it does**: Removes a previously registered activation guard from a route
+- **What it does**: Removes an **external** activation guard (one registered via [`addActivateGuard`](./addActivateGuard)) from a route
 - **When to use**:
   - For dynamically changing route protection based on application state
   - For cleaning up guards when features are disabled
   - For testing scenarios where guards need to be reset
+
+> **External-only.** `removeActivateGuard` is the inverse of `addActivateGuard`: it clears only the external guard and leaves a route-**config** `canActivate` intact. To remove a config guard, use `getRoutesApi(router).update(name, { canActivate: null })`.
 
 ## 2. Signature
 
