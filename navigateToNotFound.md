@@ -21,7 +21,7 @@ router.navigateToNotFound(path: string): State;
 
 | Parameter | Type     | Required | Description                                                                                          |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current state's path if not provided. |
+| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. A path-less call before the start navigation commits (the two-phase start window — `isActive()` true, `getState()` still `undefined`) throws `ROUTER_NOT_STARTED`; pass an explicit path in that window. |
 
 ## 4. Return Value
 
