@@ -123,7 +123,7 @@ routesApi.add({
 
 | Field           | Requirements                                            |
 | --------------- | ------------------------------------------------------- |
-| `name`          | String matching regex `^[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$` |
+| `name`          | String, `^[A-Za-z_][\w-]*$` — letters/digits/underscore/hyphen, **no dots** (a dotted `name` is rejected; nest via `children` / `{ parent }`) |
 | `path`          | String without spaces/tabs/newlines                     |
 | `children`      | Array (if specified)                                    |
 | `canActivate`   | Function (if specified)                                 |
@@ -131,8 +131,8 @@ routesApi.add({
 | `defaultParams` | Plain object (if specified)                             |
 | `decodeParams`  | Synchronous function (if specified)                     |
 | `encodeParams`  | Synchronous function (if specified)                     |
-| `forwardTo`     | String (existing route) or synchronous function         |
-| `parent`        | Non-empty string, valid route name format               |
+| `forwardTo`     | Route-name string or synchronous function. Target **existence** is checked **only with `@real-router/validation-plugin`** — bare core defers a missing target to navigation (`ROUTE_NOT_FOUND`) |
+| `parent`        | Non-empty string; **full dotted name** of an existing route (e.g. `"settings.advanced"`) |
 
 ## 4. Return Value
 
@@ -140,38 +140,43 @@ routesApi.add({
 
 ## 5. Side Effects
 
-- **Route tree**: Route tree is rebuilt
+- **Route tree**: the tree is rebuilt (and the matcher re-derived)
 - **Config**: `decoders`, `encoders`, `defaultParams`, `forwardMap` are registered
 - **Lifecycle handlers**: `canActivate` and `canDeactivate` handlers are registered
-- **Forward cache**: Forward redirect cache is revalidated
+- **Forward cache**: the forward-redirect cache is revalidated
+- **`TREE_CHANGED` event**: a successful `add` emits `{ op: "add", added: [...] }` (FLAT, full dotted names) to `getRoutesApi(router).subscribeChanges(...)` listeners — see [Routes-Mutation-Event](Routes-Mutation-Event.md). `add([])` with a listener still emits `{ op: "add", added: [] }` for a no-op batch. A route-CRUD op called **from inside** a `subscribeChanges` handler throws `RouterError(REENTRANT_TREE_MUTATION)` (#1032) — defer with `queueMicrotask`.
 
 ## 6. Possible Errors
 
-| Condition                        | Error         | Message                                                        |
-| -------------------------------- | ------------- | -------------------------------------------------------------- |
-| Router disposed                  | `RouterError` | `ROUTER_DISPOSED`                                              |
-| Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        |
-| Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                |
-| Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
-| Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      |
-| Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     |
-| Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              |
-| Duplicate in batch               | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`          |
-| Duplicate path                   | `Error`       | `Path "{path}" is already defined`                             |
-| Parent doesn't exist             | `Error`       | `[router.addRoute] Parent route "{parentName}" does not exist` |
-| `parent` not string              | `TypeError`   | `[router.addRoute] parent option must be a non-empty string`   |
-| `children` not array             | `TypeError`   | `[router.addRoute] Route "{name}" children must be an array`   |
-| `canActivate` not function       | `TypeError`   | `canActivate must be a function`                               |
-| `canDeactivate` not function     | `TypeError`   | `canDeactivate must be a function`                             |
-| `defaultParams` not object       | `TypeError`   | `defaultParams must be an object`                              |
-| `decodeParams` not function      | `TypeError`   | `decodeParams must be a function`                              |
-| `encodeParams` not function      | `TypeError`   | `encodeParams must be a function`                              |
-| `forwardTo` target doesn't exist | `Error`       | `forwardTo target "{name}" does not exist`                     |
-| Circular redirect                | `Error`       | `Circular forwardTo: {chain}`                                  |
-| Chain depth exceeded             | `Error`       | `forwardTo chain exceeds maximum depth`                        |
-| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           |
-| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             |
-| Route is class instance          | `TypeError`   | `must be a plain object`                                       |
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name (#1047/#238), a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design #955; a path duplicating an already-registered route is silently last-wins-**shadowed**, tracked as #1153), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`, #1032), an async `forwardTo` callback (#967), and circular / too-deep `forwardTo` chains. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see #1194 or the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+
+| Condition                        | Error         | Message                                                        | Bare core? |
+| -------------------------------- | ------------- | -------------------------------------------------------------- | ---------- |
+| Router disposed                  | `RouterError` | `ROUTER_DISPOSED`                                              | ✅ always  |
+| Reentrant CRUD (from `subscribeChanges`) | `RouterError` | `REENTRANT_TREE_MUTATION`                             | ✅ always  |
+| Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        | plugin     |
+| Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                | plugin     |
+| Dotted route name                | `TypeError`   | `[router.addRoute] Route name "{name}" cannot contain dots. Use children array or { parent } option instead.` | plugin |
+| Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` | ✅ always |
+| Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      | plugin     |
+| Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     | plugin     |
+| Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              | ✅ always  |
+| Duplicate name in batch          | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`          | ✅ always  |
+| Duplicate path in batch          | `Error`       | `Path "{path}" is already defined`                             | ✅ batch   |
+| Parent doesn't exist             | `Error`       | `[router.addRoute] Parent route "{parentName}" does not exist` | ✅ always  |
+| `parent` not string              | `TypeError`   | `[router.addRoute] parent option must be a non-empty string`   | plugin     |
+| `children` not array             | `TypeError`   | `[router.addRoute] Route "{name}" children must be an array`   | plugin     |
+| `canActivate` not function       | `TypeError`   | `canActivate must be a function`                               | plugin     |
+| `canDeactivate` not function     | `TypeError`   | `canDeactivate must be a function`                             | plugin     |
+| `defaultParams` not object       | `TypeError`   | `defaultParams must be an object`                              | plugin     |
+| `decodeParams` not function      | `TypeError`   | `decodeParams must be a function`                              | plugin     |
+| `encodeParams` not function      | `TypeError`   | `encodeParams must be a function`                              | plugin     |
+| `forwardTo` target doesn't exist | `Error`       | `forwardTo target "{name}" does not exist`                     | plugin     |
+| Circular redirect                | `Error`       | `Circular forwardTo: {chain}`                                  | ✅ always  |
+| Chain depth exceeded             | `Error`       | `forwardTo chain exceeds maximum depth`                        | ✅ always  |
+| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           | ✅ always  |
+| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             | plugin     |
+| Route is class instance          | `TypeError`   | `must be a plain object`                                       | plugin     |
 
 ### Error Examples
 
@@ -417,9 +422,9 @@ routesApi.add({
 | **Return value**         | `Router` (chaining)              | `void`                                   |
 | **Parent option**        | Not supported                    | `{ parent: "routeName" }`                |
 | **finalSort parameter**  | Optional                         | Removed (automatic sorting)              |
-| **Pre-validation**       | No                               | Full validation BEFORE changes           |
+| **Pre-validation**       | No                               | Structural guards always; full type/shape validation with `@real-router/validation-plugin` — all BEFORE changes |
 | **Atomicity**            | Partial addition on error        | All or nothing                           |
-| **forwardTo validation** | No                               | Target existence check                   |
+| **forwardTo validation** | No                               | Target **existence** check only with `@real-router/validation-plugin` (bare core defers to `ROUTE_NOT_FOUND` at navigation) |
 | **Cycle detection**      | No                               | Cycle detection                          |
 | **Sanitization**         | All properties preserved         | Only name, path, children                |
 
