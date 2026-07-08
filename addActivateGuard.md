@@ -218,6 +218,10 @@ lifecycle.addActivateGuard(
 - If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), `fetch()` throws `AbortError`, which the router auto-converts to `TRANSITION_CANCELLED`.
 - Guards that don't use the signal continue to work as before — the parameter is optional.
 
+### External guards win over config guards (#1174)
+
+When a route carries **both** a `canActivate`/`canDeactivate` in its route config (a _definition_ guard) and a guard added via `addActivateGuard`/`addDeactivateGuard` (an _external_ guard), the **external** guard is the effective one — regardless of the order they were registered. External guards also survive `replace()` (definition guards are cleared by it). This keeps app-added authorization guards authoritative over config defaults, and makes [`cloneRouter`](clone) deterministic: the clone runs the same effective guard as the base.
+
 ### Guards Return Boolean Only -- No Redirect
 
 Both `canActivate` in route configuration and guards registered via `addActivateGuard` use `GuardFnFactory` producing a `GuardFn` that only returns `boolean | Promise<boolean>`. Neither can return a `State` for redirect:

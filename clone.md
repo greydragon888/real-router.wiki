@@ -65,29 +65,35 @@ const clonedRouter = cloneRouter(router);
 
 ### What Gets Cloned
 
-| Component            | Cloned | How                                               |
-| -------------------- | ------ | ------------------------------------------------- |
-| Route tree           | Yes    | Rebuilt from route definitions (not shared)       |
-| Options              | Yes    | Deep copy                                         |
-| Dependencies         | Yes    | Shallow copy, merged with provided `dependencies` |
-| decoders             | Yes    | Shallow copy (function references)                |
-| encoders             | Yes    | Shallow copy (function references)                |
-| defaultParams        | Yes    | Deep copy (`structuredClone`)                     |
-| forwardMap           | Yes    | Shallow copy                                      |
-| forwardFnMap         | Yes    | Shallow copy (function references)                |
-| Resolved forward map | Yes    | Shallow copy                                      |
-| Route custom fields  | Yes    | Shallow copy                                      |
-| canActivate guards   | Yes    | Re-registered via `getLifecycleApi`               |
-| canDeactivate guards | Yes    | Re-registered via `getLifecycleApi`               |
-| Plugin factories     | Yes    | Re-registered via `usePlugin`                     |
+| Component            | Cloned | How                                                            |
+| -------------------- | ------ | -------------------------------------------------------------- |
+| Route tree           | Yes    | Rebuilt from route definitions (not shared)                    |
+| Root path (`rootPath`) | Yes  | Carried over — a `setRootPath("/app")` on the base re-applies on the clone, so it builds/matches under the same sub-path (SSR sub-path deployments) |
+| Options              | Yes    | Shallow copy — options are deep-frozen, so sharing is safe     |
+| Dependencies         | Yes    | Shallow copy, merged with provided `dependencies`              |
+| decoders             | Yes    | Shallow copy (function references)                             |
+| encoders             | Yes    | Shallow copy (function references)                             |
+| defaultParams        | Yes    | Shallow copy — per-route param objects shared by reference     |
+| forwardMap           | Yes    | Shallow copy                                                   |
+| forwardFnMap         | Yes    | Shallow copy (function references)                             |
+| Resolved forward map | Yes    | Shallow copy                                                   |
+| Route custom fields  | Yes    | Shallow copy — per-route field objects shared by reference     |
+| canActivate guards   | Yes    | Re-registered, preserving origin; when a route has both, the **external** guard is effective (external-wins), so the clone runs the same guard as the base |
+| canDeactivate guards | Yes    | Re-registered, preserving origin; external-wins when a route has both (clone matches the base) |
+| Plugin factories     | Yes    | Re-registered via `usePlugin` (factories re-run on the clone)  |
+
+> **Shallow-copy caveat.** `Dependencies`, `defaultParams`, and `Route custom fields` are copied **by reference at the top level** — a nested object (a `Map`/`Set`/class instance in deps, a per-route param or custom-field object) is the **same instance** in the clone. Mutating one is visible in the original and in every sibling clone. This is intentional (see [SSR multi-tenancy](#ssr-multi-tenancy--dependency-reference-sharing) below) — place per-request mutable state in the `dependencies` override, not in the base.
 
 ### What Does NOT Get Cloned
 
-| Component             | Reason                     |
-| --------------------- | -------------------------- |
-| Current state         | Clone starts "clean"       |
-| `isActive` status     | Clone starts as not active |
-| Subscribers/listeners | Event isolation            |
+| Component                                                      | Reason                                                                                                                          |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Current state                                                  | Clone starts "clean"                                                                                                           |
+| `isActive` status                                              | Clone starts as not active                                                                                                     |
+| Subscribers/listeners                                          | Event isolation (fresh emitter)                                                                                                |
+| Hydration scratchpad                                           | Fresh `null` on the clone                                                                                                      |
+| Context claims / `state.context`                               | Re-claimed fresh when plugins re-run on the clone                                                                              |
+| `extendRouter` / `addInterceptor` **outside** a plugin factory | Only plugin-factory extensions/interceptors re-run on the clone; ones added directly via `getPluginApi(base)` are not replayed |
 
 ## SSR multi-tenancy — dependency reference sharing
 
@@ -229,6 +235,12 @@ getRoutesApi(clone).has("home"); // true
 ### Lifecycle Guards are Re-registered
 
 Guards registered on the source router are re-registered on the clone. Adding guards to the clone does not affect the original.
+
+Re-registration **preserves each guard's origin**: a guard declared in route config (`canActivate`/`canDeactivate` on the definition) stays definition-scoped on the clone, so the clone's own `replace()` clears it via `clearDefinitionGuards()` — exactly as on the original. Guards added imperatively via `getLifecycleApi().addActivateGuard(...)` stay external and survive `replace()`.
+
+When a route carries **both** a definition guard and an external guard, the **external** guard is the effective one on both the base and the clone (external-wins, regardless of registration order). So the clone always runs the same guard the base would — important for SSR multi-tenancy, where the per-request clone is the authorization boundary.
+
+> **Closure caveat (SSR).** Guards are re-registered using the **same factory function references** — their captured closures are shared between the original and every clone. If a guard factory closes over per-request state, that state is visible to all clones. Register request-scoped guards on the clone (or read the state from `getDependency`), not on the base router.
 
 ```typescript
 import { cloneRouter, getLifecycleApi } from "@real-router/core/api";

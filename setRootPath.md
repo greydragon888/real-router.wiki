@@ -84,6 +84,10 @@ console.log(router.buildPath("home")); // "/admin/home"
 api.setRootPath(""); // Reset to default (no prefix)
 ```
 
+### Carried to clones
+
+`rootPath` is part of what [`cloneRouter`](clone) carries over: a base configured with `setRootPath("/app")` produces clones that also build and match under `/app`. This matters for SSR sub-path deployments (one clone per request) — without it, clones would resolve every `/app/...` URL to `UNKNOWN_ROUTE`.
+
 ### Plugin Implementation Pattern
 
 Plugins that modify root path **must** restore it in `teardown()`:
