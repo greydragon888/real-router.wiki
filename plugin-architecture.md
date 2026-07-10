@@ -63,6 +63,22 @@ A few things worth noting:
 
 **`onTransitionError` receives `toState: State | undefined`.** If navigation fails because the route doesn't exist, there's no valid target state to report. Your error handler needs to account for that. `createErrorSource` from `@real-router/sources` subscribes to `onTransitionError` events to power [RouterErrorBoundary](./RouterErrorBoundary).
 
+**Synchronous navigation from a hook is banned (#1035).** A **synchronous** `router.navigate()` (or `navigateToDefault` / `navigateToState` / `navigateToNotFound`) called from inside ANY `onTransition*` handler throws `RouterError(REENTRANT_NAVIGATION)` — plugin hooks subscribe to the same transition events as `router.subscribe`, so the reentrancy ban applies to them identically. The throw is surfaced **non-fatally** via `onListenerError`, so a naive auth-redirect (`onTransitionError` → synchronous `router.navigate("login")`) **silently never redirects**. Defer instead — `queueMicrotask`, `await`, or `.then()` on the settled promise:
+
+```typescript
+// WRONG — throws REENTRANT_NAVIGATION, the redirect is silently dropped
+onTransitionError(toState, fromState, err) {
+  if (err.code === "CANNOT_ACTIVATE") router.navigate("login");
+}
+
+// CORRECT — defer past the settled transition (FSM is READY again)
+onTransitionError(toState, fromState, err) {
+  if (err.code === "CANNOT_ACTIVATE") queueMicrotask(() => router.navigate("login"));
+}
+```
+
+The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are transition listeners too).
+
 **`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.
 
 **`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down.
