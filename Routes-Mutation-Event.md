@@ -136,8 +136,8 @@ This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugi
 | **Atomicity** | One CRUD call = one event. `add([r1, r2, r3])` emits **one** event with three entries, not three. |
 | **`update` filter** | Emits **only** when the patch contains a structural field (`forwardTo` / `defaultParams` / `encodeParams` / `decodeParams`). Guard-only (`canActivate` / `canDeactivate`), custom-field-only (lifecycle hooks / `preload` / `searchSchema`), and empty patches are silent — those consumers read lazily via `getRouteConfig`, so no observation channel is needed. |
 | **Fire-and-forget** | The handler cannot cancel the mutation; any returned Promise is ignored. |
-| **Re-entrancy** | Calling `add`/`remove`/… from inside a handler is allowed and emits a nested event synchronously. Runaway recursion past depth 5 throws `RecursionDepthError` (re-exported from `@real-router/core`) to the CRUD caller. |
-| **Error isolation** | A throwing handler is reported and does not stop other handlers or re-throw to the caller — except `RecursionDepthError`, which propagates. |
+| **Re-entrancy** | Calling `add`/`remove`/… **synchronously** from inside a handler is banned — it throws `RouterError(REENTRANT_TREE_MUTATION)` before mutating, so the tree stays atomic (#1032). Defer the mutation (`queueMicrotask` / `await`) to run it after the dispatch settles. |
+| **Error isolation** | A throwing handler is reported and does not stop other handlers or re-throw to the caller. |
 | **Duplicates** | Lenient — each `subscribeChanges` call is an independent subscription with its own unsubscribe. |
 | **Clone isolation** | A cloned router ([`cloneRouter`](./clone)) has an independent channel; mutations never cross the clone boundary. |
 | **dispose** | `router.dispose()` releases all subscriptions before tearing down routes — no event fires during disposal. |
