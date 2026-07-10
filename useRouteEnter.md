@@ -63,6 +63,16 @@ This is the reason we read mount-time context from `useRoute()` instead of subsc
 
 Same as [`useRouteExit`](./useRouteExit#4-handler-reactivity-caveat-solid--vue--svelte--angular). Pass a stable function and read varying state inside the handler body. React/Preact track the latest handler via `useLayoutEffect`.
 
+### Vue `<KeepAlive>` — a deactivated page does not re-enter (#1221)
+
+Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
+navigate away, and its effect scope stays alive. `useRouteEnter` gates on
+`onDeactivated` / `onActivated`, so a **sleeping** (deactivated) page does NOT fire
+the handler on unrelated navigations. **Waking** a kept-alive page (navigating back
+to it) does NOT re-fire either — it was never unmounted, so reactivation is not a
+mount. Use Vue's native `onActivated` if you want a "re-run each time the page is
+shown" hook.
+
 ## 6. Common Recipes
 
 ### Page-enter analytics

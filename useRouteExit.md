@@ -88,6 +88,17 @@ class FormComponent {
 }
 ```
 
+### Vue `<KeepAlive>` — a deactivated page's exit does not run (#1221)
+
+Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
+navigate away, and its effect scope stays alive. `useRouteExit` gates on
+`onDeactivated` / `onActivated`, so a **sleeping** (deactivated) page does NOT run
+its exit handler on unrelated navigations. This matters most for an **async**
+exit: without the gate a sleeping page's slow autosave would be spliced into every
+navigation's leave cycle (see §5 below) and throttle the whole app. A genuine exit
+— the navigation that leaves (and deactivates) the page — still fires, because the
+page is still active when its own leave window runs.
+
 ## 5. Promise-Blocking Semantics
 
 If the handler returns a `Promise`, the router blocks on it before committing the new state. URL and UI stay in lock-step — `await router.navigate(...)` resolves only after the user can see the new route.
