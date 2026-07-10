@@ -61,12 +61,13 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
   - `isActive() === true` during and after transition
   - Sets current state via `setState()`
 - **Event triggers** (in order of invocation on success):
-  1. `ROUTER_START` — router successfully started (two-phase: fires before the transition)
+  1. `ROUTER_START` — start pipeline enters the navigation (two-phase: fires **before** the transition, #940)
   2. `TRANSITION_START` — transition begins
-  3. `TRANSITION_SUCCESS` — transition completed
-- **On error**:
-  - `TRANSITION_ERROR` — instead of `TRANSITION_SUCCESS`
-  - `ROUTER_START` is NOT emitted
+  3. `TRANSITION_LEAVE_APPROVE` — deactivation approved (emitted even on the first navigation, where `fromState` is `undefined`; `subscribeLeave` **listeners** are deliberately NOT invoked then)
+  4. `TRANSITION_SUCCESS` — transition completed
+- **On error** (e.g. a guard blocks the start navigation):
+  - `ROUTER_START` **is still emitted first** (two-phase — it fired before the transition), then `TRANSITION_ERROR` (instead of `TRANSITION_SUCCESS`), then a balancing `ROUTER_STOP` — so a plugin sees the paired `onStart → onTransitionError → onStop`
+  - **Exception** — the strict not-found path (`allowNotFound: false`, no matching route) rejects **before** `ROUTER_START`, so there `ROUTER_START` is not emitted
 - **Navigation options**: All transitions in `start()` use `{ replace: true }`
 
 ## 6. Possible Errors
@@ -95,13 +96,13 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 ### Main Scenarios
 
 - **Start with path**: Matches path to routes via `matchPath()`
-- **Start with empty path**: `""` is normalized to the root path `"/"` and matched like any other path — it resolves to the root route if one is defined (e.g. a route at `/`), otherwise rejects with `ROUTE_NOT_FOUND` (or produces an `UNKNOWN_ROUTE` state when `allowNotFound: true`). `defaultRoute` is **not** an implicit fallback (see `allowNotFound` below)
+- **Start with empty path**: `""` is normalized to the root path `"/"` and matched like any other path — it resolves to the root route if one is defined (e.g. a route at `/`), otherwise produces an `UNKNOWN_ROUTE` state (the **default** — `allowNotFound: true`) or rejects with `ROUTE_NOT_FOUND` when `allowNotFound: false`. `defaultRoute` is **not** an implicit fallback (see `allowNotFound` below)
 - **Two-phase start**: `getState()` becomes defined ONLY after the successful transition (`TRANSITION_SUCCESS`)
-- **Events in correct order**: `ROUTER_START` → `TRANSITION_START` → `TRANSITION_SUCCESS`
+- **Events in correct order**: `ROUTER_START` → `TRANSITION_START` → `TRANSITION_LEAVE_APPROVE` → `TRANSITION_SUCCESS`
 
 ### Options Affecting Behavior
 
-- **`defaultRoute`**: Used when `path` is empty. Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
+- **`defaultRoute`**: The target of an explicit `router.navigateToDefault()` call — **not** an implicit fallback for an empty or unmatched start path (`start("")` normalizes to `/` and never consults it; see `allowNotFound` below). Supports callback functions for dynamic resolution (see [RouterOptions](RouterOptions))
 - **`defaultParams`**: Parameters for `defaultRoute`. Supports callback functions for dynamic resolution
 - **`allowNotFound`**: When `true`, unknown paths produce UNKNOWN_ROUTE state via `navigateToNotFound(startPath)`. State has `params: {}` and unmatched path in `state.path`. When `false`, rejects with `ROUTE_NOT_FOUND` — `defaultRoute` is **not** consulted as an implicit fallback (it is only the target of an explicit `router.navigateToDefault()` call). This matches the behaviour of popstate and Navigation API events in strict mode. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet if you want to redirect strict-mode unmatched URLs to the default.
 
@@ -113,13 +114,13 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
-- **Empty string as path**: normalized to `"/"` — resolves to the root route if defined, else `ROUTE_NOT_FOUND` (no `defaultRoute` fallback; see `allowNotFound`)
+- **Empty string as path**: normalized to `"/"` — resolves to the root route if defined, else an `UNKNOWN_ROUTE` state (default, `allowNotFound: true`) or `ROUTE_NOT_FOUND` under `allowNotFound: false` — no `defaultRoute` fallback (see `allowNotFound`)
 
 ### Guarantees
 
 - FSM reaches `READY` state only after successful transition
 - `getState()` is defined only after successful transition
-- `ROUTER_START` is emitted only on success
+- `ROUTER_START` marks the start pipeline entering the navigation — two-phase, it fires **before** the transition (#940). A guard-blocked start still emits `ROUTER_START`, then `TRANSITION_ERROR` and a balancing `ROUTER_STOP` (plugin `onStart`/`onStop` stay paired); only the strict not-found path (`allowNotFound: false`) rejects before `ROUTER_START`
 - `TRANSITION_ERROR` is emitted for ALL error types
 - A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error (#763)
 - An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not `router.navigate` — so operators can filter start failures distinctly from navigation failures (#931)
