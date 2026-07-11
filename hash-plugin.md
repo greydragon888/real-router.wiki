@@ -111,7 +111,8 @@ The plugin implements the following hooks:
   - First navigation (`fromState` is absent)
   - `replace: true` option
   - `reload: true` option with equal states
-- URL is built as `base + "#" + hashPrefix + path`
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event (#1353). Redirect, path normalization, and corrupted/missing `history.state` still write. Shared with browser-plugin via `browser-env`
+- URL is built as `base + "#" + hashPrefix + path` (only when the write actually happens)
 
 #### teardown
 
@@ -223,7 +224,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 ### Edge Cases
 
 - **Concurrent transitions**: Deferred popstate/hashchange handling during active transition
-- **popstate + hashchange dedup** ([#759](https://github.com/greydragon888/real-router/issues/759)): A hash-changing back/forward fires **both** events synchronously. The plugin dedups the pair (order-independent, microtask-scoped) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
+- **popstate + hashchange dedup** ([#759](https://github.com/greydragon888/real-router/issues/759)): A hash-changing back/forward fires **both** events in one browser task — with a microtask checkpoint between the two listeners. The plugin dedups the pair (order-independent, **macrotask-scoped**: a microtask-scoped reset fired on that checkpoint mid-pair and double-navigated → a phantom `SAME_STATES` on every hash back/forward, [#1228](https://github.com/greydragon888/real-router/issues/1228)) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins (see [#496](https://github.com/greydragon888/real-router/issues/496)). Route matching still rejects URLs whose hash does not start with the configured prefix.
