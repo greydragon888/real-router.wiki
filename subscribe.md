@@ -92,6 +92,9 @@ useEffect(() => {
 | Listener is null           | `TypeError`                       | `[router.subscribe] Expected a function...`   |
 | Listener is an object      | `TypeError`                       | `[router.subscribe] Expected a function...`   |
 | Called after `dispose()`   | `RouterError` (`ROUTER_DISPOSED`) | also via a reference bound before disposal (#946) |
+| Too many listeners on `$$success` (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "$$success"` — a structural backstop for a subscription leak (#766) |
+
+**Proactive listener-count threshold (#1188)** — with `@real-router/validation-plugin` installed, a `[router.subscribe]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, so a subscription leak (a missing `unsubscribe`) is caught early. Core keeps the bare cap as the OOM-class backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
 **Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
 

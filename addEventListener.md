@@ -124,8 +124,11 @@ unsub(); // Safe
 | Invalid event name                                   | `Error`       | `Invalid event name: {eventName}`                          |
 | Callback is not a function                           | `TypeError`   | `Expected callback to be a function for event {eventName}` |
 | Same callback reference registered twice for one event | `Error`     | `Duplicate listener for "{eventName}"`                     |
+| Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
 
-Validation order: disposed check runs first, then event name, then callback type, then duplicate-reference check on `on()`.
+Validation order: disposed check runs first, then event name, then callback type, then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()`.
+
+**Proactive listener-count threshold (#1188)** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
 ### Duplicate-Registration Contract — Strict (throws)
 

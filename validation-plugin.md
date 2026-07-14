@@ -56,7 +56,7 @@ await router.start("/");
 | Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                                                      |
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
-| Event bus     | Event name format, listener args                                                                                                                                                              |
+| Event bus     | Event name format, listener args, listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` (#1188)                                             |
 | Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 ## 4. Error Message Format
@@ -72,7 +72,7 @@ Examples:
 ```
 [router.navigate] params must be a plain object, got string
 [router.buildPath] route must be a non-empty string, got undefined
-[router.addEventListener] Invalid event name: "badEvent". Must be one of: $start, $stop, $$start, $$cancel, $$success, $$error
+[router.addEventListener] Invalid event name: "badEvent". Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error
 [router.updateRoute] Route "nonexistent" does not exist
 ```
 
