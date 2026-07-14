@@ -191,7 +191,7 @@ Hooks fire only for the **leaf route** (`toState.name` / `fromState.name`), not 
 
 ### Error Handling
 
-Each hook is invoked with **per-hook exception isolation** (#798): a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. (Before #798 a throwing hook propagated synchronously through the router's EventEmitter "Error in listener" sink and could swallow `onNavigate`.)
+Each hook is invoked with **per-hook exception isolation** (#798): a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. (Before #798 a throwing hook propagated synchronously through the router's EventEmitter "Error in listener" sink and could swallow `onNavigate`.) The isolation covers a throwing hook **factory** too — a failing DI init at compile time: `compileHook` runs inside the same `try` (#1222), so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
 
 ### Edge Cases
 
@@ -201,7 +201,7 @@ Each hook is invoked with **per-hook exception isolation** (#798): a throwing ho
 | Non-function value in hook field      | Silently skipped (`typeof` check)         |
 | Initial `router.start()`             | `onEnter` fires with `fromState = undefined` |
 | `onLeave` on initial start           | Does not fire (no previous route)         |
-| Hook throws an error                  | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
+| Hook (or its factory) throws an error | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
 | `onLeave` + transition fails at activation | `onLeave` already fired (leave-approve phase) |
 
 ## 7. Integration with Other Plugins
