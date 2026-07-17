@@ -176,9 +176,9 @@ useRouteEnter handler runs
 
 | Adapter | Mechanism | Notes |
 | --- | --- | --- |
-| React | `useEffect` + `lastHandledRouteRef` | StrictMode-immune |
-| Preact | `useEffect` + `lastHandledRouteRef` | Same as React, no StrictMode in Preact |
-| Solid | `createEffect` + `lastHandledRoute` closure | Handler captured at hook call |
+| React | `useEffect` + `createRouteEnterGate` (held via `useState`) | StrictMode-immune (dedupe lives in the shared gate) |
+| Preact | `useEffect` + `createRouteEnterGate` (held via `useState`) | Same as React, no StrictMode in Preact |
+| Solid | `createEffect` + `createRouteEnterGate` | Handler captured at hook call |
 | Vue | `watch(route, ...)` (default `immediate: false` → skip-initial) | Handler captured at `setup()` |
 | Svelte | `$effect(() => { … route.current })` | `.svelte.ts` extension required |
 | Angular | `effect(() => routeSignals.routeState())` | Handler captured at injection-context construction |
