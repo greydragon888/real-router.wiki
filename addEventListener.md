@@ -228,10 +228,23 @@ await router.start("/home");
 // cb2 and cb3 are still called
 ```
 
+Both **synchronous throws** and **`async` callback rejections** are isolated (#1412). A callback registered here is typed as returning `void`, but if it is an `async` function (or otherwise returns a Promise) that rejects, the emitter routes the rejection to the same error sink — so it does **not** escape as a Node `unhandledRejection` (fatal under `--unhandled-rejections=strict`, the Node 22+ default):
+
+```typescript
+pluginApi.addEventListener(events.ROUTER_START, async () => {
+  throw new Error("async boom"); // rejects the returned Promise
+});
+
+await router.start("/home");
+// console.error: "Error in listener..." — router still starts, other listeners run
+```
+
+Because the rejection is swallowed into the log, a callback **cannot signal failure by rejecting** — handle failure-sensitive async work inside the callback (`try/catch`, `.catch()`).
+
 ### Guarantees
 
 - Callback is called synchronously in registration order
-- Error in one callback does not interrupt other listeners
+- Error in one callback does not interrupt other listeners — a **synchronous throw** and an **`async` rejection** are both isolated to the error sink (#1412)
 - Listener list is cloned before iteration (safe against modification during dispatch)
 - Unsubscribe function is safe for multiple calls
 

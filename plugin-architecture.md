@@ -79,6 +79,19 @@ onTransitionError(toState, fromState, err) {
 
 The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are transition listeners too).
 
+**A throwing or rejecting hook is isolated, not fatal (#1412).** Plugin hooks are raw event listeners, so a failure in one hook never breaks the router or the other plugins' hooks. Both a **synchronous** `throw` and an **`async` hook that rejects** are caught and routed to the router's error sink (`logger.error` / `onListenerError`); the router still starts / completes the transition. In particular, a rejecting `async onStart()` no longer escapes as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`, the Node 22+ default) — but because the rejection is swallowed into the log, **a hook cannot signal failure by throwing/rejecting**. If a hook does async work whose failure matters, handle it inside the hook (`try/catch`, `.catch()`); don't rely on the rejection propagating.
+
+```typescript
+// The rejection is isolated to logger.error — the router still starts.
+// It does NOT abort start() or surface to the caller of router.start().
+onStart() {
+  void loadCriticalConfig().catch((err) => {
+    // handle it HERE — the router won't see this rejection
+    reportBootFailure(err);
+  });
+}
+```
+
 **`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.
 
 **`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down.
