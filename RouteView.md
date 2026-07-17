@@ -235,7 +235,7 @@ Active match is rendered as `<Activity mode="visible">`. Previously active `keep
 - No Match matched the active route **AND**
 - The route name is `UNKNOWN_ROUTE`
 
-If multiple `<RouteView.NotFound>` are present, the last one is used.
+If multiple `<RouteView.NotFound>` are present, the first one is used (first-wins, symmetric with `<RouteView.Match>` / `<RouteView.Self>`).
 
 ## 6. Styling
 
@@ -316,7 +316,7 @@ A `keepAlive` Match is **not** rendered until its route has been activated at le
 - Empty RouteView (no children) returns `null`
 - Non-Match/non-NotFound children are ignored (but traversed for nested Match/NotFound)
 - When route is `undefined` (node inactive), returns `null` — all `keepAlive` hidden elements are also unmounted
-- Multiple `<RouteView.NotFound>` — last one wins
+- Multiple `<RouteView.NotFound>` — first one wins (first-wins, symmetric with `<RouteView.Match>` / `<RouteView.Self>`)
 
 ### Guarantees
 
