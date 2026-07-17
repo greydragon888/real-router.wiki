@@ -447,6 +447,8 @@ const unsubscribe = api.addInterceptor("start", (next, path) =>
 
 When multiple interceptors are registered for the same method, they compose into a chain. Each `next` call invokes the previous interceptor (or the original method if at the bottom of the chain). An interceptor can short-circuit by not calling `next`, or transform both inputs and outputs.
 
+A short-circuiting interceptor must still return a value of the method's own type. For the **async `start`** method that is a `Promise<State>` (its own, or the one `next(...)` returns): a `start` interceptor that returns without calling `next()` and without returning a thenable (e.g. `undefined`) is a misuse — `router.start()` rejects with an actionable `TypeError` rather than crashing.
+
 The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
 
 The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and `buildState` — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
