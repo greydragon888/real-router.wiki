@@ -143,8 +143,8 @@ Setting `hash` forces the slow path (the fast-path `routeSelector` is hash-agnos
 ### Angular
 
 ```html
-<a [realLink]="'settings'" [hash]="'profile'">Profile</a>
-<a [realLink]="'settings'" [hash]="'account'">Account</a>
+<a realLink [routeName]="'settings'" [hash]="'profile'">Profile</a>
+<a realLink [routeName]="'settings'" [hash]="'account'">Account</a>
 ```
 
 `hash` is a signal input — bind `signal()` / `computed()` to react to changes.
