@@ -168,7 +168,7 @@ See: [plugin-architecture](./plugin-architecture), [LEAVE_APPROVED](#leave_appro
 
 ### Path Syntax
 
-The URL pattern language used in route `path` definitions. Supports `:param` (required segment), `:param?` (optional segment), `*splat` (catch-all), `?query` (query parameter), `;matrix` (matrix parameter), `~` prefix (absolute path ignoring parent), and `<constraint>` (regex constraint on a parameter).
+The URL pattern language used in route `path` definitions. Supports `:param` (required segment), `*splat` (catch-all), `?query` (query parameter), `;matrix` (matrix parameter), and `~` prefix (absolute path ignoring parent).
 
 See: [Route](./Route)
 

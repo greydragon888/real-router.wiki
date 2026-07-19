@@ -60,7 +60,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 | `string`     | As is                | `"42"` → `"42"`                                           |
 | `number`     | `String()`           | `42` → `"42"`, `NaN` → `"NaN"`, `Infinity` → `"Infinity"` |
 | `boolean`    | `"true"` / `"false"` | `true` → `"true"`                                         |
-| `array`      | `String()`           | `["a","b"]` → `"a,b"` (requires constraint `<.*>`)        |
+| `array`      | JSON, then encoded   | `["a","b"]` → `"%5B%22a%22,%22b%22%5D"`                   |
 | `""` (empty) | URL path: Error. Query: `?key=` | Does not match default path pattern            |
 | `null`       | URL path: Error. Query: `?key` (key-only) | Serialized via `nullFormat`           |
 | `undefined`  | **Stripped** (both path and query) | Key absent from URL                          |
@@ -145,10 +145,6 @@ router.buildPath("nonexistent"); // "nonexistent is not defined"
 
 // Error: missing params
 router.buildPath("user", {}); // "missing parameters: id"
-
-// Error: constraint violation
-// For route /user/:id<\d+>
-router.buildPath("user", { id: "abc" }); // "invalid format for id"
 ```
 
 ## 7. Related Methods
@@ -284,16 +280,11 @@ router.buildPath("filter", { active: false }); // "/filter/false"
 ### Arrays
 
 ```typescript
-// By default — error (comma not in pattern)
 getRoutesApi(router).add({ name: "user", path: "/user/:ids" });
-router.buildPath("user", { ids: ["1", "2", "3"] }); // Error: invalid format
 
-// With custom constraint
-getRoutesApi(router).add({ name: "user", path: "/user/:ids<.*>" });
-router.buildPath("user", { ids: ["1", "2", "3"] }); // "/user/1,2,3"
-
-// Empty array — error (empty string)
-router.buildPath("user", { id: [] }); // Error: invalid format
+// An array value is JSON-serialized, then URL-encoded.
+router.buildPath("user", { ids: ["1", "2", "3"] });
+// → "/user/%5B%221%22,%222%22,%223%22%5D"  (decodes to /user/["1","2","3"])
 ```
 
 ### URL Encoding
@@ -308,7 +299,7 @@ router.buildPath("search", { q: "привет" }); // URL-encoded Cyrillic
 router.buildPath("search", { q: "🎉" }); // URL-encoded emoji
 
 // Path params
-getRoutesApi(router).add({ name: "user", path: "/user/:name<.*>" });
+getRoutesApi(router).add({ name: "user", path: "/user/:name" });
 
 router.buildPath("user", { name: "John Doe" }); // "/user/John%20Doe"
 router.buildPath("user", { name: "Иван" }); // URL-encoded Cyrillic

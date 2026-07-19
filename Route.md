@@ -45,14 +45,12 @@ interface Route<
 
 ### URL Parameters
 
+The path grammar has **three tokens**: static text, a named parameter `:id`, and a named splat `*path`.
+
 ```typescript
 // Required parameter
 { name: "user", path: "/users/:id" }
 // Matches: /users/123 → { id: "123" }
-
-// Optional parameter
-{ name: "user", path: "/users/:id?" }
-// Matches: /users → {}, /users/123 → { id: "123" }
 
 // Splat (catch-all)
 { name: "files", path: "/files/*path" }
