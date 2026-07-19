@@ -24,7 +24,7 @@ routesApi.update(name: string, updates: RouteConfigUpdate<Dependencies>): void
 ### RouteConfigUpdate
 
 ```typescript
-import type { RouteConfigUpdate } from "@real-router/types";
+import type { RouteConfigUpdate } from "@real-router/core";
 
 interface RouteConfigUpdate<Dependencies> {
   forwardTo?: string | ForwardToCallback<Dependencies> | null;

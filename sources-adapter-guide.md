@@ -874,7 +874,10 @@ import {
 import type {
   ActiveRouteSourceOptions,
 } from "@real-router/sources";
-import type { Router, Params } from "@real-router/types";
+import type { Params } from "@real-router/core";
+// The Router INTERFACE lives on the /types subpath — the package root exports
+// the Router class (which would not accept a plain interface-typed value here).
+import type { Router } from "@real-router/core/types";
 
 // 1. Root state — subscribe to all navigations (not cached — per-provider).
 export function createRouterStore(router: Router) {

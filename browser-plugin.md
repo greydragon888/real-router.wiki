@@ -97,6 +97,7 @@ The plugin implements the following hooks:
   - `reload: true` option with equal states
 - Preserves hash fragment when navigating to the same path
 - Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event (#1353). Redirect, path normalization, and corrupted/missing `history.state` still write
 
 #### teardown
 
@@ -178,7 +179,7 @@ The Web Platform does not expose a true forward-vs-back distinction in `popstate
 ### Module Augmentation
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     browser?: BrowserContext;
   }
@@ -514,7 +515,7 @@ if (!state) {
 #### Type Changes
 
 - **BrowserPluginOptions**: Simplified to flat interface `{ forceDeactivate?: boolean; base?: string }`
-- **Browser interface**: exposes only `pushState`, `replaceState`, `addPopstateListener`, `getLocation`, `getHash`. No `getState()` method — history state reading is the consumer's responsibility via `globalThis.history.state` + `isState` type guard
+- **Browser interface**: exposes `pushState`, `replaceState`, `addPopstateListener`, `addHashChangeListener`, `getLocation`, `getHash`, and an optional `getState`. `getState` reads `history.state` so `onTransitionSuccess` can skip a redundant popstate `replaceState` when the browser already restored the identical entry (#1353). It is optional — a custom `Browser` may omit it, in which case the write is always performed
 - **HistoryState payload**: `{ name, params, path }` subset of `State` (no `transition`/`context` persisted across reloads)
 
 #### Lifecycle Hook Changes

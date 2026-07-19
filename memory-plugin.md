@@ -274,7 +274,7 @@ interface MemoryContext {
 ### Module Augmentation
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     memory?: MemoryContext;
   }

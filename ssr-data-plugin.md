@@ -198,7 +198,7 @@ The plugin writes loader results to `state.context.data` via the claim-based API
 Module augmentation:
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     data?: unknown;
     ssrDataMode?: SsrMode;

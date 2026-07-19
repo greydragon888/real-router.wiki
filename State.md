@@ -47,39 +47,39 @@ The `State.context` type is `StateContext & Record<string, unknown>`, which mean
 
 ### Module Augmentation Pattern
 
-Each plugin that writes to `state.context` declares its namespace via `declare module "@real-router/types"`:
+Each plugin that writes to `state.context` declares its namespace via `declare module "@real-router/core/types"`:
 
 ```typescript
 // In @real-router/navigation-plugin
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     navigation?: NavigationMeta;
   }
 }
 
 // In @real-router/browser-plugin
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     browser?: BrowserContext;
   }
 }
 
 // In @real-router/memory-plugin
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     memory?: MemoryContext;
   }
 }
 
 // In @real-router/persistent-params-plugin
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     persistentParams?: Params;
   }
 }
 
 // In @real-router/ssr-data-plugin
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     data?: unknown;
   }

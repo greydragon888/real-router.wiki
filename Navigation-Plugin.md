@@ -301,10 +301,10 @@ interface NavigationMeta {
 
 ### Module Augmentation
 
-The plugin augments `StateContext` from `@real-router/types`:
+The plugin augments `StateContext` from `@real-router/core/types`:
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     navigation?: NavigationMeta;
   }

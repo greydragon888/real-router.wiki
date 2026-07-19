@@ -525,10 +525,10 @@ The timing of `claim.write()` depends on which hook or interceptor calls it:
 
 ### Type-Safe Context via Module Augmentation
 
-Plugins declare their namespace type by augmenting `StateContext` from `@real-router/types`:
+Plugins declare their namespace type by augmenting `StateContext` from `@real-router/core/types`:
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     myData?: { timestamp: number };
   }

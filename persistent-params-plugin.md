@@ -154,7 +154,7 @@ The plugin writes a snapshot of the current persistent parameters to `state.cont
 ### Module Augmentation
 
 ```typescript
-declare module "@real-router/types" {
+declare module "@real-router/core/types" {
   interface StateContext {
     persistentParams?: Params;
   }
