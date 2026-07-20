@@ -169,10 +169,10 @@ See [ssr-data-plugin](./ssr-data-plugin) for full API and configuration.
 
 ## State Serialization
 
-After server rendering, the client needs the resolved State to hydrate without re-running the resolution pipeline against `window.location`. Use `serializeRouterState` from `@real-router/core/utils` to produce an XSS-safe JSON payload:
+After server rendering, the client needs the resolved State to hydrate without re-running the resolution pipeline against `window.location`. Use `serializeRouterState` from `@real-router/ssr-utils` to produce an XSS-safe JSON payload:
 
 ```typescript
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 
 const state = await router.start(req.url);
 const script = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
@@ -194,7 +194,7 @@ On the client, create a fresh router (not a clone — the server's router was di
 
 ```typescript
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 
 declare global { interface Window { __SSR_STATE__?: { path: string } } }
 
@@ -318,10 +318,10 @@ Client (once):
 
 ## Static Site Generation (SSG)
 
-SSG is SSR at build time — instead of rendering per request, you pre-render all routes once and deploy static HTML files. Real-router provides `getStaticPaths()` in `@real-router/core/utils` to enumerate all leaf routes:
+SSG is SSR at build time — instead of rendering per request, you pre-render all routes once and deploy static HTML files. Real-router provides `getStaticPaths()` in `@real-router/ssr-utils` to enumerate all leaf routes:
 
 ```typescript
-import { getStaticPaths } from "@real-router/core/utils";
+import { getStaticPaths } from "@real-router/ssr-utils";
 
 const paths = await getStaticPaths(router, {
   "users.profile": async () => [{ id: "1" }, { id: "2" }, { id: "3" }],

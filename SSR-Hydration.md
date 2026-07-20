@@ -8,7 +8,7 @@ In SSR, the server resolves a URL into a State (running `matchPath`, `forwardSta
 
 The canonical URL — `state.path` — is the source of truth. Real-router's `start(path)` deterministically reproduces the server's State on the client, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router.
 
-This page covers two helpers in `@real-router/core/utils` for the SSR transport layer:
+This page covers two helpers in `@real-router/ssr-utils` for the SSR transport layer:
 
 | Helper                                            | Purpose                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
@@ -22,7 +22,7 @@ This page covers two helpers in `@real-router/core/utils` for the SSR transport 
 ```tsx
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { renderToString } from "react-dom/server";
 
 export async function render(url: string, ctx: RenderContext) {
@@ -53,7 +53,7 @@ export async function render(url: string, ctx: RenderContext) {
 
 ```tsx
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { hydrateRoot } from "react-dom/client";
 
 declare global {
@@ -117,7 +117,7 @@ export async function render(url: string, ctx: RenderContext) {
 ```ts
 // entry-client.ts
 import { createSSRApp, h } from "vue";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/vue";
 
 const router = createAppRouter({ /* client deps */ });
@@ -173,7 +173,7 @@ export async function render(url: string, ctx: RenderContext) {
 ```tsx
 // entry-client.tsx
 import { hydrate } from "solid-js/web"; // separate function, NOT render(...)
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/solid";
 
 const router = createAppRouter({ /* client deps */ });
@@ -233,7 +233,7 @@ export async function renderPage(url: string, ctx: RenderContext) {
 ```ts
 // entry-client.ts
 import { hydrate } from "svelte"; // ← separate function, NOT mount({ hydrate: true })
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import App from "./App.svelte";
 
 const router = createAppRouter({ /* client deps */ });
@@ -411,7 +411,7 @@ pnpm add superjson
 ```ts
 // entry-server.ts
 import * as devalue from "devalue";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 
 const state = await router.start(url);
 
@@ -428,7 +428,7 @@ return {
 ```ts
 // entry-client.ts
 import * as devalue from "devalue";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 
 const router = createAppRouter(/* ... */);
 router.usePlugin(browserPluginFactory());
