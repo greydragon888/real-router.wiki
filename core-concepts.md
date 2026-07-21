@@ -236,7 +236,7 @@ The path grammar is **three tokens** — static text, `:param`, `*splat`.
 
 > **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration (#1050), because `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, and the two would disagree. (A bare, name-less marker is likewise rejected — #858.)
 
-Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`.
+Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`. A missing leading `/` is normalized in (#1407): a slash-less child (`list`) or a slash-less absolute (`~dashboard`) is treated as `/list` / `~/dashboard`, so it never silently fuses onto its parent (`/userslist`) as a dead route.
 
 For the full path syntax reference and examples, see [Route](./Route).
 
