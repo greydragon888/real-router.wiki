@@ -127,7 +127,7 @@ The plugin uses two `PluginApi` interception points instead of monkey patching r
 | Interception                         | What It Does                                                         |
 | ------------------------------------ | -------------------------------------------------------------------- |
 | `addInterceptor("buildPath", fn)`    | Injects persistent params into `buildPath` calls                     |
-| `addInterceptor("forwardState", fn)` | Injects persistent params into state building (navigate, buildState) |
+| `addInterceptor("forwardState", fn)` | Injects persistent params into state building (navigate, buildNavigationState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -318,7 +318,7 @@ const unsubscribe = router.usePlugin(
 // When UTM tags are no longer needed:
 unsubscribe();
 // Router restored to original state
-// rootPath, buildPath, buildState, navigate — original
+// rootPath, buildPath, forwardState, navigate — original
 
 // Can connect new configuration
 router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
@@ -437,7 +437,7 @@ router.usePlugin(persistentParamsPluginFactory(["b"]));
 - **Missing teardown**: Couldn't correctly unsubscribe from plugin
 - **Double initialization**: Could connect plugin multiple times without error
 - **Missing validation**: Any values were accepted without checking
-- **navigate not overridden**: Parameters were added only in buildPath/buildState, not in navigate
+- **navigate not overridden**: Parameters were added only at the buildPath/state-building level, not in navigate
 
 #### Performance Improvements
 

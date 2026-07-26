@@ -412,7 +412,7 @@ Four methods are interceptable:
 
 ### Intercepting forwardState
 
-Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
+Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath`.
 
 ```typescript
 const api = getPluginApi(router);
@@ -464,7 +464,7 @@ A short-circuiting interceptor must still return a value of the method's own typ
 
 The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
 
-The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and `buildState` — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
+The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and state building (`buildNavigationState`) — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
 
 ## State Context and `claimContextNamespace`
 

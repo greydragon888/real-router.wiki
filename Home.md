@@ -251,7 +251,6 @@ const lifecycle = getLifecycleApi(router);
 > For plugin authors, not for general use.
 
 - [makeState](./makeState) - Create state object
-- [buildState](./buildState) - Build state from route name and params
 - [buildNavigationState](./buildNavigationState) - Build complete navigation state (dry-run)
 - [forwardState](./forwardState) - Resolve forwardTo redirects
 - [getForwardState](./forwardState) - Get the underlying forwarding function

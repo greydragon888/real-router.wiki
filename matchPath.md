@@ -57,7 +57,6 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Method                                         | Description                             |
 | ---------------------------------------------- | --------------------------------------- |
-| [`buildState`](buildState)                     | Validate route and get segment metadata |
 | [`forwardState`](forwardState)                 | Resolve forwarding and merge params     |
 | [`buildPath`](buildPath)                       | Reverse operation — route name to URL   |
 | [`buildNavigationState`](buildNavigationState) | Build full State without navigation     |

@@ -58,7 +58,6 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Method                                                   | Difference                                                                             |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [buildState](./buildState)                               | Resolves forwarding + validates route existence, returns `RouteTreeState \| undefined` |
 | [buildNavigationState](./buildNavigationState)           | Builds complete frozen `State` (calls `forwardState` internally)                       |
 | [navigate](./navigate)                                   | Full navigation with guards, events, state change (calls `forwardState` internally)    |
 | `getPluginApi().getForwardState()` / `setForwardState()` | Get/replace the underlying forwarding function (for plugin interception)               |
@@ -131,7 +130,7 @@ pluginApi.setForwardState((routeName, routeParams) => {
 pluginApi.setForwardState(original);
 ```
 
-This affects all methods that use forwarding internally: `buildState`, `buildNavigationState`, `navigate`, and `matchPath`.
+This affects all methods that use forwarding internally: `buildNavigationState`, `navigate`, and `matchPath`.
 
 > **`undefined` values introduced by interceptors are normalized away.** During `navigate`, `buildNavigateState` runs `normalizeParams()` **after** `forwardState` returns. If a plugin injects `{ ...result.params, lang: undefined }`, the `lang` key is stripped before the URL is built and before the state is stored. This makes the `undefined`-strip contract plugin-safe — see [navigate](./navigate) and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for details.
 
@@ -139,7 +138,6 @@ This affects all methods that use forwarding internally: `buildState`, `buildNav
 
 | Method                   | Calls `forwardState`? |
 | ------------------------ | --------------------- |
-| `buildState()`           | Yes                   |
 | `buildNavigationState()` | Yes                   |
 | `navigate()`             | Yes                   |
 | `matchPath()`            | Yes                   |

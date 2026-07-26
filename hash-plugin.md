@@ -155,7 +155,7 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 | Method       | Purpose                             |
 | ------------ | ----------------------------------- |
-| `buildState` | Building state from name and params |
+| `buildNavigationState` | Resolving the target route for `replaceHistoryState` |
 | `makeState`  | Creating full state object          |
 | `matchPath`  | Matching path to route              |
 

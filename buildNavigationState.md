@@ -52,7 +52,6 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | Method                         | Difference                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | [makeState](./makeState)       | Low-level State factory -- for plugin authors                                   |
-| [buildState](./buildState)     | Returns route info (name, params, segment metadata) -- no path, no frozen State |
 | [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }`                   |
 | [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                              |
 

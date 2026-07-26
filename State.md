@@ -355,7 +355,7 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 
 ## State Lifecycle
 
-1. **Creation**: States are created via `makeState()` or `buildState()`
+1. **Creation**: States are created via `makeState()` or `buildNavigationState()`
 2. **Validation**: Route existence is verified
 3. **Path Building**: URL path is computed from route pattern and params
 4. **Context Initialization**: `context` is set to `{}` (empty object)
@@ -378,5 +378,4 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 | [`getState()`](getState)                 | Get current router state                 |
 | [`getPreviousState()`](getPreviousState) | Get previous router state                |
 | [`makeState()`](makeState)               | Create state object from name and params |
-| [`buildState()`](buildState)             | Build partial state for navigation       |
 | [`areStatesEqual()`](areStatesEqual)     | Compare two states for equality          |

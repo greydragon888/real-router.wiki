@@ -99,7 +99,6 @@ A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_A
 | [navigate](./navigate)                         | Takes route name + params, builds State internally. For application code            |
 | [navigateToDefault](./navigateToDefault)       | Navigates to the configured default route                                           |
 | [makeState](./makeState)                       | Creates a `State` object for use with `navigateToState`                             |
-| [buildState](./buildState)                     | Returns route info (name, params, segment metadata) without creating a full `State` |
 | [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation                      |
 
 ## 7. Behavior

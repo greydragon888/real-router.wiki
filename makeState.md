@@ -72,11 +72,10 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Method                                         | Difference                                                                                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [buildState](./buildState)                     | Validates route existence, resolves forwarding, returns `RouteTreeState \| undefined` with segment metadata -- no path, no frozen State |
 | [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                                                            |
 | [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined`                                  |
 
-**Typical plugin workflow**: `buildState()` to validate and get segment metadata, then `makeState()` to assemble the final frozen State.
+**Typical plugin workflow**: `buildNavigationState()` to resolve and validate the route, then `makeState()` to assemble a custom record (e.g. with a caller-supplied search channel).
 
 ## 6. Behavior
 
@@ -137,8 +136,8 @@ function createStateFromEvent(evt, api, browser, options) {
 
 ```typescript
 // packages/browser-plugin/src/plugin.ts
-router.replaceHistoryState = (name, params = {}) => {
-  const state = api.buildState(name, params);
+router.replaceHistoryState = (name, params = {}, search) => {
+  const state = api.buildNavigationState(name, params);
 
   if (!state) {
     throw new Error(`Route "${name}" is not found`);
@@ -147,10 +146,8 @@ router.replaceHistoryState = (name, params = {}) => {
   const builtState = api.makeState(
     state.name,
     state.params,
-    router.buildPath(state.name, state.params),
-    {
-      params: state.meta,
-    },
+    search,
+    router.buildPath(state.name, state.params, search),
   );
 
   updateBrowserState(builtState, url, true, browser, options);
@@ -164,7 +161,7 @@ router.replaceHistoryState = (name, params = {}) => {
 | Reconstructing State from `history.state` | Yes                                                |
 | Creating State for history replacement    | Yes                                                |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
-| Checking route existence                  | No -- use `buildState()`                           |
+| Checking route existence                  | No -- use `buildNavigationState()`                 |
 
 ## 7. Migration
 
@@ -187,5 +184,4 @@ The access path has changed, and the `forceId` parameter has been removed. The `
 
 - [State](./State) -- State object structure
 - [buildNavigationState](./buildNavigationState) -- High-level State builder (forward + build + make)
-- [buildState](./buildState) -- Route validation and segment metadata
 - [NavigationOptions](./NavigationOptions) -- Navigation options reference

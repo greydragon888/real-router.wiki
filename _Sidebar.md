@@ -103,7 +103,6 @@
 > For plugin authors, not for general use.
 
 - [makeState](./makeState)
-- [buildState](./buildState)
 - [buildNavigationState](./buildNavigationState)
 - [forwardState](./forwardState)
 - [getForwardState](./forwardState#plugin-interception-via-getforwardstate--setforwardstate)
