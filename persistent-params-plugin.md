@@ -127,14 +127,14 @@ The plugin uses two `PluginApi` interception points instead of monkey patching r
 | Interception                         | What It Does                                                         |
 | ------------------------------------ | -------------------------------------------------------------------- |
 | `addInterceptor("buildPath", fn)`    | Injects persistent params into `buildPath` calls                     |
-| `addInterceptor("forwardState", fn)` | Injects persistent params into state building (navigate, buildNavigationState) |
+| `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built (navigate, buildNavigationState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
 | Method                               | Purpose                                                              |
 | ------------------------------------ | -------------------------------------------------------------------- |
 | `addInterceptor("buildPath", fn)`    | Intercept buildPath to inject persistent params (returns unsubscribe) |
-| `addInterceptor("forwardState", fn)` | Intercept forwardState to inject persistent params (returns unsubscribe) |
+| `addInterceptor("forwardState", fn)` | Intercept forwardState to inject persistent params into the query channel (returns unsubscribe) |
 | `getRootPath()`                      | Get current root path                                                |
 | `setRootPath(path)`                  | Set new root path with query parameters                              |
 
@@ -207,10 +207,12 @@ router.subscribe((state) => {
 
 `search-schema-plugin` **validates** params in a `forwardState` interceptor; this plugin **injects** persistent params in its own `forwardState` interceptor. Core composes interceptors in **LIFO** order (last-registered = outermost), so whichever plugin is registered **last** wraps the other — and that decides whether the injected persistent params pass through the schema:
 
-- **persistent-params first, search-schema second (recommended):** search-schema is outermost → it validates the persistent params this plugin injected → an invalid persisted value is stripped and its default restored.
+- **persistent-params first, search-schema second (recommended):** search-schema is outermost → it sees the persistent params this plugin injected.
 - **search-schema first, persistent-params second:** this plugin is outermost → it injects _after_ the schema already validated → persistent params bypass schema validation.
 
 Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
+
+> **Caveat — the recommended order covers one direction, not both.** `search-schema-plugin` picks the channel it validates from its `routeSearch` argument: `state.search` on the URL→State direction (`start()` / `matchPath`), the params bag on the State→URL direction (`navigate`). Since #1563 this plugin injects into `search` on both directions, so in the recommended order the schema sees persisted values when a URL is parsed and misses them on a plain `navigate`. And `state.path` is out of the schema's reach entirely — this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value. The schema-side fix is tracked as #1564.
 
 ## 8. Behavior
 
@@ -301,7 +303,7 @@ await router.navigate("home");
 // URL: /?mode=dev (debug no longer added)
 ```
 
-> **Removal only commits on a successful navigation (#803).** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.params` and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
+> **Removal only commits on a successful navigation (#803).** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride, #1563) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
 
 ### Advanced Example with Unsubscription
 

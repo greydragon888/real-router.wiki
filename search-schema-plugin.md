@@ -120,9 +120,9 @@ The factory is registered with the router at `usePlugin()` time. On registration
 
 1. Validates `defaultParams` of all existing routes (development mode only, one-shot)
 2. Registers a `forwardState` interceptor for runtime param validation
-3. Registers an `add` interceptor for dev-time validation of dynamically added routes
+3. Subscribes to route-tree changes via `getRoutesApi(router).subscribeChanges()` for dev-time re-validation of `defaultParams` on dynamically added / replaced / updated routes (development mode only)
 
-Returns an `Unsubscribe` function (from `usePlugin()`). Calling it removes both interceptors and restores the router to its previous state.
+Returns an `Unsubscribe` function (from `usePlugin()`). Calling it removes the `forwardState` interceptor and the tree-changes subscription, restoring the router to its previous state.
 
 ### Types
 
@@ -146,7 +146,7 @@ import type {
 
 The plugin registers a `forwardState` interceptor via `getPluginApi(router).addInterceptor("forwardState", fn)`.
 
-`forwardState` is the single internal function that resolves route names and params into a `{ name, params }` state object. It is called during every navigation, URL matching, and `buildState` call — making it the correct single interception point for search param validation in both directions (URL→State and State→URL).
+`forwardState` is the single internal function that resolves route names and params into a `{ name, params }` state object. It is called during every navigation, URL matching, and `buildNavigationState` call — making it the correct single interception point for search param validation in both directions (URL→State and State→URL).
 
 The interceptor pipeline:
 
@@ -165,7 +165,7 @@ forwardState interceptor (search-schema-plugin)
   │     │   core forwardState
   │     │   merges defaultParams → { name: "users", params: { page: "abc", limit: "20" } }
   │     │         │
-  │     └── injects persistent params → { ..., lang: "en" }
+  │     └── injects persistent params into the query channel → search: { ..., lang: "en" }
   │
   └── runs schema.validate(params)
         ├── success → returns { name, params: validatedParams }
@@ -347,9 +347,22 @@ This is a `console.warn` (not an error) — the router continues to function. Th
 
 Production mode (`mode: "production"`) skips this check entirely.
 
+### Contract: invalid `defaultParams` still reach state at runtime
+
+The dev-time check above is a **config lint**, not a runtime gate. The plugin's runtime guarantee — "invalid params never reach `state`" — is scoped to **user input** (URL / `navigate()` params). `defaultParams` are **trusted developer config**: the router core injects them into `state.params`, `state.path`, `router.buildPath()`, and `isActiveRoute()` comparisons at layers _below_ the `forwardState` interceptor the plugin hooks. So a `defaultParams` value that violates its own `searchSchema` **reaches `state` and the URL at runtime**, on every navigation, in **every** `mode` (including `mode: "production"`) — the plugin cannot strip it, and `onError` does not change it:
+
+```typescript
+// defaultParams: { page: -5 }, searchSchema requires page > 0
+await router.navigate("products"); // no input supplied by the caller
+router.getState().params; // { page: -5 }   ← invalid default in state
+router.getState().path; // "/products?page=-5"
+```
+
+**Fix:** keep `defaultParams` consistent with `searchSchema` (the dev warning flags this at authoring time). To fill _absent_ params from the schema instead, use the schema's own `.default()` — those values are valid by construction. This is a documented limitation ([#802](https://github.com/greydragon888/real-router/issues/802)); a runtime fix would require core changes.
+
 ## 12. Dynamic Routes
 
-When routes are added dynamically via `getRoutesApi(router).add(routes)`, the plugin uses the `add` interceptor to validate their `defaultParams` in development mode:
+When the route tree is mutated at runtime via `getRoutesApi(router)` (`add` / `replace` / `update`), the plugin re-validates the affected `defaultParams` in development mode. It subscribes to tree changes with `getRoutesApi(router).subscribeChanges()` (a `TREE_CHANGED` listener):
 
 ```typescript
 import { getRoutesApi } from "@real-router/core/api";
@@ -369,7 +382,15 @@ getRoutesApi(router).add([
 // "all" is valid → no warning
 ```
 
-The `add` interceptor calls `next()` first (routes are added to the tree), then validates the new routes' `defaultParams`. This check is dev-only — production mode skips it, matching the behavior of the initial tree walk.
+The subscription reacts to each mutation op after it commits:
+
+- `add` / `replace` — validates the whole added subtree (flat, full dotted names)
+- `update` — re-validates the route when its `defaultParams` changed
+- `remove` / `clear` — no-op (routes are gone)
+
+This check is dev-only — `mode: "production"` registers no subscription and skips it, matching the initial tree walk.
+
+> **Note:** the subscription fires on `defaultParams` changes, not on a `searchSchema` swap. Updating a route's schema via `update(name, { searchSchema })` does not re-validate its existing `defaultParams` — custom fields don't emit a structural `TREE_CHANGED`. Keep the two consistent when patching either.
 
 ## 13. Interaction with Other Plugins
 
@@ -399,6 +420,8 @@ router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
 Choose the order based on whether persistent params should be subject to schema validation. In most cases, registering `persistent-params-plugin` first and `search-schema-plugin` second is the safer default: persistent params are declared (and presumably valid), so validating them together with route-specific params gives one consistent validation point.
 
+> **Caveat — even the recommended order covers one direction.** This plugin validates `state.search` on the URL→State direction (`start()` / `matchPath`) and the **params bag** on the State→URL direction (`navigate`, where a v1 single-bag caller's query still rides there). Since #1563 `persistent-params-plugin` injects into `search` on both directions, so in the recommended order the schema sees the persisted values when a URL is parsed and misses them on a plain `navigate` (before #1563 it was the other way round). Closing both directions means validating the query wherever it lives — a change here (#1564), not a registration order.
+
 ### `@real-router/browser-plugin`
 
 No special interaction. Browser plugin syncs state with the browser URL; search-schema validates state params. Register order doesn't matter for correctness — browser-plugin uses `start` and `buildPath` interceptors, search-schema uses `forwardState` and `add`.
@@ -409,7 +432,7 @@ No conflict. `validation-plugin` validates router API arguments (guards against 
 
 ## 14. Teardown
 
-`router.usePlugin()` returns an `Unsubscribe` function. Calling it triggers `teardown` on the plugin, which removes both the `forwardState` interceptor and the `add` interceptor:
+`router.usePlugin()` returns an `Unsubscribe` function. Calling it triggers `teardown` on the plugin, which removes the `forwardState` interceptor and the tree-changes subscription:
 
 ```typescript
 const unsubscribe = router.usePlugin(searchSchemaPlugin());
@@ -417,7 +440,7 @@ const unsubscribe = router.usePlugin(searchSchemaPlugin());
 // Later:
 unsubscribe();
 // → forwardState interceptor removed
-// → add interceptor removed
+// → subscribeChanges (TREE_CHANGED) subscription removed (dev mode)
 // → router restored to previous state
 ```
 
