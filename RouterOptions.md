@@ -242,6 +242,18 @@ const router = createRouter(routes, {
 
 **Roundtrip gotcha:** `numberFormat: "auto"` means `{ id: "42" }` (string) round-trips as `{ id: 42 }` (number) after a navigate — type changes silently (the same applies to negatives: `"-5"` → `-5`). If you need strings to remain strings, set `numberFormat: "none"` or use `@real-router/search-schema-plugin` with explicit Zod types.
 
+**Which values are coerced.** `"auto"` coerces a numeric-looking value **only when its text survives the round-trip** — that is, when printing the parsed number reproduces the original characters exactly. Anything else is kept as a string, so the URL you matched is the URL the router rebuilds:
+
+| Value in the URL                                   | Parsed as | Why                                              |
+| -------------------------------------------------- | --------- | ------------------------------------------------ |
+| `?page=42`, `?page=-5`, `?page=2.5`                | number    | prints back identically                          |
+| `?page=007`                                        | string    | leading zeros would be lost                      |
+| `?page=2.0`, `?page=0.50`                          | string    | trailing zeros would be lost                     |
+| `?page=1e5`                                        | string    | exponent notation is never emitted by the router  |
+| `?page=-0`                                         | string    | `-0` prints as `0`                               |
+| `?page=9007199254740993`                           | string    | beyond `Number.MAX_SAFE_INTEGER` — precision loss |
+| `?page=9007199254740993.5`                         | string    | decimal precision loss                           |
+
 #### Params Contract (`undefined`-strip)
 
 `router.navigate()` and `router.buildPath()` strip `undefined` values from `params` before URL building and state storage. This is enforced at the core boundary (not by the query-string engine), so it applies regardless of `queryParams` configuration:
