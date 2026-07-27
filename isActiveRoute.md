@@ -501,3 +501,32 @@ router.isActiveRoute("events", { date: "2024-01-01" });
 > - Performance optimization (fast path, caching)
 > - TypeScript typing
 > - Informative error messages
+
+## Routes that forward elsewhere
+
+When the route you link to declares `forwardTo`, the predicate answers for **the
+page the link actually lands on** (#1573):
+
+```typescript
+// s2 → d2,  s2.defaultParams = { z: "5" },  d2 = "/d2/:z"
+await router.navigate("s2", {});    // commits /d2/5
+router.isActiveRoute("s2", {});     // true — the link the user clicked is lit
+```
+
+It is a **fallback**, evaluated only when the literal comparison says no, so a
+section link stays lit while a sibling page is open:
+
+```typescript
+// users → users.list;  active page is users.profile
+router.isActiveRoute("users");      // true — via the literal (ancestor) match
+```
+
+The fallback resolves the whole `forwardTo` chain and layers every hop's
+`defaultParams` into the destination's channels, so it works for dynamic
+(`forwardTo: () => "…"`) chains too, and for a default the destination declares
+as a query param. If a dynamic `forwardTo` callback throws, the predicate
+answers `false` and logs a warning — it never throws from inside a render.
+
+> `buildPath` is deliberately **not** affected: `buildPath("s2")` still prints
+> `/s2`, not the destination. An `href` that is not the destination is a separate
+> decision — the URL `/s2` is legal and gets rewritten on navigation.
