@@ -15,15 +15,20 @@
 import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
-pluginApi.buildNavigationState(name: string, params?: Params): State | undefined
+pluginApi.buildNavigationState(
+  name: string,
+  params?: Params,
+  search?: SearchParams,
+): State | undefined
 ```
 
 ### Parameters
 
-| Parameter | Type     | Required | Description                      |
-| --------- | -------- | -------- | -------------------------------- |
-| `name`    | `string` | Yes      | Route name (e.g. `'users.view'`) |
-| `params`  | `Params` | No       | Route parameters (default: `{}`) |
+| Parameter | Type           | Required | Description                                              |
+| --------- | -------------- | -------- | -------------------------------------------------------- |
+| `name`    | `string`       | Yes      | Route name (e.g. `'users.view'`)                         |
+| `params`  | `Params`       | No       | **Path** channel — route params (default: `{}`)          |
+| `search`  | `SearchParams` | No       | **Query** channel; omitted behaves exactly as before     |
 
 ### Return Value
 
@@ -97,15 +102,43 @@ const state = pluginApi.buildNavigationState("page");
 console.log(state.params); // { tab: 'overview' }
 ```
 
+### Query Channel
+
+`search` is the query channel — the same slot `navigate`, `buildPath`,
+`canNavigateTo`, `isActiveRoute` and `makeState` take. Before it existed
+(#1571), this was the only entry point where a query intent could not be
+spelled at all.
+
+```typescript
+const routes = getRoutesApi(router);
+routes.add([{ name: "q", path: "/q/:id?lang" }]);
+
+pluginApi.buildNavigationState("q", { id: "7" }, { lang: "fr" });
+// { name: 'q', params: { id: '7' }, search: { lang: 'fr' }, path: '/q/7?lang=fr' }
+```
+
+An explicit `search` value **beats** a declared query key the caller rode in the
+`params` bag — the argument flows through the same `forwardState` seam the other
+entry points use, so the precedence is identical everywhere:
+
+```typescript
+pluginApi.buildNavigationState("q", { id: "7", lang: "PARAM" }, { lang: "SEARCH" });
+// search: { lang: 'SEARCH' },  params: { id: '7' },  path: '/q/7?lang=SEARCH'
+```
+
+Omitting `search` (or passing `undefined`) behaves exactly as before the slot
+existed, so every two-argument call is unaffected.
+
 ### State Properties
 
 The returned state contains:
 
 ```typescript
 {
-  name: 'users.view',         // Resolved route name
-  params: { id: '123' },      // Merged params
-  path: '/users/view/123',    // Built URL path
+  name: 'q',                  // Resolved route name
+  params: { id: '7' },        // Path channel (merged with route defaults)
+  search: { lang: 'fr' },     // Query channel (merged with defaultSearch)
+  path: '/q/7?lang=fr',       // Built URL path — encodes both channels
 }
 ```
 
