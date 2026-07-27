@@ -61,6 +61,20 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 
 > **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration (#1050) — `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, so the two would disagree on the route's shape. Use a boundary marker (`/users/:id`).
 
+> **A splat captures only at the end of a path.** A splat route may still have children — the child then wins over the catch-all, which is the point of the pattern:
+>
+> ```typescript
+> { name: "notes", path: "/notes", children: [
+>     { name: "all",  path: "/*rest", children: [
+>         { name: "edit", path: "/edit" },
+>     ]},
+> ]}
+> // /notes/edit    → notes.all.edit          (the specific child wins)
+> // /notes/x/y     → notes.all, { rest: "x/y" }  (falls back to the catch-all)
+> ```
+>
+> For a route sitting **after** a splat, the splat therefore captures nothing, and `buildPath` omits it: `buildPath("notes.all.edit")` is `/notes/edit` — no value needed, and none accepted into the path. The same holds when the segments come from a parent chain, from the route's own path (`/a/*rest/b` builds `/a/b`), or from `setRootPath("/app/*rest")`. Only where the splat really is the last segment does it bind: `buildPath("notes.all", { rest: "x/y" })` → `/notes/x/y`.
+
 ### Query Parameters
 
 ```typescript
@@ -179,6 +193,20 @@ const routes = [
 // Navigation to "landing" resolves at runtime based on auth dependency
 ```
 
+> **Callback contract.** The callback must be **synchronous** and **side-effect-free**.
+> Unlike static `forwardTo` strings — whose chains are resolved once and cached — a
+> callback is **not** cached by the router: it runs on every navigation through the
+> source route. Keep it cheap, and memoize inside the callback if resolving the target
+> is expensive.
+>
+> **Planned change — not yet released.** A future release makes `isActiveRoute` resolve
+> `forwardTo`, so that a `<Link>` pointing at a forwarding route highlights on its
+> destination page. Because a dynamic target is only knowable by calling the callback,
+> it will then also run while rendering such a link — i.e. per navigation **and** per
+> render of a link to a forwarding route. Links to routes without `forwardTo` are
+> unaffected (skipped by an O(1) check). The contract above is unchanged; only the call
+> frequency grows. This note will be folded into the text above when the change ships.
+
 ### With Parameter Encoding/Decoding
 
 ```typescript
@@ -244,6 +272,7 @@ type GuardFn = (
 - `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
 - Dynamic `forwardTo` callbacks must be synchronous (async throws `TypeError`)
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
+- A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))
 - Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
 - `encodeParams` is called when building URLs
 - `decodeParams` is called when matching URLs
