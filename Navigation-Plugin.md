@@ -147,9 +147,11 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method                                                    | Returns              | Description                                                                                          |
 | --------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `buildUrl(name, params?, options?: { hash? })`            | `string`             | Build full URL with base path. Optional `hash` (decoded) is encoded and appended (#532).             |
+| `buildUrl(name, params?, search?, options?: { hash? })`            | `string`             | Build full URL with base path. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Optional `hash` (decoded) is encoded and appended (#532).             |
 | `matchUrl(url)`                                           | `State \| undefined` | Parse URL to router state                                                                            |
-| `replaceHistoryState(name, params?, options?: { hash? })` | `void`               | Update browser URL without triggering navigation. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+| `replaceHistoryState(name, params?, search?, options?: { hash? })` | `void`               | Update browser URL without triggering navigation. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own `defaultParams` reach `history.state.search` — not just `history.state.params` (#1574).
 
 ```typescript
 router.buildUrl("users", { id: "123" });
@@ -172,8 +174,8 @@ router.buildUrl("users", { id: 1 }); // "/app/users/1"   — plugin, with base
 ### `replaceHistoryState` vs `navigate({ replace: true })`
 
 ```typescript
-router.replaceHistoryState(name, params); // URL only, no transition
-router.navigate(name, params, { replace: true }); // Full transition + URL update
+router.replaceHistoryState(name, params, search); // URL only, no transition
+router.navigate(name, params, search, { replace: true }); // Full transition + URL update
 ```
 
 ### Exclusive Extensions (Navigation API only)
@@ -270,7 +272,7 @@ Tri-state semantics for `opts.hash` in `router.navigate(name, params, { hash })`
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, { hash })` and `router.replaceHistoryState(name, params, { hash })`. Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2, #1548). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
 
 ### Mutual Exclusivity
 

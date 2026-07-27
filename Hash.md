@@ -62,20 +62,25 @@ You write decoded values everywhere — the URL plugin handles encoding at the b
 
 ## API Surface
 
-### `router.navigate(name, params, options)` — tri-state `hash`
+### `router.navigate(name, params, search, options)` — tri-state `hash`
+
+Options sit at position **4**: the query channel took position 3 in RFC-4 M2 (#1548). Pass `undefined` (or the query bag) for `search` when you only want the option.
 
 ```ts
 // undefined (default) — preserve current URL hash
 router.navigate("settings");
 
 // "" — clear the hash explicitly
-router.navigate("settings", {}, { hash: "" });
+router.navigate("settings", {}, undefined, { hash: "" });
 
 // non-empty — set the hash
-router.navigate("settings", {}, { hash: "billing" });
+router.navigate("settings", {}, undefined, { hash: "billing" });
+
+// with a query value alongside
+router.navigate("settings", {}, { tab: "billing" }, { hash: "invoices" });
 ```
 
-Same widening on `router.buildUrl(name, params, options?)` and `router.replaceHistoryState(name, params, options?)`.
+Same widening on `router.buildUrl(name, params, search?, options?)` and `router.replaceHistoryState(name, params, search?, options?)`.
 
 ### `state.context.url.hashChanged` signal
 
@@ -250,7 +255,7 @@ This applies to **render-relevant** context only. Transient transition metadata 
 
 `hash-plugin` uses `#` as the **route delimiter**, so URL fragments are structurally incompatible:
 
-- `router.buildUrl(name, params, { hash })` and `router.replaceHistoryState(name, params, { hash })` accept the option for typing parity (TS interface merge) but ignore it at runtime.
+- `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` accept the option for typing parity (TS interface merge) but ignore it at runtime.
 - A one-time `console.warn` is emitted on the first invocation:
 
   ```text

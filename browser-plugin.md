@@ -114,9 +114,11 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method/Property       | Signature                                                                          | Purpose                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params, options?: { hash?: string }) => string`           | Builds full URL with base path. Optional `hash` (decoded) is encoded and appended (#532).            |
+| `buildUrl`            | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string`           | Builds full URL with base path. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Optional `hash` (decoded) is encoded and appended (#532).            |
 | `matchUrl`            | `(url: string) => State \| undefined`                                              | Matches URL to router state                                                                          |
-| `replaceHistoryState` | `(name: string, params?: Params, options?: { hash?: string }) => void`             | Replaces `history.state` without navigation. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void`             | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own `defaultParams` reach `history.state.search` — not just `history.state.params` (#1574). A record written for a forwarding route therefore restores on Back with its query intact.
 
 ### router.start override
 
@@ -140,7 +142,7 @@ The two halves are independent — the interceptor provides the runtime value, t
 
 | Method       | Purpose                             |
 | ------------ | ----------------------------------- |
-| `buildNavigationState` | Resolving the target route for `replaceHistoryState` |
+| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` (#1574) |
 | `makeState`  | Creating full state object          |
 | `matchPath`  | Matching path to route              |
 
@@ -247,7 +249,7 @@ Tri-state semantics for `opts.hash` in `router.navigate(name, params, { hash })`
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, { hash })` and `router.replaceHistoryState(name, params, { hash })`. Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2, #1548). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
 
 ### Mutual Exclusivity
 
@@ -403,11 +405,15 @@ router.usePlugin(
 
 await router.start();
 
-// URL will be: /app/users?page=1&lang=en&theme=dark
-await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
+// URL will be: /app/users?lang=en&theme=dark&page=1
+// Query values ride the third argument — `page` is declared with `?` on the
+// route, `lang`/`theme` are persistent keys. Passing them in the second
+// (path) bag still works but logs a channel warning (#1572).
+await router.navigate("users", {}, { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
-router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
+router.replaceHistoryState("users", {}, { page: "2" });
+// lang/theme are re-injected by persistent-params — no need to repeat them
 ```
 
 ---

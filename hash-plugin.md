@@ -128,9 +128,11 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method/Property       | Signature                                   | Purpose                                                                    |
 | --------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params) => string` | Builds full URL with base and hash prefix                                  |
+| `buildUrl`            | `(name: string, params?: Params, search?: SearchParams) => string` | Builds full URL with base and hash prefix. Query channel at position 3 (RFC-4 M2, #1548) |
 | `matchUrl`            | `(url: string) => State \| undefined`       | Matches URL to router state                                                |
-| `replaceHistoryState` | `(name: string, params?: Params) => void`   | Replaces `history.state` without navigation. Does **not** preserve the hash — the hash IS the route |
+| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams) => void`   | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2, #1548). Does **not** preserve the hash — the hash IS the route |
+
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own `defaultParams` reach `history.state.search` — not just `history.state.params` (#1574).
 
 ### router.start Override
 
@@ -155,7 +157,7 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 | Method       | Purpose                             |
 | ------------ | ----------------------------------- |
-| `buildNavigationState` | Resolving the target route for `replaceHistoryState` |
+| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` (#1574) |
 | `makeState`  | Creating full state object          |
 | `matchPath`  | Matching path to route              |
 
@@ -316,11 +318,15 @@ router.usePlugin(
 
 await router.start();
 
-// URL will be: #!/users?page=1&lang=en&theme=dark
-await router.navigate("users", { page: "1", lang: "en", theme: "dark" });
+// URL will be: #!/users?lang=en&theme=dark&page=1
+// Query values ride the third argument — `page` is declared with `?` on the
+// route, `lang`/`theme` are persistent keys. Passing them in the second
+// (path) bag still works but logs a channel warning (#1572).
+await router.navigate("users", {}, { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
-router.replaceHistoryState("users", { page: "2", lang: "en", theme: "dark" });
+router.replaceHistoryState("users", {}, { page: "2" });
+// lang/theme are re-injected by persistent-params — no need to repeat them
 ```
 
 ### Query Source of Truth
