@@ -56,8 +56,9 @@ router.usePlugin(searchSchemaPlugin({ mode: "development" }));
 await router.start();
 
 // /users?page=abc&limit=-5&unknown=x
-// → validation strips invalid params (page, limit), merges defaultParams
-// → state.params = { page: 1, limit: 20 }  (defaultParams restored as numbers)
+// → validation strips invalid params (page, limit), merges the route defaults
+// → state.search = { page: 1, limit: 20 }  (defaults restored as numbers — query
+//   values live in the search channel since RFC-4 M2, #1548)
 // → console.error in development mode
 ```
 
@@ -182,8 +183,8 @@ forwardState interceptor (search-schema-plugin)
 URL /users?page=abc&limit=5
   → core matchPath()
   → core forwardState() fills defaultParams
-  → search-schema forwardState interceptor validates
-  → state.params = { page: "1", limit: "5" }  (page stripped → default restored)
+  → search-schema forwardState interceptor validates the query channel
+  → state.search = { page: "1", limit: "5" }  (page stripped → default restored)
 ```
 
 ### State → URL (navigation)
@@ -319,8 +320,8 @@ Route-level `defaultParams` play two roles with this plugin:
 ```
 URL: /users?page=abc
 → after strip: { }
-→ after defaultParams merge: { page: "1" }
-→ state.params = { page: "1" }
+→ after the route-default merge: { page: "1" }
+→ state.search = { page: "1" }
 ```
 
 ## 11. Dev-Time Validation
@@ -420,7 +421,7 @@ router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
 Choose the order based on whether persistent params should be subject to schema validation. In most cases, registering `persistent-params-plugin` first and `search-schema-plugin` second is the safer default: persistent params are declared (and presumably valid), so validating them together with route-specific params gives one consistent validation point.
 
-> **Caveat — even the recommended order covers one direction.** This plugin validates `state.search` on the URL→State direction (`start()` / `matchPath`) and the **params bag** on the State→URL direction (`navigate`, where a v1 single-bag caller's query still rides there). Since #1563 `persistent-params-plugin` injects into `search` on both directions, so in the recommended order the schema sees the persisted values when a URL is parsed and misses them on a plain `navigate` (before #1563 it was the other way round). Closing both directions means validating the query wherever it lives — a change here (#1564), not a registration order.
+> **What this plugin validates (#1564).** The route's **query channel**, on both directions: the explicit `search` argument, a v1 single-bag caller's query riding in the params bag, and anything an inner interceptor injected there (e.g. `persistent-params-plugin`). The route's **path slots** — its own and its ancestors' — are never handed to the schema, so a query schema cannot rewrite them or, under `strict: true`, delete one and break the URL.
 
 ### `@real-router/browser-plugin`
 

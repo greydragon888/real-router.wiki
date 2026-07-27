@@ -212,7 +212,7 @@ router.subscribe((state) => {
 
 Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
 
-> **Caveat — the recommended order covers one direction, not both.** `search-schema-plugin` picks the channel it validates from its `routeSearch` argument: `state.search` on the URL→State direction (`start()` / `matchPath`), the params bag on the State→URL direction (`navigate`). Since #1563 this plugin injects into `search` on both directions, so in the recommended order the schema sees persisted values when a URL is parsed and misses them on a plain `navigate`. And `state.path` is out of the schema's reach entirely — this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value. The schema-side fix is tracked as #1564.
+> **Caveat.** Since #1564 `search-schema-plugin` validates the route's whole **query channel** on both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
 
 ## 8. Behavior
 
