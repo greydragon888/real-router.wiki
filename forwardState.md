@@ -4,7 +4,7 @@
 
 ## 1. Overview
 
-- **What it does**: Resolves `forwardTo` chains and returns a `SimpleState` with the final route name and params
+- **What it does**: Resolves `forwardTo` chains and returns the final route name with both channels — path params and query (`search`)
 - **When to use**:
   - Resolve forwarding chains without building full state or navigating
   - Inspect where a route name ultimately resolves to
@@ -17,31 +17,34 @@ import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
-pluginApi.forwardState<P extends Params = Params>(
+pluginApi.forwardState<P extends Params = Params, S extends SearchParams = SearchParams>(
   routeName: string,
   routeParams: P,
-): SimpleState<P>
+  routeSearch?: S,
+): { name: string; params: P; search: S }
 ```
 
 ### Parameters
 
-| Parameter     | Type     | Required | Description                            |
-| ------------- | -------- | -------- | -------------------------------------- |
-| `routeName`   | `string` | Yes      | Source route name (e.g. `'old-route'`) |
-| `routeParams` | `P`      | Yes      | Route parameters                       |
+| Parameter     | Type     | Required | Description                                                      |
+| ------------- | -------- | -------- | ---------------------------------------------------------------- |
+| `routeName`   | `string` | Yes      | Source route name (e.g. `'old-route'`)                           |
+| `routeParams` | `P`      | Yes      | **Path** channel — route params                                  |
+| `routeSearch` | `S`      | No       | **Query** channel; omitted becomes the frozen empty-search object |
 
 ### Return Value
 
 ```typescript
-interface SimpleState<P extends Params = Params> {
+{
   name: string; // Final route name (after forwarding chain resolution)
-  params: P; // Route parameters
+  params: P;    // Path channel
+  search: S;    // Query channel
 }
 ```
 
-- Always returns a `SimpleState` object
-- If the route has no `forwardTo`, returns the same `routeName` and `routeParams`
+- If the route has no `forwardTo`, returns the same `routeName` and both channels unchanged
 - If the route has a `forwardTo` chain, returns the final resolved name
+- The **target** route's own defaults are NOT merged here — they are applied downstream by the state builder
 
 ## 3. Possible Errors
 
@@ -78,17 +81,54 @@ routes.update("old", { forwardTo: "intermediate" });
 routes.update("intermediate", { forwardTo: "final" });
 
 pluginApi.forwardState("old", { id: 1 });
-// { name: "final", params: { id: 1 } }
+// { name: "final", params: { id: 1 }, search: {} }
 ```
 
 ### No Forwarding
 
-When a route has no `forwardTo`, the same name and params are returned:
+When a route has no `forwardTo`, the same name and channels are returned:
 
 ```typescript
 pluginApi.forwardState("home", { tab: "overview" });
-// { name: "home", params: { tab: "overview" } }
+// { name: "home", params: { tab: "overview" }, search: {} }
 ```
+
+### Chain Defaults Land in the Target's Channel
+
+Every **forwarding** hop layers its `defaultParams` under the caller's values, an
+earlier hop winning over a later one. A hop can only _spell_ such a default in
+`defaultParams` — that is the single slot a route config gives it — but the
+**channel is decided by the resolved target**: if the target declares the key
+with `?`, the value is layered under `search`, not `params`.
+
+```typescript
+// src → dst,  src.defaultParams = { lang: "fr" }
+routes.add([
+  { name: "dst", path: "/dst?lang" }, // declares `lang` as QUERY
+  { name: "src", path: "/src", forwardTo: "dst", defaultParams: { lang: "fr" } },
+]);
+
+pluginApi.forwardState("src", {});
+// { name: "dst", params: {}, search: { lang: "fr" } }
+
+// A path slot keeps the default in `params` — the split is by declaration,
+// not a blanket move:
+routes.add([
+  { name: "pdst", path: "/pdst/:lang" },
+  { name: "psrc", path: "/psrc", forwardTo: "pdst", defaultParams: { lang: "es" } },
+]);
+
+pluginApi.forwardState("psrc", {});
+// { name: "pdst", params: { lang: "es" }, search: {} }
+```
+
+An explicit caller value beats the layered default in **either** channel. A name
+that occupies both a path slot and a query twin (`/dst/:id?id`) stays
+path-owned.
+
+> **Writing a `forwardState` interceptor?** This is the shape your `next(...)`
+> returns, so the channels are already correct when you read them — inject into
+> the channel the target declares, and downstream consumers (and the URL) agree.
 
 ### Dynamic Forwarding
 
