@@ -104,7 +104,8 @@ router.usePlugin({
 1. **null/undefined**: Both falsy → `true`, one falsy → `false`
 2. **name**: Different names → `false`
 3. **params** (ignoreQueryParams=true): Only URL path parameters of the route are compared
-4. **params** (ignoreQueryParams=false): All parameters are compared by keys and values
+4. **params** (ignoreQueryParams=false): All parameters are compared by keys and values — plus the whole `search` (query) channel
+5. **values**: compared by the form they print into the URL, not by `===` (#1554). The URL direction parses (`?page=2` → `2`, `?a=1&a=2` → `[1, 2]`, a path slot decodes to a string), an intent keeps the caller's values — so a state built from `{ page: "2" }` equals the state matched from its own `/x?page=2`. `string` / `number` / `boolean` compare by printed form, arrays element-wise, a singleton array against its scalar (`["1"]` ≡ `1`); `null`, `undefined` and objects stay strict, since they print differently (`?a` vs `?a=` vs nothing)
 
 ## 5. Side Effects
 

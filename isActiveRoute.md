@@ -267,18 +267,28 @@ router.isActiveRoute("users.settings"); // false (descendant — was true before
 
 Standard ancestor-match semantics apply: only **exact match** and **ancestor-of-active** relations resolve to `true`.
 
-### Strict Type Comparison
+### Value Comparison (provenance-tolerant since #1554)
+
+Values are compared by the form they print into the URL, not by `===` — the URL
+decode hands a path slot over as a string and parses query values (`?page=2` →
+`2`), while your call keeps whatever you passed. Both describe the same location,
+so both are active:
 
 ```typescript
 router.navigate("users.view", { id: "123" });
 
-// Strict comparison: number !== string
-expect(router.isActiveRoute("users.view", { id: 123 })).toBe(false);
+// number and string print the same path (/users/123) → active
+expect(router.isActiveRoute("users.view", { id: 123 })).toBe(true);
+// booleans behave the same way (?flag=true)
+expect(router.isActiveRoute("x", {}, { flag: "true" }, false, false)).toBe(true);
+// a singleton array equals its scalar (both print ?page=1)
+expect(router.isActiveRoute("x", {}, { page: ["1"] }, false, false)).toBe(true);
 
-// null !== string
+// A different value is still a different route target
+expect(router.isActiveRoute("users.view", { id: 124 })).toBe(false);
+
+// null / undefined / objects stay strict — they print differently
 expect(router.isActiveRoute("users.view", { id: null })).toBe(false);
-
-// undefined !== string
 expect(router.isActiveRoute("users.view", { id: undefined })).toBe(false);
 ```
 
@@ -297,14 +307,14 @@ expect(router.isActiveRoute("")).toBe(false);
 - **Invalid params**: `TypeError` for functions, circular references, class instances
 - **Object.create() params**: Rejected due to non-standard prototype
 - **Non-enumerable properties**: Ignored in params
-- **Type coercion**: Not applied — `123 !== "123"`, `null !== "123"`
+- **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` / objects stay strict (#1554)
 - **undefined in params**: Means "value must be undefined", not "skip check"
 
 ### Guarantees
 
 - Route name validation caching (optimization ~40ns per call)
 - Strict boolean parameter validation (prevents truthy/falsy bugs)
-- Strict equality when comparing parameters (`===`)
+- Parameter comparison is provenance-tolerant: values printing into the same URL match, regardless of whether the URL parser or your call produced them (#1554)
 - defaultParams taken into account automatically
 - Hierarchical check by default (convenient for menus/navigation)
 
