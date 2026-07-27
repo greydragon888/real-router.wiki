@@ -115,12 +115,16 @@ If the pass fails, the plugin rolls back cleanly (`ctx.validator = null`), and t
 
 ## 6. Core Invariant Guards
 
-Even **without** this plugin, core runs four invariant guards that always apply:
+Even **without** this plugin, core runs five invariant guards that always apply:
 
 - **`subscribe(listener)`** — throws `TypeError` if listener is not a function. Includes hint: "For Observable pattern use @real-router/rx package".
 - **`navigateToNotFound(path)`** — throws `TypeError` if path is provided but not a string. Prevents silent state corruption (`state.path = 42`).
 - **`start(path)`** — throws `TypeError` if the path is not a string, checked **after** any browser-plugin interceptor override so location injection still wins. Turns a cryptic `codePointAt` crash deep in path-matcher into an actionable error (#939).
 - **`claimContextNamespace(namespace)`** (plugin API) — throws `CONTEXT_NAMESPACE_ALREADY_CLAIMED` when two plugins claim the same `state.context` namespace.
+- **channel guard** (#1572) — a key the route declares as a **query** param (`/x?page`) supplied in the **path** bag. It **detects, never moves** the key.
+  - `navigateToState` **rejects** with `WRONG_CHANNEL` (and emits `TRANSITION_ERROR`, exactly like its `ROUTE_NOT_FOUND` neighbour). It takes a ready-made `State`, and a hand-written one in the pre-M2 layout commits silently corrupt — the key sits in `state.params` and never reaches `state.path`, so `getState()` disagrees with the URL. `start()` commits through the same primitive, so this covers SSR hydration too; a state produced by core is channel-correct by construction, so healthy flows pay nothing.
+  - `navigate`, `makeState` and `buildNavigationState` currently **warn** (`logger.warn`) and behave exactly as before. The single-bag form `navigate("x", { page: 2 })` still works — pass the value in `search` to silence it. ⚠ A direct `makeState("x", { page: 2 })` is the exception: nothing separates the channels upstream of it, so the key stays in `state.params` and never reaches the URL — there the warning reports a state that is already inconsistent.
+  - `undefined` is not a mis-channel (`navigate("x", { page: undefined })` — the documented persistent-key removal marker), and a name that occupies both a path slot and a query twin (`/items/:id?id`) stays legitimately path-owned.
 
 Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
 
