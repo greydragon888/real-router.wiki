@@ -152,7 +152,7 @@ The plugin registers a `forwardState` interceptor via `getPluginApi(router).addI
 The interceptor pipeline:
 
 ```
-navigate("users", { page: "abc" })
+navigate("users", {}, { page: "abc" })
         │
         ▼
 forwardState interceptor (search-schema-plugin)
@@ -190,7 +190,7 @@ URL /users?page=abc&limit=5
 ### State → URL (navigation)
 
 ```
-router.navigate("users", { page: 2, limit: 50 })
+router.navigate("users", {}, { page: 2, limit: 50 })
   → search-schema forwardState interceptor validates
   → core builds state + URL
 ```

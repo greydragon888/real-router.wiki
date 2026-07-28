@@ -281,7 +281,7 @@ await router.start();
 await router.navigate("users");
 // URL: /users?lang=en (lang automatically added)
 
-await router.navigate("home", { lang: "ru" });
+await router.navigate("home", {}, { lang: "ru" });
 // URL: /?lang=ru (lang updated)
 
 await router.navigate("users");
@@ -293,7 +293,7 @@ await router.navigate("users");
 ```typescript
 router.usePlugin(persistentParamsPluginFactory(["mode", "debug"]));
 
-await router.navigate("home", { mode: "dev", debug: true });
+await router.navigate("home", {}, { mode: "dev", debug: true });
 // URL: /?mode=dev&debug=true
 
 await router.navigate("users", { debug: undefined });

@@ -286,7 +286,7 @@ const router = createRouter(routes, {
 `router.navigate()` and `router.buildPath()` strip `undefined` values from `params` before URL building and state storage. This is enforced at the core boundary (not by the query-string engine), so it applies regardless of `queryParams` configuration:
 
 ```typescript
-router.navigate("search", { q: "hello", page: undefined, sort: null, filter: "" });
+router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter: "" });
 // URL: /search?q=hello&sort&filter=
 // state.params: { q: "hello", sort: null, filter: "" }  // "page" absent
 ```
