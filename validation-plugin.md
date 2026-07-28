@@ -126,6 +126,35 @@ Even **without** this plugin, core runs five invariant guards that always apply:
   - `navigate`, `makeState` and `buildNavigationState` currently **warn** (`logger.warn`) and behave exactly as before. The single-bag form `navigate("x", { page: 2 })` still works — pass the value in `search` to silence it. ⚠ A direct `makeState("x", { page: 2 })` is the exception: nothing separates the channels upstream of it, so the key stays in `state.params` and never reaches the URL — there the warning reports a state that is already inconsistent.
   - `undefined` is not a mis-channel (`navigate("x", { page: undefined })` — the documented persistent-key removal marker), and a name that occupies both a path slot and a query twin (`/items/:id?id`) stays legitimately path-owned.
 
+## 6a. The mode gate's diagnostic (#1575)
+
+Core always applies one rule, in every `queryParamsMode` and from both
+directions: **a key the mode does not PRINT does not enter `state.search`.** So
+`state.search` only ever carries what `state.path` shows — under `default` /
+`strict` an undeclared query key is dropped rather than published beside a path
+that cannot show it.
+
+Bare core drops it **silently**. This plugin makes it visible:
+
+```text
+[router] Query key "sort" is not declared on route "search" (`?sort`), so the
+current `queryParamsMode` will not print it — it was dropped from
+`state.search` rather than published beside a `state.path` that cannot show it.
+Declare it on the route path, or use `queryParamsMode: "loose"` to keep
+undeclared keys. A `defaultSearch` entry for "sort" is dead config in this mode
+for the same reason.
+```
+
+- Emitted once per **route + key** — the gate runs on every navigation and every
+  `matchPath`, so an un-deduped warning would flood the console on a revisit.
+- Covers both ways to hit it: a caller's undeclared key, and a `defaultSearch`
+  entry for one — **dead config** in these modes, since the default is dropped
+  along with the key. One message, because core cannot tell them apart at the
+  drop and a guess would be worse than the plain fact.
+- **Warns, never throws.** `queryParamsMode` is a serialization option, not an
+  error policy; promoting it to one would give three behaviours for a single
+  rule. See [RouterOptions](./RouterOptions#queryparamsmode) for the mode table.
+
 Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
 
 **Beyond these guards, core does not validate navigation arguments** (`navigate`, `buildPath`, etc.) without this plugin — invalid arguments produce native JavaScript errors or are silently accepted. In particular, this plugin additionally rejects param **values** that cannot round-trip through a URL path — `Symbol` / `BigInt`, and NUL / C0 / DEL control characters — with actionable messages (#934 / #942). Bare core accepts a Symbol path-param silently (the raw Symbol is kept in `state.params` and the path never matches back) and percent-encodes control characters into `state.path` (`%00`).

@@ -130,7 +130,7 @@ The `"preserve"` case is honoured even though the matcher builds the canonical p
 | -------------------- | -------------------------------------------------------- |
 | `caseSensitive`      | Whether `/Users` matches route `/users`                  |
 | `trailingSlash`      | How trailing slashes are handled                         |
-| `queryParamsMode`    | `"default"` accepts any params, `"strict"` only declared |
+| `queryParamsMode`    | Governs both MATCHING and what becomes state. `"strict"` rejects a URL carrying an undeclared query key; `"default"` still matches it but **drops** the key from `state.search`; `"loose"` keeps it. A key the mode does not print never enters `state.search`, so `state.search` only ever holds what `state.path` shows (#1575) — see [RouterOptions](./RouterOptions#queryparamsmode) |
 | `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route   |
 
 ## 6. Migration

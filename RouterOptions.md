@@ -175,11 +175,38 @@ const router = createRouter([{ name: "team", path: "/team" }], {
 type QueryParamsMode = "default" | "strict" | "loose";
 ```
 
-| Value       | Behavior                              |
-| ----------- | ------------------------------------- |
-| `"default"` | Standard query param handling         |
-| `"strict"`  | Only declared query params are parsed |
-| `"loose"`   | All query params are parsed           |
+| Value       | Undeclared key in the URL | Undeclared key in `state.search` | Undeclared key printed into `state.path` |
+| ----------- | ------------------------- | -------------------------------- | ---------------------------------------- |
+| `"default"` | accepted — the URL still matches | **dropped** | no |
+| `"strict"`  | rejected — the URL does not match | **dropped** | no |
+| `"loose"`   | accepted | kept | yes |
+
+**One rule behind the table (#1575): a key the mode does not PRINT does not
+enter `state.search` — from either direction.** So `state.search` only ever
+carries what `state.path` shows, in every mode:
+
+```typescript
+// route: { name: "t", path: "/t" } — nothing declared with `?`
+// queryParamsMode: "default"
+const state = await router.navigate("t", {}, { foo: "1" });
+state.search; // {}    — `foo` is not printed, so it is not state either
+state.path;   // "/t"
+
+// queryParamsMode: "loose"
+state.search; // { foo: "1" }
+state.path;   // "/t?foo=1"
+```
+
+What `"default"` keeps over `"strict"` is the **match**: `/t?foo=1` still
+resolves to `t` instead of failing. It simply does not turn `foo` into state.
+
+The key is DROPPED, not moved — it does not fall back into `state.params`.
+
+**Side edge:** a `defaultSearch` entry for a key the route does not declare with
+`?name` is dead config under `"default"` / `"strict"` — the default is dropped
+along with the key. Install
+[`@real-router/validation-plugin`](./validation-plugin) to get a one-time
+`console.warn` for both cases; bare core drops silently.
 
 ### queryParams
 
