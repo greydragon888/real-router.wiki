@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Builds URL path for a route by name and parameters. Applies encoders, substitutes defaultParams, performs URL encoding.
+- **What it does**: Builds URL path for a route by name and parameters. Applies encoders, substitutes the route's defaults (`defaultParams` on the path channel, `defaultSearch` on the query channel), performs URL encoding.
 - **When to use**:
   - For programmatic URL building
   - In links `<a href={router.buildPath("route", params)}>`
@@ -325,6 +325,28 @@ router.buildPath("user"); // "/user/encoded-0"
 router.buildPath("user", { id: "42" }); // "/user/encoded-42"
 ```
 
+### defaultSearch (query-channel defaults)
+
+A route's query defaults are applied whether or not you name the query channel,
+so the href a link renders is the URL a click commits:
+
+```typescript
+getRoutesApi(router).add({
+  name: "search",
+  path: "/search?q&page",
+  defaultSearch: { page: "1" },
+});
+
+// No query channel named — the default still prints
+router.buildPath("search"); // "/search?page=1"
+
+// Other query values merge with it
+router.buildPath("search", {}, { q: "shoes" }); // "/search?q=shoes&page=1"
+
+// An explicit value outranks the default
+router.buildPath("search", {}, { page: "3" }); // "/search?page=3"
+```
+
 ### Deeply Nested Routes
 
 ```typescript
@@ -368,7 +390,8 @@ router.buildPath("user", params); // "/user/42" (not "inherited")
 - Params frozen before passing to encoder
 - Original params are not mutated
 - URL encoding for special characters and Unicode
-- defaultParams merged with params
+- defaultParams merged with params; defaultSearch merged into the query channel
+- The URL matches what `navigate` commits for the same intent — including when no query channel is named
 - Encoder applied after merge with defaultParams
 - Constraint checked after encoder
 - Caching of buildOptions after start()
