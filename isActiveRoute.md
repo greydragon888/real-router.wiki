@@ -524,8 +524,16 @@ router.isActiveRoute("users");      // true — via the literal (ancestor) match
 The fallback resolves the whole `forwardTo` chain and layers every hop's
 `defaultParams` into the destination's channels, so it works for dynamic
 (`forwardTo: () => "…"`) chains too, and for a default the destination declares
-as a query param. If a dynamic `forwardTo` callback throws, the predicate
-answers `false` and logs a warning — it never throws from inside a render.
+as a query param.
+
+**The predicate is total — it never throws from inside a render.** Anything that
+runs user code while it answers resolves to `false` plus a `logger.warn`: a
+dynamic `forwardTo` callback that throws, and the argument bags themselves. The
+bags matter because both branches read them — the exact branch splits path from
+query, the ancestor branch recombines them — so a `Proxy`, a getter, or a
+framework's reactive object whose read throws is answered, not propagated. A
+crashed read is an operational fault, so it is logged rather than swallowed
+silently; the same policy `canNavigateTo` follows.
 
 > `buildPath` is deliberately **not** affected: `buildPath("s2")` still prints
 > `/s2`, not the destination. An `href` that is not the destination is a separate

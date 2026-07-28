@@ -150,6 +150,7 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **No state change**: Current route remains unchanged
 - **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin (#958)
 - **Throwing-guard diagnostic**: A guard that *throws* resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent (#959). `navigate()` surfaces the same throw via `TRANSITION_ERROR`
+- **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because resolution walks them to split path from query, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render
 
 ## 6. Possible Errors
 
