@@ -12,14 +12,24 @@
 ## 2. Signature
 
 ```typescript
-router.canNavigateTo(name: string, params?: Params): boolean
+router.canNavigateTo(
+  name: string,
+  params?: Params,
+  search?: SearchParams,
+): boolean
 ```
 
 ### Types
 
 ```typescript
 type Params = Record<string, string | number | boolean>;
+type SearchParams = Record<string, string | number | boolean>;
 ```
+
+Two channels, same split as `navigate` (RFC-4 M2): **path** params in slot 2,
+**query** params in slot 3. Pass a key the route declares with `?` in the
+`params` bag and the predicate returns `false` — see
+[Mis-channelled input](#mis-channelled-input) below.
 
 ### Usage Examples
 
@@ -90,16 +100,48 @@ function AdminLink() {
 ### `params` (optional)
 
 - **Type**: `Params` (Record<string, string | number | boolean>)
-- **Purpose**: Route parameters for parameterized routes
+- **Purpose**: **Path** parameters — the route's `:slot` segments
 - **Default**: `{}` (empty object)
 - **Usage**: Needed for routes with dynamic segments (e.g., `/users/:id`). Omitting a required path param makes the target unbuildable, so the predicate returns `false` (it does not throw) — supply the params to get a guard-based answer.
+
+### `search` (optional)
+
+- **Type**: `SearchParams` (Record<string, string | number | boolean>)
+- **Purpose**: **Query** parameters — the names the route declares with `?` (e.g. `/search?q&page`)
+- **Default**: `{}` (empty object)
+- **Usage**: The same channel `navigate(name, params, search)` takes. Query values belong here, not in `params`.
+
+#### Mis-channelled input
+
+Handing a **declared query** key in the **path** bag returns `false`, because
+`navigate` refuses that exact argument shape with a synchronous `TypeError`
+(the always-on channel guard). The predicate answers what `navigate` would do —
+it does not throw, and it does not promise a navigation that would:
+
+```typescript
+// Route: { name: "search", path: "/search?q" }
+
+router.canNavigateTo("search", { q: "shoes" }); // false — `q` is a QUERY name
+router.navigate("search", { q: "shoes" }); // throws TypeError
+
+router.canNavigateTo("search", {}, { q: "shoes" }); // true  ✅
+router.navigate("search", {}, { q: "shoes" }); // navigates ✅
+```
+
+Two shapes are deliberately **not** mis-channels, in the predicate and in
+`navigate` alike:
+
+- a name that occupies both a path slot and a query declaration
+  (`/items/:id?id`) is legitimately path-owned, so `canNavigateTo("item", { id: "7" })`
+  stays `true`;
+- an `undefined` value is the removal marker, not a value in the wrong channel.
 
 ## 4. Return Value
 
 - **Type**: `boolean`
 - **Values**:
   - `true` — navigation would be allowed (all guards pass)
-  - `false` — navigation would be blocked (at least one guard fails, the route doesn't exist, or a required path param is missing so the target can't be built)
+  - `false` — navigation would be blocked: a guard fails, the route doesn't exist, a required path param is missing so the target can't be built, or a declared query key was handed in the `params` bag
 
 ## 5. Side Effects
 

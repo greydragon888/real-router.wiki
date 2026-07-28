@@ -300,12 +300,14 @@ export class NavigatorService {
     this.navigator = getNavigator(router);
   }
 
-  navigate(name: string, params?: Params) {
-    return this.navigator.navigate(name, params);
+  // Both channels forwarded (RFC-4 M2): path params in slot 2, query in slot 3.
+  // Collapsing them into one bag is what the channel guard rejects.
+  navigate(name: string, params?: Params, search?: SearchParams) {
+    return this.navigator.navigate(name, params, search);
   }
 
-  canNavigateTo(name: string, params?: Params) {
-    return this.navigator.canNavigateTo(name, params);
+  canNavigateTo(name: string, params?: Params, search?: SearchParams) {
+    return this.navigator.canNavigateTo(name, params, search);
   }
 }
 ```
