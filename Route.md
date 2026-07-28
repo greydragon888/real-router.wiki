@@ -21,6 +21,7 @@ interface Route<
   encodeParams?: (stateParams: Params) => Params;
   decodeParams?: (pathParams: Params) => Params;
   defaultParams?: Params;
+  defaultSearch?: SearchParams;
   // Extended by @real-router/search-schema-plugin:
   searchSchema?: StandardSchemaV1;
 }
@@ -38,8 +39,43 @@ interface Route<
 | `children`      | `Route[]`                     | No       | Nested child routes                                                                                              |
 | `encodeParams`  | `(params) => Params`          | No       | Encode state params to URL params                                                                                |
 | `decodeParams`  | `(params) => Params`          | No       | Decode URL params to state params                                                                                |
-| `defaultParams` | `Params`                      | No       | Default parameters for this route                                                                                |
+| `defaultParams` | `Params`                      | No       | Default values for this route's parameters — see **Default values and channels** below                           |
+| `defaultSearch` | `SearchParams`                | No       | Default values for the route's **query** parameters                                                              |
 | `searchSchema`  | `StandardSchemaV1`            | No       | Standard Schema V1 object for runtime search parameter validation (requires `@real-router/search-schema-plugin`) |
+
+### Default values and channels
+
+Since the path/query split, a route has two default slots. **Which slot you use
+does not decide where the value ends up — the route's own declaration does:**
+
+```ts
+{ name: "search", path: "/search?page", defaultParams: { page: "1" } }
+// state.params {}            state.search { page: "1" }        state.path "/search?page=1"
+```
+
+`page` is declared with `?`, so it is a query value wherever it was spelled. The
+same rule already applies to a `forwardTo` hop, whose defaults are routed into
+the channel the **destination** declares — so the two positions agree.
+
+Precedence, from weakest to strongest:
+
+1. the query half of `defaultParams`,
+2. `defaultSearch` — the explicit slot outranks the implicit one,
+3. whatever the caller passes.
+
+Three shapes deliberately stay in `state.params`:
+
+- a **path** default (`{ path: "/u/:id", defaultParams: { id: "9" } }`);
+- an **arbitrary** default, named by neither a path slot nor a `?` declaration
+  (`{ path: "/s", defaultParams: { theme: "dark" } }`) — it is app-level data,
+  not part of the URL;
+- a name that occupies **both** a path slot and a query declaration
+  (`/items/:id?id`) — it is path-owned, and only an explicit `search` value
+  reaches the query channel.
+
+> Prefer `defaultSearch` for query defaults: it says what you mean, and it wins
+> the collision if both slots name the same key. `defaultParams` keeps working
+> for them — it is a route's only default slot in v1 configs.
 
 ## Path Pattern Syntax
 
