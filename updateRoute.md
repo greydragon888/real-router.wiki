@@ -29,8 +29,9 @@ import type { RouteConfigUpdate } from "@real-router/core";
 interface RouteConfigUpdate<Dependencies> {
   forwardTo?: string | ForwardToCallback<Dependencies> | null;
   defaultParams?: Params | null;
-  decodeParams?: ((params: Params) => Params) | null;
-  encodeParams?: ((params: Params) => Params) | null;
+  defaultSearch?: SearchParams | null;
+  decodeParams?: ((channels: ParamsSearch) => ParamsSearch) | null;
+  encodeParams?: ((channels: ParamsSearch) => ParamsSearch) | null;
   canActivate?: GuardFnFactory<Dependencies> | null;
   canDeactivate?: GuardFnFactory<Dependencies> | null;
 }
@@ -57,17 +58,24 @@ routesApi.update("landing", {
 // Removing forwardTo
 routesApi.update("old-page", { forwardTo: null });
 
-// Updating defaultParams
-routesApi.update("users", { defaultParams: { page: 1, limit: 10 } });
+// Updating defaults — each slot is its own channel
+routesApi.update("users", { defaultParams: { id: "1" } });
+routesApi.update("users", { defaultSearch: { page: 1, limit: 10 } });
 
 // Adding decoder for parameters
 routesApi.update("users.profile", {
-  decodeParams: (params) => ({ ...params, id: Number(params.id) }),
+  decodeParams: ({ params, search }) => ({
+    params: { ...params, id: Number(params.id) },
+    search,
+  }),
 });
 
 // Adding encoder for buildPath
 routesApi.update("products", {
-  encodeParams: (params) => ({ ...params, id: `product-${params.id}` }),
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, id: `product-${params.id}` },
+    search,
+  }),
 });
 
 // Updating activation guard
@@ -123,8 +131,9 @@ routesApi.update("dashboard", {
 | --------------- | -------------------------------------- | ----------------------------------- |
 | `forwardTo`     | `string \| ForwardToCallback \| null`  | Route name or callback for redirect |
 | `defaultParams` | `Params \| null`                       | Default parameters                  |
-| `decodeParams`  | `((params: Params) => Params) \| null` | Parameter decoding function         |
-| `encodeParams`  | `((params: Params) => Params) \| null` | Parameter encoding function         |
+| `defaultSearch` | `SearchParams \| null`                 | Default query params                |
+| `decodeParams`  | `((channels) => ParamsSearch) \| null` | URL → state, both channels          |
+| `encodeParams`  | `((channels) => ParamsSearch) \| null` | State → URL, both channels          |
 | `canActivate`   | `GuardFnFactory<Dependencies> \| null` | Activation guard factory            |
 | `canDeactivate` | `GuardFnFactory<Dependencies> \| null` | Deactivation guard factory          |
 
@@ -139,7 +148,7 @@ routesApi.update("dashboard", {
 
 ## 5. Side Effects
 
-- **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.decoders`, `config.encoders`
+- **Config update**: Modifies corresponding entries in `config.forwardMap`, `config.forwardFnMap`, `config.defaultParams`, `config.defaultSearch`, `config.decoders`, `config.encoders`
 - **Lifecycle update**: Registers/removes `canActivate` and `canDeactivate` handlers
 - **Custom fields**: Shallow-merges plugin-defined fields into `routeCustomFields` (`null` removes a field); read lazily via `getPluginApi(router).getRouteConfig(name)`
 - **Forward cache**: On `forwardTo` change -- revalidation and chain caching
@@ -153,7 +162,7 @@ routesApi.update("dashboard", {
 | `name`     | Route name cannot be changed           |
 | `path`     | Route path cannot be changed           |
 | `children` | Children cannot be modified via update |
-| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, search, { reload: true })` to rebuild it — options sit at slot 4 since RFC-4 M2 (#1548), and the pre-M2 spelling would put `{ reload: true }` in the query channel instead. |
+| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, search, { reload: true })` to rebuild it. |
 
 ## 6. Possible Errors
 

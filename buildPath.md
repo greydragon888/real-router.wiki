@@ -208,13 +208,13 @@ expect(router.buildPath("home")).toBe("/base/home");
 ### Encoders (Freeze Protection)
 
 ```typescript
-// Encoder is applied to params
+// The encoder receives and returns BOTH channels
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
-  encodeParams: (params) => ({
-    ...params,
-    id: `encoded-${params.id}`,
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, id: `encoded-${params.id}` },
+    search,
   }),
 });
 router.buildPath("user", { id: "42" }); // "/user/encoded-42"
@@ -223,9 +223,9 @@ router.buildPath("user", { id: "42" }); // "/user/encoded-42"
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
-  encodeParams: (params) => {
-    // params frozen — Object.isFrozen(params) === true
-    return { ...params }; // Need to create new object
+  encodeParams: ({ params, search }) => {
+    // both channels arrive frozen — Object.isFrozen(params) === true
+    return { params: { ...params }, search }; // build new objects
   },
 });
 
@@ -233,9 +233,9 @@ getRoutesApi(router).add({
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
-  encodeParams: (params) => {
+  encodeParams: ({ params, search }) => {
     params.id = "mutated"; // TypeError!
-    return params;
+    return { params, search };
   },
 });
 
@@ -319,9 +319,9 @@ getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   defaultParams: { id: "0" },
-  encodeParams: (params) => ({
-    ...params,
-    id: `encoded-${params.id}`,
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, id: `encoded-${params.id}` },
+    search,
   }),
 });
 
@@ -438,9 +438,9 @@ router.buildPath("user", params); // "/user/42" (not "inherited")
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
-  encodeParams: (params) => {
+  encodeParams: ({ params }) => {
     params.id = `encoded-${params.id}`; // Worked in master
-    return params; // Current: TypeError
+    return { params, search: {} }; // Current: TypeError
   },
 });
 
@@ -448,9 +448,9 @@ getRoutesApi(router).add({
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
-  encodeParams: (params) => ({
-    ...params,
-    id: `encoded-${params.id}`,
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, id: `encoded-${params.id}` },
+    search,
   }),
 });
 
@@ -503,10 +503,10 @@ encodeParams: (params) => {
   return params;
 };
 
-// Now (return new object)
-encodeParams: (params) => ({
-  ...params,
-  id: String(params.id),
+// Now (two channels in, two channels out, new objects)
+encodeParams: ({ params, search }) => ({
+  params: { ...params, id: String(params.id) },
+  search,
 });
 
 // Was (trailingSlashMode)

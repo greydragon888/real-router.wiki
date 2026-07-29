@@ -534,36 +534,60 @@ const scrollPlugin: PluginFactory = () => ({
 
 ## Custom Parameter Serialization
 
-Use `encodeParams` / `decodeParams` on a route to transform parameters between application state and URL representation. Both functions receive **all params** (path + query) and run during `buildPath` / `matchPath` respectively.
+Use `encodeParams` / `decodeParams` on a route to transform values between your
+application's types and their URL representation. Both receive the route's two
+channels and return them: `({ params, search }) => ({ params, search })`.
 
-> **Key rule:** params are frozen — always return a new object (`{ ...params }`), never mutate.
+- `params` — the path slots (`/users/:id`).
+- `search` — the query params (`?page&limit`).
+- `decodeParams` runs on `matchPath` (URL → state); `encodeParams` on
+  `buildPath` (state → URL).
 
-### Typed Params: Numbers and Booleans
+> **Two rules.** Return **both** channels — a codec that returns only one drops
+> the other. And treat the input as read-only: build new objects
+> (`{ ...params }`, `{ ...search }`) rather than mutating what you were handed.
 
-URL params are always strings. Use `decodeParams` to coerce them to the types your application expects:
+Which channel a value lives in follows from the route path, so a codec for a
+query param touches `search` and leaves `params` alone:
+
+### What Needs a Codec (and What Does Not)
+
+The query channel already round-trips numbers and booleans on its own: the URL
+parser types them on the way in, and the URL builder prints them on the way out.
+No codec is involved.
+
+```typescript
+{ name: "users", path: "/users?page&limit&active" }
+
+// buildPath("users", {}, { page: 2, limit: 50, active: true })
+//   → /users?page=2&limit=50&active=true
+// matchPath("/users?page=2&limit=50&active=true").search
+//   → { page: 2, limit: 50, active: true }   (number, number, boolean)
+```
+
+**Path slots are different — they are always strings.** Typing one is a codec's
+job, and it touches the `params` channel only:
 
 ```typescript
 {
-  name: "users",
-  path: "/users?page&limit&active",
-  defaultParams: { page: "1", limit: "20" },
-  decodeParams: (params) => ({
-    ...params,
-    page: Number(params.page),
-    limit: Number(params.limit),
-    active: params.active === "true",
+  name: "post",
+  path: "/posts/:id",
+  decodeParams: ({ params, search }) => ({
+    params: { ...params, id: Number(params.id) },
+    search,
   }),
-  encodeParams: (params) => ({
-    ...params,
-    page: String(params.page),
-    limit: String(params.limit),
-    active: String(params.active),
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, id: String(params.id) },
+    search,
   }),
 }
 
-// URL: /users?page=2&limit=50&active=true
-// State params: { page: 2, limit: 50, active: true }  (number, number, boolean)
+// matchPath("/posts/42").params → { id: 42 }   (number)
 ```
+
+So reach for a codec when the value's shape is something the URL cannot express
+on its own — a date, an object, a custom format — or when a path slot needs a
+type. The recipes below are those cases.
 
 ### Dates
 
@@ -571,107 +595,114 @@ URL params are always strings. Use `decodeParams` to coerce them to the types yo
 {
   name: "events",
   path: "/events?from&to",
-  decodeParams: (params) => ({
-    ...params,
-    from: params.from ? new Date(params.from as string) : undefined,
-    to: params.to ? new Date(params.to as string) : undefined,
+  decodeParams: ({ params, search }) => ({
+    params,
+    search: {
+      ...search,
+      from: search.from ? new Date(search.from as string) : undefined,
+      to: search.to ? new Date(search.to as string) : undefined,
+    },
   }),
-  encodeParams: (params) => ({
-    ...params,
-    from: params.from instanceof Date
-      ? params.from.toISOString().slice(0, 10)   // "2024-03-15"
-      : params.from,
-    to: params.to instanceof Date
-      ? params.to.toISOString().slice(0, 10)
-      : params.to,
+  encodeParams: ({ params, search }) => ({
+    params,
+    search: {
+      ...search,
+      from:
+        search.from instanceof Date
+          ? search.from.toISOString().slice(0, 10) // "2024-03-15"
+          : search.from,
+      to:
+        search.to instanceof Date
+          ? search.to.toISOString().slice(0, 10)
+          : search.to,
+    },
   }),
 }
 
-// navigate("events", { from: new Date(2024, 2, 15), to: new Date(2024, 2, 30) })
+// navigate("events", {}, { from: new Date(2024, 2, 15), to: new Date(2024, 2, 30) })
 // URL: /events?from=2024-03-15&to=2024-03-30
 ```
 
 ### JSON-Encoded Objects in Query Params
 
-When you need to pass an object (e.g., a filter) as a single query parameter:
+When you need to pass an object (e.g. a filter) as a single query parameter:
 
 ```typescript
 {
   name: "catalog",
   path: "/catalog?filter",
-  decodeParams: (params) => ({
-    ...params,
-    filter: params.filter ? JSON.parse(params.filter as string) : {},
+  decodeParams: ({ params, search }) => ({
+    params,
+    search: {
+      ...search,
+      filter: search.filter ? JSON.parse(search.filter as string) : {},
+    },
   }),
-  encodeParams: (params) => ({
-    ...params,
-    filter: params.filter ? JSON.stringify(params.filter) : undefined,
+  encodeParams: ({ params, search }) => ({
+    params,
+    search: {
+      ...search,
+      filter: search.filter ? JSON.stringify(search.filter) : undefined,
+    },
   }),
 }
 
-// navigate("catalog", { filter: { status: "active", category: "tools" } })
+// navigate("catalog", {}, { filter: { status: "active", category: "tools" } })
 // URL: /catalog?filter=%7B%22status%22%3A%22active%22%2C%22category%22%3A%22tools%22%7D
-// State params: { filter: { status: "active", category: "tools" } }
+// state.search: { filter: { status: "active", category: "tools" } }
 ```
 
-> **Trade-off:** JSON in URL is compact and self-contained but produces long, hard-to-read URLs. Good for internal state; poor for URLs shared with users.
+> **Trade-off:** JSON in a URL is compact and self-contained but produces long,
+> hard-to-read URLs. Good for internal state; poor for URLs shared with users.
 
 ### Nested Objects with `qs` (Bracket Notation)
 
-For human-readable nested params (`?filter[status]=active&filter[role]=admin`), use a third-party library like [`qs`](https://github.com/ljharb/qs):
+For human-readable nested params (`?filter[status]=active&filter[role]=admin`),
+use a third-party library like [`qs`](https://github.com/ljharb/qs). Keep the
+work on the query channel — that is where bracket notation lives:
 
 ```typescript
 import qs from "qs";
 
-{
-  name: "catalog",
-  path: "/catalog",  // no query params declared — qs handles them
-  decodeParams: (params) => {
-    // Extract the raw query string from the URL and parse with qs
-    const parsed = qs.parse(location.search, { ignoreQueryPrefix: true });
-    return { ...params, ...parsed };
-  },
-  encodeParams: (params) => {
-    // qs flattens nested objects into bracket notation
-    const { filter, ...rest } = params;
-    return {
-      ...rest,
-      // qs.stringify produces "filter[status]=active&filter[role]=admin"
-      // but we need individual params, so use a wrapper approach
-      ...(filter ? qs.parse(qs.stringify({ filter })) : {}),
-    };
-  },
-}
-```
+import type { ParamsSearch, SearchParams } from "@real-router/core";
 
-A simpler alternative — combine JSON encoding with `qs` only for specific params:
-
-```typescript
-import qs from "qs";
-
-// Helper: reusable encoder/decoder for a set of object params
-function qsParams(...keys: string[]) {
+// Reusable codec for a set of object-valued query params
+function qsSearch(...keys: string[]) {
   const keySet = new Set(keys);
 
+  const map = (
+    search: SearchParams,
+    fn: (value: unknown) => unknown,
+    when: (value: unknown) => boolean,
+  ): SearchParams => {
+    const result: SearchParams = { ...search };
+
+    for (const key of keySet) {
+      if (when(result[key])) {
+        result[key] = fn(result[key]) as SearchParams[string];
+      }
+    }
+
+    return result;
+  };
+
   return {
-    decodeParams: (params: Params) => {
-      const result = { ...params };
-      for (const key of keySet) {
-        if (typeof result[key] === "string") {
-          result[key] = qs.parse(result[key] as string);
-        }
-      }
-      return result;
-    },
-    encodeParams: (params: Params) => {
-      const result = { ...params };
-      for (const key of keySet) {
-        if (result[key] && typeof result[key] === "object") {
-          result[key] = qs.stringify(result[key] as Record<string, unknown>);
-        }
-      }
-      return result;
-    },
+    decodeParams: ({ params, search }: ParamsSearch): ParamsSearch => ({
+      params,
+      search: map(
+        search,
+        (value) => qs.parse(value as string),
+        (value) => typeof value === "string",
+      ),
+    }),
+    encodeParams: ({ params, search }: ParamsSearch): ParamsSearch => ({
+      params,
+      search: map(
+        search,
+        (value) => qs.stringify(value as Record<string, unknown>),
+        (value) => Boolean(value) && typeof value === "object",
+      ),
+    }),
   };
 }
 
@@ -679,91 +710,116 @@ function qsParams(...keys: string[]) {
 {
   name: "catalog",
   path: "/catalog?filter&sort",
-  ...qsParams("filter"),  // only "filter" goes through qs; "sort" stays as-is
+  ...qsSearch("filter"),  // only "filter" goes through qs; "sort" stays as-is
 }
 ```
 
-### Reusable Encoder/Decoder Factory
+### Reusable Codec Factory
 
-If many routes need the same type coercion, extract a factory:
+If many routes need the same coercion, extract a factory. Declare which channel
+each key belongs to, so one schema covers a route that types both:
 
 ```typescript
-import type { Params } from "@real-router/core";
+import type { ParamsSearch } from "@real-router/core";
 
-interface ParamSchema {
-  [key: string]: "number" | "boolean" | "date" | "json";
+type ValueType = "number" | "boolean" | "date" | "json";
+
+interface CodecSchema {
+  params?: Record<string, ValueType>;
+  search?: Record<string, ValueType>;
 }
 
-function typedParams(schema: ParamSchema) {
+const decodeValue = (raw: unknown, type: ValueType): unknown => {
+  switch (type) {
+    case "number":
+      return Number(raw);
+    case "boolean":
+      return raw === "true";
+    case "date":
+      return new Date(raw as string);
+    case "json":
+      return JSON.parse(raw as string);
+  }
+};
+
+const encodeValue = (value: unknown, type: ValueType): unknown => {
+  switch (type) {
+    case "number":
+    case "boolean":
+      return String(value);
+    case "date":
+      return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+    case "json":
+      return typeof value === "object" ? JSON.stringify(value) : value;
+  }
+};
+
+function typedChannels(schema: CodecSchema) {
+  const apply = <T extends Record<string, unknown>>(
+    bag: T,
+    types: Record<string, ValueType> | undefined,
+    convert: (value: unknown, type: ValueType) => unknown,
+  ): T => {
+    if (!types) {
+      return bag;
+    }
+
+    const result = { ...bag } as Record<string, unknown>;
+
+    for (const [key, type] of Object.entries(types)) {
+      if (result[key] != null) {
+        result[key] = convert(result[key], type);
+      }
+    }
+
+    return result as T;
+  };
+
   return {
-    decodeParams: (params: Params) => {
-      const result = { ...params };
-      for (const [key, type] of Object.entries(schema)) {
-        const raw = result[key];
-        if (raw == null) continue;
-
-        switch (type) {
-          case "number":
-            result[key] = Number(raw);
-            break;
-          case "boolean":
-            result[key] = raw === "true";
-            break;
-          case "date":
-            result[key] = new Date(raw as string);
-            break;
-          case "json":
-            result[key] = JSON.parse(raw as string);
-            break;
-        }
-      }
-      return result;
-    },
-    encodeParams: (params: Params) => {
-      const result = { ...params };
-      for (const [key, type] of Object.entries(schema)) {
-        const val = result[key];
-        if (val == null) continue;
-
-        switch (type) {
-          case "number":
-          case "boolean":
-            result[key] = String(val);
-            break;
-          case "date":
-            result[key] =
-              val instanceof Date ? val.toISOString().slice(0, 10) : val;
-            break;
-          case "json":
-            result[key] =
-              typeof val === "object" ? JSON.stringify(val) : val;
-            break;
-        }
-      }
-      return result;
-    },
+    decodeParams: ({ params, search }: ParamsSearch): ParamsSearch => ({
+      params: apply(params, schema.params, decodeValue),
+      search: apply(search, schema.search, decodeValue),
+    }),
+    encodeParams: ({ params, search }: ParamsSearch): ParamsSearch => ({
+      params: apply(params, schema.params, encodeValue),
+      search: apply(search, schema.search, encodeValue),
+    }),
   };
 }
 
 // Usage
+{
+  name: "report",
+  path: "/reports/:id?from&tags",
+  ...typedChannels({
+    params: { id: "number" },        // path slots arrive as strings
+    search: { from: "date", tags: "json" },  // richer than the URL can express
+  }),
+}
+```
+
+Or across several routes at once:
+
+```typescript
 const routes = [
   {
-    name: "users",
-    path: "/users?page&limit&active",
-    ...typedParams({ page: "number", limit: "number", active: "boolean" }),
+    name: "user",
+    path: "/users/:id",
+    ...typedChannels({ params: { id: "number" } }),
   },
   {
     name: "events",
     path: "/events?from&to",
-    ...typedParams({ from: "date", to: "date" }),
+    ...typedChannels({ search: { from: "date", to: "date" } }),
   },
   {
     name: "catalog",
     path: "/catalog?filter",
-    ...typedParams({ filter: "json" }),
+    ...typedChannels({ search: { filter: "json" } }),
   },
 ];
 ```
+
 
 ## Scroll Preservation Without keepAlive
 

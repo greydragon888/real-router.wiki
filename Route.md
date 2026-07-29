@@ -18,12 +18,17 @@ interface Route<
   canDeactivate?: GuardFnFactory<Dependencies>;
   forwardTo?: string | ForwardToCallback<Dependencies>;
   children?: Route<Dependencies>[];
-  encodeParams?: (stateParams: Params) => Params;
-  decodeParams?: (pathParams: Params) => Params;
+  encodeParams?: (channels: ParamsSearch) => ParamsSearch;
+  decodeParams?: (channels: ParamsSearch) => ParamsSearch;
   defaultParams?: Params;
   defaultSearch?: SearchParams;
   // Extended by @real-router/search-schema-plugin:
   searchSchema?: StandardSchemaV1;
+}
+
+interface ParamsSearch {
+  params: Params; // path slots — /users/:id
+  search: SearchParams; // query params — ?page&limit
 }
 ```
 
@@ -37,8 +42,8 @@ interface Route<
 | `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard                                                                    |
 | `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic)                                                                    |
 | `children`      | `Route[]`                     | No       | Nested child routes                                                                                              |
-| `encodeParams`  | `(params) => Params`          | No       | Encode state params to URL params                                                                                |
-| `decodeParams`  | `(params) => Params`          | No       | Decode URL params to state params                                                                                |
+| `encodeParams`  | `(channels) => ParamsSearch`  | No       | State → URL. Receives and returns both channels: `{ params, search }`                                            |
+| `decodeParams`  | `(channels) => ParamsSearch`  | No       | URL → state. Receives and returns both channels: `{ params, search }`                                            |
 | `defaultParams` | `Params`                      | No       | Default values for this route's parameters — see **Default values and channels** below                           |
 | `defaultSearch` | `SearchParams`                | No       | Default values for the route's **query** parameters                                                              |
 | `searchSchema`  | `StandardSchemaV1`            | No       | Standard Schema V1 object for runtime search parameter validation (requires `@real-router/search-schema-plugin`) |
@@ -275,14 +280,14 @@ const routes = [
     name: "search",
     path: "/search/:query",
     // Encode spaces as + for URL
-    encodeParams: (params) => ({
-      ...params,
-      query: params.query?.replace(/ /g, "+"),
+    encodeParams: ({ params, search }) => ({
+      params: { ...params, query: (params.query as string)?.replace(/ /g, "+") },
+      search,
     }),
     // Decode + back to spaces
-    decodeParams: (params) => ({
-      ...params,
-      query: params.query?.replace(/\+/g, " "),
+    decodeParams: ({ params, search }) => ({
+      params: { ...params, query: (params.query as string)?.replace(/\+/g, " ") },
+      search,
     }),
   },
 ];

@@ -58,8 +58,14 @@ routesApi.add({
   canActivate: authGuardFactory,
   canDeactivate: unsavedChangesGuardFactory,
   defaultParams: { tab: "dashboard" },
-  decodeParams: (params) => ({ ...params, decoded: true }),
-  encodeParams: (params) => ({ ...params, encoded: true }),
+  decodeParams: ({ params, search }) => ({
+    params: { ...params, decoded: true },
+    search,
+  }),
+  encodeParams: ({ params, search }) => ({
+    params: { ...params, encoded: true },
+    search,
+  }),
 });
 
 // Nested routes via children
@@ -116,8 +122,9 @@ routesApi.add({
 | `canDeactivate` | `GuardFnFactory<Dependencies>`              | No       | Deactivation guard factory          |
 | `forwardTo`     | `string \| ForwardToCallback<Dependencies>` | No       | Route name or callback for redirect |
 | `defaultParams` | `Params`                                    | No       | Default parameters                  |
-| `decodeParams`  | `(params: Params) => Params`                | No       | Parameter decoder for matchPath     |
-| `encodeParams`  | `(params: Params) => Params`                | No       | Parameter encoder for buildPath     |
+| `defaultSearch` | `SearchParams`                              | No       | Default query params                |
+| `decodeParams`  | `(channels: ParamsSearch) => ParamsSearch`  | No       | URL → state, both channels          |
+| `encodeParams`  | `(channels: ParamsSearch) => ParamsSearch`  | No       | State → URL, both channels          |
 
 ### Validation
 
@@ -148,7 +155,7 @@ routesApi.add({
 
 ## 6. Possible Errors
 
-> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name (#1047/#238), a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design #955; a path duplicating an already-registered route is silently last-wins-**shadowed**, tracked as #1153), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`, #1032), an async `forwardTo` callback (#967), and circular / too-deep `forwardTo` chains. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see #1194 or the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name (#1047/#238), a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design #955; a path duplicating an already-registered route is silently last-wins-**shadowed**, tracked as #1153), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`, #1032), an async `forwardTo` callback (#967), and circular / too-deep `forwardTo` chains. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch** (#1351), so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core — a duplicate-name sibling passed to `createRouter` previously last-wins-dropped the first route silently. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see #1194 or the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
 
 | Condition                        | Error         | Message                                                        | Bare core? |
 | -------------------------------- | ------------- | -------------------------------------------------------------- | ---------- |
