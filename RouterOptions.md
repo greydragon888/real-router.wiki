@@ -138,13 +138,17 @@ const router = createRouter<MyDependencies>(routes, {
 });
 ```
 
-> **Why not just put query defaults in `defaultParams`?** It happens to work
-> today, because the `forwardState` seam still re-separates the bag into
-> channels on its way through. That repair is a transitional stage the
-> navigation pipeline removes — after which a query-declared name written in
-> `defaultParams` stays in `state.params`, never reaches the URL, and raises no
-> error. `defaultSearch` says which channel you meant, so it does not depend on
-> that stage, and it works for a key the route does not declare with `?` (which
+> **Why not just put query defaults in `defaultParams`?** Because the router
+> never moves a key between the two channels — the slot you write IS the
+> channel. A query-declared name written in `defaultParams` is a mis-channelled
+> value, and it is refused rather than re-routed: on a ROUTE's config the refusal
+> comes at registration (`createRouter` / `add` / `replace` / `update` /
+> `setRootPath`), naming the route, the key and the slot to move it to. The
+> router OPTION is checked later — `defaultRoute` and both default slots may be
+> dependency-resolved callbacks, and the route they name need not exist yet — so
+> there the same mistake surfaces as a `TypeError` on the first
+> `navigateToDefault()`. `defaultSearch` says which channel you meant, and it
+> also works for a key the route does not declare with `?` (which
 > `queryParamsMode: "loose"` still prints).
 
 ### trailingSlash
