@@ -77,6 +77,30 @@ Three shapes deliberately stay in `state.params`:
 > the collision if both slots name the same key. `defaultParams` keeps working
 > for them — it is a route's only default slot in v1 configs.
 
+### A key declared nowhere does not round-trip
+
+An **arbitrary** key — one the route names neither as a path slot nor with `?` —
+lives in `state.params` and never reaches the URL. That is the point when it is
+app-level data, but it has a consequence worth knowing: the state cannot be
+rebuilt from its own address. Reopen `state.path` and the key is gone.
+
+```ts
+const router = createRouter([{ name: "t", path: "/t" }]);
+
+const state = await router.navigate("t", { foo: "1" });
+state.params; // { foo: "1" }
+state.path;   // "/t"  — no trace of foo
+
+getPluginApi(router).matchPath(state.path)?.params; // {} — the key is lost
+```
+
+If the value belongs in the URL, declare it — `/t?foo` for a query param or
+`/t/:foo` for a path slot — or pass it through the `search` channel. If it is
+genuinely app-level state, keep it here and know it will not survive a reload.
+
+Install [`@real-router/validation-plugin`](./validation-plugin) to be told once
+per route + key when this happens; core itself stays silent and keeps the key.
+
 ## Path Pattern Syntax
 
 ### URL Parameters
