@@ -164,24 +164,6 @@ already resolved them for you, use what it returned.
 | Creating State for history replacement    | No -- `buildNavigationState` already returns it (#1585) |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
 | Checking route existence                  | No -- use `buildNavigationState()`                 |
-
-## 7. Migration
-
-`makeState` has been moved from the router instance to the Plugin API:
-
-```typescript
-// Before
-router.makeState("home", {}, "/home", meta);
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const api = getPluginApi(router);
-api.makeState("home", {}, "/home", meta);
-```
-
-The access path has changed, and the `forceId` parameter has been removed. The `State` object no longer carries a `meta` field — segment parameter metadata is stored internally in a WeakMap.
-
 ## See Also
 
 - [State](./State) -- State object structure

@@ -137,30 +137,3 @@ depsApi.reset();
 const deps = depsApi.getAll();
 expect(deps).toStrictEqual({});
 ```
-
----
-
-## Migration from router5
-
-### API Change
-
-|                   | router5                             | real-router                                              |
-| ----------------- | ----------------------------------- | -------------------------------------------------------- |
-| **Import**        | N/A (method on router)              | `import { getDependenciesApi } from "@real-router/core/api"` |
-| **Call**          | `router.getDependencies()`          | `getDependenciesApi(router).getAll()`                    |
-| **Return type**   | `Dependencies`                      | `Partial<Dependencies>`                                  |
-| **Return value**  | Direct reference to internal object | Shallow copy (`{ ...dependencies }`)                     |
-| **Mutation safe** | No                                  | Yes (structure protected)                                |
-
-### Migration Examples
-
-```typescript
-// router5
-const deps = router.getDependencies();
-
-// real-router
-import { getDependenciesApi } from "@real-router/core/api";
-
-const depsApi = getDependenciesApi(router);
-const deps = depsApi.getAll();
-```

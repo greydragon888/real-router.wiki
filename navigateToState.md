@@ -211,24 +211,6 @@ const browserPlugin: PluginFactory = (router) => {
 | Forwarding     | Resolved automatically | Already resolved in the provided State      |
 | Typical caller | Application code       | Plugins                                     |
 | Return type    | `Promise<State>`       | `Promise<State>`                            |
-
-## 9. Migration
-
-The method moved from the router instance to the plugin API:
-
-```typescript
-// Before (removed)
-router.navigateToState(state, opts);
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const pluginApi = getPluginApi(router);
-pluginApi.navigateToState(state, opts);
-```
-
-Behaviour is unchanged --- only the access path moved from the router instance to the plugin API.
-
 ## See Also
 
 - [NavigationOptions](./NavigationOptions) -- Navigation options reference

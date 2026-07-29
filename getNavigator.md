@@ -365,29 +365,6 @@ The following Router methods and standalone APIs are **intentionally excluded** 
 6. **Principle of least privilege** — Components only get what they need
 7. **RBAC support** — `canNavigateTo()` enables permission-based UI rendering
 8. **Tree-shakeable** — Standalone function, not bundled if unused
-
-## Migration from `router.getNavigator()`
-
-The `getNavigator()` method was extracted from the Router class into a standalone function.
-
-```typescript
-// Before
-const navigator = router.getNavigator();
-
-// After
-import { getNavigator } from "@real-router/core";
-const navigator = getNavigator(router);
-```
-
-### Key differences:
-
-| Aspect       | Before (method)               | After (standalone)              |
-| ------------ | ----------------------------- | ------------------------------- |
-| Call syntax  | `router.getNavigator()`       | `getNavigator(router)`          |
-| Caching      | Cached on router instance     | Cached per router instance      |
-| Tree-shaking | Always in bundle              | Only if imported                |
-| React usage  | No `useMemo` needed           | No `useMemo` needed (cached)   |
-
 ## Notes
 
 - Navigator is **frozen** — cannot be modified

@@ -204,7 +204,3 @@ interface MyParams {
 }
 const typedPrev = router.getPreviousState<MyParams>(); // P = MyParams
 ```
-
-### Migration
-
-No migration required — this is a new API extending functionality.

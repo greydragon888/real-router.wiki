@@ -533,8 +533,6 @@ createRouter(routes, {
 
 This option has been removed. Validation is now opt-in via [@real-router/validation-plugin](./validation-plugin).
 
-See [Migration from noValidate](./validation-plugin#migration-from-novalidate) for details.
-
 ---
 
 ## Cross-Field Constraints

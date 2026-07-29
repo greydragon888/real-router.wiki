@@ -171,47 +171,6 @@ const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("home");
 // Works -- returns valid State
 ```
-
-## 6. Migration
-
-The method moved from the router facade to the plugin API:
-
-```typescript
-// Before
-const state = router.buildNavigationState("route", params);
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const pluginApi = getPluginApi(router);
-const state = pluginApi.buildNavigationState("route", params);
-```
-
-### Migration from skipTransition
-
-`buildNavigationState` replaces the removed `skipTransition` navigation option:
-
-```typescript
-// Before (removed)
-router.navigate("route", params, { skipTransition: true }, (err, state) => {
-  console.log(state);
-});
-
-// After
-const pluginApi = getPluginApi(router);
-const state = pluginApi.buildNavigationState("route", params);
-console.log(state);
-```
-
-#### Key differences
-
-| Aspect       | `skipTransition`              | `buildNavigationState` |
-| ------------ | ----------------------------- | ---------------------- |
-| API style    | Callback                      | Synchronous return     |
-| Guards       | Skipped but code path complex | Not involved at all    |
-| Return type  | `State` via callback          | `State \| undefined`   |
-| Side effects | Minimal but non-zero          | Zero                   |
-
 ## See Also
 
 - [State](./State) -- State object structure

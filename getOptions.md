@@ -133,39 +133,3 @@ const opts = api.getOptions();
 expect(opts).toBeDefined();
 expect(opts.defaultRoute).toBe("home");
 ```
-
-## 7. Migration
-
-### From `router.getOptions()` to `getPluginApi(router).getOptions()`
-
-The `getOptions()` method has moved from the router instance to the Plugin API. This is part of the modular architecture where internal methods are accessed through standalone API functions.
-
-```typescript
-// Before
-const opts = router.getOptions();
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const pluginApi = getPluginApi(router);
-const opts = pluginApi.getOptions();
-```
-
-Inside a plugin factory, use the router parameter you already receive:
-
-```typescript
-// Before
-const myPlugin: PluginFactory = (router) => {
-  const opts = router.getOptions();
-  // ...
-};
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const myPlugin: PluginFactory = (router) => {
-  const api = getPluginApi(router);
-  const opts = api.getOptions();
-  // ...
-};
-```

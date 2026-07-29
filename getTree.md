@@ -187,18 +187,3 @@ const routeInspectorPlugin: PluginFactory = (router) => {
   };
 };
 ```
-
-## 7. Migration
-
-The `getTree()` method moved from the router instance to the plugin API:
-
-```typescript
-// Before
-const tree = router.getTree();
-
-// After
-import { getPluginApi } from "@real-router/core/api";
-
-const pluginApi = getPluginApi(router);
-const tree = pluginApi.getTree();
-```

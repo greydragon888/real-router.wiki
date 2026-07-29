@@ -255,28 +255,3 @@ router.dispose();
 
 lifecycle.addActivateGuard("home", true); // throws RouterError("DISPOSED")
 ```
-
-## Migration
-
-The standalone lifecycle API replaces the old `router.addActivateGuard()` method.
-
-**Before (removed):**
-
-```typescript
-router.addActivateGuard("admin", guardFactory);
-```
-
-**After:**
-
-```typescript
-import { getLifecycleApi } from "@real-router/core/api";
-
-const lifecycle = getLifecycleApi(router);
-lifecycle.addActivateGuard("admin", guardFactory);
-```
-
-Key differences:
-
-- Access via `getLifecycleApi(router)` instead of directly on the router instance
-- Returns `void` instead of `Router` (no fluent chaining)
-- The handler type is `GuardFnFactory` (returns `boolean | Promise<boolean>` only) -- no redirect capability

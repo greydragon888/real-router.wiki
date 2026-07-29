@@ -170,27 +170,7 @@ for the same reason.
 Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
 
 **Beyond these guards, core does not validate navigation arguments** (`navigate`, `buildPath`, etc.) without this plugin — invalid arguments produce native JavaScript errors or are silently accepted. In particular, this plugin additionally rejects param **values** that cannot round-trip through a URL path — `Symbol` / `BigInt`, and NUL / C0 / DEL control characters — with actionable messages (#934 / #942). Bare core accepts a Symbol path-param silently (the raw Symbol is kept in `state.params` and the path never matches back) and percent-encodes control characters into `state.path` (`%00`).
-
-## 7. Migration from noValidate
-
-The `noValidate` option has been **removed** from `RouterOptions`. It does not exist in current versions.
-
-**Before:**
-
-```typescript
-// Old: validation was on by default, noValidate disabled it
-const router = createRouter(routes, { noValidate: true });
-```
-
-**After:**
-
-```typescript
-// New: validation is off by default, plugin enables it
-const router = createRouter(routes);
-router.usePlugin(validationPlugin()); // opt in
-```
-
-## 8. API
+## 7. API
 
 ### `validationPlugin()`
 

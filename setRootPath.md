@@ -109,30 +109,3 @@ const myPlugin = (router) => {
   };
 };
 ```
-
----
-
-## Migration from router5
-
-### No Breaking Changes
-
-Method maintains the same public API. Internal implementation changed:
-
-| Aspect    | router5         | Real Router                          |
-| --------- | --------------- | ------------------------------------ |
-| Storage   | In `rootNode`   | In Symbol (encapsulated)             |
-| Update    | Mutation        | Tree rebuild (immutable)             |
-| Get value | `rootNode.path` | `getPluginApi(router).getRootPath()` |
-
-### New Companion Method
-
-`getRootPath()` is new -- allows reading current value without internal access:
-
-```typescript
-// router5
-const path = router.rootNode.path; // Internal access
-
-// Real Router
-const api = getPluginApi(router);
-const path = api.getRootPath(); // Public API
-```

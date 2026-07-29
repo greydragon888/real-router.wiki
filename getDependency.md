@@ -147,20 +147,3 @@ depsApi.getAll();
 ```
 
 Note: after `dispose()`, all dependencies are cleared by the cleanup sequence, so `get` will throw `ReferenceError` for any key.
-
-## 8. Migration from router5
-
-| Before (router5)             | After (real-router)                    |
-| ---------------------------- | -------------------------------------- |
-| `router.getDependency(name)` | `getDependenciesApi(router).get(name)` |
-
-```typescript
-// Before (router5)
-const api = router.getDependency("apiClient");
-
-// After (real-router)
-import { getDependenciesApi } from "@real-router/core/api";
-
-const depsApi = getDependenciesApi(router);
-const api = depsApi.get("apiClient");
-```
