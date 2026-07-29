@@ -132,34 +132,36 @@ function createStateFromEvent(evt, api, browser, options) {
 }
 ```
 
-**Replacing history state**:
+**NOT for replacing history state (#1585).** `replaceHistoryState` used to be the
+second example here — it called `buildNavigationState` and then re-made the
+result through `makeState` with a freshly built path. That rebuild is gone: it
+produced a byte-identical state, because `buildNavigationState` already returns
+the path its own canonicalization printed. `makeState` was only ever needed there
+because the older `buildState` primitive built no path at all.
 
 ```typescript
-// packages/browser-plugin/src/plugin.ts
-router.replaceHistoryState = (name, params = {}, search) => {
-  const state = api.buildNavigationState(name, params);
+// shared/browser-env/plugin-utils.ts
+const state = api.buildNavigationState(name, params, search);
 
-  if (!state) {
-    throw new Error(`Route "${name}" is not found`);
-  }
+if (!state) {
+  throw new Error(`Route "${name}" is not found`);
+}
 
-  const builtState = api.makeState(
-    state.name,
-    state.params,
-    search,
-    router.buildPath(state.name, state.params, search),
-  );
-
-  updateBrowserState(builtState, url, true, browser, options);
-};
+// `state` IS the record — and the URL is built from the SAME resolved triple,
+// so the two halves of one replaceState call cannot disagree (#1585).
+const url = buildUrlFn(state.name, state.params, state.search) + hashSegment;
 ```
+
+Reach for `makeState` when you have channels and no producer to resolve them —
+rebuilding a state from a `history.state` record, as above. When a producer
+already resolved them for you, use what it returned.
 
 ### When to Use
 
 | Scenario                                  | Use makeState?                                     |
 | ----------------------------------------- | -------------------------------------------------- |
 | Reconstructing State from `history.state` | Yes                                                |
-| Creating State for history replacement    | Yes                                                |
+| Creating State for history replacement    | No -- `buildNavigationState` already returns it (#1585) |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
 | Checking route existence                  | No -- use `buildNavigationState()`                 |
 
