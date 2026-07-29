@@ -148,6 +148,17 @@ for the same reason.
 
 - Emitted once per **route + key** — the gate runs on every navigation and every
   `matchPath`, so an un-deduped warning would flood the console on a revisit.
+- Raised by **every** producer, the predicates included — `navigate`,
+  `buildNavigationState`, `makeState`, `matchPath`, and also `buildPath`,
+  `canNavigateTo` and `isActiveRoute`. So a `<Link>` render can raise it, and
+  that is deliberate: unlike the channel guard in §6, which scans every render
+  for a mistake that is usually absent, this one speaks only when a key was
+  actually dropped — meaning the URL `buildPath` just returned is missing what
+  you asked for. The warning is about the answer you already have.
+- Names the **route and the key**, not the producer. With one warning per
+  route + key, three call sites sharing the same mistake produce a single line,
+  so a producer name would credit whichever ran first and say nothing about the
+  rest. Your devtools stack trace points at the actual call site.
 - Covers both ways to hit it: a caller's undeclared key, and a `defaultSearch`
   entry for one — **dead config** in these modes, since the default is dropped
   along with the key. One message, because core cannot tell them apart at the
