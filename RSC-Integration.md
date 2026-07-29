@@ -331,7 +331,9 @@ export function RevalidateButton() {
           // reload: true bypasses SAME_STATES guard, emits TRANSITION_SUCCESS,
           // which triggers App's router.subscribe listener — same fetch path
           // as a Link click.
-          void router.navigate(state.name, state.params, { reload: true });
+          void router.navigate(state.name, state.params, state.search, {
+            reload: true,
+          });
         }
       }}
     >

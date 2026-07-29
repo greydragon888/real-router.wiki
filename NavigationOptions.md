@@ -187,7 +187,7 @@ async function handleFormSubmit(data) {
 ```typescript
 function refreshPage() {
   const { name, params } = router.getState();
-  router.navigate(name, params, { reload: true });
+  router.navigate(name, params, search, { reload: true });
 }
 ```
 

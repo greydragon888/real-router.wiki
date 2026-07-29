@@ -12,8 +12,14 @@
 ## 2. Signature
 
 ```typescript
-router.buildPath(route: string, params?: Params): string
+router.buildPath(route: string, params?: Params, search?: SearchParams): string
 ```
+
+> **Two channels since RFC-4 M2 (#1548).** `params` is the PATH channel, `search`
+> the QUERY channel. Riding a `?`-declared query name in the `params` bag — the
+> v1 single-bag form — no longer prints it: `buildPath` composes its URL through
+> the same pipeline `navigate` uses, and the query string comes from the query
+> channel alone. Spell query params in the third argument.
 
 ### Usage Examples
 
@@ -24,8 +30,8 @@ router.buildPath("home"); // "/home"
 // With path parameters
 router.buildPath("user", { id: "42" }); // "/user/42"
 
-// With query parameters
-router.buildPath("search", { q: "hello", page: "1" }); // "/search?q=hello&page=1"
+// With query parameters — the THIRD argument, not the params bag
+router.buildPath("search", {}, { q: "hello", page: "1" }); // "/search?q=hello&page=1"
 
 // With rootPath
 getPluginApi(router).setRootPath("/base");
@@ -171,11 +177,12 @@ router.buildPath("user", { id: "42" }); // "/user/42"
 
 // Query parameters
 getRoutesApi(router).add({ name: "search", path: "/search?q" });
-router.buildPath("search", { q: "test" }); // "/search?q=test"
+router.buildPath("search", {}, { q: "test" }); // "/search?q=test"
+router.buildPath("search", { q: "test" }); // "/search" — retired single-bag form
 
 // Multiple query params
 getRoutesApi(router).add({ name: "search", path: "/search?q&page" });
-router.buildPath("search", { q: "test", page: "1" }); // "/search?q=test&page=1"
+router.buildPath("search", {}, { q: "test", page: "1" }); // "/search?q=test&page=1"
 ```
 
 ### UNKNOWN_ROUTE
@@ -293,10 +300,10 @@ router.buildPath("user", { ids: ["1", "2", "3"] });
 // Query params
 getRoutesApi(router).add({ name: "search", path: "/search?q" });
 
-router.buildPath("search", { q: "hello world" }); // "/search?q=hello%20world"
-router.buildPath("search", { q: "a&b=c" }); // "/search?q=a%26b%3Dc"
-router.buildPath("search", { q: "привет" }); // URL-encoded Cyrillic
-router.buildPath("search", { q: "🎉" }); // URL-encoded emoji
+router.buildPath("search", {}, { q: "hello world" }); // "/search?q=hello%20world"
+router.buildPath("search", {}, { q: "a&b=c" }); // "/search?q=a%26b%3Dc"
+router.buildPath("search", {}, { q: "привет" }); // URL-encoded Cyrillic
+router.buildPath("search", {}, { q: "🎉" }); // URL-encoded emoji
 
 // Path params
 getRoutesApi(router).add({ name: "user", path: "/user/:name" });

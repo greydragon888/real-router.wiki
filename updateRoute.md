@@ -153,7 +153,7 @@ routesApi.update("dashboard", {
 | `name`     | Route name cannot be changed           |
 | `path`     | Route path cannot be changed           |
 | `children` | Children cannot be modified via update |
-| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, { reload: true })` to rebuild it. |
+| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, search, { reload: true })` to rebuild it — options sit at slot 4 since RFC-4 M2 (#1548), and the pre-M2 spelling would put `{ reload: true }` in the query channel instead. |
 
 ## 6. Possible Errors
 

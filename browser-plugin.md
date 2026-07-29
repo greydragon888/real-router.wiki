@@ -118,7 +118,7 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | `matchUrl`            | `(url: string) => State \| undefined`                                              | Matches URL to router state                                                                          |
 | `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void`             | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own `defaultParams` reach `history.state.search` — not just `history.state.params` (#1574). A record written for a forwarding route therefore restores on Back with its query intact.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search` (#1574). A record written for a forwarding route therefore restores on Back with its query intact. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration (#1548).** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
 ### router.start override
 
@@ -243,7 +243,7 @@ interface UrlContext {
 
 Browser-plugin samples `location.hash` in `onTransitionSuccess` (popstate events do not carry the URL — the plugin reads `getDecodedHash(browser)` directly) and writes the frozen `UrlContext` via `urlClaim.write(toState, ctx)`.
 
-Tri-state semantics for `opts.hash` in `router.navigate(name, params, { hash })`:
+Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2, #1548):
 
 - `undefined` (default) — preserve current hash
 - `""` — clear the hash

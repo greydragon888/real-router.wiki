@@ -10,6 +10,7 @@ The `Options` interface defines configuration options for the router. These opti
 interface Options {
   defaultRoute: string | DefaultRouteCallback;
   defaultParams: Params | DefaultParamsCallback;
+  defaultSearch: SearchParams | DefaultSearchCallback;
   trailingSlash: "strict" | "never" | "always" | "preserve";
   caseSensitive: boolean;
   urlParamsEncoding: "default" | "uri" | "uriComponent" | "none";
@@ -96,6 +97,55 @@ const router = createRouter<MyDependencies>(routes, {
 getDependenciesApi(router).set("currentUserId", "42");
 await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 ```
+
+> **Path channel only.** `defaultParams` fills path slots and carries arbitrary
+> app-level data. Query defaults belong in [`defaultSearch`](#defaultsearch) —
+> see the note there for why the distinction is load-bearing rather than
+> cosmetic.
+
+### defaultSearch
+
+| Property        | Type                                    | Default | Description                                |
+| --------------- | --------------------------------------- | ------- | ------------------------------------------ |
+| `defaultSearch` | `SearchParams \| DefaultSearchCallback` | `{}`    | Default query params for the default route |
+
+The query-channel twin of `defaultParams` (RFC-4 M2, #1548), and the
+router-level counterpart of a route's own `defaultSearch`. Passed to
+`navigateToDefault()` in the query slot, so it lands in `state.search` and —
+subject to [`queryParamsMode`](#queryparamsmode) — is printed into the URL.
+
+```typescript
+const router = createRouter(routes, {
+  defaultRoute: "users.list",
+  defaultSearch: { tab: "active", sort: "name" },
+});
+
+await router.navigateToDefault(); // → /users/list?tab=active&sort=name
+```
+
+Like `defaultRoute` and `defaultParams`, it also accepts a callback — the
+default route can itself be chosen dynamically, so its query defaults have to be
+able to follow. Callbacks are never cached; they are re-evaluated on every
+`navigateToDefault()`, and `getDependency` is typed against the router's own
+dependency map:
+
+```typescript
+const router = createRouter<MyDependencies>(routes, {
+  defaultRoute: "users.list",
+  defaultSearch: (getDependency) => ({
+    tab: getDependency("preferredTab"),
+  }),
+});
+```
+
+> **Why not just put query defaults in `defaultParams`?** It happens to work
+> today, because the `forwardState` seam still re-separates the bag into
+> channels on its way through. That repair is a transitional stage the
+> navigation pipeline removes — after which a query-declared name written in
+> `defaultParams` stays in `state.params`, never reaches the URL, and raises no
+> error. `defaultSearch` says which channel you meant, so it does not depend on
+> that stage, and it works for a key the route does not declare with `?` (which
+> `queryParamsMode: "loose"` still prints).
 
 ### trailingSlash
 
@@ -510,7 +560,7 @@ import { getPluginApi } from "@real-router/core/api";
 const options = getPluginApi(router).getOptions();
 ```
 
-> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time. For `defaultRoute` and `defaultParams`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.
+> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time. For `defaultRoute`, `defaultParams` and `defaultSearch`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.
 
 ## Related Methods
 

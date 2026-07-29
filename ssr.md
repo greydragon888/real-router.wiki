@@ -324,12 +324,16 @@ SSG is SSR at build time — instead of rendering per request, you pre-render al
 import { getStaticPaths } from "@real-router/ssr-utils";
 
 const paths = await getStaticPaths(router, {
-  "users.profile": async () => [{ id: "1" }, { id: "2" }, { id: "3" }],
+  "users.profile": async () => [
+    { params: { id: "1" } },
+    { params: { id: "2" } },
+    { params: { id: "3" } },
+  ],
 });
 // → ["/", "/users", "/users/1", "/users/2", "/users/3"]
 ```
 
-`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes (`:id`), you provide an `entries` map that returns the parameter sets to pre-render.
+`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it (#1580).
 
 ### SSG Build Script
 
