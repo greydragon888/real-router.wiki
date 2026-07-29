@@ -278,7 +278,7 @@ expect(router.shouldUpdateNode("admin")(toState, fromState)).toBe(false);
 - fromState can be `undefined` (initial navigation)
 - Root node always updates on initial navigation
 - reload: true updates all nodes
-## 5. Performance
+## 9. Performance
 
 The transition path computation is optimized for common cases:
 
