@@ -100,7 +100,7 @@ Every framework adapter exposes a `hash?: string` prop on `<Link>` (or `[realLin
 
 ### `navigateWithHash` helper
 
-The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` on the same route+params, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
+The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` and the link points at the location you are already on, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. "The location you are already on" is decided by `router.isActiveRoute`, so it covers **both** channels (`routeParams` and `routeSearch`) and does not care how the values were written: a link with `routeSearch={{ page: "2" }}` matches a state parsed from `?page=2`, where the value is the number `2` (#1554 / #1555). This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
 
 ## `<Link hash>` per Framework
 
