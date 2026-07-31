@@ -154,6 +154,8 @@ A guard that **throws** (instead of returning `false`) still rejects with its ph
 
 When a guard blocks navigation, the router emits `TRANSITION_ERROR` and calls `onTransitionError(toState, fromState, err)` on all plugins. Note that `toState` can be `undefined` in some edge cases (for example, when the route doesn't exist and no target state could be constructed).
 
+**Cancellation outranks a guard verdict.** The guard rows above describe a navigation that is still the one in flight. If the navigation has been **cancelled** by the time its guard's verdict arrives — superseded by a newer `navigate()`, or ended by `stop()`/`dispose()`/an aborted `opts.signal` — the outcome is `TRANSITION_CANCELLED` with `TRANSITION_CANCEL`, and **no** `TRANSITION_ERROR` is emitted. Every navigation gets exactly one terminal event, never a cancel followed by an error. The original guard error is kept on the rejection's `reason` if you need it.
+
 ```typescript
 // Handling guard failures
 router.navigate("admin").catch((err) => {
@@ -183,6 +185,20 @@ const p2 = router.navigate("admin");
 ```
 
 This is the most common form of cancellation and is usually intentional. You don't need to handle it unless you want to distinguish it from other errors.
+
+A guard that redirects **synchronously** is the same thing, so it reports the same way:
+
+```typescript
+lifecycle.addActivateGuard("admin", (router) => () => {
+  router.navigate("login"); // starts a new navigation — supersedes this one
+  return false;
+});
+
+// navigate("admin") rejects with TRANSITION_CANCELLED (not CANNOT_ACTIVATE),
+// emits TRANSITION_CANCEL only, and "login" commits normally.
+```
+
+The guard's own `false` is a verdict about a navigation that no longer exists, so it is not reported. If you want the block reported as `CANNOT_ACTIVATE` **and** a redirect afterwards, defer the redirect out of the guard (`setTimeout(() => router.navigate("login"), 0)`) — then the block is a genuine failure of the in-flight navigation and the redirect is a separate one.
 
 ### router.stop() during transition
 

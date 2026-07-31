@@ -299,6 +299,7 @@ const active = router.isActive(); // false
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
 - Route was removed during navigation
+- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the synchronous guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`). The guard's original error is kept on `error.reason`.
 
 **How to fix**: This is often intentional; handle gracefully.
 
