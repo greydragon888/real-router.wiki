@@ -391,6 +391,35 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 ---
 
+### ROUTER_NOT_STOPPED
+
+| Key                  | Value          |
+| -------------------- | -------------- |
+| `ROUTER_NOT_STOPPED` | `"NOT_STOPPED"` |
+
+**Description**: A teardown-only operation was called on a router that still holds a committed state.
+
+**When thrown**: `getRoutesApi(router).clear()` while `router.getState() !== undefined`. `clear()` is a teardown primitive — legal before `start()` and after `stop()` (#1612).
+
+**How to fix**: to swap the route tree on a **running** router use `replace(routes)`, which is atomic, notifies subscribers and preserves external guards. To genuinely tear the router down, `stop()` first.
+
+```typescript
+// ❌ throws ROUTER_NOT_STOPPED
+// getRoutesApi(router).clear();
+// getRoutesApi(router).add(newRoutes);
+
+// ✅ swap on a running router
+getRoutesApi(router).replace(newRoutes);
+
+// ✅ or tear down first
+router.stop();
+getRoutesApi(router).clear();
+```
+
+See [clear](./clearRoutes) and [replace](./replaceRoutes).
+
+---
+
 ## Special Constants
 
 ### UNKNOWN_ROUTE

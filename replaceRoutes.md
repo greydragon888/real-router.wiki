@@ -74,13 +74,17 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 
 ### Comparison with `clear() + add()`
 
-| Aspect                    | `clear()` + `add()` | `replace()`               |
-| ------------------------- | ------------------- | ------------------------- |
-| Tree rebuilds             | 2                   | 1                         |
-| State preservation        | Lost                | Preserved if route exists |
-| External guards           | Lost                | Preserved                 |
-| Intermediate empty tree   | Yes                 | No                        |
-| Plugin `onStop`/`onStart` | Yes                 | No                        |
+| Aspect                    | `clear()` + `add()`          | `replace()`               |
+| ------------------------- | ---------------------------- | ------------------------- |
+| Allowed on a running router | **No** (#1612 — throws `ROUTER_NOT_STOPPED`) | Yes                       |
+| Tree rebuilds             | 2                            | 1                         |
+| State preservation        | Lost                         | Preserved if route exists |
+| Subscribers notified      | No                           | Yes (`TRANSITION_SUCCESS`, `revalidate: true`) |
+| External guards           | Lost                         | Preserved                 |
+| Intermediate empty tree   | Yes                          | No                        |
+| Plugin `onStop`/`onStart` | Yes                          | No                        |
+
+Since #1612 this is not merely a preference: `clear()` refuses while a state is committed, so `replace()` is **the** way to swap the tree on a running router. `clear()` stays the teardown primitive (before `start()`, after `stop()`), and it is still the only one that drops **external** guards.
 
 ## 6. Possible Errors
 

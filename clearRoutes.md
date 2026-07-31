@@ -2,11 +2,12 @@
 
 ## 1. Overview
 
-- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards, and resets current state to `undefined`.
+- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards, and resets both state cells (`getState()` and `getPreviousState()`) to `undefined`.
+- **⚠ Requires a router with no committed state (#1612).** `clear()` is a **teardown** primitive: it is legal **before `start()`** and **after `stop()`**, and throws `RouterError(ROUTER_NOT_STOPPED)` otherwise. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
 - **When to use**:
-  - Resetting router to initial state
+  - Resetting a not-yet-started router to a different tree
+  - Tearing a router down (`stop()` → `clear()`)
   - Testing: clean router between tests
-- **Prefer [`replace()`](replaceRoutes) instead** for route replacement scenarios (HMR, feature flags). `replace()` preserves state, external guards, and avoids double tree rebuild. See [comparison](replaceRoutes#comparison-with-clear--add).
 
 ## 2. Signature
 
@@ -79,15 +80,18 @@ Method takes no parameters.
 
 ## 6. Possible Errors
 
-| Condition       | Error         | Message           |
-| --------------- | ------------- | ----------------- |
-| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
+| Condition                | Error         | Message                                                                                                                              |
+| ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Router disposed          | `RouterError` | `ROUTER_DISPOSED`                                                                                                                    |
+| A state is committed     | `RouterError` | `ROUTER_NOT_STOPPED` — "Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first." |
+
+The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the one window where a navigation is in flight and **no** state is committed yet — the initial `start()`.
 
 ### Blocking (error log + no-op)
 
-| Condition              | Action                                                         |
-| ---------------------- | -------------------------------------------------------------- |
-| Navigation in progress | `console.error()`, operation blocked, returns without clearing |
+| Condition                                | Action                                                         |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| The `start()` navigation is in progress | `console.error()`, operation blocked, returns without clearing |
 
 ```typescript
 import { createRouter } from "@real-router/core";
@@ -139,7 +143,7 @@ routesApi.clear();
 ### Main Scenarios
 
 - **Complete cleanup**: All routes removed, `getPluginApi(router).matchPath()` returns `undefined`
-- **State reset**: `router.getState()` returns `undefined`
+- **State reset**: `router.getState()` and `router.getPreviousState()` both return `undefined`
 - **Re-add**: Can add new routes after clearing
 - **Multiple calls**: Safe to call multiple times in a row
 
@@ -237,19 +241,35 @@ expect(eventLog).toContain("success"); // listener fired
 
 ### State After clear
 
+`clear()` refuses while a state is committed (#1612), so the teardown is
+explicit — and both state cells go with it:
+
 ```typescript
-// State is reset to undefined
 await router.navigate("home");
 expect(router.getState()?.name).toBe("home");
 
+// ❌ throws ROUTER_NOT_STOPPED — a state is committed
+// routesApi.clear();
+
+router.stop();
 routesApi.clear();
 
 expect(router.getState()).toBeUndefined();
+expect(router.getPreviousState()).toBeUndefined(); // previous survives stop(), not clear()
 
-// Can navigate to new route after clear + add
+// Rebuild and start again
 routesApi.add({ name: "dashboard", path: "/dashboard" });
-await router.navigate("dashboard");
+await router.start("/dashboard");
 expect(router.getState()?.name).toBe("dashboard");
+```
+
+To swap the tree **without** tearing the router down, use
+[`replace()`](replaceRoutes) instead — it keeps the router running and notifies
+subscribers:
+
+```typescript
+getRoutesApi(router).replace([{ name: "dashboard", path: "/dashboard" }]);
+await router.navigate("dashboard");
 ```
 
 ### Edge Cases
@@ -264,7 +284,8 @@ expect(router.getState()?.name).toBe("dashboard");
 ### Guarantees
 
 - All routes are removed
-- State is reset to `undefined`
+- Both state cells are reset to `undefined`
+- Requires a router with no committed state — before `start()` or after `stop()` (#1612)
 - All lifecycle handlers (`canActivate`, `canDeactivate`) are removed
 - Route store (tree, definitions, matcher) is completely reset
 - Plugins, dependencies, options, listeners are preserved
