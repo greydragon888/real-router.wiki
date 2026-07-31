@@ -237,7 +237,9 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => {
 });
 ```
 
-The factory runs once at registration time. The returned `GuardFn` runs on every navigation to that route. This means you can do one-time setup (like grabbing a service reference) in the factory, and keep the actual guard function lean.
+The factory runs at registration time, and the returned `GuardFn` runs on every navigation to that route. So you can do one-time setup (like grabbing a service reference) in the factory and keep the actual guard function lean.
+
+> **The factory is not guaranteed to run only once — keep it side-effect-free with respect to the router.** It is re-executed whenever the compiled slot has to be rebuilt: [`cloneRouter()`](./clone) recompiles every definition guard per clone, and clearing one origin while the other survives recompiles from the survivor — which happens automatically during the post-leave cleanup of a navigation. A factory that calls `navigate()`, `dispose()`, `stop()` or mutating route CRUD is therefore out of contract, and since #1611 the router says so instead of corrupting itself: a `dispose()` / `stop()` from a factory recompiled mid-commit rejects that navigation with `TRANSITION_CANCELLED` rather than committing a state onto a terminated router. Read-only calls (`getState()`, `buildPath()`, `isActiveRoute()`) are safe.
 
 **Auth guard example:**
 
