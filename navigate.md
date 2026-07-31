@@ -148,6 +148,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`                                                     |
 | Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
 | Reentrant `navigate()` from a transition listener | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site (isolated by listener-error handling when thrown inside a listener) | Defer with `queueMicrotask` / `await`, or move the navigation to the call site (see [Behavior](#reentrant-navigation-from-a-transition-listener-banned)) |
+| Reentrant `navigate()` from an interceptor / codec / `defaultRoute` callback | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site | Defer with `queueMicrotask` (see [Behavior](#reentrant-navigation-while-a-navigation-is-being-prepared-banned)) — guards and `matchPath()` are unaffected |
 | Invalid `name` (null/undefined)        | —                      | **Promise rejects with TypeError**          | Validate input data                                                             |
 | Invalid `opts` (not object)            | —                      | **Promise rejects with TypeError**          | Validate options                                                                |
 | Invalid params (NaN/Infinity)          | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`) | Add the validation plugin; use finite numbers |
@@ -209,6 +210,39 @@ await router.navigate("orders");
 ```
 
 An `async` listener that `await`s before navigating is likewise fine — the `await` yields past the dispatch. This replaces the former "allow-but-bound" behavior that threw `RecursionDepthError` at a recursion-depth ceiling (#945, removed).
+
+### Reentrant navigation while a navigation is being prepared (banned)
+
+The same four methods also throw `REENTRANT_NAVIGATION` when called from the code that runs **before** a transition is announced (#1610):
+
+- a `forwardState` or `buildPath` interceptor,
+- a route's `encodeParams` / `decodeParams`,
+- a `defaultRoute` / `defaultParams` / `defaultSearch` callback (resolved by `navigateToDefault()`).
+
+These all run while the router is still working out where it is going, so a navigation started from them used to complete underneath the outer one — committing a state that was overwritten a tick later, and leaving the outer transition to report departing from wherever the nested navigation had stopped. Defer, exactly as above:
+
+```ts
+getPluginApi(router).addInterceptor("forwardState", (next, name, params) => {
+  // ❌ throws REENTRANT_NAVIGATION — a navigation is already being prepared
+  // if (needsLogin(name)) router.navigate("login");
+
+  // ✅ defer past the preparing call
+  if (needsLogin(name)) queueMicrotask(() => void router.navigate("login").catch(() => {}));
+
+  return next(name, params);
+});
+```
+
+**Guards are not affected.** A guard runs *after* the transition is announced, so the classic guard-redirect keeps working — it is an ordinary supersede, not a reentry:
+
+```ts
+lifecycle.addActivateGuard("admin", (router) => () => {
+  router.navigate("login"); // ✅ allowed — supersedes the current navigation
+  return false;
+});
+```
+
+`matchPath()` is not affected either: it runs the same `buildPath` interceptors, but it only answers a question — no navigation is being prepared.
 
 ### Guarantees
 

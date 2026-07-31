@@ -358,6 +358,39 @@ See [extendRouter](./extendRouter) for full documentation.
 
 ---
 
+### REENTRANT_NAVIGATION
+
+| Key                     | Value                     |
+| ----------------------- | ------------------------- |
+| `REENTRANT_NAVIGATION`  | `"REENTRANT_NAVIGATION"`  |
+
+**Description**: A navigation was started synchronously from inside a navigation the router had not finished with.
+
+**When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()` called synchronously from either side of the transition announce —
+
+- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, or a plugin `onTransition*` hook;
+- **while the navigation is being prepared** (#1610): a `forwardState` or `buildPath` interceptor, a route's `encodeParams` / `decodeParams`, or a `defaultRoute` / `defaultParams` / `defaultSearch` callback.
+
+Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log.
+
+**How to fix**: defer past the current call.
+
+```typescript
+router.subscribe(() => {
+  // ❌ throws — synchronous reentry during dispatch
+  // router.navigate("orders");
+
+  // ✅
+  queueMicrotask(() => void router.navigate("orders").catch(() => {}));
+});
+```
+
+**Not** thrown from a **guard** — a guard runs after the announce, so `navigate(...)` + `return false` is an ordinary supersede — nor from `matchPath()`, which runs the same interceptors but prepares no navigation.
+
+See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for the full rules.
+
+---
+
 ## Special Constants
 
 ### UNKNOWN_ROUTE
