@@ -125,6 +125,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 - **Unsuccessful result**: Rejects with `RouterError`
 - **Special cases**:
   - For `ROUTER_NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — Promise rejects, no events emitted for `ROUTER_NOT_STARTED`
+  - The three rejections above are pre-allocated **frozen singletons** shared process-wide (a performance optimization) — treat a caught navigation error as read-only: an in-place write (`err.retried = true`) throws a `TypeError` in strict mode, and their `stack` points at the allocation site, not the call site
   - For cancellation — starting a new navigation cancels the previous one; `stop()`, `dispose()`, or aborting an external `AbortSignal` also cancel in-flight transitions. The Promise rejects with `TRANSITION_CANCELLED`
 
 ## 5. Side Effects

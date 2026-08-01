@@ -265,6 +265,7 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 - Reserved properties cannot be overwritten via `setAdditionalFields`
 - Methods like `setCode`, `setErrorInstance` are silently ignored in `setAdditionalFields`
 - Error is compatible with JSON serialization via `toJSON()`
+- **Treat caught navigation errors as read-only.** The common rejections (`SAME_STATES`, `ROUTE_NOT_FOUND`, `NOT_STARTED`) are pre-allocated frozen singletons shared by every router in the process — an in-place write to one (`err.retried = true`, `err.setCode(...)`) throws a `TypeError` in strict mode. They also share one stack trace (pointing at their allocation site), so rely on `code` / `message`, not `stack`, for these three
 
 ## Related
 
