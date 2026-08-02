@@ -29,7 +29,7 @@ router.usePlugin(hashPluginFactory(options));
 | ----------------- | --------- | ------- | --------------------------------------------------------------- |
 | `hashPrefix`      | `string`  | `""`    | Prefix after `#` (e.g., `"!"` for `#!/path`)                    |
 | `base`            | `string`  | `""`    | Base path prepended before hash (e.g., `"/app"` → `/app#/path`) |
-| `forceDeactivate` | `boolean` | `true`  | Force deactivation even if `canDeactivate` returned `false`     |
+| `forceDeactivate` | `boolean` | `false` | If `true`, back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards (#524/#1645) |
 
 ### Configuration Examples
 
@@ -50,8 +50,8 @@ hashPluginFactory({ base: "/app" });
 hashPluginFactory({ hashPrefix: "!", base: "/app" });
 // URL: example.com/app#!/users
 
-// Disable force deactivation (respect canDeactivate guards on back/forward)
-hashPluginFactory({ forceDeactivate: false });
+// Opt OUT of guards on back/forward. Guards are respected by default.
+hashPluginFactory({ forceDeactivate: true });
 ```
 
 ### Options Validation

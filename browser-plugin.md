@@ -30,7 +30,7 @@ router.usePlugin(browserPluginFactory(options));
 | Option            | Type      | Default | Description                                                                  |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
 | `base`            | `string`  | `""`    | Base path for all routes (e.g., `"/app"`)                                    |
-| `forceDeactivate` | `boolean` | `true`  | Force deactivation of current route even if `canDeactivate` returned `false` |
+| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards (#524/#1645) |
 
 > **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
@@ -44,8 +44,9 @@ browserPluginFactory();
 browserPluginFactory({ base: "/app" });
 // URL: example.com/app/users
 
-// Disable force deactivation (respect canDeactivate guards on back/forward)
-browserPluginFactory({ forceDeactivate: false });
+// Opt OUT of guards on back/forward — e.g. to avoid a dead end where the
+// user cannot leave with the browser buttons. Guards are respected by default.
+browserPluginFactory({ forceDeactivate: true });
 ```
 
 ### Options Validation
