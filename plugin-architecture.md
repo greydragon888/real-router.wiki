@@ -591,7 +591,7 @@ function onExternalNavigateUnknown(path: string) {
 }
 ```
 
-The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — internally delegates to `sendFailSafe`, which becomes a direct emit when the router is not in READY.
+The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — it is a **report to observers, not a machine failure**, so it emits `TRANSITION_ERROR` directly and never drives an FSM transition. (It used to branch on the router's own FSM state and send `FAIL` when READY; that branch and the `READY → FAIL` edge behind it are gone — a plugin does not know, and must not decide, whether a transition is in flight.)
 
 Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` to surface strict-mode (`allowNotFound: false`) unmatched URLs — instead of silently falling back to `navigateToDefault()`, which hides errors from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
 
