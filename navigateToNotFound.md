@@ -21,13 +21,13 @@ router.navigateToNotFound(path: string): State;
 
 | Parameter | Type     | Required | Description                                                                                          |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. A path-less call before the start navigation commits (the two-phase start window — `isActive()` true, `getState()` still `undefined`) throws `ROUTER_NOT_STARTED`; pass an explicit path in that window. |
+| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does** (#1644): until `start()` has committed something and with no navigation in flight, both throw `ROUTER_NOT_STARTED` — a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. Await `start()` first. |
 
 ## 4. Return Value
 
 - **Type**: `State` (synchronous — not a Promise)
 - **Successful result**: Returns the new `State` object with `name: UNKNOWN_ROUTE`
-- **No rejection**: This method never throws for navigation reasons. It only throws `ROUTER_NOT_STARTED` or `ROUTER_DISPOSED` (see Possible Errors)
+- **No rejection**: it is synchronous, so failures are thrown, never rejected. It throws `ROUTER_NOT_STARTED`, `ROUTER_DISPOSED`, or `CANNOT_DEACTIVATE` when a guard refuses the departure (see Possible Errors)
 
 ## 5. Side Effects
 
@@ -41,10 +41,11 @@ router.navigateToNotFound(path: string): State;
 
 ## 6. Possible Errors
 
-| Condition          | Error Code           | How to Handle                    |
-| ------------------ | -------------------- | -------------------------------- |
-| Router not started | `ROUTER_NOT_STARTED` | Call only after `router.start()` |
-| Router disposed    | `ROUTER_DISPOSED`    | Create a new router instance     |
+| Condition                                                    | Error Code           | How to Handle                                                    |
+| ------------------------------------------------------------ | -------------------- | ---------------------------------------------------------------- |
+| Router not started, still starting, or stopped               | `ROUTER_NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
+| Router disposed                                              | `ROUTER_DISPOSED`    | Create a new router instance                                     |
+| A `canDeactivate` guard on the current route refused (#1643) | `CANNOT_DEACTIVATE`  | The state is untouched — this is the guard doing its job         |
 
 ## 7. Usage Examples
 
