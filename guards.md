@@ -333,9 +333,24 @@ See [Route](./Route) for `forwardTo` documentation, [error-codes](./error-codes)
 
 Guard rejections (`CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`) can be handled declaratively with [RouterErrorBoundary](./RouterErrorBoundary) — no `try/catch` needed.
 
-## navigateToNotFound() Bypasses All Guards
+## navigateToNotFound() Asks canDeactivate, Skips canActivate
 
-`navigateToNotFound()` bypasses all guards. Neither `canActivate` nor `canDeactivate` guards are executed. This is intentional — when the application determines a resource doesn't exist, guard logic is irrelevant. If you need guarded navigation, use `navigate()` instead.
+`navigateToNotFound()` runs **no `canActivate` guards** — there is nothing to activate at `UNKNOWN_ROUTE`. It **does** consult the current route's `canDeactivate` guards: leaving is still leaving, and this is the primitive the URL plugins call whenever the browser hands them a URL that no longer matches a route. A refusal throws `RouterError(CANNOT_DEACTIVATE)`, emits `TRANSITION_ERROR`, and leaves the committed state untouched.
+
+An **async** `canDeactivate` resolves to *refuse*: a synchronous primitive returning a `State` cannot await one, and for a guard whose job is preventing loss "cannot ask" has to mean "do not leave" (same rule as [canNavigateTo](./canNavigateTo)).
+
+```typescript
+lifecycle.addDeactivateGuard("editor", () => () => !hasUnsavedChanges());
+
+// URL no longer matches any route → the guard is asked, and can refuse:
+try {
+  router.navigateToNotFound("/removed/page");
+} catch (error) {
+  // error.code === "CANNOT_DEACTIVATE" — the user stays on "editor"
+}
+```
+
+> Until this shipped, `navigateToNotFound()` bypassed **all** guards, which meant an editor with unsaved changes lost them to any URL that no longer matched a route, with the app's own confirm dialog never shown.
 
 See: [navigateToNotFound](./navigateToNotFound)
 

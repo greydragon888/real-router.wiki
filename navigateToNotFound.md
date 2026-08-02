@@ -37,7 +37,7 @@ router.navigateToNotFound(path: string): State;
   - Plugins receive `onTransitionSuccess(toState, fromState, opts)` where `opts.replace === true`
   - Subscribers (`router.subscribe`) see the same intent via `state.transition.replace === true` on the resulting state — symmetric with plugin visibility. Portable across URL plugins (browser, hash, navigation, memory, none).
 - **Browser history**: Always uses `replaceState` — the not-found entry replaces the current history entry
-- **Guards**: None are executed — the transition pipeline is bypassed entirely
+- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards)
 
 ## 6. Possible Errors
 
@@ -206,7 +206,7 @@ lifecycle.addActivateGuard("secret", () => (toState) => {
 ### Key Points
 
 - `navigateToNotFound()` is **synchronous** — it returns `State` directly, not a `Promise`
-- It **bypasses the transition pipeline entirely** — no `TRANSITION_START`, no guards, no FSM transition. Only `TRANSITION_SUCCESS` is emitted directly. This is intentional: when application logic determines a resource doesn't exist, deactivation guards (e.g., "unsaved changes?") are meaningless
+- It **bypasses the transition pipeline** — no `TRANSITION_START`, no activation guards, no `AbortController`. Only `TRANSITION_SUCCESS` is emitted. Two things it no longer bypasses: it takes a `SYSTEM_COMMIT` FSM edge (so the committed pair shifts for it like it does for a navigation), and it asks the current route's `canDeactivate` — leaving is still leaving, and this is the primitive the URL plugins call on an unmatched Back
 - `replace: true` is **always used** — 404 entries don't pollute browser history
 - `params` is **always `{}`** — the path is in `state.path`, not `state.params.path`
 - When navigating away from `UNKNOWN_ROUTE` via `navigate()`, `replace: true` is automatically forced to prevent history accumulation
@@ -230,7 +230,7 @@ The resulting state has a special shape:
 | ------------------- | -------------------------------- | ---------------------------- |
 | URL                 | Preserved (user sees failed URL) | Changes to default route URL |
 | Return              | `State` (sync)                   | `Promise<State>` (async)     |
-| Guards              | Skipped                          | Execute normally             |
+| Guards              | `canDeactivate` only             | Execute normally             |
 | Use case            | "This resource doesn't exist"    | "Go to starting page"        |
 | Transition metadata | Full (`from`, `segments`)        | Standard                     |
 | History             | Always replaces                  | Depends on options           |
