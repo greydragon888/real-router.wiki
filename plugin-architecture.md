@@ -79,7 +79,7 @@ onTransitionError(toState, fromState, err) {
 
 The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are transition listeners too).
 
-**And from an INTERCEPTOR too (#1610).** The same ban covers the other side of the announce: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` / `decodeParams`, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run *while a navigation is being prepared*, before any event is emitted. A navigation started from there used to complete underneath the outer one — committing a state that was overwritten a tick later and shifting the outer transition's `fromState`. It now throws `REENTRANT_NAVIGATION` synchronously; defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation).
+**And from an INTERCEPTOR too (#1610).** The same ban covers the other side of the announce: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` / `decodeParams`, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run _while a navigation is being prepared_, before any event is emitted. A navigation started from there used to complete underneath the outer one — committing a state that was overwritten a tick later and shifting the outer transition's `fromState`. It now throws `REENTRANT_NAVIGATION` synchronously; defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation).
 
 **A throwing or rejecting hook is isolated, not fatal (#1412).** Plugin hooks are raw event listeners, so a failure in one hook never breaks the router or the other plugins' hooks. Both a **synchronous** `throw` and an **`async` hook that rejects** are caught and routed to the router's error sink (`logger.error` / `onListenerError`); the router still starts / completes the transition. In particular, a rejecting `async onStart()` no longer escapes as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`, the Node 22+ default) — but because the rejection is swallowed into the log, **a hook cannot signal failure by throwing/rejecting**. If a hook does async work whose failure matters, handle it inside the hook (`try/catch`, `.catch()`); don't rely on the rejection propagating.
 
@@ -96,7 +96,7 @@ onStart() {
 
 **`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.
 
-**`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down.
+**`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down. On the `dispose()` path the committed state is already gone by the time it runs — see the note on reading state below.
 
 ### Navigation Call Timeline
 
@@ -203,7 +203,9 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 **Cleaning up** belongs in `teardown`. If your plugin adds event listeners, holds timers, or maintains subscriptions, `teardown` is where you remove them. The router calls it exactly once, whether the plugin is removed explicitly or the router is disposed.
 
-**Accessing current state** is straightforward — the router instance passed to the factory has the full public API. Call `router.getState()` anywhere in your plugin's methods to read the current state.
+**Accessing current state** is straightforward — the router instance passed to the factory has the full public API. Call `router.getState()` in any of your plugin's hooks to read the current state.
+
+⚠️ **One exception: `teardown` on the `dispose()` path.** The router zeroes its committed state as part of shutting down, and that happens _before_ plugins are torn down — so `router.getState()` inside `teardown` returns `undefined` when the router is being disposed. (After a plain `usePlugin()` unsubscribe on a live router it still returns the current state.) If your cleanup needs to know where the user ended up — flushing an analytics event, persisting a scroll position — capture the state in `onTransitionSuccess` and read your own copy in `teardown`.
 
 **Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
 
@@ -373,8 +375,7 @@ const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   const { getRouteConfig } = getPluginApi(router);
   const required = getRouteConfig(toState.name)?.requiredRole as
-    | string
-    | undefined;
+    string | undefined;
   return !required || getDep("auth").hasRole(required);
 });
 ```
@@ -517,11 +518,11 @@ After `claim1.release()`, the namespace becomes available again.
 
 The timing of `claim.write()` depends on which hook or interceptor calls it:
 
-| Write Location              | Visible in `subscribe()` callbacks? | Visible in guards? | Example Plugin                  |
-| --------------------------- | ----------------------------------- | ------------------- | ------------------------------- |
-| `onTransitionStart`         | Yes                                 | No                  | navigation-plugin (captured meta) |
-| `onTransitionSuccess`       | Yes                                 | No                  | browser-plugin, memory-plugin, persistent-params-plugin |
-| `start` interceptor         | No (fires after start resolves)     | No                  | ssr-data-plugin, rsc-server-plugin |
+| Write Location        | Visible in `subscribe()` callbacks? | Visible in guards? | Example Plugin                                          |
+| --------------------- | ----------------------------------- | ------------------ | ------------------------------------------------------- |
+| `onTransitionStart`   | Yes                                 | No                 | navigation-plugin (captured meta)                       |
+| `onTransitionSuccess` | Yes                                 | No                 | browser-plugin, memory-plugin, persistent-params-plugin |
+| `start` interceptor   | No (fires after start resolves)     | No                 | ssr-data-plugin, rsc-server-plugin                      |
 
 **Key rule:** Writes in `onTransitionSuccess` are visible in `subscribe()` callbacks because plugins fire before subscribers. Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
 
@@ -545,14 +546,14 @@ See [State -- State Context](./State#state-context) for the full list of built-i
 
 Six plugins ship with context support:
 
-| Namespace          | Plugin                           | Writes In               | Data Shape                                                                    |
-| ------------------ | -------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `navigation`       | navigation-plugin                | onTransitionStart + onTransitionSuccess | `{ navigationType, userInitiated, direction, sourceElement, info? }`          |
-| `browser`          | browser-plugin                   | onTransitionSuccess     | `{ source: "popstate" \| "navigate" }`                                        |
-| `memory`           | memory-plugin                    | onTransitionSuccess     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }`      |
-| `persistentParams` | persistent-params-plugin         | onTransitionSuccess     | `Params` (frozen snapshot of current persistent parameters)                   |
-| `data`             | ssr-data-plugin                  | start interceptor       | `unknown` (loader result)                                                     |
-| `rsc`              | rsc-server-plugin                | start interceptor       | `ReactNode` (Server Component element, sync or async loader return)            |
+| Namespace          | Plugin                   | Writes In                               | Data Shape                                                               |
+| ------------------ | ------------------------ | --------------------------------------- | ------------------------------------------------------------------------ |
+| `navigation`       | navigation-plugin        | onTransitionStart + onTransitionSuccess | `{ navigationType, userInitiated, direction, sourceElement, info? }`     |
+| `browser`          | browser-plugin           | onTransitionSuccess                     | `{ source: "popstate" \| "navigate" }`                                   |
+| `memory`           | memory-plugin            | onTransitionSuccess                     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }` |
+| `persistentParams` | persistent-params-plugin | onTransitionSuccess                     | `Params` (frozen snapshot of current persistent parameters)              |
+| `data`             | ssr-data-plugin          | start interceptor                       | `unknown` (loader result)                                                |
+| `rsc`              | rsc-server-plugin        | start interceptor                       | `ReactNode` (Server Component element, sync or async loader return)      |
 
 ## Router Extension
 
