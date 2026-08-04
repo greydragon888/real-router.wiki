@@ -21,7 +21,7 @@ router.navigateToNotFound(path: string): State;
 
 | Parameter | Type     | Required | Description                                                                                          |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does** (#1644): until `start()` has committed something and with no navigation in flight, both throw `ROUTER_NOT_STARTED` — a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. Await `start()` first. |
+| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does** (#1644 / #1647): a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `ROUTER_NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
 
 ## 4. Return Value
 
