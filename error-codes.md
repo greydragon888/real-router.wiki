@@ -391,6 +391,38 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 ---
 
+### REENTRANT_TREE_MUTATION
+
+| Key                       | Value                       |
+| ------------------------- | --------------------------- |
+| `REENTRANT_TREE_MUTATION` | `"REENTRANT_TREE_MUTATION"` |
+
+**Description**: A route-CRUD operation was called synchronously from inside a `subscribeChanges` handler — while a `TREE_CHANGED` emit was still on the stack.
+
+**When thrown**: `add()` / `remove()` / `update()` / `clear()` / `replace()` from [getRoutesApi](./getRoutesApi), called from a [subscribeChanges](./Routes-Mutation-Event) handler. This is the route-tree twin of [REENTRANT_NAVIGATION](#reentrant_navigation), and it throws for the same reason: the tree must stay atomic, and a mutation nested inside the announcement of another one is not.
+
+It throws **synchronously and BEFORE mutating**, so the tree is untouched. Inside a handler the throw is surfaced non-fatally by the router's listener-error isolation, and the OUTER operation completes normally — so, as with its twin, the mutation is simply never made unless you look at the log.
+
+**How to fix**: defer past the current dispatch. The error says so itself since #1665.
+
+```typescript
+const routes = getRoutesApi(router);
+
+routes.subscribeChanges((event) => {
+  // ❌ throws — the TREE_CHANGED emit is still on the stack
+  // routes.add({ name: "mirror", path: "/mirror" });
+
+  // ✅
+  queueMicrotask(() => routes.add({ name: "mirror", path: "/mirror" }));
+});
+```
+
+**Not** thrown from a **transition** listener (`router.subscribe`) — that is not a `TREE_CHANGED` dispatch, so CRUD from there is allowed.
+
+See [Routes-Mutation-Event](./Routes-Mutation-Event) for the full subscribeChanges contract.
+
+---
+
 ### ROUTER_NOT_STOPPED
 
 | Key                  | Value          |
