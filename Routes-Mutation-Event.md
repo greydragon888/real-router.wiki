@@ -140,13 +140,13 @@ This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugi
 | **Error isolation** | A throwing handler is reported and does not stop other handlers or re-throw to the caller. |
 | **Duplicates** | Lenient — each `subscribeChanges` call is an independent subscription with its own unsubscribe. |
 | **Clone isolation** | A cloned router ([`cloneRouter`](./clone)) has an independent channel; mutations never cross the clone boundary. |
-| **dispose** | `router.dispose()` releases all subscriptions before tearing down routes — no event fires during disposal. |
+| **dispose** | `router.dispose()` releases all subscriptions before tearing down routes — no event fires during disposal. A `subscribeChanges` call **after** `dispose()` — including a reference bound beforehand (`const s = routes.subscribeChanges.bind(routes)`) — throws `RouterError(ROUTER_DISPOSED)` rather than silently re-registering a dead listener (#982), consistent with [`router.subscribe`](./subscribe) / `subscribeLeave` (#946). |
 
 > **Forward-compatibility:** write `switch (event.op)` with an explicit `default`. Do not depend on `Object.keys(event)`, array ordering, or the absence of future fields.
 
 ## 5. Notes
 
-- `TreeChangedEvent` (and its `op` variants) are exported from `@real-router/core` and `@real-router/types`.
+- `TreeChangedEvent` (and its `op` variants) are exported from `@real-router/core` (also available via the `@real-router/core/types` subpath).
 - The channel is **internal-only**: `TREE_CHANGED` is not part of the public `events.*` registry, the `EventName` union, or the `Plugin` interface. `addEventListener(events.TREE_CHANGED, …)` does not exist — `subscribeChanges` is the only entry point.
 - Payload routes carry standard route fields (name, path, `forwardTo`, `defaultParams`, encode/decode, guards) but **not** custom fields — consistent with [`getRoute`](./getRoute). Read custom fields via `getRouteConfig(name)` when needed.
 - **Treat payloads as read-only — immutability is shallow.** The route object (and the `update` `patch`) is frozen, but **nested config is shared by reference with the live router config** (`event.added[0].defaultParams` is the same object the router reads on every navigation, same as [`getRoute`](./getRoute), and it is not frozen). Mutating a nested field — `event.added[0].defaultParams.x = …`, an `encodeParams`/guard closure — **corrupts the router's config**. If you need to keep or transform payload data, copy it first.
