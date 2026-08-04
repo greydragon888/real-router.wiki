@@ -51,7 +51,7 @@ const clonedRouter = cloneRouter(router);
 - **Type**: `Dependencies`
 - **Default**: `undefined` (original router's dependencies are preserved as-is)
 - **Purpose**: Additional dependencies to merge into the clone. Clone dependencies override originals.
-- **Validation**: Must be a plain object (no arrays, class instances, Maps). Getters are not allowed.
+- **Validation**: With [`@real-router/validation-plugin`](validation-plugin) registered, must be a plain object (no arrays, class instances, Maps) and getters are rejected. Without the plugin these checks are skipped (the override is merged as-is).
 
 | Value                    | Result                                                     |
 | ------------------------ | ---------------------------------------------------------- |
@@ -150,23 +150,24 @@ For Node `http.IncomingMessage` / Web `Request`, prefer [`createRequestScope`](c
 
 ## Possible Errors
 
-| Condition                       | Error                   | Description                                      |
-| ------------------------------- | ----------------------- | ------------------------------------------------ |
-| Source router is disposed       | `RouterError(DISPOSED)` | Cannot clone a disposed router                   |
-| `dependencies` is not plain obj | `TypeError`             | Arrays, class instances, Maps, etc. are rejected |
-| Getter in `dependencies`        | `TypeError`             | Getters are not allowed in dependencies          |
-| Functions in `defaultParams`    | `DataCloneError`        | `structuredClone` cannot clone functions         |
+| Condition                       | Error                   | Description                                                                         |
+| ------------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
+| Source router is disposed       | `RouterError(DISPOSED)` | Cannot clone a disposed router — **always enforced**                                |
+| `dependencies` is not plain obj | `TypeError`             | Arrays, class instances, Maps rejected — only with `@real-router/validation-plugin` |
+| Getter in `dependencies`        | `TypeError`             | Getters not allowed — only with `@real-router/validation-plugin`                    |
+
+> Only the disposed-router check is always active. The `dependencies` shape checks run when [`@real-router/validation-plugin`](validation-plugin) is registered; without it an invalid `dependencies` override is merged as-is (the core invariant guard only rejects a value that is still non-plain *after* the shallow merge). `structuredClone` is **not** used on dependencies or `defaultParams`, so there is no `DataCloneError`.
 
 ```typescript
 // Disposed router
 router.dispose();
 cloneRouter(router); // RouterError: DISPOSED
 
-// Invalid dependencies
+// Invalid dependencies — throws only with @real-router/validation-plugin registered
 cloneRouter(router, [1, 2, 3]); // TypeError: expected plain object
 cloneRouter(router, new Map()); // TypeError: expected plain object
 
-// Getter in dependencies
+// Getter in dependencies — throws only with @real-router/validation-plugin registered
 const deps = {};
 Object.defineProperty(deps, "token", { get: () => "secret" });
 cloneRouter(router, deps); // TypeError: Getters not allowed
@@ -182,9 +183,9 @@ cloneRouter(router, deps); // TypeError: Getters not allowed
 
 ## Behavior
 
-### Route Tree is Shared
+### Route Tree is Rebuilt
 
-The route tree is immutable (deeply frozen), so it is shared between original and clone rather than rebuilt. This makes cloning fast.
+The route tree is **not** shared by reference. `cloneRouter` serializes the source tree back to route definitions (`routeTreeToDefinitions`) and the new router rebuilds its own tree from them. The rebuilt tree is structurally identical, so routes resolve the same way — and mutating the clone's tree (`addRoute` / `removeRoute` / `replace`) never affects the original.
 
 ```typescript
 import { createRouter } from "@real-router/core";
@@ -264,36 +265,4 @@ const clone = cloneRouter(router);
 // All plugin factories from original are re-registered on clone
 // Adding plugins to clone doesn't affect original
 clone.usePlugin(newPlugin);
-```
-
-## Migration
-
-The API has changed from a router method to a standalone function:
-
-| Aspect     | Old (router5 / early versions)           | New                                               |
-| ---------- | ---------------------------------------- | ------------------------------------------------- |
-| **Call**   | `router.clone(deps?)`                    | `cloneRouter(router, deps?)`                      |
-| **Import** | Method on router instance                | `import { cloneRouter } from "@real-router/core/api"` |
-| **Deps**   | Original deps NOT copied automatically   | Original deps shallow-copied, merged with new     |
-| **Config** | Some versions shared config by reference | Config copied independently (isolated)            |
-
-### Migration Examples
-
-```typescript
-// Old
-const clone = router.clone({ api: mockApi });
-
-// New
-import { cloneRouter } from "@real-router/core/api";
-const clone = cloneRouter(router, { api: mockApi });
-```
-
-```typescript
-// Old -- dependencies not copied automatically
-const clone = router.clone(router.getDependencies());
-
-// New -- original dependencies are always inherited; pass overrides only
-import { cloneRouter } from "@real-router/core/api";
-const clone = cloneRouter(router); // inherits all original deps
-const clone2 = cloneRouter(router, { token: "override" }); // merges
 ```
