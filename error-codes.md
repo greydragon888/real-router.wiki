@@ -144,6 +144,43 @@ router.usePlugin(() => ({
 
 ---
 
+### WRONG_CHANNEL
+
+| Key             | Value             |
+| --------------- | ----------------- |
+| `WRONG_CHANNEL` | `"WRONG_CHANNEL"` |
+
+**Description**: A key the route declares as a **query** param (`?name`) was supplied in the **path** bag (`params`) instead of `search`. The two channels are separate since RFC-4 M2 and the router never moves a key between them, so this is reported rather than repaired.
+
+**Two reactions, and which one you get depends on the door** — this is the part worth reading before writing a `catch`:
+
+| Door                                                            | Reaction                                                                     |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `navigate` / [makeState](./makeState) / `buildNavigationState`  | **Throws a `TypeError` synchronously**, on your raw argument, before interceptors |
+| [navigateToState](./navigateToState)                            | **Rejects** with `RouterError(WRONG_CHANNEL)` and emits `TRANSITION_ERROR`    |
+
+The split is deliberate. The first group catches an argument-shape defect at the API boundary, before any transition exists — the same class as the `subscribe` / `start` guards, and rejecting would let a `.catch()` written for navigation failures swallow a programming error. `navigateToState` is the one primitive that takes a ready-made `State`, and URL plugins call it from popstate handlers, where a new synchronous throw would change an existing method's failure shape rather than add a new failure. **So `error.code === errorCodes.WRONG_CHANNEL` only ever matches the `navigateToState` path**; the others surface as a `TypeError` whose message carries the same wording.
+
+**How to fix**: pass the key in `search`, the channel the route declared it in.
+
+```typescript
+const router = createRouter([{ name: "search", path: "/search?tab" }]);
+
+// ❌ TypeError — `tab` is declared with `?`, so it belongs to the query channel
+// router.navigate("search", { tab: "recent" });
+
+// ✅
+router.navigate("search", {}, { tab: "recent" });
+```
+
+**Not** raised on the predicates. [isActiveRoute](./isActiveRoute) and [buildPath](./buildPath) do not scan for it — it is a per-render cost for a condition that is almost always absent. [canNavigateTo](./canNavigateTo) is not blind, though: it consults the same rule and returns `false` for the shape `navigate` would throw on, so a `<Link>` never promises a navigation that would throw on the click.
+
+Two carve-outs: an `undefined` value is not a mis-channel (it is the removal marker), and a name that also occupies a path slot (`/items/:id?id`) stays path-owned — only an explicit `search` twin reaches the query channel.
+
+See [navigate](./navigate) and [search-schema-plugin](./search-schema-plugin) for the channel model in full.
+
+---
+
 ### SAME_STATES
 
 | Key           | Value           |
@@ -358,6 +395,51 @@ See [extendRouter](./extendRouter) for full documentation.
 
 ---
 
+### CONTEXT_NAMESPACE_ALREADY_CLAIMED
+
+| Key                                 | Value                                 |
+| ----------------------------------- | ------------------------------------- |
+| `CONTEXT_NAMESPACE_ALREADY_CLAIMED` | `"CONTEXT_NAMESPACE_ALREADY_CLAIMED"` |
+
+**Description**: Two plugins tried to own the same `state.context.<namespace>` slot. The claim is what makes per-route plugin data safe to write, so the second claimant is refused rather than allowed to clobber the first one's data.
+
+**When thrown**: `getPluginApi(router).claimContextNamespace(name)` for a `name` another plugin already claimed on this router. The message names it:
+
+```
+Cannot claim context namespace: "data" is already claimed by another plugin
+```
+
+This is the sibling of [PLUGIN_CONFLICT](#plugin_conflict) — same shape, different surface: that one guards the router INSTANCE against two plugins adding the same method, this one guards the STATE against two plugins writing the same namespace.
+
+**The same call has a second, different failure**, and it is not this code: a namespace that is not a string, or is the empty string, throws a plain `TypeError` (`namespace must be a non-empty string, got …`) — an argument-shape defect, so it never becomes a `RouterError`. Branching on `error.code` will not see it.
+
+**How to fix**: pick a namespace unique to your plugin, and release it on teardown so a re-registered plugin can claim it again.
+
+```typescript
+const api = getPluginApi(router);
+
+// ❌ throws if another plugin already claimed "data"
+// const claim = api.claimContextNamespace("data");
+
+// ✅ namespace your plugin's own slot, and give it back
+const claim = api.claimContextNamespace("my-plugin");
+
+return {
+  onTransitionSuccess(toState) {
+    claim.write(toState, { loadedAt: Date.now() });
+  },
+  teardown() {
+    claim.release();
+  },
+};
+```
+
+Worth knowing: `claim.write` handles the `"__proto__"` namespace specially, writing it with `Object.defineProperty` so it lands as a genuine own key instead of swapping `state.context`'s prototype — without that the data would vanish from `Object.keys` and from the SSR transport.
+
+See [plugin-architecture](./plugin-architecture) and [State](./State) for the full context-namespace contract.
+
+---
+
 ### REENTRANT_NAVIGATION
 
 | Key                     | Value                     |
@@ -399,7 +481,7 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 **Description**: A route-CRUD operation was called synchronously from inside a `subscribeChanges` handler — while a `TREE_CHANGED` emit was still on the stack.
 
-**When thrown**: `add()` / `remove()` / `update()` / `clear()` / `replace()` from [getRoutesApi](./getRoutesApi), called from a [subscribeChanges](./Routes-Mutation-Event) handler. This is the route-tree twin of [REENTRANT_NAVIGATION](#reentrant_navigation), and it throws for the same reason: the tree must stay atomic, and a mutation nested inside the announcement of another one is not.
+**When thrown**: [add()](./addRoute) / [remove()](./removeRoute) / [update()](./updateRoute) / [clear()](./clearRoutes) / [replace()](./replaceRoutes), called from a [subscribeChanges](./Routes-Mutation-Event) handler. This is the route-tree twin of [REENTRANT_NAVIGATION](#reentrant_navigation), and it throws for the same reason: the tree must stay atomic, and a mutation nested inside the announcement of another one is not.
 
 It throws **synchronously and BEFORE mutating**, so the tree is untouched. Inside a handler the throw is surfaced non-fatally by the router's listener-error isolation, and the OUTER operation completes normally — so, as with its twin, the mutation is simply never made unless you look at the log.
 
@@ -461,6 +543,8 @@ See [clear](./clearRoutes) and [replace](./replaceRoutes).
 | `constants.UNKNOWN_ROUTE` | `"@@router/UNKNOWN_ROUTE"` |
 
 **Description**: Special route name used for 404/not found states when `allowNotFound: true`.
+
+⚠ **This is NOT an error code.** It lives in `constants`, not in `errorCodes`, and it is a route **name** — the value of `getState().name` for a 404 state. `error.code === UNKNOWN_ROUTE` is never true, for any error. The code you want for "no route matched" is [ROUTE_NOT_FOUND](#route_not_found); `UNKNOWN_ROUTE` is what you get *instead* of that error when `allowNotFound: true` turns the miss into a committed state.
 
 ```typescript
 import { constants } from "@real-router/core";
