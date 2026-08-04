@@ -148,7 +148,7 @@ What is **not** exported from `/ink` (and why):
 
 ## `<InkRouterProvider>`
 
-Root provider for Ink apps. Thin wrapper over the shared `RouterProvider` that **omits** the `announceNavigation` prop — the DOM route announcer has no terminal equivalent.
+Root provider for Ink apps. Composes the DOM-free provider core — the same context + `useSyncExternalStore` wiring the DOM `RouterProvider` builds on, but **without** the DOM-feature layer (`announceNavigation` / `scrollRestoration` / `scrollSpy` / `viewTransitions`), none of which has a terminal equivalent. Because the announcer / scroll / view-transition factories are pulled in only by the full `RouterProvider`, the terminal bundle behind `@real-router/react/ink` carries **none** of that DOM code.
 
 | Prop       | Type       | Required | Description                           |
 | ---------- | ---------- | -------- | ------------------------------------- |
@@ -190,7 +190,7 @@ Focusable text link. Integrates with Ink's focus manager and keyboard input:
 | `focusInverse`      | `boolean`           | —       | Inverse-video when focused                                                    |
 | `id`                | `string`            | —       | Passed to `useFocus({ id })` for explicit focus targeting                     |
 | `autoFocus`         | `boolean`           | —       | Passed to `useFocus({ autoFocus })` — first link gets initial focus           |
-| `onSelect`          | `() => void`        | —       | Fires on Enter **before** `router.navigate()` (telemetry, local UI reactions) |
+| `onSelect`          | `() => void`        | —       | Fires on Enter **before** `router.navigate()` (telemetry, local UI reactions). A throw is caught + logged via `console.error`; navigation still proceeds and the CLI does not crash |
 | `children`          | `ReactNode`         | —       | Link content — typically a `string`, `<Text>`, or composed `<Box>`            |
 
 ### Styling Precedence
@@ -208,7 +208,7 @@ Same rule for `inverse` / `activeInverse` / `focusInverse`. This lets you specif
 ### Keyboard Contract
 
 - **Tab / Shift+Tab** — moves focus between `InkLink`s (Ink focus ring).
-- **Enter** — calls `onSelect?.()` then `router.navigate(routeName, routeParams, routeOptions)`. Errors are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-click handling.
+- **Enter** — calls `onSelect?.()`, then `router.navigate(routeName, routeParams, routeOptions)`. A throwing `onSelect` is caught and logged via `console.error`, and navigation still proceeds — the throw neither swallows the navigation nor escapes into ink's stdin handler (which would surface as an `uncaughtException` and crash a real CLI: unlike the browser, Node has no event-listener safety net). Navigate rejections are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-activation handling.
 - **Everything else** — passes through to your own `useInput` handlers.
 
 ### Example
