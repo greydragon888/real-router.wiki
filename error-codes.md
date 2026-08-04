@@ -368,12 +368,12 @@ See [extendRouter](./extendRouter) for full documentation.
 
 **When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()` called synchronously from either side of the transition announce —
 
-- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, or a plugin `onTransition*` hook;
+- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, or — since #1647 — a plugin `onStart` hook / a raw `ROUTER_START` listener;
 - **while the navigation is being prepared** (#1610): a `forwardState` or `buildPath` interceptor, a route's `encodeParams` / `decodeParams`, or a `defaultRoute` / `defaultParams` / `defaultSearch` callback.
 
 Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log.
 
-**How to fix**: defer past the current call.
+**How to fix**: defer past the current call. Since #1665 the error says this itself, and says which of the two windows you are in — the message differs between the dispatch half and the pre-start half, because an interceptor is not a listener.
 
 ```typescript
 router.subscribe(() => {
