@@ -95,17 +95,20 @@ The plugin implements the following hooks:
 
 On successful navigation:
 
-1. Iterates through all tracked parameters
-2. If parameter is present in `toState.params` — updates internal state
-3. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site, #803)
-4. Creates new frozen object only when changes exist
-5. In development mode outputs warning on frequent changes (< 1 sec)
+1. Returns early on a committed **not-found** state, publishing the snapshot unchanged (#1676 — see below)
+2. Iterates through all tracked parameters
+3. If parameter is present in `toState.search` — updates internal state. `search` is the canonical channel for persisted (query) values since RFC-4 M2 (#1548); `toState.params` is read only as a fallback for a hand-built state committed via `navigateToState`
+4. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site, #803)
+5. Creates new frozen object only when changes exist
 
 Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptors only inject params and record the pending removal for the current transition; they do not mutate the persisted state before the transition commits.
 
+**A committed not-found state is not a removal request (#1676).** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 disabled the plugin for the rest of the router's life: `start()` on an unmatched URL, pressing Back onto a dead link, and swapping the route set (`replace()`) while the active route is not in the new one.
+
 ```typescript
 onTransitionSuccess(toState) {
-  // Updates persistentParams based on toState.params
+  // Skips a committed UNKNOWN_ROUTE state (#1676)
+  // Updates persistentParams from toState.search (params as fallback)
   // Uses Object.freeze for immutability
 }
 ```
@@ -115,8 +118,8 @@ onTransitionSuccess(toState) {
 On plugin detachment:
 
 1. Calls unsubscribe functions returned by `addInterceptor("buildPath", fn)` and `addInterceptor("forwardState", fn)`
-2. Restores original `rootPath` via `api.setRootPath()`
-3. Removes initialization marker `PLUGIN_MARKER`
+2. Releases the `persistentParams` context-namespace claim
+3. Restores original `rootPath` via `api.setRootPath()` (swallows the `ROUTER_DISPOSED` throw during `router.dispose()`)
 
 ## 5. Router Interaction
 
@@ -304,6 +307,8 @@ await router.navigate("home");
 ```
 
 > **Removal only commits on a successful navigation (#803).** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride, #1563) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
+>
+> **Only an explicit `undefined` removes (#1676).** Landing on a not-found route removes nothing: the tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
 
 ### Advanced Example with Unsubscription
 
