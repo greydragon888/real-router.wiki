@@ -239,7 +239,14 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => {
 
 The factory runs at registration time, and the returned `GuardFn` runs on every navigation to that route. So you can do one-time setup (like grabbing a service reference) in the factory and keep the actual guard function lean.
 
-> **The factory is not guaranteed to run only once — keep it side-effect-free with respect to the router.** It is re-executed whenever the compiled slot has to be rebuilt: [`cloneRouter()`](./clone) recompiles every definition guard per clone, and clearing one origin while the other survives recompiles from the survivor — which happens automatically during the post-leave cleanup of a navigation. A factory that calls `navigate()`, `dispose()`, `stop()` or mutating route CRUD is therefore out of contract, and since #1611 the router says so instead of corrupting itself: a `dispose()` / `stop()` from a factory recompiled mid-commit rejects that navigation with `TRANSITION_CANCELLED` rather than committing a state onto a terminated router. Read-only calls (`getState()`, `buildPath()`, `isActiveRoute()`) are safe.
+> **The factory runs once per registration, per router — but "per registration" is not "once ever", so keep it side-effect-free with respect to the router.** It re-runs whenever the guard is REGISTERED again: [`cloneRouter()`](./clone) compiles every definition guard afresh per clone, and route CRUD (`add` / `update` / [`replace`](./replaceRoutes)) compiles the batch it installs. It does **not** re-run when the router merely re-derives a slot internally — clearing one origin while the other survives reads the survivor's already-compiled guard (since #1649), so the post-leave cleanup of a navigation no longer executes your factory at an unpredictable moment.
+>
+> Two practical consequences:
+>
+> - A factory that calls `navigate()`, `dispose()`, `stop()` or mutating route CRUD is still **out of contract** — it just no longer has a mid-navigation window to do damage from. Keep it side-effect-free; the guarantee is about when the router calls you, not a licence to do anything in there.
+> - A factory that captures a dependency at compile time (`const auth = getDependency("auth")`) keeps the instance it captured until something re-registers the guard. If you need guards to pick up fresh per-request dependencies, use [`cloneRouter()`](./clone) — that is the supported way, and it re-runs every factory.
+>
+> Read-only calls (`getState()`, `buildPath()`, `isActiveRoute()`) are safe.
 
 **Auth guard example:**
 

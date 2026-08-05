@@ -67,7 +67,7 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
   - The revalidation `TRANSITION_SUCCESS` carries a distinguishable `revalidate: true` opt (#1201) so a plugin's `onTransitionSuccess` can tell it apart from a real navigation
 - **Lifecycle handlers**:
   - **Definition guards** (from route `canActivate`/`canDeactivate`) — cleared and re-registered from new routes
-  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved** in behavior, not just the store: for a name that also held a definition guard, the compiled slot is recompiled from the surviving external factory (#1192)
+  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved** in behavior, not just the store: for a name that also held a definition guard, the compiled slot is re-derived from the surviving external guard (#1192). The re-derivation READS that guard's already-compiled form rather than re-running its factory (#1649), so `replace()` never executes application code in the middle of its own swap
   - A malformed new batch (a guard factory that throws on compile) aborts `replace()` with **both** the tree AND the old definition guards intact (#1193)
 - **Tree rebuilds**: Exactly **1** (not 2 like `clear() + add()`)
 - **Plugin events**: Does not trigger `onStop`/`onStart`, but the state revalidation **does** emit `TRANSITION_SUCCESS` (so `onTransitionSuccess` fires) — #950
