@@ -211,6 +211,25 @@ return async (toState, fromState, signal) => {
 
 Guards that don't use the signal continue to work normally. The parameter is optional.
 
+### A cancelled navigation stops calling guards
+
+The signal is for a guard that is **already running**. Once a navigation is cancelled, the router stops walking it: the guard that was in progress when the cancellation landed finishes (it is your code, already on the stack), and **every guard after it is simply never called** — on the deactivate phase, on the activate phase, and on a navigation parked in an async guard.
+
+```typescript
+lifecycle.addDeactivateGuard("editor", () => (toState, fromState, signal) => {
+  controller.abort(); // the caller's own AbortController, passed as opts.signal
+  return true;
+});
+
+// canActivate on the destination is NOT called — the navigation is over.
+```
+
+So `signal.aborted` is worth checking inside a long async guard, to bail out of work already started. It is not needed to prevent a guard from running for a dead navigation: the router does that.
+
+This holds for every cancellation source — a concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal` — which was not always true: the external signal used to be the one source whose navigation kept asking guards after the router had announced `TRANSITION_CANCEL`.
+
+⚠ **`subscribeLeave` listeners are the deliberate exception** — they still fire after a cancellation, with `signal.aborted === true`. A leave listener is subscribed to an approved departure and is called so that it can wind down; a guard decides the fate of a navigation that no longer exists. See [leave](leave).
+
 ## Guards and Dependencies
 
 Guards often need access to services: an auth service, a store, an API client. The factory pattern provides this without coupling guards to global state.
