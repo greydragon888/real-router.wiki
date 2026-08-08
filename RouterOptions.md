@@ -398,7 +398,7 @@ See [`trailingSlash: "preserve"`](#trailingslash) for how these two options inte
 | -------- | ----------------------- | ----------- | -------------------------------------------- |
 | `logger` | `Partial<LoggerConfig>` | `undefined` | Logger configuration for centralized logging |
 
-> **Note — the logger is process-global.** `@real-router/logger` is a singleton, so `options.logger` configures one shared logger for the **entire process**. If you build several routers (or `cloneRouter()` per request) with different `logger` configs, the **last** `configure()` wins — per-router log levels are not isolated. The `options` object you pass is **not** mutated (the `logger` key is read, not deleted).
+> **Note — the logger belongs to the router.** `options.logger` configures **this instance only**: two routers built with different `level` / `callback` each log through their own, and creating a second one does not disturb the first. A clone inherits the base's resolved config and can override it per call, which is what makes a per-request `traceId` possible in SSR (see [clone](./clone)). The `options` object you pass is **not** mutated (the `logger` key is read, not deleted).
 
 ```typescript
 interface LoggerConfig {
@@ -547,7 +547,7 @@ When [@real-router/validation-plugin](./validation-plugin) is installed, several
 
 Without the plugin these cases produce no warning at construction.
 
-> **Logger config validation is not a cross-field check.** `options.logger` is consumed by the Router constructor and applied to the process-global logger before any plugin runs, so the validation plugin never sees it. Logger config — including `level: "none"` and `callbackIgnoresLevel` — is validated structurally by core itself at construction (invalid types throw `TypeError`), with or without the plugin.
+> **Logger config validation is not a cross-field check.** `options.logger` is consumed by the Router constructor, which builds this router's logger before any plugin runs, so the validation plugin never sees it. Logger config — including `level: "none"` and `callbackIgnoresLevel` — is validated structurally by core itself at construction (invalid types throw `TypeError`), with or without the plugin.
 
 `{ allowNotFound: false, defaultRoute: "" }` is no longer a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate/navigate events) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allowNotFound) for the full error contract.
 

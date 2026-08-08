@@ -13,7 +13,7 @@
 ```typescript
 createRouter<Dependencies extends DefaultDependencies = DefaultDependencies>(
   routes?: Route<Dependencies>[],
-  options?: Partial<Options>,
+  options?: Partial<Options<Dependencies>>,
   dependencies?: Dependencies
 ): Router<Dependencies>
 ```
@@ -30,14 +30,17 @@ interface Route<Dependencies> {
   canActivate?: GuardFnFactory<Dependencies>; // Activation guard
   canDeactivate?: GuardFnFactory<Dependencies>; // Deactivation guard (e.g., unsaved changes)
   forwardTo?: string | ForwardToCallback<Dependencies>; // Redirect to another route (static or dynamic)
-  encodeParams?: (params: Params) => Params;
-  decodeParams?: (params: Params) => Params;
-  defaultParams?: Params;
+  encodeParams?: (channels: ParamsSearch) => ParamsSearch; // { params, search }
+  decodeParams?: (channels: ParamsSearch) => ParamsSearch;
+  defaultParams?: Params; // path-channel defaults
+  defaultSearch?: SearchParams; // query-channel defaults
+  [key: string]: unknown; // custom fields are preserved on the route
 }
 
-interface Options {
-  defaultRoute: string; // Default: ""
-  defaultParams: Params; // Default: {}
+interface Options<Dependencies> {
+  defaultRoute: string | ((getDependency) => string); // Default: ""
+  defaultParams: Params | ((getDependency) => Params); // Default: {}
+  defaultSearch: SearchParams | ((getDependency) => SearchParams); // Default: {}
   trailingSlash: "strict" | "never" | "always" | "preserve"; // Default: "preserve"
   caseSensitive: boolean; // Default: true (opt-in insensitive path matching)
   urlParamsEncoding: "default" | "uri" | "uriComponent" | "none"; // Default: "default"
@@ -47,7 +50,6 @@ interface Options {
   rewritePathOnMatch: boolean; // Default: false
   logger?: Partial<LoggerConfig>; // Logger configuration
   limits?: Partial<LimitsConfig>; // Resource limits
-  // noValidate option removed — use @real-router/validation-plugin instead
 }
 
 // Logger configuration
@@ -130,8 +132,9 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 
 | Option               | Type                                             | Default      | Description                 |
 | -------------------- | ------------------------------------------------ | ------------ | --------------------------- |
-| `defaultRoute`       | `string`                                         | `""`         | Default route               |
-| `defaultParams`      | `Params`                                         | `{}`         | Parameters for defaultRoute |
+| `defaultRoute`       | `string` or `(getDependency) => string`          | `""`         | Default route               |
+| `defaultParams`      | `Params` or `(getDependency) => Params`          | `{}`         | Path-channel parameters for `defaultRoute` |
+| `defaultSearch`      | `SearchParams` or `(getDependency) => SearchParams` | `{}`      | Query-channel parameters for `defaultRoute` |
 | `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"` | Trailing slash handling     |
 | `caseSensitive`      | `boolean`                                        | `true`       | Case-sensitive path matching (insensitive is opt-in) |
 | `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | URL parameter encoding      |
@@ -139,7 +142,8 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 | `queryParams`        | `QueryParamsOptions`                             | `undefined`  | Query parsing settings      |
 | `allowNotFound`      | `boolean`                                        | `true`       | Allow unknown routes        |
 | `rewritePathOnMatch` | `boolean`                                        | `false`      | Rewrite path on match       |
-| `logger`             | `Partial<LoggerConfig>`                          | `undefined`  | Logger configuration        |
+| `logger`             | `Partial<LoggerConfig>`                          | `undefined`  | Logger configuration — **per router**, see below |
+| `limits`             | `Partial<LimitsConfig>`                          | `undefined`  | Resource limits             |
 
 ### `dependencies` (optional)
 
@@ -150,7 +154,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 
 ## 4. Logger Configuration
 
-Real Router includes a centralized isomorphic logger that works in browser, Node.js, and environments without `console`.
+Every router builds its own isomorphic logger, which works in the browser, in Node.js, and in environments without `console`. Configuration is per instance: nothing is shared between routers, and creating a second router does not disturb the first.
 
 ### Logger Options
 
@@ -209,24 +213,24 @@ const router = createRouter(routes, {
 
 - **Type**: `Router<Dependencies>`
 - **Description**: Fully configured router instance
-- **Router methods** (16 public methods on the instance):
+- **Router methods** (18 public methods on the instance):
   - Lifecycle: `start()`, `stop()`, `dispose()`, `isActive()`
   - Navigation: `navigate()`, `navigateToDefault()`, `navigateToNotFound()`, `canNavigateTo()`
   - State: `getState()`, `getPreviousState()`, `areStatesEqual()`
   - Routes: `buildPath()`, `isActiveRoute()`, `shouldUpdateNode()`
-  - Subscription: `subscribe()`
+  - Subscription: `subscribe()`, `subscribeLeave()`, `isLeaveApproved()`
   - Plugins: `usePlugin()`
 - **Standalone API functions** (tree-shakeable, not on the router instance):
-  - `getRoutesApi(router)` — route CRUD: `add()`, `remove()`, `get()`, `has()`, `clear()`, `update()`
-  - `getDependenciesApi(router)` — dependency CRUD: `get()`, `set()`, `getAll()`
-  - `getLifecycleApi(router)` — guard management: `addActivateGuard()`, `addDeactivateGuard()`
+  - `getRoutesApi(router)` — route CRUD: `add()`, `remove()`, `update()`, `clear()`, `replace()`, `has()`, `get()`, plus `subscribeChanges()` for tree-mutation events
+  - `getDependenciesApi(router)` — dependency CRUD: `get()`, `getAll()`, `set()`, `setAll()`, `remove()`, `reset()`, `has()`
+  - `getLifecycleApi(router)` — guard management: `addActivateGuard()`, `addDeactivateGuard()`, `removeActivateGuard()`, `removeDeactivateGuard()`
   - `getPluginApi(router)` — plugin internals: `matchPath()`, `forwardState()`, `addEventListener()`, `getOptions()`, etc.
   - `cloneRouter(router)` — SSR cloning
 
 ## 6. Side Effects
 
 - **Config object creation**: Internal `Config` is initialized with `decoders`, `encoders`, `defaultParams`, `forwardMap`
-- **Logger configuration**: If `options.logger` is provided, the **process-global** `@real-router/logger` singleton is configured — not a per-router logger, so the last `createRouter` call wins process-wide (in SSR, configure the logger once per process, not per request). The caller's `options` object is read, not mutated. See [RouterOptions › `logger`](./RouterOptions#logger).
+- **Logger configuration**: `options.logger` configures **this router's own logger** — routers do not share one. Two routers created with different callbacks each log through their own, in creation order or any other. So in SSR you may configure per request: a clone inherits the base's resolved config and can override it per call (see [clone](./clone)). The caller's `options` object is read, not mutated. See [RouterOptions › `logger`](./RouterOptions#logger).
 
 ## 7. Possible Errors
 
@@ -331,5 +335,5 @@ expect(options.allowNotFound).toBe(true); // Default value
 - Router is created synchronously
 - All enhancers are applied in fixed order
 - Routes are validated at creation time (not at start)
-- Logger is configured before router creation
+- The router's logger is built from `options.logger` during construction, before any route work
 - Returned router is ready for `start()` call
