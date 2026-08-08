@@ -8,7 +8,7 @@
   - Updating default parameters
   - Replacing encoder/decoder functions
   - Changing guards at runtime
-  - Hot-swapping plugin config — lifecycle hooks, `preload`, `searchSchema` — at runtime (#797)
+  - Hot-swapping plugin config — lifecycle hooks, `preload`, `searchSchema` — at runtime
   - Hot reload of route configuration
 
 ## 2. Signature
@@ -190,7 +190,7 @@ routesApi.update("dashboard", {
 | `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
 | `forwardTo` target requires unavailable params | `Error`          | `[real-router] forwardTo target "X" requires params [Y] that are not available in source "Z"` |
 
-> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `ROUTER_DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and — **since #967** — an **async `forwardTo` callback** are always thrown. The async check is now a core guard (`forwardTo callback cannot be async for route "X"`, parity with `add`/`replace`); with the plugin its own `forwardTo callback cannot be an async function` message fires first (row above), without it core's message does — either way `update` rejects it at registration instead of deferring a `TypeError` to navigation. A **reserved `@@` route name** is also always rejected (`[router.updateRoute] Route name "@@…" uses the reserved "@@" prefix` — #1047/#238: internal routes cannot be updated, with or without the plugin). The type-validation rows, `route does not exist` (for a non-`@@` name), and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a **genuine no-op**: it neither throws nor seeds any config/guard, and emits no `TREE_CHANGED` event (#1205 — previously it silently wrote `defaultParams` + a guard that a later `add()` of that name inherited). Register `validationPlugin()` (typically `__DEV__`-gated) for the throwing checks.
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `ROUTER_DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and an **async `forwardTo` callback** are always thrown. The async check is now a core guard (`forwardTo callback cannot be async for route "X"`, parity with `add`/`replace`); with the plugin its own `forwardTo callback cannot be an async function` message fires first (row above), without it core's message does — either way `update` rejects it at registration instead of deferring a `TypeError` to navigation. A **reserved `@@` route name** is also always rejected (`[router.updateRoute] Route name "@@…" uses the reserved "@@" prefix` — internal routes cannot be updated, with or without the plugin). The type-validation rows, `route does not exist` (for a non-`@@` name), and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a **genuine no-op**: it neither throws nor seeds any config/guard, and emits no `TREE_CHANGED` event. Register `validationPlugin()` (typically `__DEV__`-gated) for the throwing checks.
 
 ### Warning (non-blocking)
 
@@ -323,27 +323,53 @@ routesApi.update("users", { defaultParams: { page: 2 } });
 routesApi.update("users", { defaultParams: null });
 ```
 
+### defaultSearch
+
+The query-channel twin, patched and cleared the same way:
+
+```typescript
+routesApi.update("users", { defaultSearch: { tab: "info" } });
+router.buildPath("users", { id: "1" }); // "/users/1?tab=info"
+
+routesApi.update("users", { defaultSearch: null });
+router.buildPath("users", { id: "1" }); // "/users/1"
+```
+
 ### decodeParams
+
+A codec takes and returns **both channels** — one `{ params, search }` object,
+not a bare params bag:
 
 ```typescript
 // Adding decoder
-const decoder = (params) => ({ ...params, id: Number(params.id) });
+const decoder = ({ params, search }) => ({
+  params: { ...params, id: Number(params.id) },
+  search,
+});
 routesApi.update("items", { decodeParams: decoder });
 
 // Usage in matchPath
-const state = pluginApi.matchPath("/items/123");
+const state = pluginApi.matchPath("/items/123?tab=x");
 expect(state?.params.id).toBe(123); // number, not string
-expect(typeof state?.params.id).toBe("number");
+expect(state?.search).toStrictEqual({ tab: "x" }); // query passed through
 
 // Removing via null
 routesApi.update("items", { decodeParams: null });
 ```
 
+⚠ **A single-bag codec fails silently.** `(params) => ({ ...params, id: Number(params.id) })`
+does not throw — it receives `{ params, search }`, so `params.id` is `undefined`
+and the returned object is not a valid channel pair. Measured, the state comes
+back untouched: `params: { id: "123" }`, still a string.
+
 ### encodeParams
 
 ```typescript
 // Adding encoder
-const encoder = (params) => ({ ...params, id: `user-${params.id}` });
+const encoder = ({ params, search }) => ({
+  params: { ...params, id: `user-${params.id}` },
+  search,
+});
 routesApi.update("users", { encodeParams: encoder });
 
 // Usage in buildPath
@@ -353,6 +379,10 @@ expect(path).toBe("/users/user-123");
 // Removing via null
 routesApi.update("users", { encodeParams: null });
 ```
+
+The single-bag form fails the same silent way here: measured,
+`buildPath("users", { id: "123" })` returns `/users/123` — the encoder ran and
+changed nothing.
 
 ### canActivate
 
@@ -378,7 +408,7 @@ routesApi.update("secure", { canActivate: null });
 // Navigation now allowed
 ```
 
-> **`null` clears the route-config (definition) guard only (#952).** A guard added independently via `getLifecycleApi().addActivateGuard(name, …)` (an *external* guard) **survives** `update(name, { canActivate: null })` — and likewise for `canDeactivate`. Clear an external guard with `getLifecycleApi().removeActivateGuard(name)` instead.
+> **`null` clears the route-config (definition) guard only.** A guard added independently via `getLifecycleApi().addActivateGuard(name, …)` (an *external* guard) **survives** `update(name, { canActivate: null })` — and likewise for `canDeactivate`. Clear an external guard with `getLifecycleApi().removeActivateGuard(name)` instead.
 
 ### canDeactivate
 
@@ -435,7 +465,7 @@ routesApi.update("dashboard", { onNavigate: null });
 
 ### Atomicity
 
-`update` is **all-or-nothing across the whole patch** (prepare-then-commit, #951): every field is computed and validated before any field is written, so a throw from ANY field leaves the route's prior config fully intact — including **core-level** throws that fire without the validation-plugin.
+`update` is **all-or-nothing across the whole patch** (prepare-then-commit): every field is computed and validated before any field is written, so a throw from ANY field leaves the route's prior config fully intact — including **core-level** throws that fire without the validation-plugin.
 
 ```typescript
 // A validation-plugin error (defaultParams type) -- nothing is applied
@@ -447,8 +477,8 @@ expect(() =>
 ).toThrowError(/defaultParams must be an object/);
 // forwardTo was NOT applied
 
-// A CORE throw also rolls back the whole patch — no plugin needed (#951).
-// A guard factory that throws on compile, an async forwardTo (#967), or a
+// A CORE throw also rolls back the whole patch — no plugin needed.
+// A guard factory that throws on compile, an async forwardTo, or a
 // cyclic forwardTo aborts before ANY field (incl. a sibling forwardTo) commits:
 expect(() =>
   routesApi.update("route", {
