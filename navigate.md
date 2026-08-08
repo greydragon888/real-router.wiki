@@ -219,8 +219,11 @@ An `async` listener that `await`s before navigating is likewise fine — the `aw
 The same four methods also throw `REENTRANT_NAVIGATION` when called from the code that runs **before** a transition is announced (#1610):
 
 - a `forwardState` or `buildPath` interceptor,
-- a route's `encodeParams` / `decodeParams`,
+- a route's `encodeParams`,
+- a route's dynamic `forwardTo` callback,
 - a `defaultRoute` / `defaultParams` / `defaultSearch` callback (resolved by `navigateToDefault()`).
+
+**Not** a route's `decodeParams` (#1713): it serves the URL→state direction and runs from `matchPath`, which prepares no navigation, so a `navigate()` from a decoder is an ordinary navigation.
 
 These all run while the router is still working out where it is going, so a navigation started from them used to complete underneath the outer one — committing a state that was overwritten a tick later, and leaving the outer transition to report departing from wherever the nested navigation had stopped. Defer, exactly as above:
 
