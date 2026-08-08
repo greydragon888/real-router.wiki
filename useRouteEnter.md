@@ -47,9 +47,9 @@ What the hook covers that ad-hoc `useEffect` over `useRoute()` doesn't:
 
 | Built-in guard | Behaviour |
 | --- | --- |
-| **Skip-initial** | Handler is skipped when there is no `previousRoute` (i.e. first-load mount). Most consumers want side effects only on real navigations, not on hydration. Implemented via `route.transition.from` — undefined only for the very first state committed by `router.start()`. |
+| **Skip-initial** | Handler is skipped on the first-load mount. The gate refuses on two separate counts: a state with no `route.transition.from` (only the very first state `router.start()` commits) and a missing `previousRoute`. Most consumers want side effects on real navigations, not on hydration. |
 | **Same-route skip** (default `true`) | Handler is skipped when `route.transition.from === route.name`. Sort/filter/query-only navigations re-run the effect (because `route` reference changes), but they aren't "entries" in the animation/analytics sense — the component instance has stayed mounted throughout. Opt out with `{ skipSameRoute: false }`. |
-| **StrictMode double-mount immunity** (React only) | In dev, React's StrictMode runs every effect twice. The hook tracks the last-handled `route` reference and short-circuits the second pass — no double analytics, no animation restarts. |
+| **Re-run immunity** (all adapters) | The gate remembers the last handled `route` reference and answers `null` for a second pass over the same one — so a re-running effect fires the handler once. This is what makes React's StrictMode double-mount harmless in dev, and it is not React-specific: the dedupe lives in the shared `createRouteEnterGate`, which every adapter holds across effect re-runs. |
 | **Latest-handler ref** (React / Preact) | Handler can change identity on every render without re-running the effect. |
 | **Mount-time snapshot** | Handler receives the values that were live at the moment of mount, not the latest ones (which may have moved on if the user navigated again before the effect drained). |
 
@@ -63,7 +63,7 @@ This is the reason we read mount-time context from `useRoute()` instead of subsc
 
 Same as [`useRouteExit`](./useRouteExit#4-handler-reactivity-caveat-solid--vue--svelte--angular). Pass a stable function and read varying state inside the handler body. React/Preact track the latest handler via `useLayoutEffect`.
 
-### Vue `<KeepAlive>` — a deactivated page does not re-enter (#1221)
+### Vue `<KeepAlive>` — a deactivated page does not re-enter
 
 Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
 navigate away, and its effect scope stays alive. `useRouteEnter` gates on
