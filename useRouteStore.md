@@ -25,10 +25,11 @@ Returns a **Solid store** (`RouteState`) — a reactive proxy where each propert
 ```typescript
 interface RouteState {
   route: State | undefined;
-  previousRoute: State | undefined;
-  navigator: Navigator;
+  previousRoute?: State | undefined;
 }
 ```
+
+The store carries the route pair and nothing else — the snapshot it mirrors (`RouteSnapshot`) has no navigator. For navigation, take it from [`useNavigator()`](./useNavigator), which is stable and needs no subscription.
 
 Access fields directly (no accessor call needed — stores are not wrapped in `Accessor<T>`):
 
@@ -45,7 +46,10 @@ state.route?.params.id  // tracked: re-runs only when `params.id` changes
 | Returns | `Accessor<RouteState>` | `RouteState` (store) |
 | Read syntax | `state().route.name` | `state.route?.name` |
 | Re-renders on | every navigation | only changed properties |
+| No active route | **throws** — router unstarted / stopped / disposed is a lifecycle error | returns a store whose `route` is `undefined` |
 | Use case | simple components | performance-sensitive, fine-grained reactivity |
+
+⚠ **The two differ in failure model, not only in reactivity.** `useRoute` treats "no active route" as a lifecycle error and throws with a message naming the cause; `useRouteStore` performs no such check, so the same situation surfaces as `route === undefined` spreading through your markup. Swapping one for the other to gain granularity also opts you out of the fail-fast behaviour — guard with `Show` or optional chaining, as the examples below do.
 
 ## 5. Examples
 
@@ -103,12 +107,13 @@ function Layout() {
 
 1. Initialises the store with `createStore({ ...source.getSnapshot() })`
 2. Subscribes to source updates; on each emit calls `setState(reconcile(source.getSnapshot()))`
-3. `reconcile` diffs the new snapshot against the existing store and updates **only changed paths** — unchanged object references are preserved, so Solid's fine-grained tracking does not notify unaffected derivations
-4. Calls `onCleanup(unsubscribe)` — the subscription is released when the reactive owner is disposed
+3. Skips the work entirely when the source hands back the **same snapshot reference** as last time — cached sources stabilise their snapshot, so a navigation that changes nothing in this slice costs a reference check and no more
+4. Otherwise `reconcile` diffs the new snapshot against the existing store and updates **only changed paths** — unchanged object references are preserved, so Solid's fine-grained tracking does not notify unaffected derivations
+5. Calls `onCleanup(unsubscribe)` — the subscription is released when the reactive owner is disposed
 
 ## 7. Caching
 
-The underlying `createRouteSource` is cached per `router` instance in `@real-router/sources`. Multiple components calling `useRouteStore()` with the same router share **one source** — one router subscription, one `reconcile` call per navigation.
+The underlying `createRouteSource` is cached per `router` instance in `@real-router/sources`. Multiple components calling `useRouteStore()` with the same router share **one source** — one router subscription, and at most one `reconcile` pass per navigation (none at all when the snapshot reference is unchanged).
 
 ## 8. Notes
 

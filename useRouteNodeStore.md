@@ -31,10 +31,11 @@ Returns a **Solid store** (`RouteState`) scoped to the named node. The store upd
 ```typescript
 interface RouteState {
   route: State | undefined;          // defined only when nodeName is active
-  previousRoute: State | undefined;
-  navigator: Navigator;
+  previousRoute?: State | undefined;
 }
 ```
+
+The store carries the route pair and nothing else — the snapshot it mirrors (`RouteNodeSnapshot`) has no navigator. For navigation, take it from [`useNavigator()`](./useNavigator), which is stable and needs no subscription.
 
 ## 4. Comparison with related hooks
 
