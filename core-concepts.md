@@ -12,7 +12,7 @@ This guide explains the mental model behind Real Router. Read it before diving i
 | **Route Tree**      | The hierarchical structure of all registered routes, organized by dot-separated names.                                                            |
 | **Segment**         | A single node in the route tree. `users.profile` has two segments: `users` and `users.profile`.                                                   |
 | **Node**            | Synonym for segment. Used especially in the context of view subscriptions (`useRouteNode`).                                                       |
-| **State**           | An immutable snapshot of the current router location: name, params, and path.                                                                     |
+| **State**           | An immutable snapshot of the current router location: name, path, and the two parameter channels — `params` (path slots) and `search` (query).    |
 | **Transition**      | The process of moving from one state to another, including guard execution and segment activation/deactivation.                                   |
 | **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched.       |
 | **Guard**           | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block.                                  |
@@ -76,11 +76,12 @@ A `State` object is an immutable snapshot of where the router is right now. It's
 const state = router.getState();
 
 state.name; // "users.profile" — the active route name
-state.params; // { id: "42" } — URL and query parameters
-state.path; // "/users/42" — the resolved URL path
+state.params; // { id: "42" } — PATH parameters, the /:id slots
+state.search; // { tab: "posts" } — QUERY parameters, the ?name ones
+state.path; // "/users/42?tab=posts" — the resolved URL, query included
 ```
 
-Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
+The two channels are separate: a key never moves between them, and `state.path` prints exactly what they hold together. Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
 
 For the full `State` type and all fields, see [State](./State).
 
@@ -152,22 +153,27 @@ stateDiagram-v2
     [*] --> IDLE
     IDLE --> STARTING : start()
     STARTING --> READY : initialization complete
-    STARTING --> IDLE : initialization failed
+    STARTING --> IDLE : initialization failed / stop()
     STARTING --> DISPOSED : dispose() (safety net)
     READY --> TRANSITION_STARTED : navigate()
-    READY --> IDLE : stop() / dispose()
+    READY --> READY : 404 commit / replace() revalidation
+    READY --> IDLE : stop()
+    READY --> DISPOSED : dispose()
     TRANSITION_STARTED --> LEAVE_APPROVED : canDeactivate guards pass
+    TRANSITION_STARTED --> TRANSITION_STARTED : new navigate() (cancels previous)
+    TRANSITION_STARTED --> READY : cancel / fail
+    TRANSITION_STARTED --> DISPOSED : dispose()
     LEAVE_APPROVED --> READY : canActivate guards pass / complete
     LEAVE_APPROVED --> READY : cancel / fail
-    TRANSITION_STARTED --> READY : cancel / fail (before deactivate guards)
-    TRANSITION_STARTED --> TRANSITION_STARTED : new navigate() (cancels previous)
-    TRANSITION_STARTED --> IDLE : stop() / dispose()
-    LEAVE_APPROVED --> IDLE : stop() / dispose()
+    LEAVE_APPROVED --> TRANSITION_STARTED : new navigate() (cancels previous)
+    LEAVE_APPROVED --> DISPOSED : dispose()
     IDLE --> DISPOSED : dispose()
     DISPOSED --> [*]
 ```
 
-> `dispose()` is the only way out of `STARTING`. The orchestrated path (`stop() → IDLE → dispose()`) cannot be used here because `stop()` is a no-op while the router is initializing — it only acts on `READY` or in-flight transitions. The direct `STARTING → DISPOSED` transition guarantees `dispose()` always terminates the router, even if a start interceptor throws and leaves the FSM stuck mid-initialization.
+> **A transition never goes straight to `IDLE`.** `stop()` and `dispose()` first cancel whatever is in flight — the machine returns to `READY` on the current route — and only then leave it. So a `stop()` during a navigation is two steps, not one edge, and the navigation rejects with `TRANSITION_CANCELLED`.
+>
+> `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects. The direct `STARTING → DISPOSED` edge is the safety net that lets `dispose()` terminate the router even if a start interceptor threw and left the machine mid-initialization.
 
 ### What each state means for you
 
@@ -223,7 +229,7 @@ See [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactiv
 
 ### Path syntax
 
-Route paths use a pattern syntax built into Real Router's internal `path-matcher` engine. The key patterns:
+Route paths use a pattern syntax built into Real Router's internal routing engine. The key patterns:
 
 | Pattern    | Example            | Matches                        |
 | ---------- | ------------------ | ------------------------------ |
@@ -234,9 +240,9 @@ Route paths use a pattern syntax built into Real Router's internal `path-matcher
 
 The path grammar is **three tokens** — static text, `:param`, `*splat`.
 
-> **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration (#1050), because `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, and the two would disagree. (A bare, name-less marker is likewise rejected — #858.)
+> **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration, because `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, and the two would disagree. (A bare, name-less marker is likewise rejected.)
 
-Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`. A missing leading `/` is normalized in (#1407): a slash-less child (`list`) or a slash-less absolute (`~dashboard`) is treated as `/list` / `~/dashboard`, so it never silently fuses onto its parent (`/userslist`) as a dead route.
+Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`. A missing leading `/` is normalized in: a slash-less child (`list`) or a slash-less absolute (`~dashboard`) is treated as `/list` / `~/dashboard`, so it never silently fuses onto its parent (`/userslist`) as a dead route.
 
 For the full path syntax reference and examples, see [Route](./Route).
 
@@ -257,9 +263,9 @@ Beyond `name` and `path`, routes accept several configuration options:
 }}
 ```
 
-**`defaultParams`** — Values merged into `state.params` when this route is active and the URL doesn't provide those params. Useful for pagination defaults, filter presets, and similar cases.
+**`defaultParams` / `defaultSearch`** — Values merged in when this route is active and the caller doesn't provide them: `defaultParams` fills path slots, `defaultSearch` fills query params. The slot decides the channel — a key declared with `?` belongs in `defaultSearch`, and putting it in `defaultParams` is refused at registration. Useful for pagination defaults, filter presets, and similar cases.
 
-**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Use `encodeParams` to convert state params to URL-safe strings, and `decodeParams` to parse them back. Useful when params contain complex types (dates, arrays, objects) that need custom URL encoding.
+**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Both take and return **both channels** — `({ params, search }) => ({ params, search })` — so a codec can rewrite either side. `encodeParams` runs on the way to the URL, `decodeParams` on the way back. Useful when params carry complex types (dates, arrays, objects) that need custom URL encoding.
 
 **`canActivate` / `canDeactivate`** — Guards defined inline on the route config. These are factory functions: `(router, getDependency) => (toState, fromState, signal?) => boolean | Promise<boolean>`. See [addActivateGuard](./addActivateGuard) for the full guard API.
 

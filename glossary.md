@@ -116,19 +116,19 @@ See: [Guards](./guards), [addActivateGuard](./addActivateGuard), [addDeactivateG
 
 An FSM state entered after all `canDeactivate` guards pass and before `canActivate` guards run. The route has not yet changed, and departure is **approved but tentative** — an activation guard can still reject, returning to `READY` on the current route. `subscribeLeave()` callbacks and the `onTransitionLeaveApprove` plugin hook fire during this phase.
 
-See: [core-concepts](./core-concepts), [subscribeLeave](./subscribeLeave)
+See: [core-concepts](./core-concepts), [subscribeLeave](./leave)
 
 ### LeaveFn
 
 The callback type for `subscribeLeave()`. Signature: `(state: LeaveState) => void`.
 
-See: [subscribeLeave](./subscribeLeave), [LeaveState](#leavestate)
+See: [subscribeLeave](./leave), [LeaveState](#leavestate)
 
 ### LeaveState
 
 The argument passed to [LeaveFn](#leavefn) callbacks. Shape: `{ route: State; nextRoute: State }`, where `route` is the route being left and `nextRoute` is the destination.
 
-See: [subscribeLeave](./subscribeLeave)
+See: [subscribeLeave](./leave)
 
 ### Lifecycle Hook
 
@@ -168,7 +168,7 @@ See: [plugin-architecture](./plugin-architecture), [LEAVE_APPROVED](#leave_appro
 
 ### Path Syntax
 
-The URL pattern language used in route `path` definitions. Supports `:param` (required segment), `*splat` (catch-all), `?query` (query parameter), `;matrix` (matrix parameter), and `~` prefix (absolute path ignoring parent).
+The URL pattern language used in route `path` definitions. Supports `:param` (required segment), `*splat` (catch-all), `?query` (declared query parameter), and `~` prefix (absolute path ignoring parent).
 
 See: [Route](./Route)
 
@@ -232,7 +232,7 @@ See: [subscribe](./subscribe)
 
 `router.subscribeLeave(listener: LeaveFn): Unsubscribe` — Subscribe to confirmed route departures. The callback fires during the [LEAVE_APPROVED](#leave_approved) phase, after `canDeactivate` guards pass and before `canActivate` guards run. Returns an unsubscribe function.
 
-See: [subscribeLeave](./subscribeLeave), [LeaveFn](#leavefn), [LeaveState](#leavestate)
+See: [subscribeLeave](./leave), [LeaveFn](#leavefn), [LeaveState](#leavestate)
 
 ---
 
