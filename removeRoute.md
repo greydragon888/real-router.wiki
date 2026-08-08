@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Removes a route and all its descendant routes from the router. Clears all related configurations (lifecycle handlers, decoders, encoders, defaultParams, forwardMap, forwardFnMap, custom fields).
+- **What it does**: Removes a route and all its descendant routes from the router. Clears all related configurations (lifecycle handlers, decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields).
 - **When to use**:
   - Dynamic route removal at runtime
   - Cleaning up routes when exiting a module or plugin
@@ -78,7 +78,8 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 - **Config cleanup**:
   - `decoders[name]` -- removed
   - `encoders[name]` -- removed
-  - `defaultParams[name]` -- removed
+  - `defaultParams[name]` -- removed (path-channel defaults)
+  - `defaultSearch[name]` -- removed (query-channel defaults)
   - `forwardMap[name]` -- removed (source entry)
   - `forwardMap[*] -> name` -- entries pointing to removed route are cleared
   - `forwardFnMap[name]` -- removed (dynamic forwardTo callback)
@@ -269,7 +270,16 @@ routesApi.add({
 routesApi.remove("encoded");
 // decoder for "encoded" no longer exists
 
-// encoders and defaultParams are cleaned up similarly
+// encoders, defaultParams and defaultSearch are cleaned up similarly:
+routesApi.add({
+  name: "shop",
+  path: "/shop?currency",
+  defaultSearch: { currency: "usd" },
+});
+routesApi.remove("shop");
+routesApi.add({ name: "shop", path: "/shop?currency" }); // re-added bare
+expect(routesApi.get("shop")?.defaultSearch).toBeUndefined();
+expect(router.buildPath("shop")).toBe("/shop"); // no stale ?currency=usd
 
 // forwardMap target references are cleaned up
 routesApi.add({ name: "newDashboard", path: "/new-dashboard" });
@@ -323,7 +333,7 @@ If a navigation is in progress, the route can still be removed, but a warning is
 
 - Removed route does not match via `matchPath`
 - `buildPath` throws error for removed route
-- All related configurations are cleaned up (decoders, encoders, defaultParams, forwardMap, forwardFnMap, custom fields)
+- All related configurations are cleaned up (decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields) -- on the route and, cascading, on every descendant
 - All lifecycle handlers are cleaned up (canActivate, canDeactivate)
 - Children are removed when parent is removed
 - Active route is not removed (protection from inconsistent state)
