@@ -31,7 +31,9 @@ const routes = [
     // Recommended default — same logic on entry and param-change
     name: "catalog",
     path: "/catalog?q&sort&dir",
-    onNavigate: () => (toState) => loadServices(toState.params),
+    // `q` / `sort` / `dir` are declared with `?`, so they arrive in
+    // `toState.search`, not in `toState.params`
+    onNavigate: () => (toState) => loadServices(toState.search),
   },
   {
     name: "dashboard",
@@ -113,7 +115,7 @@ onEnter: (router, getDependency) => (toState) => {
 | ------------ | --------------------------------------- | ---------------------------- | ---------------- |
 | `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   |
 | `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onStay`     | Same route, params changed              | `TRANSITION_SUCCESS`         | `toState.name`   |
+| `onStay`     | Same route, either channel changed      | `TRANSITION_SUCCESS`         | `toState.name`   |
 | `onLeave`    | Route is left                           | `TRANSITION_LEAVE_APPROVE`   | `fromState.name` |
 
 ### Orthogonal dispatch
@@ -149,14 +151,19 @@ navigate("newRoute")
         └── onEnter(toState, fromState) on toState.name
 ```
 
-For same-route navigation (params change):
+For same-route navigation (either channel changed):
 
 ```
-navigate("sameRoute", { id: "2" })
+navigate("sameRoute", { id: "2" })          // path channel
+navigate("sameRoute", { id: "1" }, { page: "2" })   // query channel — same hook
     │
     └── TRANSITION_SUCCESS
         └── onStay(toState, fromState) on toState.name
 ```
+
+The discriminator is the route **name**, not which bag changed: measured, a
+query-only navigation on `/list/:section?page` fires `onStay` + `onNavigate`,
+exactly as a path-param change does.
 
 Note: `onLeave` does **not** fire for same-route navigation.
 
@@ -191,7 +198,7 @@ Hooks fire only for the **leaf route** (`toState.name` / `fromState.name`), not 
 
 ### Error Handling
 
-Each hook is invoked with **per-hook exception isolation** (#798): a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. (Before #798 a throwing hook propagated synchronously through the router's EventEmitter "Error in listener" sink and could swallow `onNavigate`.) The isolation covers a throwing hook **factory** too — a failing DI init at compile time: `compileHook` runs inside the same `try` (#1222), so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
+Each hook is invoked with **per-hook exception isolation**: a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. The isolation covers a throwing hook **factory** too — a failing DI init at compile time: the compile runs inside the same `try`, so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
 
 ### Edge Cases
 
@@ -234,8 +241,10 @@ const routes = [
     name: "catalog",
     path: "/catalog?q&sort&dir",
     onNavigate: () => (toState) => {
-      // Fires on entry AND on filter/sort/pagination changes
-      loadServices(toState.params);
+      // Fires on entry AND on filter/sort/pagination changes.
+      // Query-declared names live in `toState.search`; `toState.params`
+      // carries the path slots (none on this route).
+      loadServices(toState.search);
     },
   },
 ];
