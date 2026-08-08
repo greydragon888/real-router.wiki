@@ -30,23 +30,26 @@ The most powerful pattern in Real-Router. Add **custom fields** to your route co
 ```typescript
 import { createRouter } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
-import type { Params, PluginFactory } from "@real-router/core";
+import type { Params, SearchParams, PluginFactory } from "@real-router/core";
 
 // 1. Route config with custom fields
 const routes = [
   { name: "home", path: "/", title: "Home" },
   {
     name: "users",
-    path: "/users",
+    path: "/users?page&sort",
     title: "Users",
-    loadData: (params: Params, api: ApiClient) => api.getUsers(params),
+    // Filters and pagination are QUERY names, so they arrive in `search`
+    loadData: (params: Params, search: SearchParams, api: ApiClient) =>
+      api.getUsers(search),
     cleanup: (store: Store) => store.users.clear(),
     children: [
       {
         name: "profile", // → users.profile at /users/:id
         path: "/:id",
         title: "User Profile",
-        loadData: (params: Params, api: ApiClient) => api.getUser(params.id),
+        loadData: (params: Params, search: SearchParams, api: ApiClient) =>
+          api.getUser(params.id),
       },
     ],
   },
@@ -70,9 +73,11 @@ const dataPlugin: PluginFactory = (router, getDep) => {
         prevConfig?.cleanup?.(getDep("store"));
       }
 
-      // Load data for new route if it declared a loader
+      // Load data for new route if it declared a loader.
+      // Hand over BOTH channels — a list route's filters live in `search`,
+      // and `toState.params` alone would be an empty bag.
       const config = getRouteConfig(toState.name);
-      config?.loadData?.(toState.params, getDep("api"));
+      config?.loadData?.(toState.params, toState.search, getDep("api"));
     },
   };
 };
@@ -166,7 +171,7 @@ const dataLifecyclePlugin: PluginFactory = (router, getDep) => {
       const config = getRouteConfig(toState.name);
       if (config?.loadData) {
         abortController = new AbortController();
-        config.loadData(toState.params, api, abortController.signal);
+        config.loadData(toState.params, toState.search, api, abortController.signal);
       }
     },
   };
@@ -272,19 +277,20 @@ Load data when entering a route, driven entirely by the route name and params.
 ### Basic: Loader Map
 
 ```typescript
-import type { Params, PluginFactory, State } from "@real-router/core";
+import type { Params, SearchParams, PluginFactory, State } from "@real-router/core";
 
-type Loader = (params: Params) => Promise<void>;
+// Both channels: path slots in `params`, query names in `search`
+type Loader = (params: Params, search: SearchParams) => Promise<void>;
 
 const loaders: Record<string, Loader> = {
-  users: (params) => store.users.fetchList(params),
-  "users.profile": (params) => store.users.fetchProfile(params.id),
+  users: (_params, search) => store.users.fetchList(search), // ?page&sort
+  "users.profile": (params) => store.users.fetchProfile(params.id), // /:id
   dashboard: () => store.dashboard.fetchStats(),
 };
 
 const dataPlugin: PluginFactory = () => ({
   onTransitionSuccess(toState) {
-    loaders[toState.name]?.(toState.params);
+    loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 
@@ -301,10 +307,10 @@ const dataPlugin: PluginFactory = (router, getDep) => ({
 
     switch (toState.name) {
       case "users":
-        store.users.setList(await api.getUsers(toState.params));
+        store.users.setList(await api.getUsers(toState.search)); // filters
         break;
       case "users.profile":
-        store.users.setProfile(await api.getUser(toState.params.id));
+        store.users.setProfile(await api.getUser(toState.params.id)); // path slot
         break;
     }
   },
@@ -325,15 +331,17 @@ Only reload data when relevant params actually changed — not on every navigati
 ```typescript
 const dataPlugin: PluginFactory = () => ({
   onTransitionSuccess(toState, fromState) {
-    // Skip if same route and same id
+    // Skip if same route and same id. Compare whichever channel your loader
+    // reads — a list keyed by `?page` needs `search`, not `params`.
     if (
       fromState?.name === toState.name &&
-      fromState?.params.id === toState.params.id
+      fromState?.params.id === toState.params.id &&
+      fromState?.search.page === toState.search.page
     ) {
       return;
     }
 
-    loaders[toState.name]?.(toState.params);
+    loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 ```
@@ -372,7 +380,7 @@ const dataLifecyclePlugin: PluginFactory = () => ({
     }
 
     // 2. Load new route's data
-    loaders[toState.name]?.(toState.params);
+    loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 ```
@@ -486,7 +494,7 @@ const loadingPlugin: PluginFactory = () => ({
 
 ## Scroll Restoration
 
-> **Builtin utility available.** Since 2026-04 (see [#497](https://github.com/greydragon888/real-router/issues/497)), scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it handles direction tracking (via `@real-router/navigation-plugin`), `pagehide` persistence to `sessionStorage`, single-rAF timing, anchor scrolling, and custom scroll containers.
+> **Builtin utility available.** Scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it handles direction tracking (via `@real-router/navigation-plugin`), `pagehide` persistence to `sessionStorage`, single-rAF timing, anchor scrolling, and custom scroll containers.
 
 ### Recommended (builtin)
 
@@ -506,7 +514,7 @@ See [Scroll Restoration](./Scroll-Restoration) for the behavior matrix, virtual-
 
 > **Companion utility — Scroll Spy.** For long-form articles where the URL hash should *track* the visible section (opposite direction — scroll → URL), see [Scroll Spy](./Scroll-Spy). Pair `RouterProvider.scrollSpy={{ selector: "[id]:is(h2,h3)" }}` with `<Link hash>` for a TOC sidebar that auto-highlights as the user scrolls. The two utilities compose cleanly: scroll-restoration skips scroll-spy emits via the portable `state.transition.replace` flag, so they don't fight over scroll position.
 
-### Manual plugin (pre-#497, or for custom semantics)
+### Manual plugin (for custom semantics)
 
 Below remains as a reference if you need scroll behavior that differs from the builtin (e.g. scroll-to-top on push without hash handling, or restoration tied to a custom history model):
 
