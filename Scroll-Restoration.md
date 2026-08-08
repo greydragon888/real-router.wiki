@@ -65,7 +65,7 @@ interface ScrollRestorationOptions {
 | Option             | Default     | Purpose                                                                                          |
 | ------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
 | `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `native`: utility is disabled, browser's built-in restore (`history.scrollRestoration === "auto"`) takes over. |
-| `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(hash)` if present. Hash is read from `state.context.url.hash` (decoded) when a URL plugin is installed (#532), or from `globalThis.location.hash` (encoded, decoded with try/catch) otherwise. |
+| `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(hash)` if present. Hash is read from `state.context.url.hash` (decoded) when a URL plugin is installed, or from `globalThis.location.hash` (encoded, decoded with try/catch) otherwise. |
 | `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Evaluated once at init.                                |
 | `behavior`         | `"auto"`    | Forwarded to `scrollTo({ behavior })` and `scrollIntoView({ behavior })`. `"auto"` = browser default (usually instant), `"instant"` = explicit instant jump, `"smooth"` = animated transition. Smooth restore on back/traverse can feel disorienting; recommended for `mode: "top"` or anchor scroll only. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/ScrollToOptions/behavior). |
 | `storageKey`       | `"real-router:scroll"` | sessionStorage key used to persist saved scroll positions. Override only when multiple independent `RouterProvider` instances share the same document and you need to isolate their scroll stores (micro-frontends, embedded widgets, testing). For a single-app single-provider setup the default is fine. |
@@ -86,24 +86,22 @@ Without `@real-router/navigation-plugin`, the `back` / `traverse` column degrade
 
 **F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+) **and** the navigation-plugin priming: the plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition. `route.transition.reload` is **not** set on F5 (no `opts.reload` is passed), so the navigation-plugin priming is what makes F5 restoration work — `scroll-restore.ts` reads `route.transition.reload || nav?.navigationType === "reload"` to cover both paths. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. Under `@real-router/browser-plugin` there is no equivalent priming, so F5 restoration is not available today (out of scope; would require a core-level F5 priming). See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
 
-### Behaviour change under `browser-plugin`
+### Under `browser-plugin`, `mode: "restore"` reads the portable flags
 
-Before this change, scroll-restore had no portable way to read `replace` under `@real-router/browser-plugin` and always called `scrollToHashOrTop` on every transition under `mode: "restore"`. After this change:
+`state.transition.replace` / `.reload` are written by core, so `browser-plugin` gets the same disambiguation `navigation-plugin` has:
 
-| Transition (`mode: "restore"` under `browser-plugin`)                                          | Before                                          | After                            |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------- |
-| Programmatic replace (`navigate(..., { replace: true })`, OAuth callback, params canonicalization, `navigateToNotFound()`, auto-force from `UNKNOWN_ROUTE`) | snap to top / `#hash`                           | **skip** (preserve scroll)       |
-| Programmatic reload (`navigate(..., { reload: true })`)                                        | snap to top / `#hash`                           | **restore** from `sessionStorage`|
-| Forward push (`<Link>` without `replace`), browser back/forward (popstate), F5 cross-document  | snap to top / `#hash`                           | unchanged                        |
-| **Scroll-spy emit** (forced same-route same-params, `replace: true`)                           | snap to top / `#hash`                           | **skip** (no magnetic snap during scroll)       |
+| Transition (`mode: "restore"` under `browser-plugin`)                                          | Behaviour                        |
+| ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| Programmatic replace (`navigate(..., { replace: true })`, OAuth callback, params canonicalization, `navigateToNotFound()`, auto-force from `UNKNOWN_ROUTE`) | **skip** (preserve scroll)       |
+| Programmatic reload (`navigate(..., { reload: true })`)                                        | **restore** from `sessionStorage`|
+| Forward push (`<Link>` without `replace`), browser back/forward (popstate), F5 cross-document  | anchor (if `#hash`) else top     |
+| **Scroll-spy emit** (forced same-route same-channels, `replace: true`)                          | **skip** (no magnetic snap during scroll) |
 
-If you were relying on snap-on-every-transition, opt out with `mode: "top"`.
+Want a snap on every transition instead? Use `mode: "top"`.
 
 The scroll-spy interaction is critical: spy emits with `replace: true`, so `state.transition.replace === true` makes scroll-restoration skip them. Without this, every spy emit would call `scrollToHashOrTop` → viewport jump on every scroll-tick → magnetic-snap loop. The same portable flag handles the interaction under both `browser-plugin` and `navigation-plugin`. See [Scroll Spy](./Scroll-Spy) for the full anti-flicker architecture.
 
-Under `@real-router/navigation-plugin` there is **no behaviour change** — the same branches (`replace` / `reload` / `traverse` / `direction === "back"`) fire as before; the new core flags are short-circuiting checks slightly earlier with identical observable results.
-
-## Hash Source Resolution (#532)
+## Hash Source Resolution
 
 When `anchorScrolling: true`, `scroll-restore.ts` resolves the target id via two paths depending on whether a URL plugin is installed:
 
@@ -118,7 +116,9 @@ For URL-fragment routing patterns that should NOT trigger scroll (tab UIs), use 
 
 ## Storage Key Strategy
 
-The utility keys saved positions by **route identity** — `${state.name}:${canonicalJson(state.params)}` — not per history-entry UUID. Two history entries with identical route+params share one bucket; the latest save wins.
+The utility keys saved positions by **route identity** — `${state.name}:${canonicalJson({ ...state.params, ...state.search })}` — not per history-entry UUID. Both channels take part, so paginated and filtered views keep their own positions: measured on `/list/:cat?page&sort`, `?page=1` and `?page=2` land in different buckets (`list:{"cat":"shoes","page":1}` vs `…"page":2`). `canonicalJson` sorts keys, so the bucket does not depend on the order you passed them in.
+
+Two history entries with the identical route, params **and** search share one bucket; the latest save wins.
 
 This choice is deliberate: `history.state.key` (Navigation API) is plugin-internal and not part of the public router contract. Adding cross-entry UUIDs would require coordinated changes in `browser-plugin`. The route-identity key satisfies ~99% of real-world UX (list → item → back) with zero plugin coupling.
 
