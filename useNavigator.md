@@ -52,15 +52,15 @@ Hook accepts no parameters.
 
 ### Main Navigator Methods
 
-| Method                                  | Description                       |
-| --------------------------------------- | --------------------------------- |
-| `navigate(name, params?, options?)`     | Navigate to route                 |
-| `getState()`                            | Get current state                 |
-| `isActiveRoute(name, params?, strict?)` | Check if route is active          |
-| `canNavigateTo(name, params?)`          | Check if navigation is possible   |
-| `subscribe(listener)`                   | Subscribe to state changes        |
-| `subscribeLeave(listener)`              | Subscribe to confirmed departures |
-| `isLeaveApproved()`                     | True in LEAVE_APPROVED phase      |
+| Method                                                                | Description                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `navigate(name, params?, search?, options?)` or `navigate(target, options?)` | Navigate to a route. Two forms: positional — **`search` is the third slot, options the fourth** — or a descriptor `{ name, params?, search? }` |
+| `getState()`                                                          | Get current state                                            |
+| `isActiveRoute(name, params?, search?, strictEquality?, ignoreQueryParams?)` | Check if a route is active                             |
+| `canNavigateTo(name, params?, search?)`                               | Check if navigation is possible — **synchronous, returns `boolean`** |
+| `subscribe(listener)`                                                 | Subscribe to state changes; the listener receives `{ route, previousRoute }` |
+| `subscribeLeave(listener)`                                            | Subscribe to confirmed departures                            |
+| `isLeaveApproved()`                                                   | True in LEAVE_APPROVED phase                                 |
 
 ## 5. Dependencies and Context
 
@@ -156,7 +156,8 @@ function FormComponent() {
   const navigator = useNavigator();
 
   const handleSubmit = async (data) => {
-    const canNavigate = await navigator.canNavigateTo("success");
+    // canNavigateTo is synchronous — it answers with a boolean, not a promise
+    const canNavigate = navigator.canNavigateTo("success");
 
     if (canNavigate) {
       await navigator.navigate("success", {}, undefined, { replace: true });
