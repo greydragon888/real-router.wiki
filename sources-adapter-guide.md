@@ -39,7 +39,8 @@ Non-cached `create*` variants (`createRouteSource`, `createTransitionSource`, `c
 | --------------------------- | -------------------------- | -------------------- | ------------------------------------------------------------------------- |
 | `createRouteSource`         | `RouteSnapshot`            | no                   | Root provider, global route display                                       |
 | `createRouteNodeSource`     | `RouteNodeSnapshot`        | per-(router, node)   | Nested layouts, scoped components                                         |
-| `createActiveRouteSource`   | `boolean`                  | per-(router, args)   | Navigation links with custom params / strict / ignoreQueryParams flags    |
+| `createActiveSource`        | `boolean`                  | delegates            | The builder adapters call for links — picks fast or slow path             |
+| `createActiveRouteSource`   | `boolean`                  | per-(router, args)   | The cached slow path underneath it                                        |
 | `createActiveNameSelector`  | selector API (not a `RouterSource<T>`; `subscribe(name, listener)` is two-arg, see note below) | per-router | Link fast-path — default-options Link components; O(1) shared subscribe   |
 | `getTransitionSource`       | `RouterTransitionSnapshot` | per-router           | Loading indicators, progress bars                                         |
 | `getErrorSource`            | `RouterErrorSnapshot`      | per-router           | Raw error feed (rare — prefer `createDismissableError` for UI)            |
@@ -49,7 +50,7 @@ Non-cached `create*` variants (`createRouteSource`, `createTransitionSource`, `c
 
 - **"Show the current route"** → `createRouteSource`
 - **"Update this section only when its routes change"** → `createRouteNodeSource`
-- **"Is this link active?" (custom params / strict mode)** → `createActiveRouteSource`
+- **"Is this link active?" (custom params / strict mode)** → `createActiveSource`
 - **"Is this link active?" (default options, Link-heavy UI)** → `createActiveNameSelector`
 - **"Show a loading indicator during navigations"** → `getTransitionSource`
 - **"Show navigation errors to the user"** → `createDismissableError` (integrated dismissal)
@@ -348,24 +349,36 @@ function UsersSection() {
 
 ```tsx
 // useIsActiveRoute.tsx (internal — not exported publicly)
-import { createActiveRouteSource } from "@real-router/sources";
-import { useSyncExternalStore } from "react";
+import { createActiveSource } from "@real-router/sources";
+import { useMemo, useSyncExternalStore } from "react";
 
 export function useIsActiveRoute(
   routeName: string,
   params?: Params,
+  search?: SearchParams,
   strict = false,
   ignoreQueryParams = true,
+  hash?: string,
 ): boolean {
   const router = useRouter();
 
-  // createActiveRouteSource caches per (router, name, canonicalJson(params), options).
-  // Inline object literals like `{ id: "123" }` are safe: canonical hashing means
-  // equivalent shapes hit the same cache entry regardless of key order.
-  const store = createActiveRouteSource(router, routeName, params, {
-    strict,
-    ignoreQueryParams,
-  });
+  // `createActiveSource` is the shared builder: it makes the fast/slow decision
+  // and carries the empty-name guard, so every adapter resolves active state
+  // identically. Arguments are positional — params and search are separate
+  // channels, and the options follow them.
+  const store = useMemo(
+    () =>
+      createActiveSource(
+        router,
+        routeName,
+        params,
+        search,
+        strict,
+        ignoreQueryParams,
+        hash,
+      ),
+    [router, routeName, params, search, strict, ignoreQueryParams, hash],
+  );
 
   return useSyncExternalStore(
     store.subscribe,
@@ -375,9 +388,11 @@ export function useIsActiveRoute(
 }
 ```
 
+**Two builders, and which to reach for.** `createActiveSource` is what the adapters use: it takes the options positionally and picks the fast or the slow path for you. `createActiveRouteSource(router, name, params?, search?, options?)` is the cached slow path underneath it — reach for it directly only when you need the cache and already know you want that path. In both, `search` is its own argument: the query channel never rides inside `params`.
+
 **Key points:**
 
-1. **No external params stabilization needed.** `createActiveRouteSource` hashes params via `canonicalJson` internally, so inline objects like `{ id: "123" }` resolve to the same cached source as long as their shape matches. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` also hit the same entry.
+1. **No external params stabilization needed.** The builder hashes params via `canonicalJson` internally, so inline objects like `{ id: "123" }` resolve to the same cached source as long as their shape matches. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` also hit the same entry. Wrapping the call in the framework's memo (as above) skips the hashing on renders where nothing changed.
 2. The source checks route relationships via `areRoutesRelated()` before calling `router.isActiveRoute()`. If neither the current nor previous route is related to the tracked route, the update is skipped entirely.
 3. `strict: false` (default) means `"users"` is considered active when the current route is `"users.profile"` (descendant). `strict: true` requires an exact match.
 4. `destroy()` on the returned source is a no-op — shared instance per canonical args.
@@ -607,19 +622,19 @@ const useFastPath =
   props.hash === undefined &&
   !props.activeStrict &&
   props.ignoreQueryParams &&
-  props.routeParams === undefined; // raw `undefined`, NOT EMPTY_PARAMS (#776)
+  props.routeParams === undefined; // raw `undefined`, NOT EMPTY_PARAMS
 
 const isActive = useFastPath
   ? () => ctx.routeSelector(props.routeName)          // O(1), shared selector
   : createSignalFromSource(createActiveRouteSource(   // full source, cached
       router,
       props.routeName,
-      props.routeParams,                              // undefined → cache key "" (#776)
+      props.routeParams,                              // undefined → cache key ""
       { strict: props.activeStrict, ignoreQueryParams: props.ignoreQueryParams },
     ));
 ```
 
-> **Pass the raw `routeParams` (possibly `undefined`) into `createActiveRouteSource`, never an `EMPTY_PARAMS` (`{}`) default (#776).** The source keys params as `params === undefined ? "" : canonicalJson(params)`, so a no-params `<Link routeName="x">` that defaulted to `{}` would key `"{}"` and split into a second cached source — and a second eager router subscription — from a manual `useIsActiveRoute("x")` / `createActiveRouteSource(router, "x")` (key `""`) asking the same question. Default to `EMPTY_PARAMS` only at the navigation / `buildHref` call sites that need a concrete object. All six adapters follow this rule.
+> **Pass the raw `routeParams` (possibly `undefined`) into `createActiveRouteSource`, never an `EMPTY_PARAMS` (`{}`) default.** The source keys params as `params === undefined ? "" : canonicalJson(params)`, so a no-params `<Link routeName="x">` that defaulted to `{}` would key `"{}"` and split into a second cached source — and a second eager router subscription — from a manual `useIsActiveRoute("x")` / `createActiveRouteSource(router, "x")` (key `""`) asking the same question. Default to `EMPTY_PARAMS` only at the navigation / `buildHref` call sites that need a concrete object. All six adapters follow this rule.
 
 React/Preact/Vue/Svelte/Angular currently use only the slow path — every Link creates a cached `createActiveRouteSource`. This is fine because the source itself is cached per-(router, canonical args): N Links to `"users.profile"` share ONE subscription, not N. Opting into `createActiveNameSelector` for the common case is an available optimization that replaces `N` subscriptions with a single shared one — worth considering for Link-heavy UIs.
 
@@ -630,7 +645,7 @@ A Link is a fast-path candidate when ALL of:
 - `activeStrict` is `false` (default) — non-strict matching with descendants.
 - `ignoreQueryParams` is `true` (default).
 - `routeParams` is absent or empty — no per-Link param disambiguation.
-- The `Link` does NOT take an `opts.hash` (#532) — fast path is hash-agnostic.
+- The `Link` does NOT take an `opts.hash` — fast path is hash-agnostic.
 
 For each Link that meets all four, replace:
 
@@ -678,6 +693,42 @@ The fast path wins on `router.subscribe` handle count (1 vs M), which matters wh
 ### Params stabilization
 
 Framework comparator optimizations (React `memo` + `areLinkPropsEqual`, Vue `computed`, etc.) are adapter-level concerns. The underlying cache in `@real-router/sources` is **already** key-order-insensitive via `canonicalJson(params)` — inline `<Link routeParams={{ id: "1" }} />` does not create duplicate subscriptions across re-renders.
+
+---
+
+## Step 6.5: Primitives Every Adapter Uses
+
+Three exports carry behaviour that is easy to re-implement subtly differently. All six official adapters use them, and a new adapter should too.
+
+### `primeErrorSource(router)` — prime the eager error source, tolerantly
+
+The error source is eager: it must be subscribed from the moment the provider mounts, or an error thrown before the first render is lost. Call it once in the provider's setup:
+
+```ts
+primeErrorSource(router);
+```
+
+It swallows the failure when the router has no internals-registry entry — a stub or a mock passed in a test. That asymmetry is deliberate: the lazy route source tolerates such routers, so priming the stricter error source must not crash where the route source would not. A boundary mounting later still creates the source lazily and surfaces a genuine invalid-router error there.
+
+### `createRouteEnterGate()` — the "did we just enter this route?" filter
+
+Backs `useRouteEnter` in every adapter. The gate is a closure holding the last handled route:
+
+```ts
+const gate = createRouteEnterGate();
+const context = gate(route, previousRoute, skipSameRoute);
+if (context) dispatch(context);
+```
+
+It **returns** a context and never dispatches — dispatch stays adapter-side, because each framework delivers it differently (a latest-handler ref in React/Preact, a capture-at-init handler elsewhere). It answers `null` for a missing route and for a first navigation with no `transition.from`. Framework pre-gates — Vue's `<KeepAlive>` deactivation, say — compose **before** this gate and stay in the adapter.
+
+### `guardLeaveListener(handler, options?)` — the `subscribeLeave` wrapper
+
+Backs `useRouteExit`. It wraps a leave handler into the `LeaveFn` the router expects and applies three rules: skip a same-route departure (`skipSameRoute`, default `true`), hand the handler an already-aborted `signal` when the navigation was cancelled after the departure was approved, and **pass a returned promise straight through** — the leave phase awaits it, so a fire-and-forget call would silently un-block the transition.
+
+### `createActiveSource(...)` — see Step 4
+
+The builder behind link activity. Listed here because it is easy to miss in favour of the cached `createActiveRouteSource`.
 
 ---
 
@@ -969,11 +1020,11 @@ export function createLinkActiveSelector(router: Router) {
 
 All route-state sources implement deduplication via `stabilizeState` — they only notify listeners when the snapshot actually changes:
 
-- `createRouteSource` — preserves reference identity for `route`/`previousRoute` when `path` (and `state.context.url.hash` since #532) are equal. A same-path non-reload transition does not produce a new snapshot and does not notify listeners. Reload navigations bypass the dedup (via `state.transition.reload`), so a forced reload always emits.
+- `createRouteSource` — preserves reference identity for `route`/`previousRoute` when `path` (and `state.context.url.hash`) are equal. A same-path non-reload transition does not produce a new snapshot and does not notify listeners. Reload navigations bypass the dedup (via `state.transition.reload`), so a forced reload always emits.
 - `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` (post-stabilization) changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
 - `createActiveRouteSource` — only notifies when the boolean value changes (`Object.is()` comparison)
 
-The "no filtering" idea was inverted by `stabilizeState` (introduced for `useRoute` hook stability and reaffirmed in #532 / #605). See [INVARIANTS.md](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md) #6 for the formal statement.
+The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRoute` hook stability. See [INVARIANTS.md](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md) #6 for the formal statement.
 
 ### shouldUpdateNode caching
 
