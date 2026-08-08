@@ -22,7 +22,7 @@ import { useRouteNodeStore } from "@real-router/solid";
 
 | Parameter  | Type     | Required | Description |
 |------------|----------|----------|-------------|
-| `nodeName` | `string` | Yes      | Route node name to scope the subscription to. `""` subscribes to all changes (same as `useRouteStore`). |
+| `nodeName` | `string` | Yes      | Route node name to scope the subscription to. `""` is the root node, which every navigation crosses — measured, it emits on exactly the same navigations as `useRouteStore`. |
 
 ## 3. Return value
 
@@ -104,7 +104,7 @@ const state = useRouteNodeStore("");
 - Must be called inside a reactive owner (component body or `createRoot`)
 - `state.route` is `undefined` when `nodeName` is not active — a legitimate business state, not a lifecycle error (contrast: `useRoute()` throws if no active route)
 - Source cache lives in `@real-router/sources` — auto-evicted on router GC, no local teardown needed
-- `previousRoute` reflects the **global** previous route, not the node's previous state — see `useRouteNode` gotcha #8 in CLAUDE.md
+- `previousRoute` reflects the **global** previous route, not the node's previous state: after `items` → `users.list`, a store scoped to `"users"` reports `previousRoute` as `items`, not as the node's own earlier route. Same behaviour as [`useRouteNode`](./useRouteNode)
 
 ## See also
 
