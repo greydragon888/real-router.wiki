@@ -287,8 +287,6 @@ const lifecycle = getLifecycleApi(router);
 #### Components
 
 - [Link](./Link) - Navigation links (high-level)
-- [BaseLink](./BaseLink) - Low-level link component
-- [ConnectedLink](./ConnectedLink) - Route-connected links
 
 ---
 
