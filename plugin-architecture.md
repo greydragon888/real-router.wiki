@@ -55,7 +55,7 @@ All seven hooks are optional. Implement only what you need.
 
 A few things worth noting:
 
-**`onTransitionSuccess` receives three arguments.** The third, `opts`, is the `NavigationOptions` object from the original `navigate()` call. The [browser-plugin](./browser-plugin) uses it to decide whether to push or replace the history entry.
+**`onTransitionSuccess` receives three arguments.** The third, `opts`, carries the `NavigationOptions` from the original `navigate()` call — the [browser-plugin](./browser-plugin) uses it to decide whether to push or replace the history entry. Custom keys survive the round trip, which is how [memory-plugin](./memory-plugin) recognises its own restore commit. One field deliberately does not: when the navigation carried an `AbortSignal` via `opts.signal`, plugins get a **copy with the signal removed**, never the caller's object itself. The signal is an input to the navigation rather than part of what was committed, and by the time this hook fires there is nothing left to cancel.
 
 **`onTransitionLeaveApprove` fires between deactivation and activation.** It's the right place for departure side-effects — scroll saving, fetch abort, analytics. `router.getState()` still returns the current route at this point. If a subsequent `canActivate` guard blocks the navigation, the side-effects already ran, but that's fine: saving a scroll position is idempotent. See [subscribeLeave()](./leave) for the public API equivalent.
 
