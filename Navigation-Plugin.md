@@ -34,8 +34,6 @@ router.usePlugin(navigationPluginFactory(options));
 
 Same two options as `browser-plugin`. The plugins are interchangeable at the options level.
 
-> **Breaking change in plugin v0.6.0 (#524):** the previous default was `true`, which silently bypassed every `canDeactivate` guard on browser back/forward. Apps that depended on that bypass must now opt in explicitly: `navigationPluginFactory({ forceDeactivate: true })`.
-
 > **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
 ### Configuration Examples
@@ -147,18 +145,24 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method                                                    | Returns              | Description                                                                                          |
 | --------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `buildUrl(name, params?, search?, options?: { hash? })`            | `string`             | Build full URL with base path. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Optional `hash` (decoded) is encoded and appended (#532).             |
+| `buildUrl(name, params?, search?, options?: { hash? })`            | `string`             | Build full URL with base path. Query channel at position 3 (RFC-4 M2); options shift to 4. Optional `hash` (decoded) is encoded and appended.             |
 | `matchUrl(url)`                                           | `State \| undefined` | Parse URL to router state                                                                            |
-| `replaceHistoryState(name, params?, search?, options?: { hash? })` | `void`               | Update browser URL without triggering navigation. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+| `replaceHistoryState(name, params?, search?, options?: { hash? })` | `void`               | Update browser URL without triggering navigation. Query channel at position 3 (RFC-4 M2); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search` (#1574). **The URL written beside the record comes from that same resolved triple (#1585)**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration (#1548).** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
 ```typescript
-router.buildUrl("users", { id: "123" });
-// => "/app/users/123" (with base "/app")
+// Route: { name: "users", path: "/users/:id?tab" }, plugin base "/app"
 
-router.matchUrl("/app/users/123");
-// => { name: "users", params: { id: "123" }, path: "/users/123" }
+router.buildUrl("users", { id: "123" });
+// => "/app/users/123"
+router.buildUrl("users", { id: "123" }, { tab: "info" });
+// => "/app/users/123?tab=info"   — query channel at position 3
+
+router.matchUrl("/app/users/123?tab=info");
+// => { name: "users", params: { id: "123" }, search: { tab: "info" },
+//      path: "/users/123?tab=info", context: {}, transition: { … } }
+// The base is stripped from `state.path` — it belongs to the URL, not the route.
 
 // Update URL silently (no transition, no guards)
 router.replaceHistoryState("users", { id: "456" });
@@ -236,7 +240,7 @@ Jump directly to the last time the user was on a given route. Skips intermediate
 await router.traverseToLast("users.list");
 ```
 
-The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params`. Before #1586 the query was dropped while the browser still moved to the full URL, so the two disagreed and a second back/forward round trip showed something else again.
+The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params` — the committed state and the address bar describe the same location after a traverse.
 
 #### `canGoBack` / `canGoForward` / `canGoBackTo`
 
@@ -253,7 +257,7 @@ if (router.canGoBackTo("users.list")) {
 }
 ```
 
-## 6a. State Context: `state.context.url` (#532)
+## 6a. State Context: `state.context.url`
 
 In addition to `state.context.navigation`, navigation-plugin claims a second namespace `state.context.url` for URL fragment support. Both namespaces are populated on every successful transition.
 
@@ -268,13 +272,13 @@ interface UrlContext {
 
 Hash-only browser-driven clicks (`event.hashChange === true` from `navigate-handler.ts`) bypass core's `SAME_STATES` rejection via `force: true, hashChange: true` — subscribers fire normally on tab-style URLs.
 
-Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2, #1548):
+Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2):
 
 - `undefined` (default) — preserve current hash
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2, #1548). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
 
 ### Mutual Exclusivity
 
@@ -424,12 +428,12 @@ All navigation methods return `Promise<State>`:
 
 ### Edge Cases
 
-- **Hash preservation (#532, tri-state default)**: Hash is preserved by default across **any** navigation — same path or different — when `opts.hash` is omitted (`undefined`). Pass `opts.hash: ""` to explicitly clear the fragment on a cross-path navigation, or `opts.hash: "value"` to set a new one. Section [6a](#6a-state-context-statecontexturl-532) documents the full tri-state contract. Prior to #532 (plugin v0.7.0) the heuristic dropped the hash on cross-path navigation; that behavior is gone.
+- **Hash preservation (tri-state default)**: Hash is preserved by default across **any** navigation — same path or different — when `opts.hash` is omitted (`undefined`). Pass `opts.hash: ""` to explicitly clear the fragment on a cross-path navigation, or `opts.hash: "value"` to set a new one. Section [6a](#6a-state-context-statecontexturl) documents the full tri-state contract. The earlier heuristic, which dropped the hash on cross-path navigation, is gone.
 - **SSR safety**: In a non-browser environment, the plugin falls back to no-ops via `createNavigationFallbackBrowser`. No errors, methods return safe defaults.
-- **CANNOT_DEACTIVATE / RouterError URL sync**: When a guard rejects (or the router raises any `RouterError` — `CANNOT_DEACTIVATE`, `CANNOT_ACTIVATE`, `SAME_STATES`, `CANCELLED`), the plugin calls `syncUrlToRouterState` internally — `browser.navigate(url, { history: "replace" })` back to the router's current state. URL and router state stay in sync in a single visible transition, query channel included: the rebuilt URL is `buildUrl(name, params, state.search, { hash })` and the buffered entry state carries `search`. Both were dropped before #1586 — a guard that blocked a back-navigation away from `?tab=a` left the address bar on the bare path while `state.path` still held the query. `navigation.navigate().finished` resolves (URL is valid, pointing back to the previous route); rejection-interested callers observe the error via the router's `TRANSITION_ERROR` / `TRANSITION_CANCEL` events. Manual sync is used instead of relying on Navigation API's native rollback on intercept rejection, which in Chromium headless and some cross-origin setups leaves a visible "committed-then-reverted" URL window that races with UI tests. Changed in plugin v0.6.0 (#524) — previously `RouterError` was silently swallowed and URL/state desynchronized.
+- **CANNOT_DEACTIVATE / RouterError URL sync**: When a guard rejects (or the router raises any `RouterError` — `CANNOT_DEACTIVATE`, `CANNOT_ACTIVATE`, `SAME_STATES`, `CANCELLED`), the plugin calls `syncUrlToRouterState` internally — `browser.navigate(url, { history: "replace" })` back to the router's current state. URL and router state stay in sync in a single visible transition, query channel included: the rebuilt URL is `buildUrl(name, params, state.search, { hash })` and the buffered entry state carries `search`. A guard that blocks a back-navigation away from `?tab=a` therefore leaves the address bar on the bare path while `state.path` still held the query. `navigation.navigate().finished` resolves (URL is valid, pointing back to the previous route); rejection-interested callers observe the error via the router's `TRANSITION_ERROR` / `TRANSITION_CANCEL` events. Manual sync is used instead of relying on Navigation API's native rollback on intercept rejection, which in Chromium headless and some cross-origin setups leaves a visible "committed-then-reverted" URL window that races with UI tests.
 - **Error recovery**: `recoverFromNavigateError` handles non-RouterError exceptions (unexpected crashes) — logs `[navigation-plugin] Critical error in navigate handler` and calls the same `syncUrlToRouterState` helper.
-- **Router-driven mutations re-enter the navigate handler (#518, #580)**: `nav.navigate(...)` and `nav.traverseTo(...)` fire navigate events. Chromium delivers them synchronously inside the call; Safari 26.2 WKWebView delivers them on a subsequent task. Detection is identity-based on `event.info`: `createNavigationBrowser` tags every router-driven mutation with `info: PLUGIN_SYNC_INFO` (a stable string constant exported from the package), and the navigate-event handler checks `event.info === PLUGIN_SYNC_INFO` to short-circuit with a noop intercept. The bare `return` is not enough — per Navigation API spec, a same-origin `canIntercept` event left un-intercepted triggers Chromium's cross-document fallback (full reload). The noop `event.intercept({ handler, scroll: "manual" })` also overrides the Navigation API default `scroll: "after-transition"` so router-driven re-emits (scroll-spy hash-only nav, scroll-restoration URL sync) don't fight the app's own scroll motion — concrete bug closed: scroll-spy emit during a slow user scroll would otherwise trigger a viewport jump on every emit. Aligns with browser-plugin (History API has no auto-scroll on programmatic URL changes). Apps that want hash-anchor auto-scroll opt in via `createScrollRestoration({ anchorScrolling: true })`. Consumers supplying a custom `NavigationBrowser` must pass `PLUGIN_SYNC_INFO` as `info` in their own `nav.navigate` / `nav.traverseTo` calls.
-- **Same-URL guard in `onTransitionSuccess` (#580)**: when the destination URL of a transition is canonically equal to the browser's current URL (initial transition into a route whose path already matches the bootstrap URL, `router.navigate(name, params, search, { reload: true })` to current state, `forwardTo` redirects that don't change the path), the plugin writes router state via `browser.updateCurrentEntry({ state })` instead of `browser.navigate(url, { history: "replace" })`. Both leave a single history entry, but `updateCurrentEntry` does not fire a navigate event — avoiding both the Chromium event round-trip and a WKWebView quirk under custom protocols (`tauri://`, `app://`) where same-URL `nav.navigate({history:"replace"})` was treated as a cross-document navigation that discarded the JS context and triggered a render-loop on macOS 26.2 Tauri releases (#580). **Behavioural consequence**: same-URL transitions no longer fire navigate events. Consumers that branched on navigate events for state-only changes should use `router.subscribe` instead; `state.context.navigation.navigationType` still reflects the logical type (`reload` / `replace`). URL comparison uses the `URL` constructor, so `scheme://host` and `scheme://host/` compare equal.
+- **Router-driven mutations re-enter the navigate handler**: `nav.navigate(...)` and `nav.traverseTo(...)` fire navigate events. Chromium delivers them synchronously inside the call; Safari 26.2 WKWebView delivers them on a subsequent task. Detection is identity-based on `event.info`: `createNavigationBrowser` tags every router-driven mutation with `info: PLUGIN_SYNC_INFO` (a stable string constant exported from the package), and the navigate-event handler checks `event.info === PLUGIN_SYNC_INFO` to short-circuit with a noop intercept. The bare `return` is not enough — per Navigation API spec, a same-origin `canIntercept` event left un-intercepted triggers Chromium's cross-document fallback (full reload). The noop `event.intercept({ handler, scroll: "manual" })` also overrides the Navigation API default `scroll: "after-transition"` so router-driven re-emits (scroll-spy hash-only nav, scroll-restoration URL sync) don't fight the app's own scroll motion — concrete bug closed: scroll-spy emit during a slow user scroll would otherwise trigger a viewport jump on every emit. Aligns with browser-plugin (History API has no auto-scroll on programmatic URL changes). Apps that want hash-anchor auto-scroll opt in via `createScrollRestoration({ anchorScrolling: true })`. Consumers supplying a custom `NavigationBrowser` must pass `PLUGIN_SYNC_INFO` as `info` in their own `nav.navigate` / `nav.traverseTo` calls.
+- **Same-URL guard in `onTransitionSuccess`**: when the destination URL of a transition is canonically equal to the browser's current URL (initial transition into a route whose path already matches the bootstrap URL, `router.navigate(name, params, search, { reload: true })` to current state, `forwardTo` redirects that don't change the path), the plugin writes router state via `browser.updateCurrentEntry({ state })` instead of `browser.navigate(url, { history: "replace" })`. Both leave a single history entry, but `updateCurrentEntry` does not fire a navigate event — avoiding both the Chromium event round-trip and a WKWebView quirk under custom protocols (`tauri://`, `app://`) where same-URL `nav.navigate({history:"replace"})` was treated as a cross-document navigation that discarded the JS context and triggered a render-loop on macOS 26.2 Tauri releases. **Behavioural consequence**: same-URL transitions no longer fire navigate events. Consumers that branched on navigate events for state-only changes should use `router.subscribe` instead; `state.context.navigation.navigationType` still reflects the logical type (`reload` / `replace`). URL comparison uses the `URL` constructor, so `scheme://host` and `scheme://host/` compare equal.
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` via `api.emitTransitionError()` and throws in the `event.intercept()` handler so the Navigation API auto-rolls back the URL. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 - **Defensive entry URL parsing**: `entryToState` and the `traverseToLast` entry lookup delegate URL parsing to `safeParseUrl` (via `extractPathFromAbsoluteUrl`). Malformed entry URLs from mocks, extensions, or non-spec sources resolve to `undefined` instead of throwing from the `navigate` event handler — the Navigation API event proceeds through the "no matching route" branch.
 - **`nav.navigate` options forwarding**: `browser.navigate(url, options)` forwards the full `options` object to the Navigation API. Callers can pass `info`, `downloadRequest`, and any future Navigation API options transparently.
@@ -451,7 +455,7 @@ Navigation metadata is available on `state.context.navigation` after each transi
 
 The plugin uses two API levels with different baselines:
 
-| Browser | Navigation API (`navigation`) | `navigation.activation` priming (#531) |
+| Browser | Navigation API (`navigation`) | `navigation.activation` priming |
 | ------- | ----------------------------- | -------------------------------------- |
 | Chrome  | 102+                          | 123+                                   |
 | Edge    | 102+                          | 123+                                   |
