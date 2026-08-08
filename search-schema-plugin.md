@@ -36,7 +36,7 @@ const routes = [
   {
     name: "users",
     path: "/users?page&limit&sort",
-    defaultParams: { page: 1, limit: 20 },
+    defaultSearch: { page: 1, limit: 20 },
     searchSchema: z.object({
       page: z.number().int().positive().default(1),
       limit: z.number().int().positive().max(100).default(20),
@@ -58,7 +58,7 @@ await router.start();
 // /users?page=abc&limit=-5&unknown=x
 // → validation strips invalid params (page, limit), merges the route defaults
 // → state.search = { page: 1, limit: 20 }  (defaults restored as numbers — query
-//   values live in the search channel since RFC-4 M2, #1548)
+//   values live in the search channel)
 // → console.error in development mode
 ```
 
@@ -119,9 +119,9 @@ Returns a `PluginFactory` to pass to `router.usePlugin()`. Options are validated
 
 The factory is registered with the router at `usePlugin()` time. On registration, it:
 
-1. Validates `defaultParams` of all existing routes (development mode only, one-shot)
+1. Validates `defaultSearch` of all existing routes (development mode only, one-shot)
 2. Registers a `forwardState` interceptor for runtime param validation
-3. Subscribes to route-tree changes via `getRoutesApi(router).subscribeChanges()` for dev-time re-validation of `defaultParams` on dynamically added / replaced / updated routes (development mode only)
+3. Subscribes to route-tree changes via `getRoutesApi(router).subscribeChanges()` for dev-time re-validation of `defaultSearch` on dynamically added / replaced / updated routes (development mode only)
 
 Returns an `Unsubscribe` function (from `usePlugin()`). Calling it removes the `forwardState` interceptor and the tree-changes subscription, restoring the router to its previous state.
 
@@ -147,7 +147,7 @@ import type {
 
 The plugin registers a `forwardState` interceptor via `getPluginApi(router).addInterceptor("forwardState", fn)`.
 
-`forwardState` is the single internal function that resolves route names and params into a `{ name, params }` state object. It is called during every navigation, URL matching, and `buildNavigationState` call — making it the correct single interception point for search param validation in both directions (URL→State and State→URL).
+`forwardState` is the single internal function that resolves a route name and its two argument channels into a `{ name, params, search }` state object. It is called during every navigation, URL matching, and `buildNavigationState` call — making it the correct single interception point for search param validation in both directions (URL→State and State→URL).
 
 The interceptor pipeline:
 
@@ -156,20 +156,21 @@ navigate("users", {}, { page: "abc" })
         │
         ▼
 forwardState interceptor (search-schema-plugin)
-  ├── calls next(routeName, routeParams)
+  ├── calls next(routeName, routeParams, routeSearch)
   │         │
   │         ▼
   │   forwardState interceptor (persistent-params-plugin, if registered)
-  │     ├── calls next(routeName, routeParams)
+  │     ├── calls next(routeName, routeParams, routeSearch)
   │     │         │
   │     │         ▼
   │     │   core forwardState
-  │     │   merges defaultParams → { name: "users", params: { page: "abc", limit: "20" } }
+  │     │   merges defaultParams (path) and defaultSearch (query)
+  │     │   → { name: "users", params: {}, search: { page: "abc", limit: "20" } }
   │     │         │
   │     └── injects persistent params into the query channel → search: { ..., lang: "en" }
   │
-  └── runs schema.validate(params)
-        ├── success → returns { name, params: validatedParams }
+  └── runs schema.validate(queryChannel)
+        ├── success → returns { name, params, search: validatedSearch }
         └── failure → error recovery (strip / console.error / onError)
 ```
 
@@ -182,9 +183,9 @@ forwardState interceptor (search-schema-plugin)
 ```
 URL /users?page=abc&limit=5
   → core matchPath()
-  → core forwardState() fills defaultParams
+  → core forwardState() fills defaultSearch (query) and defaultParams (path)
   → search-schema forwardState interceptor validates the query channel
-  → state.search = { page: "1", limit: "5" }  (page stripped → default restored)
+  → state.search = { page: 1, limit: "5" }  (page stripped → default restored)
 ```
 
 ### State → URL (navigation)
@@ -211,7 +212,7 @@ The plugin validates **decoded** values. Coercion from URL string to typed value
 | `z.string()`             | any                                    | `?q=hello`           | `{ q: "hello" }`      |
 | `z.array(z.string())`    | `arrayFormat: "brackets"` (or other)   | `?tags[]=a&tags[]=b` | `{ tags: ["a","b"] }` |
 
-**Gotcha — mismatched config:** if schema declares `z.boolean()` but router is configured with `booleanFormat: "none"`, the plugin receives the string `"true"` and `z.boolean()` rejects it (silent validation failure in production, fallback to `defaultParams`). Fix by either:
+**Gotcha — mismatched config:** if schema declares `z.boolean()` but router is configured with `booleanFormat: "none"`, the plugin receives the string `"true"` and `z.boolean()` rejects it (silent validation failure in production, fallback to `defaultSearch`). Fix by either:
 
 - Keep `booleanFormat: "auto"` (recommended default), OR
 - Use `z.coerce.boolean()` in the schema
@@ -231,16 +232,16 @@ When schema validation fails (the schema returns `{ issues }` instead of `{ valu
 ```
 console.error("[search-schema-plugin] Route "users": invalid search params", issues)
 → extracts invalid keys from issues
-→ strips them from params
-→ merges route's defaultParams back in for stripped keys
+→ strips them from the query channel
+→ merges route's defaultSearch back in for stripped keys
 ```
 
 ### `mode: "production"`
 
 ```
 → silently extracts invalid keys from issues
-→ strips them from params
-→ merges route's defaultParams back in for stripped keys
+→ strips them from the query channel
+→ merges route's defaultSearch back in for stripped keys
 ```
 
 ### `onError` callback (overrides both)
@@ -264,12 +265,12 @@ When `onError` is set, `console.error` and the built-in strip logic are **never 
 The built-in strip logic (used when `onError` is not set):
 
 1. Collects all keys mentioned in `issues[].path` (only issues with a non-empty `path` array)
-2. Removes those keys from `params`
-3. If the route has `defaultParams`, merges them on top: `{ ...defaultParams, ...stripped }`
+2. Removes those keys from the query channel
+3. If the route has `defaultSearch`, merges it on top: `{ ...defaultSearch, ...stripped }`
 
 This ensures stripped params fall back to their declared defaults rather than becoming `undefined`.
 
-> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case, no params are removed and `defaultParams` are not merged. Use `onError` callback to handle root-level validation failures explicitly.
+> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case, nothing is removed and `defaultSearch` is not merged. Use `onError` callback to handle root-level validation failures explicitly.
 
 ## 9. `strict` Mode
 
@@ -298,42 +299,50 @@ Zod object schemas have their own strip/strict/passthrough behavior that operate
 
 To reliably strip unknown params at the plugin level regardless of schema behavior, use `strict: true` with a schema that does **not** use `.passthrough()`.
 
-## 10. `defaultParams` Integration
+## 10. `defaultSearch` Integration
 
-Route-level `defaultParams` play two roles with this plugin:
+Query-channel defaults belong in **`defaultSearch`**. A route that names a declared query key in `defaultParams` is refused at registration — `defaultParams` is the path channel:
 
-**1. Filled before validation** — Core's `forwardState` merges `defaultParams` into params before the schema interceptor runs. This means `.default()` in a Zod schema only fires if the param is still `undefined` after core's merge.
+```
+TypeError: [router.addRoute] Route "users" declares `page` as a query param,
+but it was given in this route's `defaultParams` — the path channel.
+Move it to `defaultSearch`
+```
+
+`defaultSearch` plays two roles with this plugin:
+
+**1. Filled before validation** — Core's `forwardState` merges `defaultSearch` into the query channel before the schema interceptor runs. This means `.default()` in a Zod schema only fires if the value is still `undefined` after core's merge. Measured on `start("/users")` with no query in the URL, the schema is handed `{ page: 1 }` — the default, already filled.
 
 ```typescript
 {
   name: "users",
   path: "/users?page",
-  defaultParams: { page: 1 },       // core fills this first (number via numberFormat: "auto")
+  defaultSearch: { page: 1 },       // core fills this first (number via numberFormat: "auto")
   searchSchema: z.object({
     page: z.number().default(1),     // only fires if core didn't fill it
   }),
 }
 ```
 
-**2. Restored after strip** — When invalid params are stripped, the built-in strip logic merges `defaultParams` back in for the stripped keys. This ensures navigation doesn't break even when the URL contains garbage.
+**2. Restored after strip** — When invalid values are stripped, the built-in strip logic merges `defaultSearch` back in for the stripped keys. This ensures navigation doesn't break even when the URL contains garbage. `defaultSearch` is the **only** source consulted here — the plugin does not mine leftovers out of `defaultParams`.
 
 ```
 URL: /users?page=abc
 → after strip: { }
-→ after the route-default merge: { page: "1" }
-→ state.search = { page: "1" }
+→ after the route-default merge: { page: 1 }
+→ state.search = { page: 1 }, path = "/users?page=1"
 ```
 
 ## 11. Dev-Time Validation
 
-When `mode: "development"`, the plugin validates `defaultParams` at `usePlugin()` time — before any navigation happens.
+When `mode: "development"`, the plugin validates `defaultSearch` at `usePlugin()` time — before any navigation happens.
 
 ```typescript
 const routes = [
   {
     name: "users",
     path: "/users?page",
-    defaultParams: { page: "not-a-number" }, // violates schema (string instead of number)
+    defaultSearch: { page: "not-a-number" }, // violates schema (string instead of number)
     searchSchema: z.object({
       page: z.number().int().positive(),
     }),
@@ -341,29 +350,32 @@ const routes = [
 ];
 
 router.usePlugin(searchSchemaPlugin({ mode: "development" }));
-// console.warn: [search-schema-plugin] Route "users": defaultParams do not pass searchSchema
+// console.warn: [search-schema-plugin] Route "users": defaultSearch does not pass
+// searchSchema — it is trusted config and will still reach state and the URL at
+// runtime (the plugin validates user input, not config). Fix the route's
+// defaultSearch to satisfy its searchSchema.
 ```
 
 This is a `console.warn` (not an error) — the router continues to function. The warning fires once, at plugin registration time, not on every navigation.
 
 Production mode (`mode: "production"`) skips this check entirely.
 
-### Contract: invalid `defaultParams` still reach state at runtime
+### Contract: an invalid `defaultSearch` still reaches state at runtime
 
-The dev-time check above is a **config lint**, not a runtime gate. The plugin's runtime guarantee — "invalid params never reach `state`" — is scoped to **user input** (URL / `navigate()` params). `defaultParams` are **trusted developer config**: the router core injects them into `state.params`, `state.path`, `router.buildPath()`, and `isActiveRoute()` comparisons at layers _below_ the `forwardState` interceptor the plugin hooks. So a `defaultParams` value that violates its own `searchSchema` **reaches `state` and the URL at runtime**, on every navigation, in **every** `mode` (including `mode: "production"`) — the plugin cannot strip it, and `onError` does not change it:
+The dev-time check above is a **config lint**, not a runtime gate. The plugin's runtime guarantee — "invalid values never reach `state`" — is scoped to **user input** (URL / `navigate()` arguments). `defaultSearch` is **trusted developer config**: the router core injects it into `state.search`, `state.path`, `router.buildPath()`, and `isActiveRoute()` comparisons at layers _below_ the `forwardState` interceptor the plugin hooks. So a `defaultSearch` value that violates its own `searchSchema` **reaches `state` and the URL at runtime**, on every navigation, in **every** `mode` (including `mode: "production"`) — the plugin cannot strip it, and `onError` does not change it. The warning text says as much, which is why it is worth reading rather than silencing:
 
 ```typescript
-// defaultParams: { page: -5 }, searchSchema requires page > 0
-await router.navigate("products"); // no input supplied by the caller
-router.getState().params; // { page: -5 }   ← invalid default in state
+// defaultSearch: { page: -5 }, searchSchema requires page > 0
+await router.navigate("products", {}, {}); // no input supplied by the caller
+router.getState().search; // { page: -5 }   ← invalid default in state
 router.getState().path; // "/products?page=-5"
 ```
 
-**Fix:** keep `defaultParams` consistent with `searchSchema` (the dev warning flags this at authoring time). To fill _absent_ params from the schema instead, use the schema's own `.default()` — those values are valid by construction. This is a documented limitation ([#802](https://github.com/greydragon888/real-router/issues/802)); a runtime fix would require core changes.
+**Fix:** keep `defaultSearch` consistent with `searchSchema` (the dev warning flags this at authoring time). To fill _absent_ values from the schema instead, use the schema's own `.default()` — those are valid by construction.
 
 ## 12. Dynamic Routes
 
-When the route tree is mutated at runtime via `getRoutesApi(router)` (`add` / `replace` / `update`), the plugin re-validates the affected `defaultParams` in development mode. It subscribes to tree changes with `getRoutesApi(router).subscribeChanges()` (a `TREE_CHANGED` listener):
+When the route tree is mutated at runtime via `getRoutesApi(router)` (`add` / `replace` / `update`), the plugin re-validates the affected `defaultSearch` in development mode. It subscribes to tree changes with `getRoutesApi(router).subscribeChanges()` (a `TREE_CHANGED` listener):
 
 ```typescript
 import { getRoutesApi } from "@real-router/core/api";
@@ -373,25 +385,25 @@ getRoutesApi(router).add([
   {
     name: "products",
     path: "/products?category",
-    defaultParams: { category: "all" },
+    defaultSearch: { category: "all" },
     searchSchema: z.object({
       category: z.enum(["all", "featured", "sale"]),
     }),
   },
 ]);
-// In dev mode: immediately validates defaultParams.category against schema
+// In dev mode: immediately validates defaultSearch.category against schema
 // "all" is valid → no warning
 ```
 
 The subscription reacts to each mutation op after it commits:
 
 - `add` / `replace` — validates the whole added subtree (flat, full dotted names)
-- `update` — re-validates the route when its `defaultParams` changed
+- `update` — re-validates the route when its `defaultSearch` changed
 - `remove` / `clear` — no-op (routes are gone)
 
 This check is dev-only — `mode: "production"` registers no subscription and skips it, matching the initial tree walk.
 
-> **Note:** the subscription fires on `defaultParams` changes, not on a `searchSchema` swap. Updating a route's schema via `update(name, { searchSchema })` does not re-validate its existing `defaultParams` — custom fields don't emit a structural `TREE_CHANGED`. Keep the two consistent when patching either.
+> **Note:** the subscription fires on `defaultSearch` changes, not on a `searchSchema` swap. Updating a route's schema via `update(name, { searchSchema })` does not re-validate its existing `defaultSearch` — custom fields don't emit a structural `TREE_CHANGED`. Keep the two consistent when patching either.
 
 ## 13. Interaction with Other Plugins
 
@@ -421,7 +433,7 @@ router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
 Choose the order based on whether persistent params should be subject to schema validation. In most cases, registering `persistent-params-plugin` first and `search-schema-plugin` second is the safer default: persistent params are declared (and presumably valid), so validating them together with route-specific params gives one consistent validation point.
 
-> **What this plugin validates (#1564).** The route's **query channel**, on both directions: the explicit `search` argument, a v1 single-bag caller's query riding in the params bag, and anything an inner interceptor injected there (e.g. `persistent-params-plugin`). The route's **path slots** — its own and its ancestors' — are never handed to the schema, so a query schema cannot rewrite them or, under `strict: true`, delete one and break the URL.
+> **What this plugin validates.** The route's **query channel**, on both directions: the explicit `search` argument, a v1 single-bag caller's query riding in the params bag, and anything an inner interceptor injected there (e.g. `persistent-params-plugin`). The route's **path slots** — its own and its ancestors' — are never handed to the schema, so a query schema cannot rewrite them or, under `strict: true`, delete one and break the URL.
 
 ### `@real-router/browser-plugin`
 
@@ -481,7 +493,7 @@ declare module "@real-router/core" {
 ## 16. Related Pages
 
 - [Plugin Architecture](./plugin-architecture) — How interceptors work, LIFO ordering, `addInterceptor` API
-- [Route](./Route) — Route config reference, `searchSchema` and `defaultParams` fields
+- [Route](./Route) — Route config reference, `searchSchema` and `defaultSearch` fields
 - [persistent-params-plugin](./persistent-params-plugin) — Similar `forwardState` interceptor pattern
 - [validation-plugin](./validation-plugin) — Dev-time argument validation (different purpose)
 - [forwardState](./forwardState) — The interceptable method this plugin wraps
