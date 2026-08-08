@@ -27,11 +27,13 @@ import { useRouteNode } from "@real-router/svelte";
 import { injectRouteNode } from "@real-router/angular";
 ```
 
-> **Solid.js note**: In Solid, `useRouteNode()` returns reactive state as `Accessor<RouteContext>`. Call the accessor to read: `const routeState = useRouteNode("users"); routeState().route?.name`
+> **Solid.js note**: In Solid, `useRouteNode()` returns reactive state as `Accessor<RouteState>` — the accessor carries `{ route, previousRoute }`, without the navigator. Call it to read: `const routeState = useRouteNode("users"); routeState().route?.name`
 >
-> **Vue note**: In Vue, `useRouteNode()` returns `{ navigator, route: ShallowRef, previousRoute: ShallowRef }`. Access refs via `.value`: `const { route } = useRouteNode("users"); route.value?.name`
+> **Vue note**: In Vue, `useRouteNode()` returns `{ navigator, route, previousRoute }`, where both refs are `Readonly<Ref<State | undefined>>` — derived with `computed`, so they are read-only. Access via `.value`: `const { route } = useRouteNode("users"); route.value?.name`
 >
-> **Angular note**: `injectRouteNode(name)` returns the same `RouteSignals` shape as `injectRoute()`. Must be called in injection context. Creates a per-component subscription -- destroyed automatically via `DestroyRef`.
+> **Svelte note**: In Svelte, `useRouteNode()` returns `{ navigator, route: { current }, previousRoute: { current } }`. Read via `.current`: `const { route } = useRouteNode("users"); route.current?.name`
+>
+> **Angular note**: `injectRouteNode(name)` returns the same `RouteSignals` shape as `injectRoute()`. Must be called in injection context. The underlying source is the shared, per-`(router, nodeName)` one — what is per-component is the listener on it, removed automatically via `DestroyRef`.
 
 ### Basic Example
 
