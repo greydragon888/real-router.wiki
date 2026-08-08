@@ -21,23 +21,44 @@ getNavigator(router: Router): Navigator
 
 ```typescript
 interface Navigator {
-  navigate: (
-    routeName: string,
-    routeParams?: Params,
-    options?: NavigationOptions,
-  ) => Promise<State>;
+  navigate: {
+    // descriptor form
+    (target: NavigationTarget, options?: NavigationOptions): Promise<State>;
+    // positional form — query channel third, options fourth
+    (
+      routeName: string,
+      routeParams?: Params,
+      routeSearch?: SearchParams,
+      options?: NavigationOptions,
+    ): Promise<State>;
+  };
   getState: () => State | undefined;
   isActiveRoute: (
     name: string,
     params?: Params,
+    search?: SearchParams,
     strictEquality?: boolean,
     ignoreQueryParams?: boolean,
   ) => boolean;
-  canNavigateTo: (name: string, params?: Params) => boolean;
+  canNavigateTo: (
+    name: string,
+    params?: Params,
+    search?: SearchParams,
+  ) => boolean;
   subscribe: (listener: SubscribeFn) => Unsubscribe;
   subscribeLeave: (listener: LeaveFn) => Unsubscribe;
   isLeaveApproved: () => boolean;
 }
+```
+
+The three route-taking methods carry the **path** channel in slot 2 and the
+**query** channel in slot 3 — the same split the router itself uses. For
+`navigate`, options move to slot 4; passing them third puts them in the query
+string instead:
+
+```typescript
+nav.navigate("list", { cat: "a" }, { page: "2" }); // → /list/a?page=2
+nav.navigate({ name: "list", params: { cat: "b" }, search: { page: "3" } }); // → /list/b?page=3
 ```
 
 ### Navigator Methods
@@ -188,7 +209,7 @@ Extracting `getNavigator` from the Router class provides:
 
 ### Why Only 7 Methods?
 
-The Router interface has 15 methods, plus standalone API functions (`getRoutesApi`, `getDependenciesApi`, `getLifecycleApi`, `getPluginApi`, `cloneRouter`). Most are not needed (and potentially dangerous) for UI components:
+The Router interface has 18 methods, plus standalone API functions (`getRoutesApi`, `getDependenciesApi`, `getLifecycleApi`, `getPluginApi`, `cloneRouter`). Most are not needed (and potentially dangerous) for UI components:
 
 ```typescript
 // Router interface + standalone APIs
