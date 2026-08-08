@@ -160,7 +160,7 @@ function FormComponent() {
     await api.saveData(data);
 
     // replace: true — doesn't add entry to history
-    router.navigate("success", {}, { replace: true });
+    router.navigate("success", {}, undefined, { replace: true });
   };
 
   return <form onSubmit={handleSubmit}>...</form>;

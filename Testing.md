@@ -343,6 +343,7 @@ it("aborts in-flight navigation", async () => {
   const navPromise = router.navigate(
     "checkout",
     {},
+    undefined,
     {
       signal: controller.signal,
     },

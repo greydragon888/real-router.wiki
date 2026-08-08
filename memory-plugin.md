@@ -163,7 +163,7 @@ await router.navigate("users", { id: "1" });
 // History: [home, users/1], index = 1
 
 // Replace — overwrites current entry
-await router.navigate("users", { id: "2" }, { replace: true });
+await router.navigate("users", { id: "2" }, undefined, { replace: true });
 // History: [home, users/2], index = 1 (length unchanged)
 ```
 

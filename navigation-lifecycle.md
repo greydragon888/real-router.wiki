@@ -211,7 +211,7 @@ You can pass an external `AbortSignal` via `opts.signal`. If the signal is abort
 ```typescript
 const controller = new AbortController();
 
-router.navigate("slow-route", {}, { signal: controller.signal });
+router.navigate("slow-route", {}, undefined, { signal: controller.signal });
 
 // Cancel from outside
 controller.abort();

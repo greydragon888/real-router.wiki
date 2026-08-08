@@ -200,10 +200,10 @@ See [navigate](./navigate) and [search-schema-plugin](./search-schema-plugin) fo
 router.navigate("users", { id: "123" });
 
 // ✅ Use reload option
-router.navigate("users", { id: "123" }, { reload: true });
+router.navigate("users", { id: "123" }, undefined, { reload: true });
 
 // ✅ Or use force option
-router.navigate("users", { id: "123" }, { force: true });
+router.navigate("users", { id: "123" }, undefined, { force: true });
 ```
 
 ---
@@ -230,7 +230,7 @@ await saveChanges();
 router.navigate("home");
 
 // ✅ Or force deactivation (data loss risk!)
-router.navigate("home", {}, { forceDeactivate: true });
+router.navigate("home", {}, undefined, { forceDeactivate: true });
 ```
 
 ---
@@ -350,11 +350,11 @@ router.navigate("slow-route").catch((error) => {
 
 // Cancel via AbortController
 const controller = new AbortController();
-router.navigate("route", {}, { signal: controller.signal });
+router.navigate("route", {}, undefined, { signal: controller.signal });
 controller.abort(); // rejects with CANCELLED
 
 // Timeout via AbortSignal.timeout()
-router.navigate("route", {}, { signal: AbortSignal.timeout(5000) });
+router.navigate("route", {}, undefined, { signal: AbortSignal.timeout(5000) });
 
 // Common pattern: ignore cancellation errors
 router.navigate("route").catch((error) => {

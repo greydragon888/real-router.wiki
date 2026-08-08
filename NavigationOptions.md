@@ -29,7 +29,7 @@ When `true`, replaces the current entry in browser history instead of adding a n
 
 ```typescript
 // Replace current history entry
-router.navigate("confirmation", {}, { replace: true });
+router.navigate("confirmation", {}, undefined, { replace: true });
 
 // User pressing back won't return to current page
 ```
@@ -62,7 +62,7 @@ router.navigate(router.getState().name, router.getState().params, {
 });
 
 // Or navigate to same route with reload
-router.navigate("users", { id: "123" }, { reload: true });
+router.navigate("users", { id: "123" }, undefined, { reload: true });
 ```
 
 ### force
@@ -75,7 +75,7 @@ Bypasses the equality check but still executes the full transition lifecycle. Si
 
 ```typescript
 // Force navigation even to same state
-router.navigate("dashboard", {}, { force: true });
+router.navigate("dashboard", {}, undefined, { force: true });
 ```
 
 ### forceDeactivate
@@ -90,7 +90,7 @@ Bypasses only `canDeactivate` hooks; `canActivate` guards still execute.
 
 ```typescript
 // Skip deactivation guards (e.g., "unsaved changes" prompts)
-router.navigate("home", {}, { forceDeactivate: true });
+router.navigate("home", {}, undefined, { forceDeactivate: true });
 ```
 
 ### redirected
@@ -121,18 +121,18 @@ Pass an `AbortSignal` to cancel a navigation from userland. Each navigation crea
 ```typescript
 // Cancel via AbortController
 const controller = new AbortController();
-router.navigate("route", {}, { signal: controller.signal });
+router.navigate("route", {}, undefined, { signal: controller.signal });
 controller.abort(); // rejects with TRANSITION_CANCELLED
 
 // Timeout via AbortSignal.timeout()
-router.navigate("route", {}, { signal: AbortSignal.timeout(5000) });
+router.navigate("route", {}, undefined, { signal: AbortSignal.timeout(5000) });
 
 // Composition (Node.js 20+ / modern browsers)
 const combined = AbortSignal.any([
   controller.signal,
   AbortSignal.timeout(10000),
 ]);
-router.navigate("route", {}, { signal: combined });
+router.navigate("route", {}, undefined, { signal: combined });
 ```
 
 **Signal in guards**: Guards receive the signal as an optional third parameter for cooperative cancellation:
@@ -168,7 +168,7 @@ router.navigate("users");
 router.navigate("users.profile", { id: "123" });
 
 // With options
-router.navigate("users.profile", { id: "123" }, { replace: true });
+router.navigate("users.profile", { id: "123" }, undefined, { replace: true });
 ```
 
 ### Form Submission Pattern
@@ -178,7 +178,7 @@ async function handleFormSubmit(data) {
   await api.submitForm(data);
 
   // Replace history so back button doesn't resubmit
-  router.navigate("confirmation", { orderId: data.id }, { replace: true });
+  router.navigate("confirmation", { orderId: data.id }, undefined, { replace: true });
 }
 ```
 
@@ -196,7 +196,7 @@ function refreshPage() {
 ```typescript
 function discardChangesAndNavigate(targetRoute) {
   // Skip "unsaved changes" guards
-  router.navigate(targetRoute, {}, { forceDeactivate: true });
+  router.navigate(targetRoute, {}, undefined, { forceDeactivate: true });
 }
 ```
 
@@ -206,7 +206,7 @@ function discardChangesAndNavigate(targetRoute) {
 // Replace history AND force reload
 router.navigate(
   "dashboard",
-  {},
+  {}, undefined,
   {
     replace: true,
     reload: true,
@@ -216,7 +216,7 @@ router.navigate(
 // Force navigation and skip deactivation guards
 router.navigate(
   "home",
-  {},
+  {}, undefined,
   {
     force: true,
     forceDeactivate: true,

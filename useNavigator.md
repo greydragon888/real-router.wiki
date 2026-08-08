@@ -159,7 +159,7 @@ function FormComponent() {
     const canNavigate = await navigator.canNavigateTo("success");
 
     if (canNavigate) {
-      await navigator.navigate("success", {}, { replace: true });
+      await navigator.navigate("success", {}, undefined, { replace: true });
     } else {
       console.error("Cannot navigate to success route");
     }
