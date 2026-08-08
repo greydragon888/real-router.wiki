@@ -148,19 +148,34 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **No side effects**: Method does NOT modify router state or trigger any events
 - **No navigation**: Does not perform actual navigation
 - **No state change**: Current route remains unchanged
-- **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin (#958)
-- **Throwing-guard diagnostic**: A guard that *throws* resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent (#959). `navigate()` surfaces the same throw via `TRANSITION_ERROR`
+- **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin
+- **Throwing-guard diagnostic**: A guard that *throws* resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
 - **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because resolution walks them to split path from query, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render
 
 ## 6. Possible Errors
 
-This method does **not** throw errors. All error conditions return `false`:
+Nothing the predicate *evaluates* can make it throw — every routing outcome, and
+every crash in user code it runs while answering, comes back as `false`:
 
 - Non-existent route → `false`
-- Invalid route name → `false`
 - Missing required path param (target path can't be built) → `false`
+- Declared query key handed in the `params` bag → `false`
 - Async guard encountered → `false` (warning logged only under `@real-router/validation-plugin`; core is silent)
-- Guard throws error → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked, #959)
+- Guard throws error → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
+- A dynamic `forwardTo`, a `forwardState` interceptor, or an argument bag that throws on read → `false` + `logger.warn`
+
+Two things outside that set **do** throw, and both matter because this predicate
+is called from renders:
+
+| Condition | Throws | When |
+| --------- | ------ | ---- |
+| Invalid `name` / `params` **shape** (not a string, malformed route name, non-plain-object params) | `TypeError` | **Only** with [`@real-router/validation-plugin`](./validation-plugin) registered. Bare core answers instead: a bad `name` → `false`, a non-object `params` is ignored outright (measured: `canNavigateTo("home", "bad")` → `true`) |
+| Called after `router.dispose()` | `RouterError(DISPOSED)` | Always, plugin or not — same guard the other post-dispose methods carry |
+
+So "safe to call in render" holds for a live router and a well-typed call. A
+component still mounted against a disposed router throws on the next paint, and
+under the validation plugin an argument-shape bug surfaces as a throw rather
+than a `false`.
 
 ## 7. Related Methods
 
@@ -212,7 +227,7 @@ getLifecycleApi(router).addDeactivateGuard("users", false);
 router.canNavigateTo("users.list"); // true  — mirrors navigate(), which resolves
 ```
 
-This is what makes the headline `disabled={!canNavigateTo(...)}` / `onClick={() => navigate(...)}` pattern correct: whenever `navigate` would succeed, the button stays enabled (#970).
+This is what makes the headline `disabled={!canNavigateTo(...)}` / `onClick={() => navigate(...)}` pattern correct: whenever `navigate` would succeed, the button stays enabled.
 
 ### Test Examples
 
@@ -291,7 +306,7 @@ lifecycle.addActivateGuard("premium", (router, getDep) => {
 
 #### Throwing Guards
 
-A guard that throws is caught and treated as navigation-blocking (`false`). Unlike `navigate()` — which surfaces the throw via `TRANSITION_ERROR` — the synchronous predicate has no error channel, so core logs the throw directly via `logger.warn` (no plugin required) to keep a crashed guard from vanishing silently (#959):
+A guard that throws is caught and treated as navigation-blocking (`false`). Unlike `navigate()` — which surfaces the throw via `TRANSITION_ERROR` — the synchronous predicate has no error channel, so core logs the throw directly via `logger.warn` (no plugin required) to keep a crashed guard from vanishing silently:
 
 ```typescript
 getLifecycleApi(router).addActivateGuard("admin", () => () => {
@@ -367,8 +382,8 @@ expect(router.canNavigateTo("admin")).toBe(true);
 - **Synchronous**: Always returns immediately (no async operations)
 - **No side effects**: Does not modify router state or trigger events
 - **Consistent**: Same result for same input (unless guards depend on external state)
-- **Safe**: Never throws errors (returns `false` on error conditions)
-- **Parity with `navigate`**: Checks exactly the guards `navigate` would run — the parent and child guards along the transition, trimming any ancestor shared with the current route (it stays mounted, so it is not re-checked) (#970)
+- **Total on what it evaluates**: no routing outcome and no throw from user code it runs (guards, dynamic `forwardTo`, `forwardState` interceptors, the argument bags) escapes as an exception — all of it answers `false`. Argument-**shape** validation under `@real-router/validation-plugin`, and any call after `dispose()`, are the two exceptions — see §6
+- **Parity with `navigate`**: Checks exactly the guards `navigate` would run — the parent and child guards along the transition, trimming any ancestor shared with the current route (it stays mounted, so it is not re-checked)
 
 ## Use Cases
 
@@ -444,7 +459,7 @@ function handleNavigation(routeName: string) {
 
 - **Synchronous only**: Async guards return `false` (a warning is emitted only under `@real-router/validation-plugin`; core is silent)
 - **No caching**: Result is not cached (guards may depend on external state that changes)
-- **Parity with `navigate`**: Checks the same guards `navigate` would run for nested routes — ancestors shared with the current route are trimmed (not re-checked), exactly as `navigate` leaves them mounted (#970)
+- **Parity with `navigate`**: Checks the same guards `navigate` would run for nested routes — ancestors shared with the current route are trimmed (not re-checked), exactly as `navigate` leaves them mounted
 - **Forwarding resolved**: Forwarded routes are resolved before checking guards
 - **Before `start()`**: Activation guards run (only deactivation is skipped — no current route to leave); returns `true` only if the target's activation guards pass
 - **Same route**: Returns `true` (no transition needed)
