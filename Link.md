@@ -41,18 +41,34 @@ function Navigation() {
 | Prop                | Type                | Required | Default    | Description                                   |
 | ------------------- | ------------------- | -------- | ---------- | --------------------------------------------- |
 | `routeName`         | `string`            | Yes      | —          | Target route name                             |
-| `routeParams`       | `Params`            | No       | `undefined`| Route parameters. Omitted → `undefined`, so a no-params `<Link>` shares one cached active-route source / router subscription with `useIsActiveRoute(name)` instead of keying `"{}"` (#776) |
+| `routeParams`       | `Params`            | No       | `undefined`| Route parameters. Omitted → `undefined`, so a no-params `<Link>` shares one cached active-route source / router subscription with `useIsActiveRoute(name)` instead of keying `"{}"` |
+| `routeSearch`       | `SearchParams`      | No       | `undefined`| Query parameters of the target — the `?name` channel, parallel to `routeParams`. Feeds the `href`'s query string and, with `ignoreQueryParams={false}`, the active-state check |
+| `to`                | `NavigationTarget`  | No       | `undefined`| Descriptor form — `{ name, params?, search? }` in one prop. **Mutually exclusive** with `routeName` / `routeParams` / `routeSearch` |
 | `routeOptions`      | `NavigationOptions` | No       | `{}`       | Navigation options (e.g. `{ replace: true }`) |
 | `className`         | `string`            | No       | —          | CSS class. **Solid / Vue / Svelte** spell it `class` (matches the framework's JSX/template attribute), **React / Preact** keep `className`. The active-state class merging works the same on every adapter |
 | `activeClassName`   | `string`            | No       | `"active"` | CSS class for active state                    |
 | `activeStrict`      | `boolean`           | No       | `false`    | Strict activity check                         |
 | `ignoreQueryParams` | `boolean`           | No       | `true`     | Ignore query params                           |
-| `hash`              | `string`            | No       | `undefined`| URL fragment (decoded, no leading `#`). Tri-state: `undefined` preserves current hash, `""` clears, value sets. Active class is hash-aware when set. (#532) |
+| `hash`              | `string`            | No       | `undefined`| URL fragment (decoded, no leading `#`). Tri-state: `undefined` preserves current hash, `""` clears, value sets. Active class is hash-aware when set. |
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
 | `target`            | `string`            | No       | —          | HTML target attribute                         |
 | `style`             | `CSSProperties`     | No       | —          | Inline styles. Inherited from `HTMLAttributes<HTMLAnchorElement>` and tracked by Link's memo comparator (`areLinkPropsEqual`) — passing a stable object reference avoids re-renders |
 | `children`          | `ReactNode`         | No       | —          | Link content                                  |
+
+### Two ways to name the target
+
+The target is spelled either as **channel props** or as a **descriptor**, never both:
+
+```tsx
+// Channel props — three separate props
+<Link routeName="catalog" routeParams={{ id: "7" }} routeSearch={{ tab: "specs" }} />
+
+// Descriptor — one prop carrying the same triple
+<Link to={{ name: "catalog", params: { id: "7" }, search: { tab: "specs" } }} />
+```
+
+The TypeScript union rejects mixing them at compile time. If both slip through anyway (plain JS, an object spread), `to` **wins**, the channel props are ignored, and a `console.warn` says so. `routeOptions` and `hash` are separate props under **both** forms — they are not part of the descriptor.
 
 > **Note**: `Link` gets `router` automatically from `RouterProvider` context. All navigation props including `routeOptions` are supported directly.
 
@@ -170,7 +186,7 @@ For applying navigation to any element without using `Link`, framework-specific 
 
 These provide low-level navigation control for custom elements.
 
-> **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`. The directive also checks `target="_blank"` and skips client-side navigation for external links.
+> **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeSearch`, `to`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `hash`. The separate `realLinkActive` directive is styling-only and deliberately takes neither `routeSearch` nor `hash`. The directive also checks `target="_blank"` and skips client-side navigation for external links.
 
 ## 12. Usage Examples
 
@@ -334,7 +350,7 @@ function ReplaceNavigation() {
 }
 ```
 
-### Hash Fragment Navigation (#532)
+### Hash Fragment Navigation
 
 The `hash` prop is hash-aware in every adapter — only the matching variant lights up with the default `activeClassName="active"`. Tri-state semantics: `undefined` (default) preserves the current hash on click, `""` clears, a value sets. Click handler routes through `navigateWithHash`, which auto-bypasses `SAME_STATES` on same-route different-hash navigation.
 
