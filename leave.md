@@ -52,6 +52,8 @@ Use `subscribeLeave()` for side-effects tied to an **approved** route departure 
 
 ## Framework Examples
 
+> **Prefer `useRouteExit` where it exists.** All six adapters ship a hook (`useRouteExit`, `injectRouteExit` in Angular) that wraps `subscribeLeave` for you: it registers and unregisters with the component, skips a same-route departure by default (`skipSameRoute`), and passes a returned promise straight through so the leave phase still awaits it. See [useRouteExit](./useRouteExit). The examples below show the raw subscription, which is what that hook does under the hood — reach for it when you need a subscription outside a component's lifetime.
+
 ### React / Preact
 
 ```tsx
