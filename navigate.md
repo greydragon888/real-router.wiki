@@ -262,14 +262,15 @@ The same four methods also throw `REENTRANT_NAVIGATION` when called from the cod
 These all run while the router is still working out where it is going: a navigation started from them would commit underneath the outer one, and the outer transition would report departing from wherever the nested navigation had stopped. Defer, exactly as above:
 
 ```ts
-getPluginApi(router).addInterceptor("forwardState", (next, name, params) => {
+getPluginApi(router).addInterceptor("forwardState", (next, name, params, search) => {
   // ❌ throws REENTRANT_NAVIGATION — a navigation is already being prepared
   // if (needsLogin(name)) router.navigate("login");
 
   // ✅ defer past the preparing call
   if (needsLogin(name)) queueMicrotask(() => void router.navigate("login").catch(() => {}));
 
-  return next(name, params);
+  return next(name, params, search); // pass every argument through — a
+  // two-argument `next` would drop the query channel
 });
 ```
 
