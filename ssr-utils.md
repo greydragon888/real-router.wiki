@@ -4,7 +4,7 @@ Router-level SSR/SSG/hydration helpers. Serialize state for transport across the
 
 ## Overview
 
-`@real-router/ssr-utils` was extracted from the former `@real-router/core/utils` subpath (#1543) — core ships as a pure router with no SSR-specific code, and the SSR surface lives outside it in two places: this package (router-level, published standalone) and `shared/ssr` (plugin-level scaffolding, inlined into `@real-router/ssr-data-plugin` / `@real-router/rsc-server-plugin`).
+`@real-router/ssr-utils` holds the router-level SSR, SSG and hydration helpers. Core is a pure router with no SSR-specific code, so the SSR surface lives outside it in two places: this package, published standalone, and `shared/ssr` — plugin-level scaffolding inlined into `@real-router/ssr-data-plugin` / `@real-router/rsc-server-plugin`.
 
 Five functions, all isomorphic (no platform-specific globals):
 

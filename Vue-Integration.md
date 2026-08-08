@@ -537,7 +537,7 @@ Three reference implementations in the monorepo, each a Vue port of the React co
 ```ts
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/vue";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { createSSRApp, h } from "vue";
@@ -569,7 +569,7 @@ export async function render(url: string, ctx: { currentUser: User | null }) {
 
 ```ts
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/vue";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { createSSRApp, h } from "vue";

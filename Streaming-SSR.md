@@ -108,7 +108,7 @@ A typical production loader would put server-only delay in `fetchReviews(...)` i
 ```tsx
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/react";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import {
@@ -206,7 +206,7 @@ Note `index.html` needs a placeholder in `<head>`:
 ### Client entry (`src/entry-client.tsx`)
 
 ```tsx
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/react";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { hydrateRoot } from "react-dom/client";
@@ -393,7 +393,7 @@ This model is most similar to React 19's selective hydration in spirit, but the 
 
 The reasoning behind documenting Angular's per-defer-block model (rather than aliasing it with React/Vue Suspense semantics) is the same as for Vue/Svelte: framework choice is a load-bearing constraint, and the right router posture is to delegate to native primitives — `@defer`, `withIncrementalHydration()`, `AngularNodeAppEngine` — instead of inventing wrappers. **Standalone Angular SSR with view-agnostic routing through native Angular primitives.**
 
-For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, cookie-based DI — the React and Angular examples are interchangeable. The Angular port required **zero changes to `@real-router/angular` adapter** beyond the new `provideRealRouterFactory` API (added in #582 to support per-request DI scope) and **zero changes to `@real-router/ssr-data-plugin`**.
+For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, cookie-based DI — the React and Angular examples are interchangeable. The Angular port required **zero changes to `@real-router/angular` adapter** beyond the `provideRealRouterFactory` API, which gives each request its own DI scope, and **zero changes to `@real-router/ssr-data-plugin`**.
 
 ---
 

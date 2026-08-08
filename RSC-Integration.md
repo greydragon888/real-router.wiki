@@ -84,7 +84,7 @@ This is the single source of request-routing truth. It runs in the `rsc` environ
 ```tsx
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { rscServerPluginFactory } from "@real-router/rsc-server-plugin";
 import { renderToReadableStream as renderRscToReadableStream } from "@vitejs/plugin-rsc/rsc";
 
@@ -152,7 +152,7 @@ Three things to call out:
 Lives in the `ssr` env (no `react-server` condition — full React DOM is available), exports a single `renderHTML` function that consumes a Flight stream and produces an HTML stream.
 
 ```tsx
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { createFromReadableStream } from "@vitejs/plugin-rsc/ssr";
 import { renderToReadableStream } from "react-dom/server.edge";
 import { injectRSCPayload } from "rsc-html-stream/server";
@@ -212,7 +212,7 @@ Runs in the `client` env. Reuses the same Flight chunks the server inlined.
 
 ```tsx
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { createFromReadableStream } from "@vitejs/plugin-rsc/browser";
 import { hydrateRoot } from "react-dom/client";
 import { rscStream } from "rsc-html-stream/client";

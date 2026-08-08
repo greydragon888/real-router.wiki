@@ -645,7 +645,7 @@ Three reference implementations in the monorepo, each a Svelte port of the React
 ```ts
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { render } from "svelte/server";
 import App from "./App.svelte";
@@ -680,7 +680,7 @@ The Express layer splices `head` into the `<!--ssr-head-->` placeholder in `<hea
 
 ```ts
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { hydrate } from "svelte"; // ← separate function, NOT mount({ hydrate: true })
 import App from "./App.svelte";

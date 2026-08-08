@@ -11,7 +11,7 @@ router.usePlugin(ssrDataPluginFactory(loaders));
 const state = await router.start(request.url);
 
 // Or use the helper that wires the signal automatically:
-import { createRequestScope } from "@real-router/core/utils";
+import { createRequestScope } from "@real-router/ssr-utils";
 const scope = createRequestScope(request, baseRouter, { db });
 scope.router.usePlugin(ssrDataPluginFactory(loaders));
 const state = await scope.router.start(request.url);
@@ -106,10 +106,10 @@ export async function render(req, res) {
 
 ## Recommended: `createRequestScope`
 
-`@real-router/core/utils` ships a helper that handles the boilerplate:
+`@real-router/ssr-utils` ships a helper that handles the boilerplate:
 
 ```typescript
-import { createRequestScope } from "@real-router/core/utils";
+import { createRequestScope } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 
 // Web runtime (Fetch API — `request.signal` is forwarded directly):

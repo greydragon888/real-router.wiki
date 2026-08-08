@@ -37,7 +37,7 @@ pnpm add @real-router/rsc-server-plugin
 ```typescript
 import { createRouter } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { rscServerPluginFactory } from "@real-router/rsc-server-plugin";
 import type { RscLoaderFactoryMap } from "@real-router/rsc-server-plugin";
 import { renderToReadableStream } from "@vitejs/plugin-rsc/rsc"; // or react-server-dom-webpack/server.edge, etc.
@@ -158,7 +158,7 @@ The function-form resolver receives `state` **before** the mode is written to co
 `state.context.rsc` is a `ReactNode` tree (functions, symbols) and **cannot be JSON-serialized**. Use `serializeRouterState`'s `excludeContext` option (added in core for this purpose) to strip it before client transport:
 
 ```typescript
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 
 const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
 // JSON contains state.context.data and other namespaces, but not state.context.rsc
@@ -401,7 +401,7 @@ signal threaded through `cloneRouter(base, { abortSignal })`.
 
 ## 11. Post-hydration loader skip (#596)
 
-When the application uses `hydrateRouter()` from `@real-router/core/utils`,
+When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
 internal scratchpad before `start()` runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.rsc`

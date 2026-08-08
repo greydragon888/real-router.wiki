@@ -689,7 +689,7 @@ Three reference implementations in the monorepo, each a Solid port of the React/
 ```tsx
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/solid";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { generateHydrationScript, renderToString } from "solid-js/web";
@@ -724,7 +724,7 @@ The Express layer injects `hydrationScript` into a `<!--ssr-hydration-script-->`
 
 ```tsx
 import { browserPluginFactory } from "@real-router/browser-plugin";
-import { hydrateRouter } from "@real-router/core/utils";
+import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/solid";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { hydrate } from "solid-js/web";

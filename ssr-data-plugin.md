@@ -267,7 +267,7 @@ The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek `is
 import { renderToString } from "react-dom/server";
 import { createRouter, UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
-import { serializeRouterState } from "@real-router/core/utils";
+import { serializeRouterState } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { RouterProvider } from "@real-router/react";
 
@@ -449,7 +449,7 @@ so consumers can identify errors across realms or bundle boundaries.
 
 ## 10. Post-hydration loader skip (#596)
 
-When the application uses `hydrateRouter()` from `@real-router/core/utils`,
+When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
 internal scratchpad before `start()` runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.data`
