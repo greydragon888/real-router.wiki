@@ -33,11 +33,14 @@ pluginApi.matchPath<P extends Params = Params>(
 - **No match**: `undefined`
 
 ```typescript
-// Returned State structure
+// Returned State structure — matching /users/123?tab=profile
 {
-  name: "users.profile",        // Route name
-  params: { id: "123" },        // Decoded parameters
-  path: "/users/123",           // URL path (possibly rewritten)
+  name: "users.profile",           // Route name
+  params: { id: "123" },           // Path channel — decoded slots
+  search: { tab: "profile" },      // Query channel — parsed query
+  path: "/users/123?tab=profile",  // URL path (possibly rewritten)
+  context: {},                     // Plugin namespaces
+  transition: { … },               // TransitionMeta
 }
 // Segment parameter metadata is stored internally (WeakMap), not on the State object
 ```
@@ -46,12 +49,12 @@ pluginApi.matchPath<P extends Params = Params>(
 
 | Condition           | Error                                                                   |
 | ------------------- | ----------------------------------------------------------------------- |
-| `path` not a string | `TypeError: [real-router] matchPath: path must be a string, got {type}` |
+| `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}`       |
 | Decoder throws      | Error propagated (not suppressed)                                       |
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
 
-`matchPath` does **not** check disposed state — it works even after `router.dispose()`.
+`matchPath` does **not** check disposed state — calling it after `router.dispose()` does not throw. It returns `undefined` for every path, though: disposal tears the route tree down, so there is nothing left to match.
 
 ## 4. Related Methods
 
@@ -111,7 +114,7 @@ const state = api.matchPath("/old-users/123");
 
 ### Path Normalization
 
-When `rewritePathOnMatch: true` (default), the returned `state.path` is rebuilt via `buildPath`, applying `forwardTo` aliases, encoders, `defaultParams`, and trailing-slash normalization:
+When `rewritePathOnMatch: true` (default), the returned `state.path` is rebuilt via `buildPath`, applying `forwardTo` aliases, encoders, `defaultParams` (path channel), `defaultSearch` (query channel), and trailing-slash normalization:
 
 ```typescript
 const api = getPluginApi(router);
@@ -130,5 +133,5 @@ The `"preserve"` case is honoured even though the matcher builds the canonical p
 | -------------------- | -------------------------------------------------------- |
 | `caseSensitive`      | Whether `/Users` matches route `/users`                  |
 | `trailingSlash`      | How trailing slashes are handled                         |
-| `queryParamsMode`    | Governs both MATCHING and what becomes state. `"strict"` rejects a URL carrying an undeclared query key; `"default"` still matches it but **drops** the key from `state.search`; `"loose"` keeps it. A key the mode does not print never enters `state.search`, so `state.search` only ever holds what `state.path` shows (#1575) — see [RouterOptions](./RouterOptions#queryparamsmode) |
+| `queryParamsMode`    | Governs both MATCHING and what becomes state. `"strict"` rejects a URL carrying an undeclared query key; `"default"` still matches it but **drops** the key from `state.search`; `"loose"` keeps it. A key the mode does not print never enters `state.search`, so `state.search` only ever holds what `state.path` shows — see [RouterOptions](./RouterOptions#queryparamsmode) |
 | `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route   |
