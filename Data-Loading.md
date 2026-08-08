@@ -52,7 +52,7 @@ This means your fetching solution must work **outside the UI layer**. Libraries 
 
 ## Simple Approach
 
-The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/react/data-loading) demonstrate the minimal pattern: a 56-line plugin, a shared microstore, and `loadData` in route config.
+The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) demonstrate the minimal pattern: a 56-line plugin, a shared microstore, and `loadData` in route config.
 
 ### Route config with `loadData`
 
@@ -399,6 +399,24 @@ const { data, loading, error } = useStore($products);
 
 ---
 
+## Purpose-Built Plugins
+
+Two shipped plugins cover the parts this guide writes by hand.
+
+**[@real-router/lifecycle-plugin](./lifecycle-plugin)** turns the `onTransitionSuccess` + `getRouteConfig` wiring above into route config. Declare the hooks on the route and the plugin dispatches them:
+
+| Hook         | Fires when                                              |
+| ------------ | --------------------------------------------------------- |
+| `onEnter`    | the active route **name** changes — a real route entry   |
+| `onStay`     | the name is the same and only params/search changed      |
+| `onNavigate` | either case, as a single declarative fallback            |
+
+That is the same "entered vs stayed" distinction the hand-rolled plugin has to compute from `transition.from`, so reach for it before writing the boilerplate.
+
+**[@real-router/preload-plugin](./preload-plugin)** starts the fetch on navigation *intent* — a hover or touch on a link — so the data is in flight before the click. It composes with either approach below.
+
+---
+
 ## Choosing a Fetching Solution
 
 When evaluating a data-fetching library for use with real-router, check two things:
@@ -417,7 +435,7 @@ Caching libraries combine both: they fetch, cache, and expose reactive stores. [
 
 ## Why Not @real-router/data-plugin?
 
-We considered building a dedicated data-loading plugin with SWR caching ([#336](https://github.com/greydragon888/real-router/issues/336)). We decided against it: caching, deduplication, and request lifecycle management are complex problems already solved by specialized libraries. The router's job is to map URLs to state and provide lifecycle hooks — not to reinvent data fetching.
+We considered building a dedicated data-loading plugin with SWR caching. We decided against it: caching, deduplication, and request lifecycle management are complex problems already solved by specialized libraries. The router's job is to map URLs to state and provide lifecycle hooks — not to reinvent data fetching.
 
 The plugin system gives you the hook (`onTransitionSuccess`). What you put inside it is your choice.
 
@@ -440,10 +458,10 @@ For non-RSC streaming SSR — `<Suspense>` + `use(promise)` for deferred section
 
 ## Live Examples
 
-The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/react/data-loading) use the simple approach — a minimal plugin that demonstrates the pattern without external dependencies:
+The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) use the simple approach — a minimal plugin that demonstrates the pattern without external dependencies:
 
 | React                                                                                                | Preact                                                                                                | Solid                                                                                                | Vue                                                                                                | Svelte                                                                                                |
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/react/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/preact/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/solid/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/vue/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/svelte/data-loading) |
+| [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/data-loading) |
 
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
