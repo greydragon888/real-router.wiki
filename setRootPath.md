@@ -32,8 +32,28 @@ api.setRootPath(rootPath: string): void
 | `""`          | `/users/1`                                |
 | `"/app"`      | `/app/users/1`                            |
 | `"/api/v2"`   | `/api/v2/users/1`                         |
-| `"?lang"`     | `/users/1?lang`                           |
-| `"/app?lang"` | `/app/users/1?lang`                       |
+| `"?lang"`     | `/users/1` — declaring a query name does not print it; supply a value to see it |
+| `"/app?lang"` | `/app/users/1` — same, with the prefix applied                                  |
+
+A root path may **declare** query names (`"?lang"`), and they behave exactly
+like a route's own `?`-declared names: the key belongs to the **query channel**,
+so its value travels in `search`, not in the params bag.
+
+```typescript
+getPluginApi(router).setRootPath("?lang");
+
+router.buildPath("users", { id: 1 }, { lang: "fr" }); // "/users/1?lang=fr"
+router.buildPath("users", { id: 1 }); // "/users/1" — nothing to print
+
+// ⚠ Passing it in `params` is silently ignored by the URL builder:
+router.buildPath("users", { id: 1, lang: "fr" }); // "/users/1"
+
+// Matching resolves it into the query channel:
+pluginApi.matchPath("/users/1?lang=fr");
+// { name: "users", params: { id: "1" }, search: { lang: "fr" }, … }
+```
+
+This is how `@real-router/persistent-params-plugin` declares its keys.
 
 ## 4. Return Value
 
