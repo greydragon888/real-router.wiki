@@ -109,7 +109,7 @@ The Svelte adapter is designed around Svelte 5's **compiler-driven Runes** react
 In React/Preact, hooks return values directly. In Vue, reactive hooks return `ShallowRef<T>`. In Solid, `Accessor<T>`. In Svelte, reactive composables return objects with a `.current` getter — read it in a template or `$derived` to register a reactive dependency.
 
 ```typescript
-// React / Preact -- route is non-nullable (issue #535)
+// React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();
 return <div>{route.name}</div>;
 
@@ -295,7 +295,7 @@ dist/
 | ------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [`useRouter()`](./useRouter)                     | `Router`                                                        | Router instance (stable)                                                          |
 | [`useNavigator()`](./useNavigator)               | `Navigator`                                                     | Navigator for `navigate()`, `getState()` (stable)                                 |
-| [`useRoute()`](./useRoute)                       | `{ navigator, route: { current: State<P> }, previousRoute: { current } }` | Current route state (reactive). **Throws** if router has no active state (unstarted/stopped/disposed) — `route.current` is non-nullable by contract |
+| [`useRoute()`](./useRoute)                       | `{ navigator, route: { current: State<P> }, previousRoute: { current } }` | Current route state (reactive). **Throws** if router has no active state (unstarted/stopped/disposed) — `route.current` is non-nullable by contract. `route.current.params` is the path channel, `route.current.search` the query one |
 | [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route: { current }, previousRoute: { current } }` | Route state filtered by node (reactive)                                           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                                                    | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `{ current: RouterTransitionSnapshot }`                         | Transition state (reactive)                                                       |
@@ -308,7 +308,7 @@ dist/
 
 | Export                                            | Description                             |
 | ------------------------------------------------- | --------------------------------------- |
-| [`Link`](./Link)                                  | Navigation link with active state, `hash` prop (#532) |
+| [`Link`](./Link)                                  | Navigation link with active state, both target forms (`routeName`/`routeParams`/`routeSearch` or `to`), `hash` prop |
 | [`RouteView`](./RouteView)                        | Declarative route matching via snippets (`self`, `notFound` reserved) |
 | [`Lazy`](./Lazy)                                  | Lazy-load components with fallback      |
 | [`RouterErrorBoundary`](./RouterErrorBoundary)    | Declarative navigation error handling   |
@@ -330,7 +330,7 @@ dist/
 
 | Export             | Description                             |
 | ------------------ | --------------------------------------- |
-| `createLinkAction` | Factory to create reusable link actions |
+| `createLinkAction` | Factory to create reusable link actions. The action's value is `{ name, params?, options? }` — path params only |
 
 ### Contexts
 
@@ -345,8 +345,8 @@ dist/
 | Export                     | Description                                                     |
 | -------------------------- | --------------------------------------------------------------- |
 | `RouteContext`             | `{ navigator, route: { current }, previousRoute: { current } }` |
-| `LinkProps`                | Props for `<Link>` — includes `hash`, `onclick`, `target`, `children`, plus rest-props for arbitrary `<a>` attributes |
-| `LinkActionParams`         | Parameters for `createLinkAction`                               |
+| `LinkProps`                | Props for `<Link>`. Two mutually exclusive target forms: channel props (`routeName` + `routeParams` + `routeSearch`) or the descriptor `to={{ name, params?, search? }}`. Plus `routeOptions`, `hash`, `onclick`, `target`, `children`, and rest-props for arbitrary `<a>` attributes |
+| `LinkActionParams`         | Parameters for `createLinkAction` — `{ name, params?, options? }`. Carries **no query channel**; for a link with query params use `<Link routeSearch={…}>` |
 | `RouteExitContext`, `RouteExitHandler`, `UseRouteExitOptions` | `useRouteExit` API surface — `{ signal, route, nextRoute }` context; handler signature; per-call options |
 | `RouteEnterContext`, `RouteEnterHandler`, `UseRouteEnterOptions` | `useRouteEnter` API surface — `{ route, previousRoute }` context; handler signature; per-call options |
 | `Navigator`                | Re-exported from `@real-router/core`                            |
@@ -525,7 +525,7 @@ Create a reusable link action for adding navigation behavior to any DOM element:
 | `params`  | `Record<string, string \| number>` | Route parameters (optional)                                |
 | `options` | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional) |
 
-### Event delegation (#1253)
+### Event delegation
 
 `use:link` does **not** attach listeners per element. Every `use:link` node for
 one router shares **one** delegated `click` + `keydown` listener on `document`
