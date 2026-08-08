@@ -17,12 +17,15 @@ import type { PluginApi } from "@real-router/core/api";
 
 const api: PluginApi = getPluginApi(router);
 
-api.makeState<P extends Params = Params>(
+api.makeState<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+>(
   name: string,
-  params?: P,
-  path?: string,
-  meta?: StateMetaInput,
-): State<P>
+  params?: P,      // path channel — the /:id slots
+  search?: S,      // query channel — the ?name params
+  path?: string,   // auto-built from the two channels if omitted
+): State<P, S>
 ```
 
 ### Parameters
@@ -30,31 +33,25 @@ api.makeState<P extends Params = Params>(
 | Parameter | Type             | Required | Description                                            |
 | --------- | ---------------- | -------- | ------------------------------------------------------ |
 | `name`    | `string`         | Yes      | Route name (e.g. `"users.view"`)                       |
-| `params`  | `P`              | No       | Route parameters (merged with route's `defaultParams`) |
-| `path`    | `string`         | No       | URL path. Auto-generated via `buildPath` if omitted    |
-| `meta`    | `StateMetaInput` | No       | Segment parameter metadata (stored internally)         |
+| `params`  | `P`              | No       | **Path** parameters, merged over the route's `defaultParams` |
+| `search`  | `S`              | No       | **Query** parameters, merged over the route's `defaultSearch` |
+| `path`    | `string`         | No       | URL path. Auto-built from both channels if omitted     |
 
-### StateMetaInput Structure
-
-```typescript
-interface StateMetaInput<P extends Params = Params> {
-  params: P; // Parameter source info (which segment each param came from)
-}
-```
-
-`StateMetaInput` wraps segment parameter metadata. The `params` field maps each route segment to a record of its parameter sources (e.g., `"url"` or `"query"`).
+⚠ **The third slot is `search`, not `path`.** Passing a path string there makes the router treat it as a query bag: `makeState("users.view", { id: "123" }, "/users/123")` produces `path: "/users/123?0=%2F&1=u&2=s&3=e…"` — the string is spread character by character into query keys. The path goes in the **fourth** slot.
 
 ## 3. Return Value
 
-- **Type**: `State<P>` -- always returns a State object (never `undefined`)
-- **Frozen**: The returned State is deeply frozen via `Object.freeze()`
+- **Type**: `State<P, S>` -- always returns a State object (never `undefined`)
+- **Frozen**: the state object and both channels are frozen; `context` is the one mutable field, so plugins can write to it
 
 ```typescript
 {
   name: "users.view",
-  params: { id: "123" },
+  params: { id: "123" },   // path channel
+  search: {},              // query channel — a frozen empty bag when unused
   path: "/users/123",
-  // meta is stored internally (WeakMap) — not visible on the State object
+  transition: { … },
+  context: {},
 }
 ```
 
@@ -85,7 +82,7 @@ Passed `params` are merged with the route's `defaultParams` (route defaults firs
 
 ```typescript
 // If route "admin" has defaultParams = { lang: "en" }
-api.makeState("admin", { id: 123 }, "/admin");
+api.makeState("admin", { id: 123 });
 // state.params = { lang: "en", id: 123 }
 ```
 
@@ -98,46 +95,34 @@ api.makeState("users.view", { id: "123" });
 // state.path = "/users/123" (auto-generated)
 ```
 
-### Meta Storage
-
-When the `meta` argument is provided, segment parameter metadata is stored in a module-level `WeakMap<State, Params>` inside `@real-router/core` — it is not visible on the returned State object:
-
-```typescript
-// With meta — params stored internally in WeakMap
-api.makeState("home", {}, "/", { params: { home: {} } });
-
-// No meta = nothing stored
-api.makeState("home", {}, "/");
-```
-
 ### No Disposed Check
 
-Unlike `navigateToState`, `setRootPath`, and `addEventListener`, `makeState` does **not** throw `ROUTER_DISPOSED` when called on a disposed router. It is a pure state factory with no side effects.
+Unlike `navigateToState`, `setRootPath`, and `addEventListener`, `makeState` does **not** throw `ROUTER_DISPOSED` on a disposed router — it is a pure state factory with no side effects.
+
+It can still fail there for a different reason: `dispose()` tears the route tree down, so **auto-building the path** finds nothing and throws `[SegmentMatcher.buildPath] '<name>' is not defined`. Pass `path` explicitly (fourth slot) and the call succeeds on a disposed router, because nothing needs the tree.
 
 ### Real-World Usage: browser-plugin
 
 **Reconstructing state from `popstate` event**:
 
 ```typescript
-// packages/browser-plugin/src/utils.ts
-function createStateFromEvent(evt, api, browser, options) {
-  const isNewState = !isState(evt.state);
+// shared/browser-env/popstate-utils.ts
+function stateFromPopstate(evt, api, location) {
+  const state = "state" in evt ? evt.state : undefined;
 
-  if (isNewState) {
-    return api.matchPath(browser.getLocation(options));
+  if (isState(state)) {
+    // Both channels are restored; an entry written before the split has no
+    // `search`, and makeState reuses the frozen empty bag for it.
+    return api.makeState(state.name, state.params, state.search, state.path);
   }
 
-  // Reconstruct State from history.state
-  return api.makeState(evt.state.name, evt.state.params, evt.state.path);
+  return api.matchPath(location);
 }
 ```
 
-**NOT for replacing history state (#1585).** `replaceHistoryState` used to be the
-second example here — it called `buildNavigationState` and then re-made the
-result through `makeState` with a freshly built path. That rebuild is gone: it
-produced a byte-identical state, because `buildNavigationState` already returns
-the path its own canonicalization printed. `makeState` was only ever needed there
-because the older `buildState` primitive built no path at all.
+**NOT for replacing history state.** `replaceHistoryState` needs no `makeState`:
+`buildNavigationState` already returns a complete state, path included, and
+re-making it would only produce a byte-identical copy.
 
 ```typescript
 // shared/browser-env/plugin-utils.ts
@@ -148,7 +133,7 @@ if (!state) {
 }
 
 // `state` IS the record — and the URL is built from the SAME resolved triple,
-// so the two halves of one replaceState call cannot disagree (#1585).
+// so the two halves of one replaceState call cannot disagree.
 const url = buildUrlFn(state.name, state.params, state.search) + hashSegment;
 ```
 
@@ -161,7 +146,7 @@ already resolved them for you, use what it returned.
 | Scenario                                  | Use makeState?                                     |
 | ----------------------------------------- | -------------------------------------------------- |
 | Reconstructing State from `history.state` | Yes                                                |
-| Creating State for history replacement    | No -- `buildNavigationState` already returns it (#1585) |
+| Creating State for history replacement    | No -- `buildNavigationState` already returns it |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
 | Checking route existence                  | No -- use `buildNavigationState()`                 |
 ## See Also

@@ -134,7 +134,7 @@ router.stop();
 expect(router.getState()).toBe(undefined);
 
 // Returns set state
-const state = pluginApi.makeState("home", { id: 1 }, "/home");
+const state = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
 router.setState(state);
 expect(router.getState()).toStrictEqual(state);
 ```

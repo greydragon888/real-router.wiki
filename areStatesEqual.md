@@ -41,8 +41,8 @@ type Params = Record<string, unknown>;
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // Basic comparison — query parameters are ignored
-const state1 = pluginApi.makeState("users", { id: "1", page: "1" }, "/users/1");
-const state2 = pluginApi.makeState("users", { id: "1", page: "2" }, "/users/1");
+const state1 = pluginApi.makeState("users", { id: "1", page: "1" }, undefined, "/users/1");
+const state2 = pluginApi.makeState("users", { id: "1", page: "2" }, undefined, "/users/1");
 router.areStatesEqual(state1, state2); // true (page is a query param)
 
 // Comparison considering all parameters
@@ -162,23 +162,23 @@ router.areStatesEqual(undefined, state); // OK → false
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // true for same name and params
-const s1 = pluginApi.makeState("home", { id: 1 }, "/home");
-const s2 = pluginApi.makeState("home", { id: 1 }, "/home");
+const s1 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
+const s2 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
 expect(router.areStatesEqual(s1, s2)).toBe(true);
 
 // false for different names
-const s1 = pluginApi.makeState("home", {}, "/home");
-const s2 = pluginApi.makeState("admin", {}, "/admin");
+const s1 = pluginApi.makeState("home", {}, undefined, "/home");
+const s2 = pluginApi.makeState("admin", {}, undefined, "/admin");
 expect(router.areStatesEqual(s1, s2)).toBe(false);
 
 // false for different URL parameters
-const s1 = pluginApi.makeState("items", { id: 1 }, "/items/1");
-const s2 = pluginApi.makeState("items", { id: 2 }, "/items/2");
+const s1 = pluginApi.makeState("items", { id: 1 }, undefined, "/items/1");
+const s2 = pluginApi.makeState("items", { id: 2 }, undefined, "/items/2");
 expect(router.areStatesEqual(s1, s2, true)).toBe(false);
 
 // true for different query parameters (ignored by default)
-const s1 = pluginApi.makeState("home", { id: 1 }, "/home");
-const s2 = pluginApi.makeState("home", { id: 2 }, "/home");
+const s1 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
+const s2 = pluginApi.makeState("home", { id: 2 }, undefined, "/home");
 expect(router.areStatesEqual(s1, s2)).toBe(true); // id is query param for home
 
 // Comparison with undefined
@@ -193,11 +193,11 @@ expect(router.areStatesEqual(undefined, state)).toBe(false);
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // With ignoreQueryParams=false ALL parameters are compared
-const s1 = pluginApi.makeState("home", { foo: "bar", q: "1" }, "/home");
-const s2 = pluginApi.makeState("home", { foo: "bar", q: "1" }, "/home");
+const s1 = pluginApi.makeState("home", { foo: "bar", q: "1" }, undefined, "/home");
+const s2 = pluginApi.makeState("home", { foo: "bar", q: "1" }, undefined, "/home");
 expect(router.areStatesEqual(s1, s2, false)).toBe(true);
 
-const s3 = pluginApi.makeState("home", { foo: "bar", q: "2" }, "/home");
+const s3 = pluginApi.makeState("home", { foo: "bar", q: "2" }, undefined, "/home");
 expect(router.areStatesEqual(s1, s3, false)).toBe(false);
 ```
 
@@ -207,8 +207,8 @@ expect(router.areStatesEqual(s1, s3, false)).toBe(false);
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
 // For non-existent routes getUrlParams returns []
-const s1 = pluginApi.makeState("unknown.route", { x: 1 }, "/unknown");
-const s2 = pluginApi.makeState("unknown.route", { x: 2 }, "/unknown");
+const s1 = pluginApi.makeState("unknown.route", { x: 1 }, undefined, "/unknown");
+const s2 = pluginApi.makeState("unknown.route", { x: 2 }, undefined, "/unknown");
 
 // ignoreQueryParams=true: no URL params → comparison by name only
 expect(router.areStatesEqual(s1, s2, true)).toBe(true);

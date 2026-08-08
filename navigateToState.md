@@ -142,7 +142,7 @@ await pluginApi.navigateToState(state, {
 `navigateToState` does not take a `fromState` argument. The router uses its own current state (`router.getState()`) as the transition origin, deriving guard execution order and the segment diff from it. On the very first navigation the current state is `undefined` and the router handles that internally:
 
 ```typescript
-const newState = pluginApi.makeState("users", {}, "/users");
+const newState = pluginApi.makeState("users", {}, undefined, "/users");
 await pluginApi.navigateToState(newState); // options are optional
 ```
 
@@ -152,7 +152,7 @@ The `state` must have at least `name` (string) and `path` (string). Use [`makeSt
 
 ```typescript
 const api = getPluginApi(router);
-const state = api.makeState("users", {}, "/users");
+const state = api.makeState("users", {}, undefined, "/users");
 await api.navigateToState(state);
 ```
 
