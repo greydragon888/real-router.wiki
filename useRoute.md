@@ -55,29 +55,34 @@ Hook accepts no runtime parameters. Accepts one optional generic type parameter:
 
 | Generic | Default  | Description                                                                             |
 | ------- | -------- | --------------------------------------------------------------------------------------- |
-| `P`     | `Params` | Shape of `route.params` — propagates into the return type                               |
+| `P`     | `Params` | Shape of `route.params` — the **path** channel. It propagates into the return type; `route.search` keeps the default `SearchParams` type, since the hook takes no second generic |
 
 Runtime is unchanged — the generic is erased at compile time and the cast happens once inside the hook body instead of at every call site.
 
 ```tsx
-type SearchParams = { q: string; sort: string; dir: string } & Params;
+// Type the PATH channel — the /:id-style slots of the route
+type ProfileParams = { id: string; section: string } & Params;
 
-const { route } = useRoute<SearchParams>();
+const { route } = useRoute<ProfileParams>();
 
-route.params.q;    // typed as string — no cast or `?.` needed
-route.params.sort; // typed as string
+route.params.id;      // typed as string — no cast or `?.` needed
+route.params.section; // typed as string
+
+route.search.tab;     // query channel — present, typed as the default SearchParams
 ```
+
+> Do not name such a type `SearchParams`: that name belongs to the core type of the **query** channel (`route.search`), and shadowing it makes the two channels read as one.
 
 Supported across every adapter:
 
 | Adapter | Call                                                                                  |
 | ------- | ------------------------------------------------------------------------------------- |
-| React   | `const { route } = useRoute<SearchParams>();` → `route.params.q`                      |
-| Preact  | `const { route } = useRoute<SearchParams>();` → `route.params.q`                      |
-| Solid   | `const state = useRoute<SearchParams>();` → `state().route.params.q`                  |
-| Vue     | `const { route } = useRoute<SearchParams>();` → `route.value.params.q`                |
-| Svelte  | `const { route } = useRoute<SearchParams>();` → `route.current.params.q`              |
-| Angular | `const r = injectRoute<SearchParams>();` → `r.routeState().route.params.q`            |
+| React   | `const { route } = useRoute<ProfileParams>();` → `route.params.id`                    |
+| Preact  | `const { route } = useRoute<ProfileParams>();` → `route.params.id`                    |
+| Solid   | `const state = useRoute<ProfileParams>();` → `state().route.params.id`                |
+| Vue     | `const { route } = useRoute<ProfileParams>();` → `route.value.params.id`              |
+| Svelte  | `const { route } = useRoute<ProfileParams>();` → `route.current.params.id`            |
+| Angular | `const r = injectRoute<ProfileParams>();` → `r.routeState().route.params.id`          |
 
 ## 4. Return Value
 
@@ -225,20 +230,23 @@ function ConditionalContent() {
 }
 ```
 
-### Typed `route.params` Without Casts
+### Typed `route.params` Without Casts, and reading `route.search`
 
 ```tsx
 import type { Params } from "@real-router/core";
 
-type SearchParams = { q: string; sort: string } & Params;
+// Route "search.results" is "/search/:topic?q&sort" — topic is a path slot,
+// q and sort are query params
+type ResultsParams = { topic: string } & Params;
 
 function SearchPage() {
-  const { route } = useRoute<SearchParams>();
+  const { route } = useRoute<ResultsParams>();
 
-  const q = route.params.q;       // string — no `as` cast, no `?.`
-  const sort = route.params.sort; // string
+  const topic = route.params.topic;  // string — no `as` cast, no `?.`
+  const q = route.search.q;          // query channel, default typing
+  const sort = route.search.sort;
 
-  return <Results query={q} sort={sort} />;
+  return <Results topic={topic} query={q} sort={sort} />;
 }
 ```
 

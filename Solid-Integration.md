@@ -396,13 +396,15 @@ function UserProfile() {
 import { useRoute } from "@real-router/solid";
 import type { Params } from "@real-router/core";
 
-type SearchParams = { q: string; sort: "asc" | "desc" } & Params;
+// The generic types the PATH channel; `SearchParams` is the core type of the
+// query channel, so do not shadow it here
+type ResultsParams = { topic: string } & Params;
 
 function SearchView() {
-  const routeState = useRoute<SearchParams>();
-  // q is typed as string, sort as 'asc' | 'desc'
-  const { q, sort } = routeState().route.params;
-  return <p>Query: {q} ({sort})</p>;
+  const routeState = useRoute<ResultsParams>();
+  const { topic } = routeState().route.params; // typed as string
+  const { q, sort } = routeState().route.search; // query channel
+  return <p>{topic}: {q} ({sort})</p>;
 }
 ```
 

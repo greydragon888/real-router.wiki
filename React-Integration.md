@@ -327,15 +327,17 @@ function UserProfile() {
 `useRoute<P>()` accepts an optional generic to type `route.params` without `as` casts at the call site. `useRouteNode()` does not (yet) accept a generic — the inferred `Params` type is sufficient for the nullable-node usage pattern below.
 
 ```typescript
-type SearchParams = { q: string; sort: string } & Params;
+// The generic types the PATH channel; `SearchParams` is the core type of the
+// query channel, so do not shadow it here
+type ResultsParams = { topic: string } & Params;
 
 function SearchPage() {
-  const { route } = useRoute<SearchParams>();
-  return <div>Query: {route.params.q}</div>;
+  const { route } = useRoute<ResultsParams>();
+  return <div>Topic: {route.params.topic} · query: {route.search.q}</div>;
 }
 ```
 
-`useRoute()` is non-nullable: `route` is guaranteed defined or the hook throws (issue #535). `useRouteNode()` keeps the nullable shape because node inactivity is a legitimate value, so `route?.params.id` above is correct for that hook.
+`useRoute()` is non-nullable: `route` is guaranteed defined or the hook throws. `useRouteNode()` keeps the nullable shape because node inactivity is a legitimate value, so `route?.params.id` above is correct for that hook.
 
 ### Conditional Rendering
 
