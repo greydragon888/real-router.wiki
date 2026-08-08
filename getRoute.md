@@ -111,7 +111,8 @@ const config = pluginApi.getRouteConfig("dashboard");
 | `path`           | `string`                                    | URL path of the route                    |
 | `children?`      | `Route[]`                                   | Nested routes (if any)                   |
 | `forwardTo?`     | `string \| ForwardToCallback<Dependencies>` | Route name or callback for redirect      |
-| `defaultParams?` | `Params`                                    | Default parameters                       |
+| `defaultParams?` | `Params`                                    | Path-channel defaults                    |
+| `defaultSearch?` | `SearchParams`                              | Query-channel defaults                   |
 | `decodeParams?`  | `(params: Params) => Params`                | Parameter decoder                        |
 | `encodeParams?`  | `(params: Params) => Params`                | Parameter encoder                        |
 | `canActivate?`   | `GuardFnFactory<Dependencies>`              | Activation guard factory                 |
@@ -153,6 +154,13 @@ const config = pluginApi.getRouteConfig("dashboard");
 - **Type**: `Record<string, unknown> | undefined`
 - **`undefined`**: Route not found, or route has no custom fields
 - **Object**: Only the non-standard fields (everything except `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`)
+
+> ⚠ **`defaultSearch` currently comes back here too.** It is a core config field —
+> the query-channel twin of `defaultParams` — but it is missing from the set core
+> classifies against, so it is filed as a custom field and appears in this object
+> alongside your own. Measured on a route declaring `defaultSearch` plus one
+> plugin field: `getRouteConfig()` returns **both** keys. `.get(name)` returns it
+> as well, and the two copies agree. If you iterate this object, skip the key.
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
@@ -307,7 +315,8 @@ const fn = (getDep) => getDep("config").target;
 routesApi.add({ name: "dynamic", path: "/dynamic", forwardTo: fn });
 expect(routesApi.get("dynamic")?.forwardTo).toBe(fn);
 
-// defaultParams
+// defaultParams — path channel (here: keys the route declares nowhere,
+// which stay app-level data in the params bag)
 routesApi.add({
   name: "accounts",
   path: "/accounts",
@@ -317,6 +326,14 @@ expect(routesApi.get("accounts")?.defaultParams).toStrictEqual({
   page: 1,
   limit: 10,
 });
+
+// defaultSearch — query channel, for names the route declares with `?`
+routesApi.add({
+  name: "catalog",
+  path: "/catalog?sort",
+  defaultSearch: { sort: "asc" },
+});
+expect(routesApi.get("catalog")?.defaultSearch).toStrictEqual({ sort: "asc" });
 
 // decodeParams
 const decoder = (p) => ({ ...p, id: Number(p.id) });
@@ -506,7 +523,7 @@ const freshParent = routesApi.get("parent");
 - `.get()` does not modify router state
 - `.get()` returns new object on each call
 - Mutating the returned object does not affect router
-- Includes all registered configurations (defaultParams, decoders, encoders, guards, forwardTo)
+- Includes all registered configurations (defaultParams, defaultSearch, decoders, encoders, guards, forwardTo)
 - Children are recursively enriched with their configurations
 - Custom properties are not returned by `.get()` (sanitization) -- use `pluginApi.getRouteConfig()` instead
 - `pluginApi.getRouteConfig()` does not throw on any input
