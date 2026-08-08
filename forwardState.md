@@ -63,7 +63,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | [buildNavigationState](./buildNavigationState)           | Builds complete frozen `State` (calls `forwardState` internally)                       |
 | [navigate](./navigate)                                   | Full navigation with guards, events, state change (calls `forwardState` internally)    |
-| `getPluginApi().getForwardState()` / `setForwardState()` | Get/replace the underlying forwarding function (for plugin interception)               |
+| `getPluginApi().addInterceptor("forwardState", fn)`      | Wrap the resolution to inject or transform channels (see §5)                           |
 
 ## 5. Behavior
 
@@ -93,26 +93,28 @@ pluginApi.forwardState("home", { tab: "overview" });
 // { name: "home", params: { tab: "overview" }, search: {} }
 ```
 
-### Chain Defaults Land in the Target's Channel
+### Chain Defaults Are Spelled by Slot
 
-Every **forwarding** hop layers its `defaultParams` under the caller's values, an
-earlier hop winning over a later one. A hop can only _spell_ such a default in
-`defaultParams` — that is the single slot a route config gives it — but the
-**channel is decided by the resolved target**: if the target declares the key
-with `?`, the value is layered under `search`, not `params`.
+Every **forwarding** hop layers its own defaults under the caller's values, an
+earlier hop winning over a later one. The slot the hop writes them in IS the
+channel: `defaultParams` is the path channel, `defaultSearch` the query channel.
+Nothing is moved between them.
 
 ```typescript
-// src → dst,  src.defaultParams = { lang: "fr" }
+// src → dst,  the hop spells its query default in defaultSearch
 routes.add([
   { name: "dst", path: "/dst?lang" }, // declares `lang` as QUERY
-  { name: "src", path: "/src", forwardTo: "dst", defaultParams: { lang: "fr" } },
+  { name: "src", path: "/src", forwardTo: "dst", defaultSearch: { lang: "fr" } },
 ]);
 
 pluginApi.forwardState("src", {});
 // { name: "dst", params: {}, search: { lang: "fr" } }
 
-// A path slot keeps the default in `params` — the split is by declaration,
-// not a blanket move:
+// An explicit caller value beats the layered default, in either channel:
+pluginApi.forwardState("src", {}, { lang: "de" });
+// { name: "dst", params: {}, search: { lang: "de" } }
+
+// A path slot is spelled in defaultParams, symmetrically:
 routes.add([
   { name: "pdst", path: "/pdst/:lang" },
   { name: "psrc", path: "/psrc", forwardTo: "pdst", defaultParams: { lang: "es" } },
@@ -122,8 +124,17 @@ pluginApi.forwardState("psrc", {});
 // { name: "pdst", params: { lang: "es" }, search: {} }
 ```
 
-An explicit caller value beats the layered default in **either** channel. A name
-that occupies both a path slot and a query twin (`/dst/:id?id`) stays
+A hop that spells a query default in `defaultParams` is **refused here**, not
+repaired — registration cannot catch it (a dynamic `forwardTo` hides the target
+until navigation time), so the seam throws and the message names both routes:
+
+```
+TypeError: [router.forwardState] Route "dst" declares `lang` as a query param,
+but it was given in the `params` bag leaving the forwardState chain
+(forwarded here from "src")
+```
+
+A name that occupies both a path slot and a query twin (`/dst/:id?id`) stays
 path-owned.
 
 > **Writing a `forwardState` interceptor?** This is the shape your `next(...)`
@@ -147,30 +158,41 @@ pluginApi.forwardState("landing", {});
 // { name: "user", params: {} }  — if isAdmin is false
 ```
 
-### Plugin Interception via getForwardState / setForwardState
+### Plugin Interception via `addInterceptor`
 
-Plugins can replace the underlying forwarding function to inject or transform parameters:
+Plugins wrap `forwardState` through the universal interceptor API — there is no
+separate getter/setter pair. `addInterceptor` returns an unsubscribe function,
+so restoring the original is a call, not a saved reference:
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
-const original = pluginApi.getForwardState();
 
-pluginApi.setForwardState((routeName, routeParams) => {
-  const result = original(routeName, routeParams);
+const remove = pluginApi.addInterceptor(
+  "forwardState",
+  (next, routeName, routeParams, routeSearch) => {
+    const result = next(routeName, routeParams, routeSearch);
 
-  return {
-    ...result,
-    params: { ...result.params, _injected: true },
-  };
-});
+    return { ...result, search: { ...result.search, injected: "1" } };
+  },
+);
 
-// Later, restore original
-pluginApi.setForwardState(original);
+// Later, restore the original behaviour
+remove();
 ```
 
-This affects all methods that use forwarding internally: `buildNavigationState`, `navigate`, and `matchPath`.
+⚠ **Pass every argument through to `next`.** The interceptor receives
+`(next, routeName, routeParams, routeSearch)`; calling `next(routeName, routeParams)`
+drops the query channel, so a `navigate("list", {}, { page: "2" })` resolves to a
+state with no query at all.
+
+Measured with the interceptor above: `navigate("list", {}, { page: "2" })` commits
+`search: { page: "2", injected: "1" }` and the URL `/list?page=2&injected=1`.
+
+Multiple interceptors run in **LIFO** order (last registered wraps the rest). This
+affects all methods that use forwarding internally: `buildNavigationState`,
+`navigate`, and `matchPath`.
 
 > **`undefined` values introduced by interceptors are normalized away.** During `navigate`, `buildNavigateState` runs `normalizeParams()` **after** `forwardState` returns. If a plugin injects `{ ...result.params, lang: undefined }`, the `lang` key is stripped before the URL is built and before the state is stored. This makes the `undefined`-strip contract plugin-safe — see [navigate](./navigate) and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for details.
 

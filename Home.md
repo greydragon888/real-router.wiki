@@ -253,8 +253,6 @@ const lifecycle = getLifecycleApi(router);
 - [makeState](./makeState) - Create state object
 - [buildNavigationState](./buildNavigationState) - Build complete navigation state (dry-run)
 - [forwardState](./forwardState) - Resolve forwardTo redirects
-- [getForwardState](./forwardState) - Get the underlying forwarding function
-- [setForwardState](./forwardState) - Replace the forwarding function (plugin interception)
 - [matchPath](./matchPath) - Match URL path to route
 - [setRootPath](./setRootPath) - Set base path for all routes
 - [getRootPath](./getRootPath) - Get current root path

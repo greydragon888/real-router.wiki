@@ -105,8 +105,6 @@
 - [makeState](./makeState)
 - [buildNavigationState](./buildNavigationState)
 - [forwardState](./forwardState)
-- [getForwardState](./forwardState#plugin-interception-via-getforwardstate--setforwardstate)
-- [setForwardState](./forwardState#plugin-interception-via-getforwardstate--setforwardstate)
 - [matchPath](./matchPath)
 - [setRootPath](./setRootPath)
 - [getRootPath](./getRootPath)
