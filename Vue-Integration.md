@@ -137,7 +137,7 @@ import {
 In React/Preact, hooks return values directly. In Solid, they return `Accessor<T>`. In Vue, reactive composables return `ShallowRef<T>` — read `.value` in script, auto-unwrapped in templates.
 
 ```typescript
-// React / Preact -- route is non-nullable (issue #535)
+// React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();
 return <div>{route.name}</div>;
 
@@ -349,9 +349,9 @@ dist/
 
 ### Directives
 
-| Export  | Description                                    |
-| ------- | ---------------------------------------------- |
-| `vLink` | Directive to add navigation to any DOM element |
+| Export  | Description                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------ |
+| `vLink` | Directive to add navigation to any DOM element. Binding value is `{ name, params?, options? }` — it carries **no query channel**; for a link with query params use `<Link routeSearch={…}>` |
 
 ### Contexts
 
@@ -366,7 +366,7 @@ dist/
 | Export                     | Description                                                                                                                       |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `RouteContext`             | `{ navigator, route: Readonly<Ref<State>>, previousRoute: Readonly<Ref<State \| undefined>> }`                                    |
-| `LinkProps`                | Props for `<Link>` — `routeName`, `routeParams`, `routeOptions`, `class`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `target`, `hash` (#532) |
+| `LinkProps`                | Props for `<Link>`. Two mutually exclusive target forms: channel props (`routeName` + `routeParams` + `routeSearch`) or the descriptor `to={{ name, params?, search? }}`. Plus `routeOptions`, `class`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `target`, `hash` |
 | `LinkDirectiveValue`       | Value for `v-link` directive                                                                                                      |
 | `RouteViewProps`           | Props for `<RouteView>`                                                                                                           |
 | `RouteViewMatchProps`      | Props for `<RouteView.Match>` — `segment`, `exact?`, `keepAlive?`, `fallback?`                                                    |
@@ -382,15 +382,26 @@ dist/
 
 ### Reading Route Parameters
 
+The two channels are separate: `params` holds the route's path slots, `search` the query params it declares with `?`.
+
 ```vue
 <template>
-  <h1>User: {{ route?.params.id }}</h1>
+  <!-- Route "users.profile" is "/users/:id?tab" -->
+  <h1>User: {{ route?.params.id }} — tab: {{ route?.search.tab }}</h1>
 </template>
 
 <script setup lang="ts">
 import { useRouteNode } from "@real-router/vue";
 const { route } = useRouteNode("users.profile");
 </script>
+```
+
+The same split applies to `<Link>`: path values in `routeParams`, query values in `routeSearch`.
+
+```vue
+<Link routeName="users.profile" :routeParams="{ id: '42' }" :routeSearch="{ tab: 'posts' }">
+  Profile
+</Link>
 ```
 
 ### Watching Route Changes
