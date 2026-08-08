@@ -40,10 +40,10 @@ type Params = Record<string, unknown>;
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
-// Basic comparison — query parameters are ignored
-const state1 = pluginApi.makeState("users", { id: "1", page: "1" }, undefined, "/users/1");
-const state2 = pluginApi.makeState("users", { id: "1", page: "2" }, undefined, "/users/1");
-router.areStatesEqual(state1, state2); // true (page is a query param)
+// Route "users" is "/users/:id?page" — `id` is a path slot, `page` a query param
+const state1 = pluginApi.makeState("users", { id: "1" }, { page: "1" });
+const state2 = pluginApi.makeState("users", { id: "1" }, { page: "2" });
+router.areStatesEqual(state1, state2); // true — the query channel is not consulted
 
 // Comparison considering all parameters
 router.areStatesEqual(state1, state2, false); // false
@@ -87,10 +87,10 @@ router.usePlugin({
 - **Default**: `true`
 - **Purpose**: Determines which parameters to compare
 
-| Value            | Behavior                                                      |
-| ---------------- | ------------------------------------------------------------- |
-| `true` (default) | Only URL path parameters are compared (from route definition) |
-| `false`          | All parameters are compared (including query)                 |
+| Value            | Behavior                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `true` (default) | Only the route's **declared path slots** are compared. `state.search` is not consulted at all, and a key sitting in `params` that the route does not declare as a slot is not compared either |
+| `false`          | Both channels are compared in full — `params` and `search`, by keys and values                     |
 
 ## 4. Return Value
 
@@ -107,8 +107,8 @@ router.usePlugin({
 
 1. **null/undefined**: Both falsy → `true`, one falsy → `false`
 2. **name**: Different names → `false`
-3. **params** (ignoreQueryParams=true): Only URL path parameters of the route are compared
-4. **params** (ignoreQueryParams=false): All parameters are compared by keys and values — plus the whole `search` (query) channel
+3. **params** (ignoreQueryParams=true): only the names the route declares as path slots are looked up in `params`; everything else — including the whole `search` channel — is skipped
+4. **both channels** (ignoreQueryParams=false): `params` and `search` are each compared by keys and values, and a key count mismatch on either side is enough to answer `false`
 5. **values**: compared by the form they print into the URL, not by `===`. The URL direction parses (`?page=2` → `2`, `?a=1&a=2` → `[1, 2]`, a path slot decodes to a string), an intent keeps the caller's values — so a state built from `{ page: "2" }` equals the state matched from its own `/x?page=2`. `string` / `number` / `boolean` compare by printed form, arrays element-wise, a singleton array against its scalar (`["1"]` ≡ `1`); `null`, `undefined` and objects stay strict, since they print differently (`?a` vs `?a=` vs nothing)
 
 ## 5. Side Effects
@@ -176,10 +176,11 @@ const s1 = pluginApi.makeState("items", { id: 1 }, undefined, "/items/1");
 const s2 = pluginApi.makeState("items", { id: 2 }, undefined, "/items/2");
 expect(router.areStatesEqual(s1, s2, true)).toBe(false);
 
-// true for different query parameters (ignored by default)
-const s1 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
-const s2 = pluginApi.makeState("home", { id: 2 }, undefined, "/home");
-expect(router.areStatesEqual(s1, s2)).toBe(true); // id is query param for home
+// true when the differing key is not a declared path slot of the route
+// ("home" is "/home" — it declares none, so nothing is compared but the name)
+const s1 = pluginApi.makeState("home", { id: 1 });
+const s2 = pluginApi.makeState("home", { id: 2 });
+expect(router.areStatesEqual(s1, s2)).toBe(true);
 
 // Comparison with undefined
 expect(router.areStatesEqual(undefined, undefined)).toBe(true);
@@ -192,13 +193,17 @@ expect(router.areStatesEqual(undefined, state)).toBe(false);
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
-// With ignoreQueryParams=false ALL parameters are compared
-const s1 = pluginApi.makeState("home", { foo: "bar", q: "1" }, undefined, "/home");
-const s2 = pluginApi.makeState("home", { foo: "bar", q: "1" }, undefined, "/home");
+// With ignoreQueryParams=false BOTH channels are compared
+const s1 = pluginApi.makeState("users", { id: "1" }, { page: "1" });
+const s2 = pluginApi.makeState("users", { id: "1" }, { page: "1" });
 expect(router.areStatesEqual(s1, s2, false)).toBe(true);
 
-const s3 = pluginApi.makeState("home", { foo: "bar", q: "2" }, undefined, "/home");
-expect(router.areStatesEqual(s1, s3, false)).toBe(false);
+const s3 = pluginApi.makeState("users", { id: "1" }, { page: "2" });
+expect(router.areStatesEqual(s1, s3, false)).toBe(false); // query differs
+
+// Values are compared by printed form, so provenance does not matter
+const s4 = pluginApi.makeState("users", { id: 1 }, { page: 1 });
+expect(router.areStatesEqual(s2, s4, false)).toBe(true); // "1" ≡ 1
 ```
 
 ### Non-existent Routes
@@ -245,4 +250,4 @@ expect(() => router.areStatesEqual(validState, null)).not.toThrowError();
 - `null`/`undefined` are handled correctly (don't throw error)
 - Invalid objects (not `null`/`undefined` and not `State`) throw `TypeError`
 - Query parameters are ignored by default
-- Parameter comparison uses strict equality (`===`)
+- Values are compared by the form they print into the URL, never by `===` — in **both** branches
