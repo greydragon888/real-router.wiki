@@ -119,7 +119,7 @@ The Angular adapter is **not a 1:1 port** -- it's designed around Angular's depe
 React/Preact/Solid/Vue use hooks or composables called inside component render. Angular uses `inject*` functions that must be called within an **injection context** (constructor or field initializer).
 
 ```typescript
-// React / Preact -- route is non-nullable (issue #535)
+// React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();
 return <div>{route.name}</div>;
 
@@ -202,6 +202,14 @@ React/Preact/Solid/Vue use a `<Link>` component. Angular uses the `realLink` dir
 <a realLink routeName="home">Home</a>
 ```
 
+Path values go in `[routeParams]`, query values in `[routeSearch]`:
+
+```html
+<a realLink routeName="users.profile"
+   [routeParams]="{ id: '42' }"
+   [routeSearch]="{ tab: 'posts' }">Profile</a>
+```
+
 The `[realLinkActive]` directive applies an active class to any element (not just links):
 
 ```html
@@ -252,7 +260,7 @@ bootstrapApplication(AppComponent, {
 
 React/Preact adapters use `memo()`, `useMemo()`, and `useCallback()`. None of these are needed in Angular -- signals handle granular updates automatically and components only re-render the parts of the template that read changed signals.
 
-One adapter-level stabilization remains necessary, though: `RealLink` / `RealLinkActive` route `[routeParams]` through `createStableParams` (`computed` + `shallowEqual`) before their source-creation `effect()` reads it. A signal input's `Object.is` equality does **not** collapse an inline `[routeParams]="{ id: 1 }"` literal that Angular re-allocates on every change detection, so without this the effect would re-create the active-route source (`canonicalJson` cache-key churn) and re-run `buildHref` on every navigation even when param content is unchanged (#988 -- mirrors the Vue `<Link>` fix). The deeper `canonicalJson`-based stabilization in `@real-router/sources` (`createActiveRouteSource`) still applies once the content-stable reference reaches it, shared by all adapters.
+One adapter-level stabilization remains necessary, though: `RealLink` / `RealLinkActive` route `[routeParams]` through `createStableParams` (`computed` + `shallowEqual`) before their source-creation `effect()` reads it. A signal input's `Object.is` equality does **not** collapse an inline `[routeParams]="{ id: 1 }"` literal that Angular re-allocates on every change detection, so without this the effect would re-create the active-route source (`canonicalJson` cache-key churn) and re-run `buildHref` on every navigation even when param content is unchanged (the same fix the Vue `<Link>` carries). The deeper `canonicalJson`-based stabilization in `@real-router/sources` (`createActiveRouteSource`) still applies once the content-stable reference reaches it, shared by all adapters.
 
 ### 8. No keepAlive
 
@@ -381,8 +389,8 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 
 | Export                                           | Description                                               |
 | ------------------------------------------------ | --------------------------------------------------------- |
-| [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class (hash-aware via `[hash]`) |
-| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active    |
+| [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class. Two mutually exclusive target forms: `[routeName]` + `[routeParams]` + `[routeSearch]`, or the descriptor `[to]="{ name, params?, search? }"`. Plus `[routeOptions]`, `[activeClassName]`, `[activeStrict]`, `[ignoreQueryParams]`, `[hash]` |
+| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active. Styling-only: takes `[routeName]` and `[routeParams]`, and deliberately **no** `[routeSearch]` or `[hash]` |
 | [`RouteMatch` (`routeMatch`)](./RouteView)       | `ng-template` marker for route segment matching           |
 | `RouteSelf` (`routeSelf`)                        | `ng-template` exact-match slot for the parent `<route-view>`'s node — renders only when the active route name equals the `routeNode` input |
 | [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback (renders when `state.name === UNKNOWN_ROUTE`) |
@@ -672,11 +680,11 @@ Subscriptions created by `sourceToSignal` and the directives clean up automatica
 
 The adapter is signal-first and does not depend on Zone.js. It works with `provideExperimentalZonelessChangeDetection()` out of the box.
 
-### Reactive Source Setup via `effect()` (#630)
+### Reactive Source Setup via `effect()`
 
-`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when `[realLink]`, `[routeParams]`, `[hash]`, `[realLinkActive]`, or `[routeNode]` change in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. The legacy `ngOnInit` setup captured inputs once at mount and produced a real AOT bug (#630). Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
+`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when `[realLink]`, `[routeParams]`, `[hash]`, `[realLinkActive]`, or `[routeNode]` change in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. Reading them in the constructor's effect is what keeps this correct under AOT, where inputs are bound after construction. Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
 
-In `RealLink` / `RealLinkActive` the `[routeParams]` read is content-stabilized via `createStableParams` (`shallowEqual`) before the effect consumes it, so an inline-literal binding re-allocated on every change detection only re-creates the source on real content change (#988). See [No Memoization Primitives](#7-no-memoization-primitives) above.
+In `RealLink` / `RealLinkActive` the `[routeParams]` read is content-stabilized via `createStableParams` (`shallowEqual`) before the effect consumes it, so an inline-literal binding re-allocated on every change detection only re-creates the source on real content change. See [No Memoization Primitives](#7-no-memoization-primitives) above.
 
 ### Empty `routeName` Emits `console.error`
 
@@ -810,7 +818,7 @@ bootstrapApplication(AppComponent, {
 
 1. `AngularNodeAppEngine.handle(req)` populates the `REQUEST: InjectionToken<Request | null>` token in the per-request Injector.
 2. `provideRealRouterFactory`'s `useFactory` runs → calls `inject(REQUEST, { optional: true })` → derives per-request deps via `deps?.(request)` → `cloneRouter(baseRouter, requestDeps)` → applies plugins via `usePlugin(...pluginList)` → registers `DestroyRef.onDestroy(() => router.dispose())`.
-3. `provideAppInitializer` (registered internally by `provideRealRouterFactory`) awaits `router.start(path)` — `path` is derived from REQUEST via `deriveStartPath(request)` (pathname + search, not the full `request.url` URL string). Loaders run, `state.context.data` populated. Errors propagate (Option A from RFC §10): the bootstrap fails → `bootstrapApplication` rejects → custom `app.use((req, res, next) => angularApp.handle(req).catch(...))` middleware in `server.ts` translates `CANNOT_ACTIVATE` to 302 redirect.
+3. `provideAppInitializer` (registered internally by `provideRealRouterFactory`) awaits `router.start(path)` — `path` is derived from REQUEST via `deriveStartPath(request)` (pathname + search, not the full `request.url` URL string). Loaders run, `state.context.data` populated. Errors propagate: the bootstrap fails → `bootstrapApplication` rejects → custom `app.use((req, res, next) => angularApp.handle(req).catch(...))` middleware in `server.ts` translates `CANNOT_ACTIVATE` to 302 redirect.
 4. Components render with populated route state.
 5. After response sent, application Injector destroys → `router.dispose()` runs → all subscriptions and plugins teardown.
 
