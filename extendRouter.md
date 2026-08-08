@@ -163,4 +163,4 @@ Use `extendRouter` when your plugin needs to add **new** capabilities to the rou
 
 ---
 
-**Related pages:** [plugin-architecture](./plugin-architecture) · [usePlugin](./usePlugin) · [browser-plugin](./browser-plugin) · [error-codes](./error-codes) · [addBuildPathInterceptor](./addBuildPathInterceptor) · [Routes Mutation Event](./Routes-Mutation-Event)
+**Related pages:** [plugin-architecture](./plugin-architecture) · [usePlugin](./usePlugin) · [browser-plugin](./browser-plugin) · [error-codes](./error-codes) · [Routes Mutation Event](./Routes-Mutation-Event)

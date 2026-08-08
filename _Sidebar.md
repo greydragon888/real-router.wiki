@@ -114,7 +114,6 @@
 - [addEventListener](./addEventListener)
 - [getRouteConfig](./getRoute#getRouteConfig)
 - [getOptions](./getOptions)
-- [addBuildPathInterceptor](./addBuildPathInterceptor)
 - [extendRouter](./extendRouter)
 - [getTree](./getTree)
 

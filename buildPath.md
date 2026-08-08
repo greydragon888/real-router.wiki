@@ -74,7 +74,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 ### `undefined` Contract
 
-`router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after `addBuildPathInterceptor` callbacks run — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
+`router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after the `buildPath` interceptors run — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
 
 | Input                                    | URL output                  |
 | ---------------------------------------- | --------------------------- |
@@ -113,14 +113,14 @@ Method has no side effects — it's a pure function.
 
 ### Interceptor Pipeline
 
-Before params reach the route tree, they pass through any registered **buildPath interceptors**. Interceptors are registered via [`addBuildPathInterceptor`](./addBuildPathInterceptor) and execute in FIFO order:
+Before params reach the route tree, they pass through any registered **buildPath interceptors**. Interceptors are registered via [`addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor). Each one receives `next` — the rest of the chain — followed by the method's own arguments, and calls it to continue. Several interceptors form an onion: the **last registered runs first** and wraps the ones before it.
 
 ```typescript
 // Plugin registers an interceptor
 const api = getPluginApi(router);
-const unsubscribe = api.addBuildPathInterceptor((routeName, params) => {
-  return { ...params, lang: "en" }; // inject lang into every buildPath call
-});
+const unsubscribe = api.addInterceptor("buildPath", (next, route, params) =>
+  next(route, { ...params, lang: "en" }),
+); // inject lang into every buildPath call
 
 router.buildPath("home"); // "/home?lang=en"
 ```
@@ -161,7 +161,7 @@ router.buildPath("user", {}); // "missing parameters: id"
 | `navigate()`                                                                  | Navigation (uses buildPath internally)            |
 | `getPluginApi(router).setRootPath()`                                          | Set base path                                     |
 | `getPluginApi(router).getRootPath()`                                          | Get current base path                             |
-| [`getPluginApi(router).addBuildPathInterceptor()`](./addBuildPathInterceptor) | Register param transformer for buildPath pipeline |
+| [`getPluginApi(router).addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor) | Wrap the buildPath pipeline |
 
 ## 8. Behavior
 

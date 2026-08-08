@@ -262,7 +262,6 @@ const lifecycle = getLifecycleApi(router);
 - [addEventListener](./addEventListener) - Add event listener
 - [getRouteConfig](./getRoute#getrouteconfig) - Get custom route config fields
 - [getOptions](./getOptions) - Get router options
-- [addBuildPathInterceptor](./addBuildPathInterceptor) - Register buildPath param interceptor
 - [getTree](./getTree) - Get route tree structure
 
 #### SSR — `cloneRouter(router, deps?)`
