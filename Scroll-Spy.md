@@ -86,9 +86,9 @@ interface ScrollSpyOptions {
 | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `selector`        | required                   | CSS selector for anchor candidates. Empty string `""` disables the spy (returns NOOP handle). Common values: `"[id]"`, `"[id]:is(h1,h2,h3)"`, `"section[id]"`. |
 | `rootMargin`      | `"-20% 0px -60% 0px"`      | `IntersectionObserver` `rootMargin`. The default produces a narrow band near the viewport top — an anchor becomes "active" once it crosses into the top 20% of the viewport (or scroll container). Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles where sections are taller than the band. |
-| `scrollContainer` | `window`                   | Custom scroll root for virtual scrollers. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured (#780) — `null` returns fall back to the window viewport transparently. |
+| `scrollContainer` | `window`                   | Custom scroll root for virtual scrollers. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured — `null` returns fall back to the window viewport transparently. |
 
-**Hardcoded internals** (promote only with evidence — see [RFC §11](https://github.com/greydragon888/real-router/blob/master/.claude/rfc-scroll-spy-utility-short.md)):
+**Hardcoded internals** — promote to options only with evidence:
 
 - `IntersectionObserver.threshold = 0` — fires as soon as a pixel crosses into the active zone; `rootMargin` is the user-facing dial.
 - rAF + 150 ms trailing debounce — coalesces IO bursts so a fast scroll produces ≤ 1 `router.navigate` per debounce window.
@@ -100,13 +100,15 @@ interface ScrollSpyOptions {
 The spy emits a forced same-route same-params transition:
 
 ```ts
-router.navigate(state.name, state.params, {
+router.navigate(state.name, state.params, state.search, {
   hash: newHash,
   replace: true,
   force: true,
   hashChange: true,
 });
 ```
+
+The query channel is passed through unchanged — the spy only moves the hash. `hash` and `hashChange` are not core options: the URL plugins (`browser-plugin` / `navigation-plugin`) augment `NavigationOptions` with them.
 
 | Event                                          | Result                                                                                                  |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -120,7 +122,7 @@ router.navigate(state.name, state.params, {
 
 **Why `replace: true`?** Each spy emit updates the existing history entry instead of pushing a new one. Without `replace`, scrolling through a 12-section article would create 12 history entries, making browser back useless. This also makes scroll-restoration treat spy emits as "skip restore" via the portable `state.transition.replace` signal — the spy and scroll-restoration don't fight over scroll position.
 
-**Why `force: true, hashChange: true`?** For same-route same-params transitions, core normally rejects with `SAME_STATES`. `force` bypasses the rejection; `hashChange` tells the URL plugin to write `state.context.url.hashChanged = true` in its `onTransitionSuccess` claim. Same write API as `<Link hash>` (#532) via `navigateWithHash`.
+**Why `force: true, hashChange: true`?** For same-route same-params transitions, core normally rejects with `SAME_STATES`. `force` bypasses the rejection; `hashChange` tells the URL plugin to write `state.context.url.hashChanged = true` in its `onTransitionSuccess` claim. Same write API as `<Link hash>` via `navigateWithHash`.
 
 ## Anti-flicker Architecture
 
@@ -161,7 +163,7 @@ The `router.subscribe` callback branches: `hashChanged && !selfEmitting` → use
 
 | Plugin                       | Support                  | Mechanism                                                                                                                    |
 | ---------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `@real-router/browser-plugin`    | ✅ Full                  | `state.context.url.hash` claim + `router.navigate({ hash, force, hashChange })` extension (#532)                             |
+| `@real-router/browser-plugin`    | ✅ Full                  | `state.context.url.hash` claim + `router.navigate({ hash, force, hashChange })` extension                             |
 | `@real-router/navigation-plugin` | ✅ Full                  | Same write API; richer `direction` / `traverse` signals available via `state.context.navigation`                             |
 | `@real-router/hash-plugin`       | ❌ Not supported         | `#` is the path delimiter — fundamentally incompatible. Detection: `state.context.url === undefined` → warn-once + NOOP      |
 | `@real-router/memory-plugin`     | ❌ NOOP                  | No URL → no hash. Same detection logic — safe in console / Ink runtimes                                                      |
@@ -207,7 +209,7 @@ router.subscribe(({ route }) => {
 
 `hashChanged: true` is set on:
 
-- `<Link hash>` clicks routed through `navigateWithHash` (same-route different-hash, #532).
+- `<Link hash>` clicks routed through `navigateWithHash` (same-route different-hash).
 - Browser back/forward across a hash-only diff (popstate / Navigation API).
 - Scroll-spy emits.
 
@@ -263,7 +265,7 @@ Bundle cost — the platform `IntersectionObserver` is shipped, not a wrapper.
 
 ### Recipe B — Per-route scrollspy config
 
-Promotion-path candidate ([RFC §11](https://github.com/greydragon888/real-router/blob/master/.claude/rfc-scroll-spy-utility-short.md)). Different routes may want different selectors or `rootMargin` — re-create the prop value reactively per current route. The framework's RouterProvider re-creates the spy when primitive deps change (see per-framework spec above).
+A promotion-path candidate. Different routes may want different selectors or `rootMargin` — re-create the prop value reactively per current route. The framework's RouterProvider re-creates the spy when primitive deps change (see per-framework spec above).
 
 ```tsx
 const [routeName, setRouteName] = useState(
