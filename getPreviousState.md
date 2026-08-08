@@ -12,16 +12,22 @@
 ## 2. Signature
 
 ```typescript
-router.getPreviousState<P extends Params = Params>(): State<P> | undefined
+router.getPreviousState(): State | undefined
 ```
 
 ### Types
 
 ```typescript
-type State<P extends Params = Params> = {
+type State<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+> = {
   name: string;
-  params: P;
-  path: string;
+  params: P;      // path channel
+  search: S;      // query channel
+  path: string;   // the URL, query string included
+  transition: TransitionMeta;
+  context: StateContext & Record<string, unknown>;
 };
 
 type Params = Record<string, unknown>;
@@ -50,13 +56,13 @@ if (prev?.name === "checkout") {
   showThankYouMessage();
 }
 
-// With typed parameters
+// Unlike getState, this one takes no type argument — narrow at the use site
 interface UserParams {
   id: string;
 }
-const prev = router.getPreviousState<UserParams>();
+const prev = router.getPreviousState();
 if (prev) {
-  console.log("Previous user ID:", prev.params.id);
+  console.log("Previous user ID:", (prev.params as UserParams).id);
 }
 ```
 
@@ -149,14 +155,13 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 - **Before first navigation**: `undefined`
 - **After `stop()` and re-`start()`**: Previous state is preserved until next navigation
-- **With generic types**: Returns typed state
 
 ### Guarantees
 
-- Returned state is immutable (deeply frozen)
+- The state object and its channels are immutable; `context` stays writable for plugins
 - State corresponds to what was before the last navigation
 - `undefined` when navigation history is empty
-- Typing through generic `P`
+- Returns an untyped `State` — narrow `params` / `search` at the use site
 - Has no side effects
 
 ---
@@ -174,7 +179,7 @@ expect(Object.isFrozen(previousState)).toBe(true);
 | **Availability**            | Not available    | Implemented             |
 | **Tracking previous state** | No               | Automatic on navigation |
 | **Immutability**            | N/A              | Deeply frozen           |
-| **TypeScript generics**     | N/A              | `<P>`                   |
+| **TypeScript generics**     | N/A              | None — narrow at the use site |
 
 ### Reasons for Addition
 
@@ -198,9 +203,10 @@ await router.navigate("profile");
 const previous = router.getPreviousState();
 console.log(previous?.name); // 'settings'
 
-// Typed access
+// Typed access — narrow the channel you read
 interface MyParams {
   id: string;
 }
-const typedPrev = router.getPreviousState<MyParams>(); // P = MyParams
+const typedPrev = router.getPreviousState();
+const id = (typedPrev?.params as MyParams | undefined)?.id;
 ```

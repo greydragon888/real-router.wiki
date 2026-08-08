@@ -18,10 +18,16 @@ router.getState<P extends Params = Params>(): State<P> | undefined
 ### Types
 
 ```typescript
-type State<P extends Params = Params> = {
+type State<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+> = {
   name: string;
-  params: P;
-  path: string;
+  params: P;      // path channel — the /:id slots
+  search: S;      // query channel — the ?name params
+  path: string;   // the URL, query string included
+  transition: TransitionMeta;
+  context: StateContext & Record<string, unknown>;
 };
 
 type Params = Record<string, unknown>;
@@ -34,19 +40,20 @@ type Params = Record<string, unknown>;
 const state = router.getState();
 if (state) {
   console.log(state.name);   // 'users.view'
-  console.log(state.params); // { id: '123' }
-  console.log(state.path);   // '/users/123'
+  console.log(state.params); // { id: '123' }        — path channel
+  console.log(state.search); // { tab: 'posts' }     — query channel
+  console.log(state.path);   // '/users/123?tab=posts'
 }
 
-// With typed parameters
+// With typed parameters — the generic types the PATH channel
 interface UserParams {
   id: string;
-  tab?: string;
 }
 
 const state = router.getState<UserParams>();
 if (state) {
-  console.log(state.params.id);  // Typed as string
+  console.log(state.params.id); // Typed as string
+  console.log(state.search.tab); // Present, but typed as the default SearchParams
 }
 
 // Check state before navigation
@@ -75,9 +82,9 @@ The method takes no parameters.
 
 ### Generic Types
 
-| Parameter | Default  | Description           |
-| --------- | -------- | --------------------- |
-| `P`       | `Params` | Route parameters type |
+| Parameter | Default  | Description                                                                 |
+| --------- | -------- | ----------------------------------------------------------------------------- |
+| `P`       | `Params` | Type of the **path** channel. `getState` takes this one generic only, so `state.search` keeps the default `SearchParams` type |
 
 ## 4. Return Value
 
@@ -87,16 +94,19 @@ The method takes no parameters.
 
 ### State Structure
 
-| Field    | Type     | Description                |
-| -------- | -------- | -------------------------- |
-| `name`   | `string` | Route name (dot-separated) |
-| `params` | `P`      | Route parameters           |
-| `path`   | `string` | URL path                   |
+| Field        | Type                | Description                                        |
+| ------------ | ------------------- | -------------------------------------------------- |
+| `name`       | `string`            | Route name (dot-separated)                         |
+| `params`     | `P`                 | **Path** parameters — the `/:id` slots             |
+| `search`     | `SearchParams`      | **Query** parameters — a frozen `{}` when unused   |
+| `path`       | `string`            | URL path, query string included                    |
+| `transition` | `TransitionMeta`    | Details of the transition that produced this state |
+| `context`    | `StateContext & …`  | Plugin-published per-route data — the one mutable field |
 
 ### Characteristics
 
-- Returned state is **frozen** (deeply frozen) — modification attempts will throw error in strict mode
-- This is a **cached** value — repeated calls return the same object without overhead
+- The returned object is **frozen**, and so are `params`, `search` and `transition` — a write throws a `TypeError` in strict mode. `context` is the deliberate exception, so plugins can attach data to it
+- Repeated calls return the **same object** while the state stands; a navigation replaces it with a new one
 - State is updated only as a result of successful navigation or `navigateToNotFound()`
 
 ## 5. Side Effects
@@ -127,16 +137,14 @@ The method does not throw errors.
 ### Test Examples
 
 ```typescript
-import { getPluginApi } from "@real-router/core/api";
-const pluginApi = getPluginApi(router);
-// Returns undefined when router is not started
+// Returns undefined when the router is not started
 router.stop();
 expect(router.getState()).toBe(undefined);
 
-// Returns set state
-const state = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
-router.setState(state);
-expect(router.getState()).toStrictEqual(state);
+// Returns the committed state — a navigation is what puts it there;
+// there is no public setter
+await router.start("/home");
+expect(router.getState()?.name).toBe("home");
 ```
 
 ### State Lifecycle
@@ -176,23 +184,26 @@ expect(() => {
 ### Caching
 
 ```typescript
-// Repeated calls return same object
+// Repeated calls return the same object while the state stands
 const state1 = router.getState();
 const state2 = router.getState();
 expect(state1).toBe(state2); // Referential equality
+
+// A navigation replaces it — the identity is per committed state, not per router
+await router.navigate("users", { id: "1" });
+expect(router.getState()).not.toBe(state1);
 ```
 
 ### Edge Cases
 
 - **Non-started router**: `undefined`
 - **After `stop()`**: `undefined`
-- **After `setState(undefined)`**: `undefined`
 - **With generic types**: Returns typed state
 
 ### Guarantees
 
-- Returned state is immutable (deeply frozen)
-- Repeated calls return same object (caching)
+- The state object and its channels are immutable; `context` stays writable for plugins
+- Repeated calls return the same object until a navigation commits a new one
 - `undefined` when router is not active
-- Typing through generic `P`
+- Typing through the single generic `P`, which covers the path channel
 - Has no side effects
