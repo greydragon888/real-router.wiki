@@ -15,11 +15,11 @@
 router.buildPath(route: string, params?: Params, search?: SearchParams): string
 ```
 
-> **Two channels since RFC-4 M2 (#1548).** `params` is the PATH channel, `search`
-> the QUERY channel. Riding a `?`-declared query name in the `params` bag — the
-> v1 single-bag form — no longer prints it: `buildPath` composes its URL through
-> the same pipeline `navigate` uses, and the query string comes from the query
-> channel alone. Spell query params in the third argument.
+> **Two channels.** `params` is the PATH channel, `search` the QUERY channel.
+> A `?`-declared query name riding in the `params` bag is **not printed**:
+> `buildPath` composes its URL through the same pipeline `navigate` uses, and the
+> query string comes from the query channel alone. Spell query params in the
+> third argument.
 
 ### Usage Examples
 
@@ -49,8 +49,8 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 - **Purpose**: Route name (dot-notation for nested: `"users.profile"`)
 - **Allowed values**: Non-empty string that exists in the route tree
 - **On error**:
-  - `TypeError` — empty string or not a string
-  - `Error` — route not found
+  - `TypeError` — empty string or not a string, **only with `@real-router/validation-plugin`**
+  - `Error` — route not found; in bare core a non-string name lands here too, since nothing checks the type first
 
 ### `params` (optional)
 
@@ -118,8 +118,11 @@ Before params reach the route tree, they pass through any registered **buildPath
 ```typescript
 // Plugin registers an interceptor
 const api = getPluginApi(router);
-const unsubscribe = api.addInterceptor("buildPath", (next, route, params) =>
-  next(route, { ...params, lang: "en" }),
+const unsubscribe = api.addInterceptor(
+  "buildPath",
+  // Forward every argument: `search` is the query channel, and dropping it
+  // strips the query string from the built URL.
+  (next, route, params, search) => next(route, { ...params, lang: "en" }, search),
 ); // inject lang into every buildPath call
 
 router.buildPath("home"); // "/home?lang=en"
@@ -131,10 +134,10 @@ When no interceptors are registered, params pass through unchanged (zero overhea
 
 | Condition                      | Error Type  | Message                                                   |
 | ------------------------------ | ----------- | --------------------------------------------------------- |
-| `route` not a string           | `TypeError` | `buildPath: route must be a non-empty string, got {type}` |
-| `route` empty string           | `TypeError` | `buildPath: route must be a non-empty string, got ""`     |
-| Route not found                | `Error`     | `{route} is not defined`                                  |
-| Missing required param         | `Error`     | `missing parameters: {params}`                            |
+| `route` not a string — **with `@real-router/validation-plugin`** | `TypeError` | `[router.buildPath] route must be a non-empty string, got number` |
+| `route` empty string — **with the plugin** | `TypeError` | `[router.buildPath] route must be a non-empty string, got ""` |
+| Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error` | `[SegmentMatcher.buildPath] 'nope' is not defined` |
+| Missing required param         | `Error`     | `[SegmentMatcher.buildPath] Missing required param 'id'`  |
 | Param doesn't match constraint | `Error`     | `invalid format for {param}`                              |
 | Encoder threw error            | Propagated  | Custom error                                              |
 | Encoder mutates params         | `TypeError` | Cannot assign to read only property                       |
@@ -142,15 +145,18 @@ When no interceptors are registered, params pass through unchanged (zero overhea
 ### Error Examples
 
 ```typescript
-// TypeError: not a string
-router.buildPath(123); // "route must be a non-empty string, got number"
-router.buildPath(""); // "route must be a non-empty string, got \"\""
+// With @real-router/validation-plugin — the argument shape is checked first
+router.buildPath(123); // TypeError: [router.buildPath] route must be a non-empty string, got number
+router.buildPath(""); // TypeError: [router.buildPath] route must be a non-empty string, got ""
 
-// Error: route not found
-router.buildPath("nonexistent"); // "nonexistent is not defined"
+// Bare core has no such check — a non-string name simply matches no route
+router.buildPath(123); // Error: [SegmentMatcher.buildPath] '123' is not defined
 
-// Error: missing params
-router.buildPath("user", {}); // "missing parameters: id"
+// Route not found (both modes)
+router.buildPath("nonexistent"); // Error: [SegmentMatcher.buildPath] 'nonexistent' is not defined
+
+// Missing required param (both modes)
+router.buildPath("user", {}); // Error: [SegmentMatcher.buildPath] Missing required param 'id'
 ```
 
 ## 7. Related Methods
