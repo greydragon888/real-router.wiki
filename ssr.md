@@ -28,7 +28,7 @@ SSR with real-router uses three operations. All exist in the core — nothing ex
 
 ### 1. `cloneRouter(router, deps?, opts?)` — Per-Request Isolation
 
-Every HTTP request needs its own router instance. You don't want request A's state leaking into request B. `cloneRouter` creates an independent copy that shares route definitions but has its own state, guards, and dependencies. The third argument carries per-clone overrides beyond dependencies — today `{ logger }`, merged over the base's resolved logger config, which is how a per-request `traceId` reaches the clone's log callback (#1520); see [clone](./clone):
+Every HTTP request needs its own router instance. You don't want request A's state leaking into request B. `cloneRouter` creates an independent copy that shares route definitions but has its own state, guards, and dependencies. The third argument carries per-clone overrides beyond dependencies — today `{ logger }`, merged over the base's resolved logger config, which is how a per-request `traceId` reaches the clone's log callback; see [clone](./clone):
 
 ```typescript
 import { cloneRouter } from "@real-router/core/api";
@@ -333,7 +333,7 @@ const paths = await getStaticPaths(router, {
 // → ["/", "/users", "/users/1", "/users/2", "/users/3"]
 ```
 
-`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it (#1580).
+`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it.
 
 ### SSG Build Script
 

@@ -74,7 +74,7 @@ const clonedRouter = cloneRouter(router);
 
 - **Type**: `{ logger?: Partial<LoggerConfig> }`
 - **Default**: `undefined` (the clone's logger is built from the base's resolved config as-is)
-- **Purpose**: per-clone overrides beyond dependencies. Today the only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's (#1520).
+- **Purpose**: per-clone overrides beyond dependencies. Today the only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's.
 - The override is by **config**, not by logger instance: `RouterLogger` is core-internal (only its `{ log, warn, error }` interface is public), so configuration is the whole surface. See [RouterOptions](RouterOptions) for the `LoggerConfig` shape.
 
 ## Return Value
@@ -89,12 +89,12 @@ const clonedRouter = cloneRouter(router);
 | Route tree           | Yes    | Rebuilt from route definitions (not shared)                    |
 | Root path (`rootPath`) | Yes  | Carried over — a `setRootPath("/app")` on the base re-applies on the clone, so it builds/matches under the same sub-path (SSR sub-path deployments) |
 | Options              | Yes    | Shallow copy — options are deep-frozen, so sharing is safe     |
-| Logger **config**    | Yes    | The clone builds its OWN `RouterLogger` (per-router isolation) but inherits the base's **resolved** config, so a base configured with a `callback`/`level` keeps logging through it on every clone; `opts.logger` merges on top (#1520) |
+| Logger **config**    | Yes    | The clone builds its OWN `RouterLogger` (per-router isolation) but inherits the base's **resolved** config, so a base configured with a `callback`/`level` keeps logging through it on every clone; `opts.logger` merges on top |
 | Dependencies         | Yes    | Shallow copy, merged with provided `dependencies`              |
 | decoders             | Yes    | Shallow copy (function references)                             |
 | encoders             | Yes    | Shallow copy (function references)                             |
 | defaultParams        | Yes    | Shallow copy — per-route param objects shared by reference     |
-| defaultSearch        | Yes    | Shallow copy — the query-channel twin of `defaultParams`, carried on the same pass (#1548) |
+| defaultSearch        | Yes    | Shallow copy — the query-channel twin of `defaultParams`, carried on the same pass |
 | forwardMap           | Yes    | Shallow copy                                                   |
 | forwardFnMap         | Yes    | Shallow copy (function references)                             |
 | Resolved forward map | Yes    | Shallow copy                                                   |
