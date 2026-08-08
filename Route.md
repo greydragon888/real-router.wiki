@@ -50,23 +50,31 @@ interface ParamsSearch {
 
 ### Default values and channels
 
-Since the path/query split, a route has two default slots. **Which slot you use
-does not decide where the value ends up — the route's own declaration does:**
+Since the path/query split, a route has two default slots, and **the slot decides
+the channel**: `defaultParams` is the path channel, `defaultSearch` the query one,
+whatever the route declares.
 
 ```ts
-{ name: "search", path: "/search?page", defaultParams: { page: "1" } }
+{ name: "search", path: "/search?page", defaultSearch: { page: "1" } }
 // state.params {}            state.search { page: "1" }        state.path "/search?page=1"
 ```
 
-`page` is declared with `?`, so it is a query value wherever it was spelled. The
-same rule already applies to a `forwardTo` hop, whose defaults are routed into
-the channel the **destination** declares — so the two positions agree.
+Spelling a query default in the wrong slot is **refused, not repaired**. A route
+whose `defaultParams` names a key it declares with `?` is rejected at
+registration, with a message naming the key and the slot to move it to:
 
-Precedence, from weakest to strongest:
+```ts
+createRouter([{ name: "search", path: "/search?page", defaultParams: { page: "1" } }]);
+// throws: [router.addRoute] Route "search" declares `page` as a query param,
+//         but it was given in this route's `defaultParams` — the path channel.
+```
 
-1. the query half of `defaultParams`,
-2. `defaultSearch` — the explicit slot outranks the implicit one,
-3. whatever the caller passes.
+A `forwardTo` hop obeys the same rule, and is refused too — only later. Registration
+cannot see through a dynamic `forwardTo`, so the check runs where the destination is
+finally known, on the `forwardState` chain, and the message names both routes.
+
+Precedence is simple once the slot is fixed: **the caller outranks the route's default**,
+and `undefined` from the caller means "I said nothing", so the default survives it.
 
 Three shapes deliberately stay in `state.params`:
 
@@ -75,12 +83,8 @@ Three shapes deliberately stay in `state.params`:
   (`{ path: "/s", defaultParams: { theme: "dark" } }`) — it is app-level data,
   not part of the URL;
 - a name that occupies **both** a path slot and a query declaration
-  (`/items/:id?id`) — it is path-owned, and only an explicit `search` value
-  reaches the query channel.
-
-> Prefer `defaultSearch` for query defaults: it says what you mean, and it wins
-> the collision if both slots name the same key. `defaultParams` keeps working
-> for them — it is a route's only default slot in v1 configs.
+  (`/items/:id?id`) — it is path-owned, so `defaultParams: { id: "9" }` is accepted
+  there, and only an explicit `search` value reaches the query channel.
 
 ### A key declared nowhere does not round-trip
 
@@ -124,7 +128,7 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 
 > **A marker must be named.** A bare `:` or `*` with no name (e.g. `/files/*`, `/users/:`) is rejected at registration — a name-less marker would capture under an empty key while building emits a literal `:`/`*`. Always give the parameter a name: `*path`, `:id`.
 
-> **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration (#1050) — `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, so the two would disagree on the route's shape. Use a boundary marker (`/users/:id`).
+> **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration — `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, so the two would disagree on the route's shape. Use a boundary marker (`/users/:id`).
 
 > **A splat captures only at the end of a path.** A splat route may still have children — the child then wins over the catch-all, which is the point of the pattern:
 >
@@ -344,13 +348,15 @@ type GuardFn = (
 
 ## Related Methods
 
-Route management is available via [`getRoutesApi(router)`](getRoutesApi):
+Route management is available via `getRoutesApi(router)`:
 
 | Method                                      | Description             |
 | ------------------------------------------- | ----------------------- |
-| `getRoutesApi(router).add(routes)`          | Add routes dynamically  |
-| `getRoutesApi(router).remove(name)`         | Remove a route          |
-| `getRoutesApi(router).get(name)`            | Get route by name       |
-| `getRoutesApi(router).has(name)`            | Check if route exists   |
-| `getRoutesApi(router).update(name, config)` | Update route properties |
-| `getRoutesApi(router).clear()`              | Remove all routes       |
+| [`add(routes)`](./addRoute)                 | Add routes dynamically  |
+| [`remove(name)`](./removeRoute)             | Remove a route          |
+| [`get(name)`](./getRoute)                   | Get route by name       |
+| [`has(name)`](./hasRoute)                   | Check if route exists   |
+| [`update(name, patch)`](./updateRoute)      | Update route properties |
+| [`replace(routes)`](./replaceRoutes)        | Swap the whole tree atomically |
+| [`clear()`](./clearRoutes)                  | Remove all routes       |
+| [`subscribeChanges(handler)`](./Routes-Mutation-Event) | Observe tree mutations |
