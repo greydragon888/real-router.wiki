@@ -13,11 +13,18 @@
 ```typescript
 router.isActiveRoute(
   name: string,
-  params?: Params,
+  params?: Params,          // path channel
+  search?: SearchParams,    // query channel
   strictEquality?: boolean,
   ignoreQueryParams?: boolean
 ): boolean
 ```
+
+The query channel sits at **position 3**; `strictEquality` and
+`ignoreQueryParams` are the 4th and 5th arguments. Passing a boolean third —
+the pre-channel four-argument shape — is not an error: the boolean lands in the
+`search` slot, which is not validated, so the call answers the wrong question
+**silently** instead of throwing.
 
 ### Usage Examples
 
@@ -32,11 +39,11 @@ router.isActiveRoute("users.view", { id: "123" });
 // If users.view is active, users is also considered active
 router.isActiveRoute("users"); // true
 
-// Exact comparison (strictEquality=true)
-router.isActiveRoute("users", {}, true); // false if users.view is active
+// Exact comparison (strictEquality=true) — 4th slot
+router.isActiveRoute("users", {}, undefined, true); // false if users.view is active
 
-// Query params consideration (ignoreQueryParams=false)
-router.isActiveRoute("search", { q: "test" }, false, false);
+// Query params consideration — `q` is a query key, so it rides in `search`
+router.isActiveRoute("search", {}, { q: "test" }, false, false);
 ```
 
 ## 3. Parameters
@@ -46,14 +53,14 @@ router.isActiveRoute("search", { q: "test" }, false, false);
 - **Type**: `string`
 - **Purpose**: Route name to check (dot-notation for nested)
 - **Allowed values**: Valid route name (validated by regex)
-- **On error**: `TypeError` for invalid names
+- **On error**: `TypeError` for invalid names — **only under `@real-router/validation-plugin`**; bare core returns `false`
 
 | Value          | Behavior                     |
 | -------------- | ---------------------------- |
 | `"home"`       | ✅ Checks `home` route       |
 | `"users.view"` | ✅ Checks nested route       |
 | `""`           | ⚠️ Warning + returns `false` |
-| `null`, `123`  | ❌ `TypeError`               |
+| `null`, `123`  | ❌ `TypeError` (plugin only) |
 
 ### `params` (optional)
 
@@ -61,7 +68,15 @@ router.isActiveRoute("search", { q: "test" }, false, false);
 - **Default value**: `{}`
 - **Purpose**: Parameters to compare with active state
 - **Validation**: Must be plain object without functions, circular references, class instances
-- **On error**: `TypeError` for invalid structure
+- **On error**: `TypeError` for invalid structure — **only under `@real-router/validation-plugin`** (see §6)
+
+### `search` (optional)
+
+- **Type**: `SearchParams`
+- **Default value**: `{}`
+- **Purpose**: Query-channel values to compare with the active state's `state.search`
+- **Validation**: **none** — unlike `params`, this slot is not checked even with the validation plugin registered, so a mis-slotted argument passes through and skews the answer instead of throwing
+- **Consulted only when** `ignoreQueryParams` is `false`; under the default `true` the query channel is not read at all
 
 ### `strictEquality` (optional)
 
@@ -103,28 +118,45 @@ router.isActiveRoute("search", { q: "test" }, false, false);
 
 ## 6. Possible Errors
 
+**Every row below requires [`@real-router/validation-plugin`](./validation-plugin).**
+Bare core runs no argument validation here — measured, all seven inputs return a
+`boolean` instead of throwing (`isActiveRoute(null)` → `false`, the rest → `true`
+against an active `home`). The predicate is called from render paths, so a
+mis-typed argument degrades the answer rather than interrupting the render.
+
 | Condition                            | Error       | Message                                                                  |
 | ------------------------------------ | ----------- | ------------------------------------------------------------------------ |
-| `name` not a string                  | `TypeError` | `Route name must be a string`                                            |
-| `params` invalid structure           | `TypeError` | `[router.isActiveRoute] Invalid params structure`                        |
-| `params` contains function           | `TypeError` | `[router.isActiveRoute] Invalid params structure`                        |
-| `params` contains circular reference | `TypeError` | `[router.isActiveRoute] Invalid params structure`                        |
-| `params` contains class instance     | `TypeError` | `[router.isActiveRoute] Invalid params structure`                        |
+| `name` not a string                  | `TypeError` | `[router.isActiveRoute] name must be a string, got {type}`               |
+| `params` not a plain object          | `TypeError` | `[router.isActiveRoute] params must be a plain object, got {type}`       |
+| `params` contains function           | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
+| `params` contains circular reference | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
+| `params` contains class instance     | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
 | `strictEquality` not boolean         | `TypeError` | `[router.isActiveRoute] strictEquality must be a boolean, got {type}`    |
 | `ignoreQueryParams` not boolean      | `TypeError` | `[router.isActiveRoute] ignoreQueryParams must be a boolean, got {type}` |
 
+The `search` slot has no row: it is never validated, with or without the plugin.
+
 ```typescript
+// With @real-router/validation-plugin registered:
+
 // Invalid route name
-router.isActiveRoute(null); // TypeError: Route name must be a string
+router.isActiveRoute(null);
+// TypeError: [router.isActiveRoute] name must be a string, got object
 
 // Invalid params
-router.isActiveRoute("home", "invalid"); // TypeError: Invalid params structure
-router.isActiveRoute("home", { fn: () => {} }); // TypeError: Invalid params structure
-router.isActiveRoute("home", { date: new Date() }); // TypeError: Invalid params structure
+router.isActiveRoute("home", "invalid");
+// TypeError: [router.isActiveRoute] params must be a plain object, got string
+router.isActiveRoute("home", { fn: () => {} });
+router.isActiveRoute("home", { date: new Date() });
+// TypeError: [router.isActiveRoute] params must be a plain object, got object
 
-// Invalid boolean parameters
-router.isActiveRoute("home", {}, 1); // TypeError: strictEquality must be a boolean
-router.isActiveRoute("home", {}, false, "true"); // TypeError: ignoreQueryParams must be a boolean
+// Invalid boolean parameters — note the `undefined` holding the search slot
+router.isActiveRoute("home", {}, undefined, 1); // TypeError: strictEquality must be a boolean
+router.isActiveRoute("home", {}, undefined, false, "true"); // TypeError: ignoreQueryParams must be a boolean
+
+// NOT an error — the boolean lands in the unvalidated `search` slot and the
+// call quietly answers as if strictEquality were never passed:
+router.isActiveRoute("home", {}, 1); // → true
 ```
 
 ## 7. Related Methods
@@ -154,7 +186,7 @@ expect(router.isActiveRoute("sign-in")).toBe(false);
 
 // strictEquality
 router.navigate("sign-in");
-expect(router.isActiveRoute("home", {}, true)).toBe(false);
+expect(router.isActiveRoute("home", {}, undefined, true)).toBe(false);
 
 // Router not started
 router.stop();
@@ -170,7 +202,7 @@ router.navigate("users.view", { id: "123" });
 expect(router.isActiveRoute("users")).toBe(true);
 
 // With exact match — no
-expect(router.isActiveRoute("users", {}, true)).toBe(false);
+expect(router.isActiveRoute("users", {}, undefined, true)).toBe(false);
 
 // Sibling is not active
 expect(router.isActiveRoute("users.list")).toBe(false);
@@ -186,38 +218,45 @@ expect(router.isActiveRoute("section", { section: "section1" })).toBe(true);
 
 ### Query Parameters
 
+Query keys live in the `search` channel — both on the state and in the call.
+For `section.query` declared as `/:section?param1&param2&param3`, `section` is
+the only path slot; the three `paramN` are query keys:
+
 ```typescript
-router.navigate("section.query", {
-  section: "section1",
-  param1: "value1",
-  param2: "value2",
-  param3: "value3",
-});
+router.navigate(
+  "section.query",
+  { section: "section1" },
+  { param1: "value1", param2: "value2", param3: "value3" },
+);
+// state.params = { section: "section1" }
+// state.search = { param1: "value1", param2: "value2", param3: "value3" }
 
 // By default query params are ignored
 expect(router.isActiveRoute("section.query", { section: "section1" })).toBe(
   true,
 );
 
-// With ignoreQueryParams=false — all parameters must match
+// With ignoreQueryParams=false the query channel must match too —
+// an empty `search` against a state that carries three values is not active
 expect(
-  router.isActiveRoute("section.query", { section: "section1" }, false, false),
+  router.isActiveRoute("section.query", { section: "section1" }, {}, false, false),
 ).toBe(false);
 
 expect(
   router.isActiveRoute(
     "section.query",
-    {
-      section: "section1",
-      param1: "value1",
-      param2: "value2",
-      param3: "value3",
-    },
+    { section: "section1" },
+    { param1: "value1", param2: "value2", param3: "value3" },
     false,
     false,
   ),
 ).toBe(true);
 ```
+
+Putting the query keys into `params` instead does **not** raise the bar — the
+declared path slot still matches and the extra keys are compared against a
+`params` object that never held them, so the check answers `true` in both
+directions. Route the query channel through `search`.
 
 ### DefaultParams
 
@@ -225,26 +264,33 @@ expect(
 // defaultParams are used in check
 router.navigate("withDefaultParam");
 expect(router.isActiveRoute("withDefaultParam")).toBe(true);
-expect(router.isActiveRoute("withDefaultParam", {}, true)).toBe(true);
+expect(router.isActiveRoute("withDefaultParam", {}, undefined, true)).toBe(true);
 
-// In hierarchical check
-getConfig(router).defaultParams.users = { filter: "active" };
-router.navigate("users.view", { id: "123", filter: "active" });
+// In hierarchical check — declare the default on the route itself
+// users: "/users/:filter", defaultParams: { filter: "active" }
+//   view: "/:id"
+router.navigate("users.view", { id: "123" });
 expect(router.isActiveRoute("users")).toBe(true);
+expect(router.isActiveRoute("users", { filter: "active" })).toBe(true);
 
 // Explicit params override defaultParams
 expect(router.isActiveRoute("users", { filter: "inactive" })).toBe(false);
 ```
 
-### Hierarchical Branch — Symmetry Fixes (#536, #537)
+### Ancestor Match — Query Defaults and Descendants
 
-Two adjustments landed for the ancestor-match branch so it matches the exact-match branch:
+The ancestor-match branch answers on the same terms as the exact-match branch:
 
-**`ignoreQueryParams` is honoured symmetrically.** When a parent route declares query-typed `defaultParams` (e.g. `path: "/products?sort"`, `defaultParams: { sort: "asc" }`) and a descendant state lacks the query value (e.g. `/products/6` → `params: { id: "6" }`), an ancestor link `<Link routeName="products" />` resolves as active under the default `ignoreQueryParams=true`. URL-typed defaults are still enforced; passing `ignoreQueryParams=false` keeps the strict comparison.
+**`ignoreQueryParams` is honoured symmetrically.** When a parent route declares a query default (`path: "/products?sort"`, `defaultSearch: { sort: "asc" }`) and a descendant state lacks the query value (`/products/6` → `params: { id: "6" }`, `search: {}`), an ancestor link `<Link routeName="products" />` resolves as active under the default `ignoreQueryParams=true`. Path-channel defaults are still enforced; passing `ignoreQueryParams=false` keeps the strict comparison.
+
+A query default belongs in **`defaultSearch`**, not `defaultParams` — the two
+channels are separate, and `addRoute` rejects a query key placed in the path
+channel outright (`TypeError: [router.addRoute] Route "products" declares
+'sort' as a query param, but it was given in this route's 'defaultParams'`).
 
 ```typescript
 // Route tree:
-// products: /products?sort, defaultParams: { sort: "asc" }
+// products: /products?sort, defaultSearch: { sort: "asc" }
 //   detail: /:id
 
 router.navigate("products.detail", { id: "6" });
@@ -253,21 +299,21 @@ router.navigate("products.detail", { id: "6" });
 router.isActiveRoute("products"); // true
 
 // Strict — query value must match
-router.isActiveRoute("products", { sort: "asc" }, false, false); // false (no `sort` in current params)
+router.isActiveRoute("products", {}, { sort: "asc" }, false, false); // false (no `sort` in the current query channel)
 ```
 
-**Descendant-of-active links no longer spuriously match.** When the link's `routeName` is a descendant of the active route name (e.g. you are on `/users`, the link points to `users.settings`), the link is not active — it is a navigation option, not an active state.
+**A descendant of the active route is not active.** When the link's `routeName` is a descendant of the active route name (e.g. you are on `/users`, the link points to `users.settings`), the link is not active — it is a navigation option, not an active state.
 
 ```typescript
 router.navigate("users"); // active: "users"
 
 router.isActiveRoute("users");          // true  (exact)
-router.isActiveRoute("users.settings"); // false (descendant — was true before #537)
+router.isActiveRoute("users.settings"); // false (descendant, not an ancestor)
 ```
 
 Standard ancestor-match semantics apply: only **exact match** and **ancestor-of-active** relations resolve to `true`.
 
-### Value Comparison (provenance-tolerant since #1554)
+### Value Comparison (provenance-tolerant)
 
 Values are compared by the form they print into the URL, not by `===` — the URL
 decode hands a path slot over as a string and parses query values (`?page=2` →
@@ -305,22 +351,21 @@ expect(router.isActiveRoute("")).toBe(false);
 - **Empty string `""`**: Returns `false` with warning
 - **Router not started**: Always `false`
 - **Invalid params**: `TypeError` for functions, circular references, class instances
-- **Object.create() params**: Rejected due to non-standard prototype
+- **Object.create() params**: an object with a *custom* prototype is rejected (plugin only); a null-prototype object (`Object.create(null)`) is accepted as a plain object
 - **Non-enumerable properties**: Ignored in params
-- **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` / objects stay strict (#1554)
+- **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` / objects stay strict
 - **undefined in params**: Means "value must be undefined", not "skip check"
 
 ### Guarantees
 
-- Route name validation caching (optimization ~40ns per call)
-- Strict boolean parameter validation (prevents truthy/falsy bugs)
-- Parameter comparison is provenance-tolerant: values printing into the same URL match, regardless of whether the URL parser or your call produced them (#1554)
+- Strict boolean parameter validation on slots 4 and 5 (prevents truthy/falsy bugs) — under the validation plugin; the `search` slot is unchecked
+- Parameter comparison is provenance-tolerant: values printing into the same URL match, regardless of whether the URL parser or your call produced them
 - defaultParams taken into account automatically
 - Hierarchical check by default (convenient for menus/navigation)
 ## Routes that forward elsewhere
 
 When the route you link to declares `forwardTo`, the predicate answers for **the
-page the link actually lands on** (#1573):
+page the link actually lands on**:
 
 ```typescript
 // s2 → d2,  s2.defaultParams = { z: "5" },  d2 = "/d2/:z"
