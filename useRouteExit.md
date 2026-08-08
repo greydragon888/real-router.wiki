@@ -44,7 +44,7 @@ import { injectRouteExit } from "@real-router/angular";
 
 ## 3. Built-In Guards
 
-The hook is opinionated — these guards are baked in so consumers don't repeat the boilerplate every time.
+The hook is opinionated — these guards are baked in so consumers don't repeat the boilerplate every time. The first two live in one shared listener (`guardLeaveListener` in `@real-router/sources`), so every adapter applies them identically.
 
 | Guard | Behaviour |
 | --- | --- |
@@ -88,7 +88,7 @@ class FormComponent {
 }
 ```
 
-### Vue `<KeepAlive>` — a deactivated page's exit does not run (#1221)
+### Vue `<KeepAlive>` — a deactivated page's exit does not run
 
 Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
 navigate away, and its effect scope stays alive. `useRouteExit` gates on
@@ -184,11 +184,11 @@ Use `skipSameRoute: false` when the handler legitimately needs to fire on every 
 
 | Adapter | Cleanup mechanism | Notes |
 | --- | --- | --- |
-| React | `useEffect` cleanup | StrictMode-safe via internal dedupe |
-| Preact | `useEffect` cleanup | No StrictMode equivalent in Preact, but the dedupe guard is preserved for symmetry |
+| React | `useEffect` cleanup | StrictMode-safe by construction: the effect returns the unsubscribe, so a double-invoked effect tears its first subscription down before the second registers |
+| Preact | `useEffect` cleanup | Identical to React — same ref-thunk and same cleanup |
 | Solid | `onCleanup` | Components run once; handler captured |
 | Vue | `onScopeDispose` | Captured at `setup()` |
-| Svelte | `$effect` return-fn / `onDestroy` | `.svelte.ts` extension required |
+| Svelte | `onDestroy` | `.svelte.ts` extension required |
 | Angular | `DestroyRef.onDestroy` | Must be called inside an injection context |
 
 ## 9. See Also
