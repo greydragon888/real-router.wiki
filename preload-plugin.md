@@ -27,7 +27,8 @@ const routes = [
   {
     name: "userProfile",
     path: "/users/:id",
-    preload: async (params) => {
+    // `preload` is a FACTORY: it returns the function that actually preloads
+    preload: () => async ({ params }) => {
       await queryClient.prefetchQuery({
         queryKey: ["user", params.id],
         queryFn: () => fetchUser(params.id),
@@ -35,10 +36,11 @@ const routes = [
     },
   },
   {
-    name: "productDetail",
-    path: "/products/:slug",
-    preload: async (params) => {
-      await productStore.prefetch(params.slug);
+    name: "productList",
+    path: "/products?sort",
+    // the query channel arrives as `search`, never inside `params`
+    preload: () => async ({ params, search }) => {
+      await productStore.prefetchList({ sort: search.sort });
     },
   },
 ];
@@ -69,7 +71,24 @@ interface PreloadPluginOptions {
   delay?: number;
   networkAware?: boolean;
 }
+
+// Both destination channels are handed over in ONE object
+interface PreloadTarget {
+  params: Params; // path channel
+  search: SearchParams; // query channel
+}
+
+type PreloadFn = (target: PreloadTarget) => Promise<unknown>;
+
+// `preload` on a route is a FACTORY — same pattern as GuardFnFactory
+type PreloadFnFactory<Dependencies = DefaultDependencies> = (
+  router: Router<Dependencies>,
+  getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
+) => PreloadFn;
 ```
+
+The factory runs once, on first invocation for that route, and the function it
+returns is cached per route.
 
 ### Module Augmentation
 
@@ -77,7 +96,7 @@ Importing the plugin package extends the `Route` and `Router` interfaces:
 
 ```typescript
 interface Route {
-  preload?: (params: Params) => Promise<unknown>;
+  preload?: PreloadFnFactory;
 }
 
 interface Router {
@@ -108,7 +127,7 @@ interface Router {
 | Method                       | Returns                  | Description                                                                                          |
 | ---------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `getPreloadSettings()`       | `PreloadPluginOptions`   | Returns the resolved plugin options                                                                  |
-| `getPreloadedState(href)`    | `State \| undefined`     | Returns the cached State for `href` if present (single-use — entry deleted on read). Optional method, present only while the plugin is active. See [Recipe](#9-recipe-pre-resolved-state-for-faster-click--commit-562) |
+| `getPreloadedState(href)`    | `State \| undefined`     | Returns the cached State for `href` if present (single-use — entry deleted on read). Optional method, present only while the plugin is active. See [Recipe](#9-recipe-pre-resolved-state-for-faster-click--commit) |
 
 ### Route Resolution Flow
 
@@ -117,18 +136,20 @@ interface Router {
 2. event.target → closest <a href="...">
 3. router.matchUrl(anchor.href) → State | undefined
 4. api.getRouteConfig(state.name)?.preload → function | undefined
-5. setTimeout(delay) → preload(state.params)
+5. setTimeout(delay) → fn({ params: state.params, search: state.search })
 ```
 
 ### Data Flow
 
 ```
-Route definition: { name: "users", path: "/users/:id", preload: fn }
+Route definition: { name: "users", path: "/users/:id", preload: factory }
     │
-    ├── Core extracts custom fields → routeCustomFields["users"] = { preload: fn }
+    ├── Core extracts custom fields → routeCustomFields["users"] = { preload: factory }
     │
     └── Plugin reads via api.getRouteConfig("users")?.preload
-        └── typeof === "function" → schedule fn(state.params)
+        ├── typeof === "function" → run the FACTORY once: factory(router, getDependency)
+        ├── cache the returned fn for this route
+        └── schedule fn({ params: state.params, search: state.search })
 ```
 
 ## 6. Behavior
@@ -144,7 +165,7 @@ All listeners are attached to `document` with `{ capture: true, passive: true }`
 3. If the anchor changed from the previous hover, cancel any pending timer
 4. Resolve: `matchUrl(href)` → `getRouteConfig(name)` → check `preload` exists
 5. Start a debounce timer (`delay` ms, default 65)
-6. On timer fire: call `preload(params)`
+6. On timer fire: call the cached fn with `{ params, search }`
 
 Moving the mouse away (to another element or non-anchor) cancels the pending timer.
 
@@ -155,7 +176,7 @@ Moving the mouse away (to another element or non-anchor) cancels the pending tim
 3. Resolve route + preload function (same as hover)
 4. Start a short timer (100ms) for scroll detection
 5. `touchmove` with >10px vertical movement cancels the timer (user is scrolling)
-6. If timer fires without scroll: call `preload(params)`
+6. If timer fires without scroll: call the cached fn with `{ params, search }`
 
 Touch uses a shorter, fixed delay (100ms) instead of the configurable `delay` — the ~100-300ms gap between `touchstart` and `click` is already a natural debounce.
 
@@ -210,7 +231,7 @@ Works in all frameworks via prop pass-through:
 | Route without `preload` field             | Silently skipped                                          |
 | External link (different origin)          | `matchUrl` returns `undefined` → skipped                  |
 | Link with `data-no-preload`               | Skipped before route resolution                           |
-| `preload` throws an error                 | Caught silently — data-layer concern. Covers a rejected promise, a **synchronous throw**, and a **non-Promise return** (#806) |
+| `preload` throws an error                 | Caught silently — data-layer concern. Covers a rejected promise, a **synchronous throw**, and a **non-Promise return** |
 | Hover → leave before delay                | Timer cancelled, preload never fires                      |
 | Hover anchor A → hover anchor B           | A's timer cancelled, B's timer starts                     |
 | Touch → scroll (>10px vertical)           | Touch timer cancelled                                     |
@@ -254,7 +275,7 @@ const routes = [
   {
     name: "userProfile",
     path: "/users/:id",
-    preload: async (params) => {
+    preload: () => async ({ params }) => {
       await queryClient.prefetchQuery({
         queryKey: ["user", params.id],
         queryFn: () => fetchUser(params.id),
@@ -271,8 +292,13 @@ const routes = [
   {
     name: "productDetail",
     path: "/products/:slug",
-    preload: async (params) => {
-      await productStore.prefetch(params.slug);
+    // the factory receives the router and a dependency getter, so the store
+    // can come from DI instead of a module-level import
+    preload: (router, getDependency) => {
+      const productStore = getDependency("productStore");
+      return async ({ params }) => {
+        await productStore.prefetch(params.slug);
+      };
     },
   },
 ];
@@ -285,7 +311,7 @@ const routes = [
   {
     name: "dashboard",
     path: "/dashboard",
-    preload: async () => {
+    preload: () => async () => {
       await Promise.all([
         queryClient.prefetchQuery({ queryKey: ["stats"], queryFn: fetchStats }),
         queryClient.prefetchQuery({
@@ -326,24 +352,24 @@ console.log(settings.delay); // 65
 console.log(settings.networkAware); // true
 ```
 
-## 9. Recipe: Pre-resolved State for Faster Click → Commit (#562)
+## 9. Recipe: Pre-resolved State for Faster Click → Commit
 
-When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` to find the route. Since #562, the resulting `State` is also cached internally by `href` so a subsequent click can skip the `forwardState` + `buildPath` round-trip in `buildNavigateState` and commit the snapshot directly via `getPluginApi(router).navigateToState(state)`.
+When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` to find the route. The resulting `State` is also cached internally by `href` so a subsequent click can skip the `forwardState` + `buildPath` round-trip in `buildNavigateState` and commit the snapshot directly via `getPluginApi(router).navigateToState(state)`.
 
-**This is opt-in.** The framework adapter `<Link>` components are unchanged — they call `router.navigate(name, params)` as before. To benefit, wrap `<Link>` in a custom `<FastLink>` consumer.
+**This is opt-in.** The framework adapter `<Link>` components are unchanged — they go through `router.navigate(...)` as before. To benefit, wrap `<Link>` in a custom `<FastLink>` consumer.
 
 ### Single-use semantics
 
-`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot. Any structural route mutation (`add`/`update`/`remove`/`replace`/`clear`) also clears the cache wholesale, so a snapshot can never outlive the config it was minted under — an `update` that changes `forwardTo`/`defaultParams`, or an `add` that intercepts the href, invalidates it (#805).
+`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot. Any structural route mutation (`add`/`update`/`remove`/`replace`/`clear`) also clears the cache wholesale, so a snapshot can never outlive the config it was minted under — an `update` that changes `forwardTo`/`defaultParams`, or an `add` that intercepts the href, invalidates it.
 
 ### When NOT to use the cached State
 
 The cached State was minted at hover time. **Activation guards** still run on commit — that is the right place for current-world checks. But:
 
-- If the route's `forwardFn` reads dynamic state (e.g. auth) and you want it re-evaluated **on click**, fall back to `router.navigate(name, params)`.
-- If a `buildPath` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already won't re-fire on browser back/forward post-#525, so for most apps this is consistent.)
+- If the route's `forwardFn` reads dynamic state (e.g. auth) and you want it re-evaluated **on click**, fall back to `router.navigate(...)`.
+- If a `buildPath` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already does not re-fire on browser back/forward, so for most apps this is consistent.)
 
-In short: the optimization matches the snapshot semantics of `memory-plugin` post-#561 and URL plugins post-#525. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
+In short: the optimization matches the snapshot semantics of `memory-plugin` and the URL plugins. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
 
 ### React example
 
