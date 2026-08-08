@@ -1,6 +1,6 @@
 # SSR Hydration
 
-> Transport server-resolved State to the client for hydration (#563)
+> Transport server-resolved State to the client for hydration
 
 ## Why
 
@@ -255,7 +255,7 @@ A second platform-specific constraint: do **not** override `resolve.conditions` 
 
 ### Same flow in Angular 21
 
-The hydration contract is identical for Angular 21, but the router-side wiring uses the new **`provideRealRouterFactory`** (added in #582) instead of `provideRealRouter`. Reason: `AngularNodeAppEngine` owns the per-request lifecycle and exposes `REQUEST: InjectionToken<Request | null>`; a single `useValue` router cannot satisfy per-request scope.
+The hydration contract is identical for Angular 21, but the router-side wiring uses **`provideRealRouterFactory`** instead of `provideRealRouter`. Reason: `AngularNodeAppEngine` owns the per-request lifecycle and exposes `REQUEST: InjectionToken<Request | null>`; a single `useValue` router cannot satisfy per-request scope.
 
 ```ts
 // app.config.ts — shared providers
@@ -360,7 +360,8 @@ A platform-specific constraint: `@angular/router` must be a peer dep with a stub
 `serializeRouterState(state)` keeps:
 
 - `state.name`
-- `state.params`
+- `state.params` — path channel
+- `state.search` — query channel
 - `state.path` — canonical URL (server's source of truth)
 - `state.context` — plugin context namespaces (e.g. `state.context.data` from `ssr-data-plugin`)
 
@@ -396,7 +397,7 @@ The router doesn't carry `state.context` across hydration automatically — plug
 
 `JSON.stringify` silently loses `Map`, `Set`, `RegExp` (replaced with `{}`), pre-converts `Date` to ISO string, and throws on `BigInt`. Real-router's defaults match this contract — fine for plain JSON-shaped payloads, insufficient when your loader returns `Map` / `Set` / `Date` / `BigInt` and you want them back as live types on the client.
 
-Both helpers accept a custom serializer pair via `options.serialize` / `options.deserialize`. The defaults are `JSON.stringify` / `JSON.parse`; pass `devalue.stringify` / `devalue.parse` (compact, broad type support) or `superjson.stringify` / `superjson.parse` (readable `{json, meta}` shape) — both produce valid JSON strings that travel through the same XSS-escape pipeline (#606).
+Both helpers accept a custom serializer pair via `options.serialize` / `options.deserialize`. The defaults are `JSON.stringify` / `JSON.parse`; pass `devalue.stringify` / `devalue.parse` (compact, broad type support) or `superjson.stringify` / `superjson.parse` (readable `{json, meta}` shape) — both produce valid JSON strings that travel through the same XSS-escape pipeline.
 
 `devalue` and `superjson` are **not bundled**. Install whichever you prefer as a peer dependency.
 
@@ -488,7 +489,7 @@ const json = serializeRouterState(state, {
 
 `state.path` is the canonical URL produced by the server's full pipeline (`matchPath` → `forwardState` → `buildPath`). When the client calls `router.start(state.path)`:
 
-- The same URL is fed to the same route tree → `matchPath` produces the same name + params.
+- The same URL is fed to the same route tree → `matchPath` produces the same name and the same two channels (`params` + `search`).
 - Client-side `forwardState` and `buildPath` interceptors run; if they're deterministic on URL (the only correct design), they produce identical results to the server's.
 - Activation guards run normally — that's where current-world checks belong (live session, permissions).
 
@@ -496,7 +497,6 @@ Bypassing those interceptors on the client (an alternative considered and reject
 
 ## Related
 
-- [#525](https://github.com/greydragon888/real-router/pull/525) — `navigateToState` primitive (used by `start(path)` since #525)
 - [Plugin Architecture](./plugin-architecture)
 - [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading on `start()`
 - [@real-router/rsc-server-plugin](./rsc-server-plugin) — Per-route ReactNode (RSC payload) loading on `start()`
