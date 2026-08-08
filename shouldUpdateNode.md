@@ -84,7 +84,7 @@ The predicate returns `true` if the node should update:
 | Situation                           | Result  | Description                             |
 | ----------------------------------- | ------- | --------------------------------------- |
 | `state.transition.reload` is `true` | `true`  | All nodes update on reload              |
-| Root node + initial navigation      | `true`  | Root always updates on first navigation |
+| Node is the root (`""`)             | `true`  | Unconditionally, on every transition — the root has no route-level identity, so `useRouteNode("")` sees every change |
 | Node = intersection                 | `true`  | Node at change boundary                 |
 | Node in `toActivate`                | `true`  | Node is activating                      |
 | Node in `toDeactivate`              | `true`  | Node is deactivating                    |
@@ -96,11 +96,11 @@ Method has no side effects — it's a pure function that creates a pure predicat
 
 ## 6. Possible Errors
 
-| Condition                | Error       | Message                                                           |
-| ------------------------ | ----------- | ----------------------------------------------------------------- |
-| `nodeName` not a string  | `TypeError` | `[router.shouldUpdateNode] nodeName must be a string, got {type}` |
-| `toState` not an object  | `TypeError` | `[router.shouldUpdateNode] toState must be valid State object`    |
-| `toState` without `name` | `TypeError` | `[router.shouldUpdateNode] toState must be valid State object`    |
+| Condition                | Error       | Message                                                           | Needs the plugin? |
+| ------------------------ | ----------- | ----------------------------------------------------------------- | ----------------- |
+| `nodeName` not a string  | `TypeError` | `[router.shouldUpdateNode] nodeName must be a string, got {type}` | **Yes** — [`@real-router/validation-plugin`](./validation-plugin). Bare core hands back a working predicate that answers `false` |
+| `toState` not an object  | `TypeError` | `[router.shouldUpdateNode] toState must be valid State object`    | No — always on, raised by the predicate itself |
+| `toState` without `name` | `TypeError` | `[router.shouldUpdateNode] toState must be valid State object`    | No — always on |
 
 ```typescript
 // Invalid nodeName
@@ -220,23 +220,37 @@ expect(router.shouldUpdateNode("unrelated")(toState)).toBe(false);
 ### Root Node
 
 ```typescript
-// Root node ("") has special behavior
+// Root node ("") short-circuits to true — it has no route-level identity,
+// so it represents "any route" and updates on EVERY transition.
 
-// On initial navigation — always updates
+// On initial navigation
 expect(router.shouldUpdateNode("")(makeState("a.b.c", {}), undefined)).toBe(
   true,
 );
 
-// On transition to root — updates (intersection)
+// On transition to root
 expect(
   router.shouldUpdateNode("")(makeState("", {}), makeState("app", {})),
 ).toBe(true);
 
-// On transition between nested — doesn't update
+// On transition between nested routes — also true; the root is not subject
+// to the intersection test that decides the other nodes
 expect(
   router.shouldUpdateNode("")(makeState("a.b.d", {}), makeState("a.b.c", {})),
+).toBe(true);
+
+// Contrast, same transition: an ancestor above the change stays put,
+// the node at the boundary updates
+expect(
+  router.shouldUpdateNode("a")(makeState("a.b.d", {}), makeState("a.b.c", {})),
 ).toBe(false);
+expect(
+  router.shouldUpdateNode("a.b")(makeState("a.b.d", {}), makeState("a.b.c", {})),
+).toBe(true);
 ```
+
+This is what makes `useRouteNode("")` (and a `RouteView` at the top of the tree)
+see every change.
 
 ### Complex Transitions
 
