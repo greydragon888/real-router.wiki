@@ -43,6 +43,12 @@ pluginApi.buildNavigationState(
 | `TypeError` | `name` is `null` or `undefined` | `buildNavigationState(null)`       |
 | `TypeError` | `params` is not a plain object  | `buildNavigationState('r', 'bad')` |
 
+One more `TypeError` needs **no plugin** — the always-on channel guard, raised
+before any state is built when the `params` bag names a key the route declares
+with `?` (see [Query Channel](#query-channel) below). Measured in bare core:
+`buildNavigationState("list", { cat: "a", page: "2" })` on `/list/:cat?page`
+throws rather than returning anything.
+
 Error messages include `"buildNavigationState"` for easy identification:
 
 ```
@@ -57,7 +63,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | Method                         | Difference                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | [makeState](./makeState)       | Low-level State factory -- for plugin authors                                   |
-| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params }`                   |
+| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params, search }`           |
 | [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                              |
 
 ## 5. Behavior
@@ -105,9 +111,7 @@ console.log(state.params); // { tab: 'overview' }
 ### Query Channel
 
 `search` is the query channel — the same slot `navigate`, `buildPath`,
-`canNavigateTo`, `isActiveRoute` and `makeState` take. Before it existed
-(#1571), this was the only entry point where a query intent could not be
-spelled at all.
+`canNavigateTo`, `isActiveRoute` and `makeState` take.
 
 ```typescript
 const routes = getRoutesApi(router);
@@ -117,17 +121,24 @@ pluginApi.buildNavigationState("q", { id: "7" }, { lang: "fr" });
 // { name: 'q', params: { id: '7' }, search: { lang: 'fr' }, path: '/q/7?lang=fr' }
 ```
 
-An explicit `search` value **beats** a declared query key the caller rode in the
-`params` bag — the argument flows through the same `forwardState` seam the other
-entry points use, so the precedence is identical everywhere:
+A declared query key handed in the `params` bag is **refused**, not ranked: the
+always-on channel guard throws before anything is built, whether or not the
+caller also passed the key in `search`.
 
 ```typescript
 pluginApi.buildNavigationState("q", { id: "7", lang: "PARAM" }, { lang: "SEARCH" });
-// search: { lang: 'SEARCH' },  params: { id: '7' },  path: '/q/7?lang=SEARCH'
+// TypeError: [router.buildNavigationState] Route "q" declares `lang` as a query
+// param, but it was given in the `params` argument — the path channel.
+// Pass it in `search` instead.
 ```
 
-Omitting `search` (or passing `undefined`) behaves exactly as before the slot
-existed, so every two-argument call is unaffected.
+So this entry point cannot express the collision at all. The
+`explicit search > params twin` precedence is only observable on the
+**predicates** (`isActiveRoute` / `buildPath` / `canNavigateTo`), which are not
+guarded — they answer instead of throwing.
+
+Omitting `search` (or passing `undefined`) is fine: a two-argument call is
+unaffected as long as the keys it passes are path slots.
 
 ### State Properties
 
