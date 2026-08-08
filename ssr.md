@@ -26,9 +26,9 @@ Everything that works on the client — [guards](./guards), [dependency injectio
 
 SSR with real-router uses three operations. All exist in the core — nothing extra to install.
 
-### 1. `cloneRouter(router, deps?)` — Per-Request Isolation
+### 1. `cloneRouter(router, deps?, opts?)` — Per-Request Isolation
 
-Every HTTP request needs its own router instance. You don't want request A's state leaking into request B. `cloneRouter` creates an independent copy that shares route definitions but has its own state, guards, and dependencies:
+Every HTTP request needs its own router instance. You don't want request A's state leaking into request B. `cloneRouter` creates an independent copy that shares route definitions but has its own state, guards, and dependencies. The third argument carries per-clone overrides beyond dependencies — today `{ logger }`, merged over the base's resolved logger config, which is how a per-request `traceId` reaches the clone's log callback (#1520); see [clone](./clone):
 
 ```typescript
 import { cloneRouter } from "@real-router/core/api";

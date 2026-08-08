@@ -16,20 +16,32 @@ import { createRouter } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
 
 const router = createRouter<Dependencies>(routes, options, dependencies);
-const clonedRouter = cloneRouter(router, newDependencies?);
+const clonedRouter = cloneRouter(router, newDependencies?, opts?);
+
+interface CloneOptions {
+  // Merged OVER the base router's resolved logger config; omitted keys inherit it
+  logger?: Partial<LoggerConfig>;
+}
 ```
 
 ### Usage Examples
 
 ```typescript
 // SSR: isolated router per request
-function handleRequest(req: Request) {
+async function handleRequest(req: Request) {
   const requestRouter = cloneRouter(router, {
     token: req.headers.authorization,
   });
   await requestRouter.start(req.url);
   // render...
 }
+
+// SSR: per-request traceId on the clone's logger — the level is inherited
+const tracedRouter = cloneRouter(
+  router,
+  { traceId },
+  { logger: { callback: (level, ns, msg) => log(level, traceId, ns, msg) } },
+);
 
 // Testing: fresh router with mock dependencies
 const testRouter = cloneRouter(router, { api: mockApi });
@@ -58,6 +70,13 @@ const clonedRouter = cloneRouter(router);
 | `undefined` / not passed | Clone inherits original's dependencies (shallow copy)      |
 | `{ token: "abc" }`       | Merged on top of original's dependencies (clone overrides) |
 
+### `opts` (optional) — `CloneOptions`
+
+- **Type**: `{ logger?: Partial<LoggerConfig> }`
+- **Default**: `undefined` (the clone's logger is built from the base's resolved config as-is)
+- **Purpose**: per-clone overrides beyond dependencies. Today the only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's (#1520).
+- The override is by **config**, not by logger instance: `RouterLogger` is core-internal (only its `{ log, warn, error }` interface is public), so configuration is the whole surface. See [RouterOptions](RouterOptions) for the `LoggerConfig` shape.
+
 ## Return Value
 
 - **Type**: `Router<Dependencies>` -- a new, independent router instance
@@ -70,10 +89,12 @@ const clonedRouter = cloneRouter(router);
 | Route tree           | Yes    | Rebuilt from route definitions (not shared)                    |
 | Root path (`rootPath`) | Yes  | Carried over — a `setRootPath("/app")` on the base re-applies on the clone, so it builds/matches under the same sub-path (SSR sub-path deployments) |
 | Options              | Yes    | Shallow copy — options are deep-frozen, so sharing is safe     |
+| Logger **config**    | Yes    | The clone builds its OWN `RouterLogger` (per-router isolation) but inherits the base's **resolved** config, so a base configured with a `callback`/`level` keeps logging through it on every clone; `opts.logger` merges on top (#1520) |
 | Dependencies         | Yes    | Shallow copy, merged with provided `dependencies`              |
 | decoders             | Yes    | Shallow copy (function references)                             |
 | encoders             | Yes    | Shallow copy (function references)                             |
 | defaultParams        | Yes    | Shallow copy — per-route param objects shared by reference     |
+| defaultSearch        | Yes    | Shallow copy — the query-channel twin of `defaultParams`, carried on the same pass (#1548) |
 | forwardMap           | Yes    | Shallow copy                                                   |
 | forwardFnMap         | Yes    | Shallow copy (function references)                             |
 | Resolved forward map | Yes    | Shallow copy                                                   |
@@ -121,7 +142,7 @@ Place values in `base.dependencies` by their lifecycle:
 | ---------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- |
 | `base.dependencies` (createRouter)       | DB client, connection pool, logger, config, feature flags | Shared by reference across all clones — **process-wide pooling depends on it** |
 | Override (`cloneRouter`'s 2nd arg)       | `currentUser`, `traceId`, `sessionId`, `requestId`    | Fresh per call; applied last in the merge — wins over base keys |
-| `deps` of [`createRequestScope`](createRequestScope) | Same as above + automatic `abortSignal` injection | Fresh per request                                              |
+| `deps` of [`createRequestScope`](ssr-utils) | Same as above + automatic `abortSignal` injection | Fresh per request                                              |
 
 Cross-request data leaks are **only possible** when per-request mutable state is incorrectly placed in `base.dependencies`. The override slot is the safe channel.
 
@@ -146,7 +167,7 @@ function handle(req: Request) {
 }
 ```
 
-For Node `http.IncomingMessage` / Web `Request`, prefer [`createRequestScope`](createRequestScope) — it injects `abortSignal` automatically and provides `dispose()` for `try/finally` cleanup.
+For Node `http.IncomingMessage` / Web `Request`, prefer [`createRequestScope`](ssr-utils) — it injects `abortSignal` automatically and provides `dispose()` for `try/finally` cleanup.
 
 ## Possible Errors
 
@@ -178,8 +199,9 @@ cloneRouter(router, deps); // TypeError: Getters not allowed
 | Function                       | Relationship                             |
 | ------------------------------ | ---------------------------------------- |
 | [`createRouter`](createRouter) | Creates the source router to clone       |
-| [`getDependenciesApi`](deps)   | Access dependencies on the cloned router |
-| [`getLifecycleApi`](lifecycle) | Manage guards on the cloned router       |
+| [`getDependenciesApi`](getDependencies) | Access dependencies on the cloned router |
+| [`getLifecycleApi`](guards)    | Manage guards on the cloned router       |
+| [`createRequestScope`](ssr-utils) | Wraps `cloneRouter` per request — injects `abortSignal`, adds `dispose()` |
 
 ## Behavior
 
@@ -214,9 +236,9 @@ const clone = cloneRouter(router);
 clone !== router; // true
 
 // Dependencies are merged (clone overrides originals)
-const router = createRouter(routes, {}, { token: "original", baseUrl: "/api" });
-const clone = cloneRouter(router, { token: "cloned" });
-const deps = getDependenciesApi(clone);
+const withDeps = createRouter(routes, {}, { token: "original", baseUrl: "/api" });
+const depsClone = cloneRouter(withDeps, { token: "cloned" });
+const deps = getDependenciesApi(depsClone);
 deps.get("token"); // "cloned"   -- overridden
 deps.get("baseUrl"); // "/api"     -- inherited from original
 ```
