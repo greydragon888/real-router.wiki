@@ -40,7 +40,7 @@ See [usePlugin](./usePlugin) for registration details, limits, and error handlin
 
 ## Plugin Lifecycle Hooks
 
-All seven hooks are optional. Implement only what you need.
+All eight hooks are optional. Implement only what you need.
 
 | Hook                       | Signature                                                                                | When it fires                                                                       |
 | -------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -63,7 +63,7 @@ A few things worth noting:
 
 **`onTransitionError` receives `toState: State | undefined`.** If navigation fails because the route doesn't exist, there's no valid target state to report. Your error handler needs to account for that. `createErrorSource` from `@real-router/sources` subscribes to `onTransitionError` events to power [RouterErrorBoundary](./RouterErrorBoundary).
 
-**Synchronous navigation from a hook is banned (#1035).** A **synchronous** `router.navigate()` (or `navigateToDefault` / `navigateToState` / `navigateToNotFound`) called from inside ANY `onTransition*` handler throws `RouterError(REENTRANT_NAVIGATION)` — plugin hooks subscribe to the same transition events as `router.subscribe`, so the reentrancy ban applies to them identically. The throw is surfaced **non-fatally** via `onListenerError`, so a naive auth-redirect (`onTransitionError` → synchronous `router.navigate("login")`) **silently never redirects**. Defer instead — `queueMicrotask`, `await`, or `.then()` on the settled promise:
+**Synchronous navigation from a hook is banned.** A **synchronous** `router.navigate()` (or `navigateToDefault` / `navigateToState` / `navigateToNotFound`) called from inside ANY `onTransition*` handler throws `RouterError(REENTRANT_NAVIGATION)` — plugin hooks subscribe to the same transition events as `router.subscribe`, so the reentrancy ban applies to them identically. The throw is surfaced **non-fatally** via `onListenerError`, so a naive auth-redirect (`onTransitionError` → synchronous `router.navigate("login")`) **silently never redirects**. Defer instead — `queueMicrotask`, `await`, or `.then()` on the settled promise:
 
 ```typescript
 // WRONG — throws REENTRANT_NAVIGATION, the redirect is silently dropped
@@ -79,11 +79,11 @@ onTransitionError(toState, fromState, err) {
 
 The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are transition listeners too).
 
-**And from an INTERCEPTOR too (#1610).** The same ban covers the other side of the announce: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run _while a navigation is being prepared_, before any event is emitted. A navigation started from there used to complete underneath the outer one — committing a state that was overwritten a tick later and shifting the outer transition's `fromState`. It now throws `REENTRANT_NAVIGATION` synchronously; defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation) — which is also why a route's **`decodeParams` is not covered**: it serves the URL→state direction and runs from `matchPath` alone, so a `navigate()` there is an ordinary navigation, not a reentrant one (#1713).
+**And from an INTERCEPTOR too.** The same ban covers the other side of the announce: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run _while a navigation is being prepared_, before any event is emitted. A navigation started from there throws `REENTRANT_NAVIGATION` synchronously — it would otherwise commit underneath the outer one and shift that transition's `fromState`. Defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation) — which is also why a route's **`decodeParams` is not covered**: it serves the URL→state direction and runs from `matchPath` alone, so a `navigate()` there is an ordinary navigation, not a reentrant one.
 
-**And `onStart` cannot navigate either — by the SAME ban (#1647).** `onStart` runs after `start()` has reached `READY` but *before* the start navigation commits, so `getState()` is still `undefined` while the boot still owes a commit. A navigation started there used to run to completion and announce `TRANSITION_SUCCESS` — which the boot then overwrote, handing every subscriber a state that stopped being true one tick later. `$start` is a counted dispatch like every transition event, so all four doors — `navigate` / `navigateToDefault` / `navigateToState` / `navigateToNotFound` — **throw `REENTRANT_NAVIGATION` synchronously** there, and the same holds for a raw `addEventListener(ROUTER_START)` listener. Inside a hook the throw is isolated to `logger.error` (see below), so the router still starts and you get a stack pointing at the offending line. Register listeners in `onStart`, and do the navigating after `start()` resolves — or defer with `queueMicrotask`. A guard of the start navigation is unaffected: the classic redirect from `canActivate` still works. A **start interceptor** is the one part of the start window outside the ban (it runs before any emit); there the FSM table refuses instead, with `ROUTER_NOT_STARTED` and a message naming the boot window.
+**And `onStart` cannot navigate either — by the SAME ban.** `onStart` runs after `start()` has reached `READY` but *before* the start navigation commits, so `getState()` is still `undefined` while the boot still owes a commit. A navigation started there would run to completion and announce `TRANSITION_SUCCESS`, which the boot then overwrites — handing every subscriber a state that stops being true one tick later. `$start` is a counted dispatch like every transition event, so all four doors — `navigate` / `navigateToDefault` / `navigateToState` / `navigateToNotFound` — **throw `REENTRANT_NAVIGATION` synchronously** there, and the same holds for a raw `addEventListener(ROUTER_START)` listener. Inside a hook the throw is isolated to `logger.error` (see below), so the router still starts and you get a stack pointing at the offending line. Register listeners in `onStart`, and do the navigating after `start()` resolves — or defer with `queueMicrotask`. A guard of the start navigation is unaffected: the classic redirect from `canActivate` still works. A **start interceptor** is the one part of the start window outside the ban (it runs before any emit); there the FSM table refuses instead, with `ROUTER_NOT_STARTED` and a message naming the boot window.
 
-**A throwing or rejecting hook is isolated, not fatal (#1412).** Plugin hooks are raw event listeners, so a failure in one hook never breaks the router or the other plugins' hooks. Both a **synchronous** `throw` and an **`async` hook that rejects** are caught and routed to the router's error sink (`logger.error` / `onListenerError`); the router still starts / completes the transition. In particular, a rejecting `async onStart()` no longer escapes as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`, the Node 22+ default) — but because the rejection is swallowed into the log, **a hook cannot signal failure by throwing/rejecting**. If a hook does async work whose failure matters, handle it inside the hook (`try/catch`, `.catch()`); don't rely on the rejection propagating.
+**A throwing or rejecting hook is isolated, not fatal.** Plugin hooks are raw event listeners, so a failure in one hook never breaks the router or the other plugins' hooks. Both a **synchronous** `throw` and an **`async` hook that rejects** are caught and routed to the router's error sink (`logger.error` / `onListenerError`); the router still starts / completes the transition. In particular, a rejecting `async onStart()` does not escape as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`, the Node 22+ default) — but because the rejection is swallowed into the log, **a hook cannot signal failure by throwing/rejecting**. If a hook does async work whose failure matters, handle it inside the hook (`try/catch`, `.catch()`); don't rely on the rejection propagating.
 
 ```typescript
 // The rejection is isolated to logger.error — the router still starts.
@@ -419,13 +419,17 @@ Four methods are interceptable:
 
 Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath`.
 
+⚠ **Pass every argument through to `next`.** The interceptor receives `(next, routeName, routeParams, routeSearch)`, and an interceptor that calls `next(routeName, routeParams)` drops the query channel — `navigate("list", {}, { page: "2" })` then resolves to a state with no query and is rejected with `SAME_STATES` when the caller is already on that route.
+
 ```typescript
 const api = getPluginApi(router);
 
 const unsubscribe = api.addInterceptor(
   "forwardState",
-  (next, routeName, routeParams) => {
-    const result = next(routeName, routeParams);
+  (next, routeName, routeParams, routeSearch) => {
+    // Forward every argument you were handed — `routeSearch` is the query
+    // channel, and dropping it silently strips the query from the navigation.
+    const result = next(routeName, routeParams, routeSearch);
     return { ...result, params: { ...result.params, injected: true } };
   },
 );
@@ -436,13 +440,15 @@ unsubscribe();
 
 ### Intercepting buildPath
 
-Wrap `buildPath` to transform params before URL construction:
+Wrap `buildPath` to transform params before URL construction. Its signature is `(next, route, params?, search?)` — forward `search` too, or the built URL loses its query string:
 
 ```typescript
 const api = getPluginApi(router);
 
-const unsubscribe = api.addInterceptor("buildPath", (next, route, params) =>
-  next(route, { ...params, lang: getCurrentLang() }),
+const unsubscribe = api.addInterceptor(
+  "buildPath",
+  (next, route, params, search) =>
+    next(route, { ...params, lang: getCurrentLang() }, search),
 );
 
 // Remove on teardown
@@ -593,7 +599,7 @@ function onExternalNavigateUnknown(path: string) {
 }
 ```
 
-The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — it is a **report to observers, not a machine failure**, so it emits `TRANSITION_ERROR` directly and never drives an FSM transition. (It used to branch on the router's own FSM state and send `FAIL` when READY; that branch and the `READY → FAIL` edge behind it are gone — a plugin does not know, and must not decide, whether a transition is in flight.)
+The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — it is a **report to observers, not a machine failure**, so it emits `TRANSITION_ERROR` directly and never drives an FSM transition. A plugin does not know, and must not decide, whether a transition is in flight.
 
 Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` to surface strict-mode (`allowNotFound: false`) unmatched URLs — instead of silently falling back to `navigateToDefault()`, which hides errors from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
 
