@@ -7,22 +7,29 @@ The `State` interface represents the current navigation state of the router. It 
 ## Type Definition
 
 ```typescript
-interface State<P extends Params = Params> {
+interface State<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+> {
   name: string;
-  params: P;
+  params: P;   // path channel  — the /:id slots
+  search: S;   // query channel — the ?name params
   path: string;
   transition: TransitionMeta;
   context: StateContext & Record<string, unknown>;
 }
 ```
 
+The two parameter channels are **separate and never mixed**: a value reaches `params` only from a path slot (`/user/:id`), and `search` only from a query param the route declares with `?` (`/catalog?q`). The router never moves a key between them, and `state.path` always prints exactly what the two channels hold.
+
 ## Properties
 
 | Property     | Type                                    | Required | Description                                                           |
 | ------------ | --------------------------------------- | -------- | --------------------------------------------------------------------- |
 | `name`       | `string`                                | Yes      | Route name (dot-separated for nested routes, e.g., `"users.profile"`) |
-| `params`     | `P extends Params`                      | Yes      | Route parameters extracted from URL and query string                  |
-| `path`       | `string`                                | Yes      | Computed URL path for this state                                      |
+| `params`     | `P extends Params`                      | Yes      | **Path** parameters — the `/:id` slots of the route pattern           |
+| `search`     | `S extends SearchParams`                | Yes      | **Query** parameters — the `?name` params. Always present: a frozen `{}` when the route has none |
+| `path`       | `string`                                | Yes      | Computed URL path for this state, query string included               |
 | `transition` | `TransitionMeta`                        | Yes      | Transition details after successful navigation (deeply frozen)        |
 | `context`    | `StateContext & Record<string, unknown>` | Yes      | Plugin-extensible per-state data, populated via claim-based API       |
 
@@ -30,7 +37,7 @@ interface State<P extends Params = Params> {
 
 The `context` field is a required property on every `State` object. It is always present as at least `{}` (empty object). Plugins attach per-navigation data to it via the [`claimContextNamespace`](./plugin-architecture#state-context-and-claimcontextnamespace) API.
 
-Unlike `name`, `params`, `path`, and `transition` which are frozen via `Object.freeze(state)`, the `context` object itself is **not frozen**. This is intentional -- plugins can attach data to it without cloning the entire state object.
+Unlike every other field — `name`, `params`, `search`, `path`, `transition` — the `context` object itself is **not frozen**. This is intentional -- plugins can attach data to it without cloning the entire state object.
 
 ### StateContext Interface
 
@@ -92,9 +99,9 @@ Import the plugin package to activate the augmentation -- after that, `state.con
 import "@real-router/navigation-plugin";
 import "@real-router/memory-plugin";
 
-router.subscribe((state) => {
-  state.context.navigation?.direction; // "forward" | "back" | "unknown" -- typed
-  state.context.memory?.historyIndex;  // number -- typed
+router.subscribe(({ route }) => {
+  route.context.navigation?.direction; // "forward" | "back" | "unknown" -- typed
+  route.context.memory?.historyIndex;  // number -- typed
 });
 ```
 
@@ -127,7 +134,7 @@ function TransitionInfo() {
 | ------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
 | `navigation`       | `@real-router/navigation-plugin`                                     | `NavigationMeta` (navigationType, userInitiated, direction, sourceElement, info?) | Navigation API metadata                     |
 | `browser`          | `@real-router/browser-plugin`                                        | `BrowserContext` ({ source: "popstate" \| "navigate" })                            | Whether navigation came from popstate or code |
-| `url`              | `@real-router/browser-plugin` **or** `@real-router/navigation-plugin` (mutually exclusive) | `UrlContext` ({ hash, hashChanged })                                | URL fragment (decoded, no leading `#`) and hash-only-nav signal. See [Hash](Hash). (#532) |
+| `url`              | `@real-router/browser-plugin` **or** `@real-router/navigation-plugin` (mutually exclusive) | `UrlContext` ({ hash, hashChanged })                                | URL fragment (decoded, no leading `#`) and hash-only-nav signal. See [Hash](Hash). |
 | `memory`           | `@real-router/memory-plugin`                                         | `MemoryContext` ({ direction, historyIndex })                                      | Memory history direction and index          |
 | `persistentParams` | `@real-router/persistent-params-plugin`                              | `Params`                                                                           | Snapshot of current persistent parameters   |
 | `data`             | `@real-router/ssr-data-plugin`                                       | `unknown`                                                                          | Loader result from SSR data loading         |
@@ -167,6 +174,33 @@ This contract is enforced at the `@real-router/core` boundary via `normalizePara
 | `0`, `false`   | preserved (falsy-defined)       |
 
 See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL → `state.params` mapping.
+
+### SearchParams
+
+The query channel — every key the route declares with `?`:
+
+```typescript
+type SearchParamPrimitive = string | number | boolean | null;
+type SearchParamValue = SearchParamPrimitive | SearchParamPrimitive[];
+type SearchParams = Record<string, SearchParamValue | undefined>;
+```
+
+`state.search` is always present, and it is a **frozen empty object** when the route declares no query params or none were supplied:
+
+```typescript
+const routes = [{ name: "catalog", path: "/catalog?q&sort" }];
+
+await router.navigate("catalog", {}, { q: "shoes", sort: "price" });
+router.getState().params; // {} — no path slots on this route
+router.getState().search; // { q: "shoes", sort: "price" }
+router.getState().path;   // "/catalog?q=shoes&sort=price"
+
+await router.navigate("user", { id: "42" }); // path: "/user/:id"
+router.getState().params; // { id: "42" }
+router.getState().search; // {} — frozen, always present
+```
+
+Values arriving **from a URL are parsed**: `/c?page=2&flag=true&tag=a&tag=b` gives `page: 2` (number), `flag: true` (boolean) and `tag: ["a", "b"]` (a repeated key becomes an array). Values passed **to `navigate` keep whatever the caller supplied**. So the same location can be described by `2` or `"2"` depending on how you arrived — comparisons (`areStatesEqual`, `isActiveRoute`) treat a value and its printed form as equal for exactly this reason.
 
 ### TransitionMeta
 
@@ -213,10 +247,10 @@ console.log(state.transition);
 Compare `transition.from` with `state.name` to determine whether the user **entered** the route or **stayed** on it with different parameters:
 
 ```typescript
-router.subscribe((state) => {
-  const { transition } = state;
+router.subscribe(({ route }) => {
+  const { transition } = route;
 
-  if (transition.from !== state.name) {
+  if (transition.from !== route.name) {
     // Route entry — user came from a different route (or this is the first navigation)
     // Full initialization: reset scroll, fetch initial data
   } else {
@@ -233,16 +267,16 @@ const routes = [
   { name: "catalog", path: "/catalog?q&sort&dir" },
 ];
 
-router.subscribe((state) => {
-  if (state.name !== "catalog") return;
+router.subscribe(({ route }) => {
+  if (route.name !== "catalog") return;
 
-  if (state.transition.from !== "catalog") {
+  if (route.transition.from !== "catalog") {
     // Entered from another route — full page setup
     initScrollPosition();
-    loadServices(state.params);
+    loadServices(route.search);
   } else {
     // Filters or sorting changed — just update the table
-    loadServices(state.params);
+    loadServices(route.search);
   }
 });
 ```
@@ -261,12 +295,16 @@ The [`@real-router/lifecycle-plugin`](./lifecycle-plugin) uses the same logic in
 
 ### SimpleState
 
-A simplified state without path, used for creating states:
+A simplified state without path, used for creating states — it carries both channels too:
 
 ```typescript
-interface SimpleState<P extends Params = Params> {
+interface SimpleState<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+> {
   name: string;
   params: P;
+  search: S;
 }
 ```
 
@@ -313,16 +351,20 @@ function CurrentPage() {
 ```typescript
 import type { State } from "@real-router/core";
 
+// Route: "/users/:id?tab" — `id` is a path slot, `tab` a query param
 interface UserParams {
   id: string;
+}
+
+interface UserSearch {
   tab?: string;
 }
 
 // State objects are created by the router, not manually.
-// Use the generic parameter for type-safe access:
-router.subscribe((state: State<UserParams>) => {
-  state.params.id;  // string
-  state.params.tab; // string | undefined
+// Both generics are optional and independent:
+router.subscribe(({ route }: { route: State<UserParams, UserSearch> }) => {
+  route.params.id;  // string
+  route.search.tab; // string | undefined
 });
 ```
 
@@ -335,6 +377,7 @@ the state has a special shape:
 | --------------------------------- | -------------------------------- | ------------------------------------------- |
 | `name`                            | `"@@router/UNKNOWN_ROUTE"`       | Special constant, import as `UNKNOWN_ROUTE` |
 | `params`                          | `{}`                             | Always empty                                |
+| `search`                          | `{}`                             | Always empty — the failed URL lives in `path`, not in the channels |
 | `path`                            | `"/failed/url"`                  | The URL that led to 404                     |
 | `transition.from`                 | `"previous.route"`               | Previous route name (if any)                |
 | `transition.segments.deactivated` | `["previous.route", "previous"]` | Segments that were left                     |
@@ -357,16 +400,16 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 
 1. **Creation**: States are created via `makeState()` or `buildNavigationState()`
 2. **Validation**: Route existence is verified
-3. **Path Building**: URL path is computed from route pattern and params
+3. **Path Building**: URL path is computed from the route pattern, the path params and the query channel
 4. **Context Initialization**: `context` is set to `{}` (empty object)
 5. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
-6. **Freezing**: State object is shallow-frozen for immutability (`context` remains mutable for plugins)
+6. **Freezing**: the state object and each channel it carries are frozen; `context` alone stays mutable, for plugins
 7. **Plugin Writes**: Plugins write to `state.context.<namespace>` during lifecycle hooks
 8. **Storage**: State becomes the router's current state after successful navigation
 
 ## Important Notes
 
-- State objects are **shallow-frozen** via `Object.freeze` -- `name`, `params`, `path`, and `transition` are immutable
+- State objects are frozen via `Object.freeze`, and so are the objects they carry: `params`, `search`, `transition` and its nested `segments` (including the arrays) all refuse writes
 - The `context` object is intentionally **not frozen** so plugins can write to it without cloning the state
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern

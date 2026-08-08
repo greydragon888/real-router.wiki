@@ -107,8 +107,9 @@ Hook accepts no parameters.
 ```typescript
 interface State {
   name: string; // Route name (e.g.: "users.profile")
-  params: Params; // Route parameters
-  path: string; // URL path
+  params: Params; // Path parameters — the /:id slots
+  search: SearchParams; // Query parameters — the ?name params
+  path: string; // URL path, query string included
 }
 ```
 

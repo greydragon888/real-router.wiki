@@ -97,8 +97,9 @@ Supported across every adapter:
 ```typescript
 interface State {
   name: string; // Route name (e.g.: "users.profile")
-  params: Params; // Route parameters
-  path: string; // URL path
+  params: Params; // Path parameters — the /:id slots
+  search: SearchParams; // Query parameters — the ?name params
+  path: string; // URL path, query string included
   transition: TransitionMeta; // from / redirected / segments
   context: RouteContext; // plugin-published per-route data
 }
@@ -161,7 +162,7 @@ const userName = useMemo(() => route.params.name, [route.params.name]);
 ### Guarantees
 
 - Hook throws if no provider (fail-fast).
-- Hook throws if router has no active state (fail-fast — issue #535).
+- Hook throws if router has no active state (fail-fast).
 - State synchronized with router via `useSyncExternalStore` (or per-adapter equivalent).
 
 ## 9. Related Hooks
