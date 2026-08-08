@@ -129,12 +129,21 @@ interface State {
 
 ### Underlying Source
 
-The hook tracks four router events:
+The hook tracks five router events:
 
 - `TRANSITION_START` — sets `isTransitioning: true` with route data
+- `TRANSITION_LEAVE_APPROVE` — flips `isLeaveApproved` to `true`, the transition still in flight
 - `TRANSITION_SUCCESS` — resets to idle
 - `TRANSITION_ERROR` — resets to idle
 - `TRANSITION_CANCEL` — resets to idle
+
+So a guarded navigation produces two updates before it settles — measured on a route with an async `canActivate`:
+
+```
+{ isTransitioning: true,  isLeaveApproved: false, toRoute: "b" }
+{ isTransitioning: true,  isLeaveApproved: true,  toRoute: "b" }
+{ isTransitioning: false, isLeaveApproved: false, toRoute: null }
+```
 
 ## 6. Re-render Behavior
 
