@@ -200,7 +200,7 @@ return async (params, ctx) => {
 };
 ```
 
-The pattern is also documented in [`packages/ssr-data-plugin/CLAUDE.md`](https://github.com/greydragon888/real-router/blob/master/packages/ssr-data-plugin/CLAUDE.md#cancellation-aware-loaders-605).
+The same shape works for the RSC loader — see [ssr-data-plugin](./ssr-data-plugin) and [rsc-server-plugin](./rsc-server-plugin).
 
 ## Mapping `LoaderTimeout` to HTTP 504
 

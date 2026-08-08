@@ -570,9 +570,9 @@ import { link } from "@real-router/solid";
 > is canonical. The **accessor form** `use:link={() => ({ routeName: "home" })}` double-wraps into
 > `() => (() => options)` — the directive then receives a function, so the element gets no `href`
 > and clicks navigate nowhere; TypeScript rejects it with TS2322. The options are captured **once**
-> at directive setup — reactive values inside the object are NOT tracked. See the
-> "use:link Options Are Captured Once" gotcha in the package CLAUDE.md. For reactive route
-> switching, use the `<Link>` component instead.
+> at directive setup — reactive values inside the object are NOT tracked, so href, active class
+> and click target keep their initial values. For reactive route switching, use the `<Link>`
+> component instead.
 
 ### LinkDirectiveOptions
 
