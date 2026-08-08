@@ -299,7 +299,7 @@ dist/
 | ------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | [`useRouter()`](./useRouter)                     | `Router`                                  | Router instance (stable)                                                          |
 | [`useNavigator()`](./useNavigator)               | `Navigator`                               | Navigator for `navigate()`, `getState()` (stable)                                 |
-| [`useRoute<P>()`](./useRoute)                    | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive). Optional `<P extends Params>` generic types `route.params`. Throws when router has no active state |
+| [`useRoute<P>()`](./useRoute)                    | `{ navigator, route, previousRoute }`     | Current route + previousRoute (reactive). The optional `<P extends Params>` generic types `route.params` — the path channel; `route.search` keeps the default `SearchParams` type. Throws when router has no active state |
 | [`useRouteNode(name)`](./useRouteNode)           | `{ navigator, route, previousRoute }`     | Route state filtered by node (reactive)                                           |
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, isLeaveApproved, toRoute, fromRoute }` | Transition state (reactive). `isLeaveApproved` flips between deactivate-guards passing and activation completing |
@@ -326,9 +326,9 @@ dist/
 
 | Export                       | Description                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `RouteState<P>`              | `{ route, previousRoute }`. Optional `<P extends Params>` generic typing `route.params`                    |
+| `RouteState<P>`              | `{ route, previousRoute }`. The optional `<P extends Params>` generic types `route.params` (path channel); `route.search` stays `SearchParams` |
 | `RouteContext<P>`            | `{ navigator, route, previousRoute }` — value carried by `RouteContext`                                    |
-| `LinkProps`                  | Props for `<Link>` (`routeName`, `routeParams`, `routeOptions`, `hash`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, …) |
+| `LinkProps`                  | Props for `<Link>`. Two mutually exclusive target forms: channel props (`routeName` + `routeParams` + `routeSearch`) or the descriptor `to={{ name, params?, search? }}`. Plus `routeOptions`, `hash`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, … |
 | `RouteViewProps`             | Props for `<RouteView>` (`nodeName`, `children`)                                                            |
 | `RouteViewMatchProps`        | Props for `<RouteView.Match>` (`segment`, `exact`, `fallback`, `children`)                                  |
 | `RouteViewSelfProps`         | Props for `<RouteView.Self>` (`fallback`, `children`) — fires when active route name equals `nodeName`     |
@@ -349,11 +349,27 @@ dist/
 
 ### Reading Route Parameters
 
+The two channels are separate: `params` holds the route's path slots, `search` the query params it declares with `?`.
+
 ```tsx
+// Route "users.profile" is "/users/:id?tab"
 function UserProfile() {
   const { route } = useRouteNode("users.profile");
-  return <h1>User: {route?.params.id}</h1>;
+
+  return (
+    <h1>
+      User: {route?.params.id} — tab: {route?.search.tab}
+    </h1>
+  );
 }
+```
+
+The same split applies to `<Link>`: path values go in `routeParams`, query values in `routeSearch`.
+
+```tsx
+<Link routeName="users.profile" routeParams={{ id: "42" }} routeSearch={{ tab: "posts" }}>
+  Profile
+</Link>
 ```
 
 ### Conditional Rendering
