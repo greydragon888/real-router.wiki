@@ -4,7 +4,7 @@
 
 - **Name**: Hash Plugin
 - **Package**: `@real-router/hash-plugin`
-- **Purpose**: Integrates Real Router with hash-based URL routing, synchronizing router state with the URL hash fragment and handling back/forward button navigation as well as external fragment changes (native anchors, address-bar edits, `location.hash = ...`).
+- **Purpose**: Integrates Real Router with hash-based URL routing, synchronizing router state with the URL hash fragment and handling back/forward button navigation as well as external fragment changes (native anchors, address-bar edits, `location.hash =...`).
 - **Typical scenarios**: SPA applications on static hosting (GitHub Pages, S3, Netlify) where server-side configuration is not available; legacy browser support; simple deployments without URL rewriting.
 
 ## 2. Installation and Setup
@@ -25,11 +25,11 @@ router.usePlugin(hashPluginFactory(options));
 
 ## 3. Configuration Options
 
-| Option            | Type      | Default | Description                                                     |
+| Option | Type | Default | Description |
 | ----------------- | --------- | ------- | --------------------------------------------------------------- |
-| `hashPrefix`      | `string`  | `""`    | Prefix after `#` (e.g., `"!"` for `#!/path`)                    |
-| `base`            | `string`  | `""`    | Base path prepended before hash (e.g., `"/app"` → `/app#/path`) |
-| `forceDeactivate` | `boolean` | `false` | If `true`, back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards (#524/#1645) |
+| `hashPrefix` | `string` | `""` | Prefix after `#` (e.g., `"!"` for `#!/path`) |
+| `base` | `string` | `""` | Base path prepended before hash (e.g., `"/app"` → `/app#/path`) |
+| `forceDeactivate` | `boolean` | `false` | If `true`, back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards |
 
 ### Configuration Examples
 
@@ -76,32 +76,32 @@ The plugin performs runtime validation at factory time and throws a plain `Error
 - Must not contain control characters.
 
 ```typescript
-hashPluginFactory({ hashPrefix: "/" });   // throws: must not contain '/'
-hashPluginFactory({ hashPrefix: "#" });   // throws: must not contain '#'
-hashPluginFactory({ hashPrefix: "?" });   // throws: must not contain '?'
+hashPluginFactory({ hashPrefix: "/" }); // throws: must not contain '/'
+hashPluginFactory({ hashPrefix: "#" }); // throws: must not contain '#'
+hashPluginFactory({ hashPrefix: "?" }); // throws: must not contain '?'
 hashPluginFactory({ hashPrefix: "!\n" }); // throws: must not contain control characters
-hashPluginFactory({ base: "../evil" });   // throws: must not contain '..' segments
+hashPluginFactory({ base: "../evil" }); // throws: must not contain '..' segments
 ```
 
 ## 4. Lifecycle Hooks
 
 The plugin implements the following hooks:
 
-| Hook                  | Implemented | Description                                    |
+| Hook | Implemented | Description |
 | --------------------- | ----------- | ---------------------------------------------- |
-| `onStart`             | ✅          | Subscribes to browser `popstate` **and** `hashchange` events |
-| `onStop`              | ✅          | Unsubscribes from `popstate` and `hashchange` events |
-| `onTransitionStart`   | ❌          | Not used                                       |
-| `onTransitionSuccess` | ✅          | Updates `history.state` and browser URL        |
-| `onTransitionError`   | ❌          | Not used                                       |
-| `onTransitionCancel`  | ❌          | Not used                                       |
-| `teardown`            | ✅          | Cleans up listeners, removes router extensions |
+| `onStart` | ✅ | Subscribes to browser `popstate` **and** `hashchange` events |
+| `onStop` | ✅ | Unsubscribes from `popstate` and `hashchange` events |
+| `onTransitionStart` | ❌ | Not used |
+| `onTransitionSuccess` | ✅ | Updates `history.state` and browser URL |
+| `onTransitionError` | ❌ | Not used |
+| `onTransitionCancel` | ❌ | Not used |
+| `teardown` | ✅ | Cleans up listeners, removes router extensions |
 
 ### Hook Implementation Details
 
 #### onStart
 
-- Subscribes to browser `popstate` **and** `hashchange` events ([#759](https://github.com/greydragon888/real-router/issues/759)) — `hashchange` is what makes **external** fragment changes (a native `<a href="#/x">`, a manual address-bar hash edit, or `location.hash = "..."` from app code) sync the router. A hash-changing back/forward fires both events; the plugin dedups the pair so exactly one navigation runs (see [§8 Behavior](#8-behavior))
+- Subscribes to browser `popstate` **and** `hashchange` events — `hashchange` is what makes **external** fragment changes (a native `<a href="#/x">`, a manual address-bar hash edit, or `location.hash = "..."` from app code) sync the router. A hash-changing back/forward fires both events; the plugin dedups the pair so exactly one navigation runs (see [§8 Behavior](#8-behavior))
 - Removes existing listeners if plugin is restarted
 
 #### onTransitionSuccess
@@ -111,7 +111,7 @@ The plugin implements the following hooks:
   - First navigation (`fromState` is absent)
   - `replace: true` option
   - `reload: true` option with equal states
-- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event (#1353). Redirect, path normalization, and corrupted/missing `history.state` still write. Shared with browser-plugin via `browser-env`
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, and corrupted/missing `history.state` still write. Shared with browser-plugin via `browser-env`
 - URL is built as `base + "#" + hashPrefix + path` (only when the write actually happens)
 
 #### teardown
@@ -126,13 +126,13 @@ The plugin implements the following hooks:
 
 The plugin adds the following methods to the router instance via [`extendRouter()`](./extendRouter) and `declare module` augmentation:
 
-| Method/Property       | Signature                                   | Purpose                                                                    |
+| Method/Property | Signature | Purpose |
 | --------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params, search?: SearchParams) => string` | Builds full URL with base and hash prefix. Query channel at position 3 (RFC-4 M2, #1548) |
-| `matchUrl`            | `(url: string) => State \| undefined`       | Matches URL to router state                                                |
-| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams) => void`   | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2, #1548). Does **not** preserve the hash — the hash IS the route |
+| `buildUrl` | `(name: string, params?: Params, search?: SearchParams) => string` | Builds full URL with base and hash prefix. Query channel at position 3 (RFC-4 M2) |
+| `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state |
+| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams) => void` | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2). Does **not** preserve the hash — the hash IS the route |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search` (#1574). **The URL written beside the record comes from that same resolved triple (#1585)**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration (#1548).** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
 ### router.start Override
 
@@ -143,29 +143,29 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 ### Used Router Methods
 
-| Method               | Purpose                                                                                          |
+| Method | Purpose |
 | -------------------- | ------------------------------------------------------------------------------------------------ |
-| `buildPath`          | Building path from route name                                                                    |
-| `buildUrl`           | Building full hash URL (plugin's own method)                                                     |
-| `navigate`           | Navigation triggered by popstate **or** hashchange event                                          |
-| `navigateToNotFound` | Set not-found state on unmatched popstate/hashchange (when `allowNotFound: true`)                 |
-| `getState`           | Getting current state (error recovery path, used to restore URL via `replaceState`)              |
+| `buildPath` | Building path from route name |
+| `buildUrl` | Building full hash URL (plugin's own method) |
+| `navigate` | Navigation triggered by popstate **or** hashchange event |
+| `navigateToNotFound` | Set not-found state on unmatched popstate/hashchange (when `allowNotFound: true`) |
+| `getState` | Getting current state (error recovery path, used to restore URL via `replaceState`) |
 
-> **Removed after [#483](https://github.com/greydragon888/real-router/issues/483):** the popstate handler no longer calls `navigateToDefault` as an implicit fallback when a URL does not match any route under `allowNotFound: false`. Instead, it emits a `ROUTE_NOT_FOUND` `$$error` and rolls the URL back to the current router state.
+> **No implicit default fallback.** Under `allowNotFound: false`, a URL that matches no route makes the popstate handler emit a `ROUTE_NOT_FOUND` `$$error` and roll the URL back to the current router state — it does not call `navigateToDefault`.
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method       | Purpose                             |
+| Method | Purpose |
 | ------------ | ----------------------------------- |
-| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` (#1574) |
-| `makeState`  | Creating full state object          |
-| `matchPath`  | Matching path to route              |
+| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
+| `makeState` | Creating full state object |
+| `matchPath` | Matching path to route |
 
 ## 5a. Additional Exports
 
 ### Type Guard Functions
 
-| Function  | Signature                            | Description                                       |
+| Function | Signature | Description |
 | --------- | ------------------------------------ | ------------------------------------------------- |
 | `isState` | `(value: unknown) => value is State` | Returns `true` if value is a valid router `State` |
 
@@ -183,7 +183,7 @@ if (isState(history.state)) {
 
 - **History API**: `pushState`, `replaceState`, `history.state`
 - **Location**: `location.hash`, `location.search`, `location.origin`
-- **Events**: `addEventListener/removeEventListener` for `popstate` **and** `hashchange` ([#759](https://github.com/greydragon888/real-router/issues/759))
+- **Events**: `addEventListener/removeEventListener` for `popstate` **and** `hashchange`
 
 ### Console
 
@@ -200,11 +200,11 @@ The plugin is SSR-safe:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                                  | Interaction                             |
+| Plugin | Interaction |
 | --------------------------------------- | --------------------------------------- |
-| `@real-router/logger-plugin`            | Works correctly, logs transitions       |
-| `@real-router/persistent-params-plugin` | Preserves persistent params in URL      |
-| Custom plugins                          | All hooks execute in registration order |
+| `@real-router/logger-plugin` | Works correctly, logs transitions |
+| `@real-router/persistent-params-plugin` | Preserves persistent params in URL |
+| Custom plugins | All hooks execute in registration order |
 
 ### Execution Order
 
@@ -221,15 +221,15 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **URL Matching**: `matchUrl` parses URL hash, strips prefix, matches against route tree
 - **Browser History**: `pushState` for new transitions, `replaceState` for replacement
 - **Popstate**: Handling back/forward buttons with full lifecycle transition
-- **Hashchange** ([#759](https://github.com/greydragon888/real-router/issues/759)): Handling **external** fragment changes — native `<a href="#/x">`, manual address-bar hash edits, and `location.hash = "..."` from app/third-party code — which fire `hashchange` **only** (never `popstate`; the plugin's own `pushState`/`replaceState` writes never fire `hashchange` either)
+- **Hashchange**: Handling **external** fragment changes — native `<a href="#/x">`, manual address-bar hash edits, and `location.hash = "..."` from app/third-party code — which fire `hashchange` **only** (never `popstate`; the plugin's own `pushState`/`replaceState` writes never fire `hashchange` either)
 
 ### Edge Cases
 
 - **Concurrent transitions**: Deferred popstate/hashchange handling during active transition
-- **popstate + hashchange dedup** ([#759](https://github.com/greydragon888/real-router/issues/759)): A hash-changing back/forward fires **both** events in one browser task — with a microtask checkpoint between the two listeners. The plugin dedups the pair (order-independent, **macrotask-scoped**: a microtask-scoped reset fired on that checkpoint mid-pair and double-navigated → a phantom `SAME_STATES` on every hash back/forward, [#1228](https://github.com/greydragon888/real-router/issues/1228)) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
+- **popstate + hashchange dedup**: A hash-changing back/forward fires **both** events in one browser task — with a microtask checkpoint between the two listeners. The plugin dedups the pair (order-independent, **macrotask-scoped**: a microtask-scoped reset fired on that checkpoint mid-pair and double-navigated → a phantom `SAME_STATES` on every hash back/forward) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
-- **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins (see [#496](https://github.com/greydragon888/real-router/issues/496)). Route matching still rejects URLs whose hash does not start with the configured prefix.
+- **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins. Route matching still rejects URLs whose hash does not start with the configured prefix.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 - **Empty hash**: Treated as `"/"` (root path)
 - **Query collision** (outer `?` + inner hash `?`): The inner hash query is the source of truth. For `https://example.com/?outer=1#/users?page=2`, `matchUrl` returns a state with `params.page === 2` and ignores `outer`. The outer `?...` is only used as a fallback when the hash has no query of its own.
@@ -246,7 +246,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 ## 9. Limitations and Known Issues
 
 - **No hash fragment preservation**: The hash IS the route — there is no separate hash fragment concept. `replaceHistoryState` explicitly drops any pre-existing hash when rewriting the URL.
-- **URL Fragments via `<Link hash>` / `opts.hash` not supported (#532)**: `browser-plugin` and `navigation-plugin` ship first-class URL-fragment support via tri-state `router.navigate(name, params, search, { hash })` and a `state.context.url` namespace. Hash-plugin uses `#` as the route delimiter, so URL fragments are structurally incompatible. The `{ hash }` option is accepted for typing parity (TS interface merge) but ignored at runtime, with a one-time `console.warn`. `state.context.url` is `undefined`. Hash-aware sources / `<Link hash>` active state always return `false` under hash-plugin. Mutually exclusive with the other URL plugins. See [Hash](Hash) for the supported alternative.
+- **URL Fragments via `<Link hash>` / `opts.hash` not supported**: `browser-plugin` and `navigation-plugin` ship first-class URL-fragment support via tri-state `router.navigate(name, params, search, { hash })` and a `state.context.url` namespace. Hash-plugin uses `#` as the route delimiter, so URL fragments are structurally incompatible. The `{ hash }` option is accepted for typing parity (TS interface merge) but ignored at runtime, with a one-time `console.warn`. `state.context.url` is `undefined`. Hash-aware sources / `<Link hash>` active state always return `false` under hash-plugin. Mutually exclusive with the other URL plugins. See [Hash](Hash) for the supported alternative.
 - **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
 - **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
@@ -285,7 +285,7 @@ const url = router.buildUrl("users.view", { id: "123" });
 
 // Matching URL
 const state = router.matchUrl("https://example.com/#/users/view/456");
-// → { name: "users.view", params: { id: "456" }, ... }
+// → { name: "users.view", params: { id: "456" },... }
 ```
 
 ### Advanced Example
@@ -321,7 +321,7 @@ await router.start();
 // URL will be: #!/users?lang=en&theme=dark&page=1
 // Query values ride the third argument — `page` is declared with `?` on the
 // route, `lang`/`theme` are persistent keys. Passing them in the second
-// (path) bag still works but logs a channel warning (#1572).
+// (path) bag still works but logs a channel warning.
 await router.navigate("users", {}, { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation

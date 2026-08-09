@@ -79,15 +79,15 @@ Objects, arrays and `null` are not supported.
 
 The plugin implements the following hooks:
 
-| Hook                  | Implemented | Description                                             |
+| Hook | Implemented | Description |
 | --------------------- | ----------- | ------------------------------------------------------- |
-| `onStart`             | ❌          |                                                         |
-| `onStop`              | ❌          |                                                         |
-| `onTransitionStart`   | ❌          |                                                         |
-| `onTransitionSuccess` | ✅          | Updates persistent parameters from new state            |
-| `onTransitionError`   | ❌          |                                                         |
-| `onTransitionCancel`  | ❌          |                                                         |
-| `teardown`            | ✅          | Removes interceptors, releases context claim, restores rootPath |
+| `onStart` | ❌ | |
+| `onStop` | ❌ | |
+| `onTransitionStart` | ❌ | |
+| `onTransitionSuccess` | ✅ | Updates persistent parameters from new state |
+| `onTransitionError` | ❌ | |
+| `onTransitionCancel` | ❌ | |
+| `teardown` | ✅ | Removes interceptors, releases context claim, restores rootPath |
 
 ### Hook Implementation Details
 
@@ -95,19 +95,19 @@ The plugin implements the following hooks:
 
 On successful navigation:
 
-1. Returns early on a committed **not-found** state, publishing the snapshot unchanged (#1676 — see below)
+1. Returns early on a committed **not-found** state, publishing the snapshot unchanged ( — see below)
 2. Iterates through all tracked parameters
-3. If parameter is present in `toState.search` — updates internal state. `search` is the canonical channel for persisted (query) values since RFC-4 M2 (#1548); `toState.params` is read only as a fallback for a hand-built state committed via `navigateToState`
-4. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site, #803)
+3. If parameter is present in `toState.search` — updates internal state. `search` is the canonical channel for persisted (query) values since RFC-4 M2; `toState.params` is read only as a fallback for a hand-built state committed via `navigateToState`
+4. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site)
 5. Creates new frozen object only when changes exist
 
 Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptors only inject params and record the pending removal for the current transition; they do not mutate the persisted state before the transition commits.
 
-**A committed not-found state is not a removal request (#1676).** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 disabled the plugin for the rest of the router's life: `start()` on an unmatched URL, pressing Back onto a dead link, and swapping the route set (`replace()`) while the active route is not in the new one.
+**A committed not-found state is not a removal request.** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 disabled the plugin for the rest of the router's life: `start()` on an unmatched URL, pressing Back onto a dead link, and swapping the route set (`replace()`) while the active route is not in the new one.
 
 ```typescript
 onTransitionSuccess(toState) {
-  // Skips a committed UNKNOWN_ROUTE state (#1676)
+  // Skips a committed UNKNOWN_ROUTE state
   // Updates persistentParams from toState.search (params as fallback)
   // Uses Object.freeze for immutability
 }
@@ -127,19 +127,19 @@ On plugin detachment:
 
 The plugin uses two `PluginApi` interception points instead of monkey patching router methods:
 
-| Interception                         | What It Does                                                         |
+| Interception | What It Does |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `addInterceptor("buildPath", fn)`    | Injects persistent params into `buildPath` calls                     |
+| `addInterceptor("buildPath", fn)` | Injects persistent params into `buildPath` calls |
 | `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built (navigate, buildNavigationState) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method                               | Purpose                                                              |
+| Method | Purpose |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `addInterceptor("buildPath", fn)`    | Intercept buildPath to inject persistent params (returns unsubscribe) |
+| `addInterceptor("buildPath", fn)` | Intercept buildPath to inject persistent params (returns unsubscribe) |
 | `addInterceptor("forwardState", fn)` | Intercept forwardState to inject persistent params into the query channel (returns unsubscribe) |
-| `getRootPath()`                      | Get current root path                                                |
-| `setRootPath(path)`                  | Set new root path with query parameters                              |
+| `getRootPath()` | Get current root path |
+| `setRootPath(path)` | Set new root path with query parameters |
 
 ### rootPath Modification
 
@@ -198,11 +198,11 @@ router.subscribe((state) => {
 
 ## 7. Integration with Other Plugins
 
-| Plugin                               | Interaction                                                                                 |
+| Plugin | Interaction |
 | ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `@real-router/browser-plugin`        | Compatible — parameters automatically appear in URL                                         |
-| `@real-router/logger-plugin`         | Compatible — logs transitions with persistent parameters                                    |
-| `@real-router/search-schema-plugin`  | Ordering-sensitive — register **before** it so injected persistent params are validated (see below) |
+| `@real-router/browser-plugin` | Compatible — parameters automatically appear in URL |
+| `@real-router/logger-plugin` | Compatible — logs transitions with persistent parameters |
+| `@real-router/search-schema-plugin` | Ordering-sensitive — register **before** it so injected persistent params are validated (see below) |
 
 **Important**: Plugin must be connected before `@real-router/browser-plugin` for parameters to correctly appear in initial URL.
 
@@ -215,7 +215,7 @@ router.subscribe((state) => {
 
 Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
 
-> **Caveat.** Since #1564 `search-schema-plugin` validates the route's whole **query channel** on both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
+> **Caveat.** Since `search-schema-plugin` validates the route's whole **query channel** on both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
 
 ## 8. Behavior
 
@@ -306,9 +306,9 @@ await router.navigate("home");
 // URL: /?mode=dev (debug no longer added)
 ```
 
-> **Removal only commits on a successful navigation (#803).** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride, #1563) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
+> **Removal only commits on a successful navigation.** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
 >
-> **Only an explicit `undefined` removes (#1676).** Landing on a not-found route removes nothing: the tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
+> **Only an explicit `undefined` removes.** Landing on a not-found route removes nothing: the tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
 
 ### Advanced Example with Unsubscription
 

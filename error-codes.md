@@ -19,7 +19,7 @@ if (error.code === errorCodes.ROUTE_NOT_FOUND) {
 
 ### ROUTER_NOT_STARTED
 
-| Key                  | Value           |
+| Key | Value |
 | -------------------- | --------------- |
 | `ROUTER_NOT_STARTED` | `"NOT_STARTED"` |
 
@@ -44,7 +44,7 @@ await router.navigate("users");
 
 ### ROUTER_ALREADY_STARTED
 
-| Key                      | Value               |
+| Key | Value |
 | ------------------------ | ------------------- |
 | `ROUTER_ALREADY_STARTED` | `"ALREADY_STARTED"` |
 
@@ -69,7 +69,7 @@ if (!router.isActive()) {
 
 ### NO_START_PATH_OR_STATE
 
-| Key                      | Value                      |
+| Key | Value |
 | ------------------------ | -------------------------- |
 | `NO_START_PATH_OR_STATE` | `"NO_START_PATH_OR_STATE"` |
 
@@ -100,7 +100,7 @@ await router.start("");
 
 ### ROUTE_NOT_FOUND
 
-| Key               | Value               |
+| Key | Value |
 | ----------------- | ------------------- |
 | `ROUTE_NOT_FOUND` | `"ROUTE_NOT_FOUND"` |
 
@@ -146,7 +146,7 @@ router.usePlugin(() => ({
 
 ### WRONG_CHANNEL
 
-| Key             | Value             |
+| Key | Value |
 | --------------- | ----------------- |
 | `WRONG_CHANNEL` | `"WRONG_CHANNEL"` |
 
@@ -154,10 +154,10 @@ router.usePlugin(() => ({
 
 **Two reactions, and which one you get depends on the door** — this is the part worth reading before writing a `catch`:
 
-| Door                                                            | Reaction                                                                     |
+| Door | Reaction |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `navigate` / [makeState](./makeState) / `buildNavigationState`  | **Throws a `TypeError` synchronously**, on your raw argument, before interceptors |
-| [navigateToState](./navigateToState)                            | **Rejects** with `RouterError(WRONG_CHANNEL)` and emits `TRANSITION_ERROR`    |
+| `navigate` / [makeState](./makeState) / `buildNavigationState` | **Throws a `TypeError` synchronously**, on your raw argument, before interceptors |
+| [navigateToState](./navigateToState) | **Rejects** with `RouterError(WRONG_CHANNEL)` and emits `TRANSITION_ERROR` |
 
 The split is deliberate. The first group catches an argument-shape defect at the API boundary, before any transition exists — the same class as the `subscribe` / `start` guards, and rejecting would let a `.catch()` written for navigation failures swallow a programming error. `navigateToState` is the one primitive that takes a ready-made `State`, and URL plugins call it from popstate handlers, where a new synchronous throw would change an existing method's failure shape rather than add a new failure. **So `error.code === errorCodes.WRONG_CHANNEL` only ever matches the `navigateToState` path**; the others surface as a `TypeError` whose message carries the same wording.
 
@@ -183,7 +183,7 @@ See [navigate](./navigate) and [search-schema-plugin](./search-schema-plugin) fo
 
 ### SAME_STATES
 
-| Key           | Value           |
+| Key | Value |
 | ------------- | --------------- |
 | `SAME_STATES` | `"SAME_STATES"` |
 
@@ -210,7 +210,7 @@ router.navigate("users", { id: "123" }, undefined, { force: true });
 
 ### CANNOT_DEACTIVATE
 
-| Key                 | Value                 |
+| Key | Value |
 | ------------------- | --------------------- |
 | `CANNOT_DEACTIVATE` | `"CANNOT_DEACTIVATE"` |
 
@@ -237,7 +237,7 @@ router.navigate("home", {}, undefined, { forceDeactivate: true });
 
 ### CANNOT_ACTIVATE
 
-| Key               | Value               |
+| Key | Value |
 | ----------------- | ------------------- |
 | `CANNOT_ACTIVATE` | `"CANNOT_ACTIVATE"` |
 
@@ -268,7 +268,7 @@ router.navigate("dashboard").catch((error) => {
 
 ### TRANSITION_ERR
 
-| Key              | Value              |
+| Key | Value |
 | ---------------- | ------------------ |
 | `TRANSITION_ERR` | `"TRANSITION_ERR"` |
 
@@ -294,7 +294,7 @@ router.navigate("users").catch((error) => {
 
 ### ROUTER_DISPOSED
 
-| Key               | Value        |
+| Key | Value |
 | ----------------- | ------------ |
 | `ROUTER_DISPOSED` | `"DISPOSED"` |
 
@@ -322,7 +322,7 @@ const active = router.isActive(); // false
 
 ### TRANSITION_CANCELLED
 
-| Key                    | Value         |
+| Key | Value |
 | ---------------------- | ------------- |
 | `TRANSITION_CANCELLED` | `"CANCELLED"` |
 
@@ -368,7 +368,7 @@ router.navigate("route").catch((error) => {
 
 ### PLUGIN_CONFLICT
 
-| Key               | Value               |
+| Key | Value |
 | ----------------- | ------------------- |
 | `PLUGIN_CONFLICT` | `"PLUGIN_CONFLICT"` |
 
@@ -397,7 +397,7 @@ See [extendRouter](./extendRouter) for full documentation.
 
 ### CONTEXT_NAMESPACE_ALREADY_CLAIMED
 
-| Key                                 | Value                                 |
+| Key | Value |
 | ----------------------------------- | ------------------------------------- |
 | `CONTEXT_NAMESPACE_ALREADY_CLAIMED` | `"CONTEXT_NAMESPACE_ALREADY_CLAIMED"` |
 
@@ -442,20 +442,20 @@ See [plugin-architecture](./plugin-architecture) and [State](./State) for the fu
 
 ### REENTRANT_NAVIGATION
 
-| Key                     | Value                     |
+| Key | Value |
 | ----------------------- | ------------------------- |
-| `REENTRANT_NAVIGATION`  | `"REENTRANT_NAVIGATION"`  |
+| `REENTRANT_NAVIGATION` | `"REENTRANT_NAVIGATION"` |
 
 **Description**: A navigation was started synchronously from inside a navigation the router had not finished with.
 
 **When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()` called synchronously from either side of the transition announce —
 
-- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, or — since #1647 — a plugin `onStart` hook / a raw `ROUTER_START` listener;
-- **while the navigation is being prepared** (#1610): a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, or a `defaultRoute` / `defaultParams` / `defaultSearch` option callback. **Not** `decodeParams` (#1713) — it runs from `matchPath`, which prepares no navigation.
+- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, or — since — a plugin `onStart` hook / a raw `ROUTER_START` listener;
+- **while the navigation is being prepared**: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, or a `defaultRoute` / `defaultParams` / `defaultSearch` option callback. **Not** `decodeParams` — it runs from `matchPath`, which prepares no navigation.
 
 Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log.
 
-**How to fix**: defer past the current call. Since #1665 the error says this itself, and says which of the two windows you are in — the message differs between the dispatch half and the pre-start half, because an interceptor is not a listener.
+**How to fix**: defer past the current call. Since the error says this itself, and says which of the two windows you are in — the message differs between the dispatch half and the pre-start half, because an interceptor is not a listener.
 
 ```typescript
 router.subscribe(() => {
@@ -475,7 +475,7 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 ### REENTRANT_TREE_MUTATION
 
-| Key                       | Value                       |
+| Key | Value |
 | ------------------------- | --------------------------- |
 | `REENTRANT_TREE_MUTATION` | `"REENTRANT_TREE_MUTATION"` |
 
@@ -485,7 +485,7 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 It throws **synchronously and BEFORE mutating**, so the tree is untouched. Inside a handler the throw is surfaced non-fatally by the router's listener-error isolation, and the OUTER operation completes normally — so, as with its twin, the mutation is simply never made unless you look at the log.
 
-**How to fix**: defer past the current dispatch. The error says so itself since #1665.
+**How to fix**: defer past the current dispatch. The error says so itself since.
 
 ```typescript
 const routes = getRoutesApi(router);
@@ -507,13 +507,13 @@ See [Routes-Mutation-Event](./Routes-Mutation-Event) for the full subscribeChang
 
 ### ROUTER_NOT_STOPPED
 
-| Key                  | Value          |
+| Key | Value |
 | -------------------- | -------------- |
 | `ROUTER_NOT_STOPPED` | `"NOT_STOPPED"` |
 
 **Description**: A teardown-only operation was called on a router that still holds a committed state.
 
-**When thrown**: `getRoutesApi(router).clear()` while `router.getState() !== undefined`. `clear()` is a teardown primitive — legal before `start()` and after `stop()` (#1612).
+**When thrown**: `getRoutesApi(router).clear()` while `router.getState() !== undefined`. `clear()` is a teardown primitive — legal before `start()` and after `stop()`.
 
 **How to fix**: to swap the route tree on a **running** router use `replace(routes)`, which is atomic, notifies subscribers and preserves external guards. To genuinely tear the router down, `stop()` first.
 
@@ -538,7 +538,7 @@ See [clear](./clearRoutes) and [replace](./replaceRoutes).
 
 ### UNKNOWN_ROUTE
 
-| Constant                  | Value                      |
+| Constant | Value |
 | ------------------------- | -------------------------- |
 | `constants.UNKNOWN_ROUTE` | `"@@router/UNKNOWN_ROUTE"` |
 

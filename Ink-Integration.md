@@ -178,7 +178,7 @@ Focusable text link. Integrates with Ink's focus manager and keyboard input:
 | Prop                | Type                | Default | Description                                                                   |
 | ------------------- | ------------------- | ------- | ----------------------------------------------------------------------------- |
 | `routeName`         | `string`            | —       | Target route name (required)                                                  |
-| `routeParams`       | `Params`            | `undefined` | Route parameters (omitted → `undefined`, shares one active-route source with `useIsActiveRoute(name)`, #776) |
+| `routeParams`       | `Params`            | `undefined` | Route parameters (omitted → `undefined`, shares one active-route source with `useIsActiveRoute(name)`) |
 | `routeOptions`      | `NavigationOptions` | `{}`    | Navigation options (e.g. `{ replace: true }`)                                 |
 | `activeStrict`      | `boolean`           | `false` | Exact-match active state (no ancestor match)                                  |
 | `ignoreQueryParams` | `boolean`           | `true`  | Ignore query params when computing active state                               |

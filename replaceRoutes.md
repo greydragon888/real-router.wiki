@@ -60,48 +60,48 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 ## 5. Side Effects
 
 - **Route store**: Route tree, definitions, matcher, config are completely replaced
-- **State** (revalidated against the new tree, then **subscribers are notified** — #950; hybrid guard check #1201):
-  - **Survivor** — if the URL still maps to the **same route name**, the state is kept and re-committed, carrying its plugin `context` (#1236) and route-meta; guards are **not** re-run (the user was already legitimately here — parity with `update()`)
-  - **Route-identity change** — if the URL now maps to a **different** route (an ownership reshuffle, or a newly-added `forwardTo`), that route's **activation** guards are consulted (#1201): committed on pass, routed to `navigateToNotFound` on a block (or an async guard that can't be evaluated synchronously) — a guarded route is **never silently activated**. ⚠ `canDeactivate` on the route you are leaving is **not** consulted on any revalidation arm (#1652): a tree swap is something your app did, not a departure the user chose, and there is no "stay" to offer — the old route may be gone or may now live at another path. **Check for unsaved work before calling `replace()`**, not in a guard
+- **State** (revalidated against the new tree, then **subscribers are notified**; hybrid guard check):
+  - **Survivor** — if the URL still maps to the **same route name**, the state is kept and re-committed, carrying its plugin `context` and route-meta; guards are **not** re-run (the user was already legitimately here — parity with `update()`)
+  - **Route-identity change** — if the URL now maps to a **different** route (an ownership reshuffle, or a newly-added `forwardTo`), that route's **activation** guards are consulted: committed on pass, routed to `navigateToNotFound` on a block (or an async guard that can't be evaluated synchronously) — a guarded route is **never silently activated**. ⚠ `canDeactivate` on the route you are leaving is **not** consulted on any revalidation arm: a tree swap is something your app did, not a departure the user chose, and there is no "stay" to offer — the old route may be gone or may now live at another path. **Check for unsaved work before calling `replace()`**, not in a guard
   - **`UNKNOWN_ROUTE`** if current route was removed — surfaced as not-found (`getState()` becomes `UNKNOWN_ROUTE`, **not** `undefined`) and `TRANSITION_SUCCESS` fires, so adapters re-render
-  - The revalidation `TRANSITION_SUCCESS` carries a distinguishable `revalidate: true` opt (#1201) so a plugin's `onTransitionSuccess` can tell it apart from a real navigation
+  - The revalidation `TRANSITION_SUCCESS` carries a distinguishable `revalidate: true` opt so a plugin's `onTransitionSuccess` can tell it apart from a real navigation
 - **Lifecycle handlers**:
   - **Definition guards** (from route `canActivate`/`canDeactivate`) — cleared and re-registered from new routes
-  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved** in behavior, not just the store: for a name that also held a definition guard, the compiled slot is re-derived from the surviving external guard (#1192). The re-derivation READS that guard's already-compiled form rather than re-running its factory (#1649), so `replace()` never executes application code in the middle of its own swap
-  - A malformed new batch (a guard factory that throws on compile) aborts `replace()` with **both** the tree AND the old definition guards intact (#1193)
+  - **External guards** (added via `addActivateGuard()`/`addDeactivateGuard()`) — **preserved** in behavior, not just the store: for a name that also held a definition guard, the compiled slot is re-derived from the surviving external guard. The re-derivation READS that guard's already-compiled form rather than re-running its factory, so `replace()` never executes application code in the middle of its own swap
+  - A malformed new batch (a guard factory that throws on compile) aborts `replace()` with **both** the tree AND the old definition guards intact
 - **Tree rebuilds**: Exactly **1** (not 2 like `clear() + add()`)
-- **Plugin events**: Does not trigger `onStop`/`onStart`, but the state revalidation **does** emit `TRANSITION_SUCCESS` (so `onTransitionSuccess` fires) — #950
+- **Plugin events**: Does not trigger `onStop`/`onStart`, but the state revalidation **does** emit `TRANSITION_SUCCESS` (so `onTransitionSuccess` fires)
 
 ### Comparison with `clear() + add()`
 
-| Aspect                    | `clear()` + `add()`          | `replace()`               |
+| Aspect | `clear()` + `add()` | `replace()` |
 | ------------------------- | ---------------------------- | ------------------------- |
-| Allowed on a running router | **No** (#1612 — throws `ROUTER_NOT_STOPPED`) | Yes                       |
-| Tree rebuilds             | 2                            | 1                         |
-| State preservation        | Lost                         | Preserved if route exists |
-| Subscribers notified      | No                           | Yes (`TRANSITION_SUCCESS`, `revalidate: true`) |
-| External guards           | Lost                         | Preserved                 |
-| Intermediate empty tree   | Yes                          | No                        |
-| Plugin `onStop`/`onStart` | Yes                          | No                        |
+| Allowed on a running router | **No** (throws `ROUTER_NOT_STOPPED`) | Yes |
+| Tree rebuilds | 2 | 1 |
+| State preservation | Lost | Preserved if route exists |
+| Subscribers notified | No | Yes (`TRANSITION_SUCCESS`, `revalidate: true`) |
+| External guards | Lost | Preserved |
+| Intermediate empty tree | Yes | No |
+| Plugin `onStop`/`onStart` | Yes | No |
 
-Since #1612 this is not merely a preference: `clear()` refuses while a state is committed, so `replace()` is **the** way to swap the tree on a running router. `clear()` stays the teardown primitive (before `start()`, after `stop()`), and it is still the only one that drops **external** guards.
+Since this is not merely a preference: `clear()` refuses while a state is committed, so `replace()` is **the** way to swap the tree on a running router. `clear()` stays the teardown primitive (before `start()`, after `stop()`), and it is still the only one that drops **external** guards.
 
 ## 6. Possible Errors
 
-| Condition          | Error         | Message                                                 |
+| Condition | Error | Message |
 | ------------------ | ------------- | ------------------------------------------------------- |
-| Router disposed    | `RouterError` | `ROUTER_DISPOSED`                                       |
-| Route not object   | `TypeError`   | `[router.addRoute] Route must be an object, got {type}` |
-| Name not string    | `TypeError`   | `[router.addRoute] Route name must be a string`         |
-| Path not string    | `TypeError`   | `[router.addRoute] path must be a string`               |
-| Whitespace in path | `Error`       | `[router.addRoute] whitespace not allowed`              |
-| Duplicate in batch | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`   |
+| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
+| Route not object | `TypeError` | `[router.addRoute] Route must be an object, got {type}` |
+| Name not string | `TypeError` | `[router.addRoute] Route name must be a string` |
+| Path not string | `TypeError` | `[router.addRoute] path must be a string` |
+| Whitespace in path | `Error` | `[router.addRoute] whitespace not allowed` |
+| Duplicate in batch | `Error` | `[router.addRoute] Duplicate route "{name}" in batch` |
 
-> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `ROUTER_DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard since #968 — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), **reserved `@@` names** (#954) and **in-batch duplicate paths** (#955 — `[router.addRoute] Path "/x" is already defined`, the silent-shadow case where a later route's path hides an earlier one), and the core `forwardTo` errors (`Circular forwardTo`, async callback, chain-depth, invalid path constraint). The reserved-name + dup-path checks reached bare-core parity with `add` in #1047. Only the name/path **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `ROUTER_DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard since — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), **reserved `@@` names** and **in-batch duplicate paths** (`[router.addRoute] Path "/x" is already defined`, the silent-shadow case where a later route's path hides an earlier one), and the core `forwardTo` errors (`Circular forwardTo`, async callback, chain-depth, invalid path constraint). The reserved-name + dup-path checks have bare-core parity with `add`. Only the name/path **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
 
 ### Blocking (error log + no-op)
 
-| Condition              | Action                                                          |
+| Condition | Action |
 | ---------------------- | --------------------------------------------------------------- |
 | Navigation in progress | `console.error()`, operation blocked, returns without replacing |
 
@@ -119,12 +119,12 @@ routesApi.replace([
 
 ## 7. Related Methods
 
-| Method                                  | When to use                                      |
+| Method | When to use |
 | --------------------------------------- | ------------------------------------------------ |
-| [`getRoutesApi().add`](addRoute)        | Add routes without removing existing ones        |
-| [`getRoutesApi().remove`](removeRoute)  | Remove a specific route                          |
-| [`getRoutesApi().clear`](clearRoutes)   | Remove all routes (clears external guards too)   |
-| [`getRoutesApi().update`](updateRoute)  | Update a single route's configuration            |
+| [`getRoutesApi().add`](addRoute) | Add routes without removing existing ones |
+| [`getRoutesApi().remove`](removeRoute) | Remove a specific route |
+| [`getRoutesApi().clear`](clearRoutes) | Remove all routes (clears external guards too) |
+| [`getRoutesApi().update`](updateRoute) | Update a single route's configuration |
 | [`getLifecycleApi()`](addActivateGuard) | Add external guards (preserved across `replace`) |
 
 ## 8. Behavior
@@ -152,9 +152,9 @@ routesApi.replace([{ name: "settings", path: "/settings" }]);
 router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 ```
 
-> **Revalidation notifies subscribers (#950).** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` routes through `navigateToNotFound` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`) and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
+> **Revalidation notifies subscribers.** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` routes through `navigateToNotFound` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`) and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
 >
-> **Guards are consulted on a route-identity change (#1201).** Revalidation is a hybrid: if the URL still maps to the **same** route it survives untouched (keeping its plugin `context` — #1236 — and route-meta); if the URL now maps to a **different** route (a reshuffle, or a newly-added `forwardTo`), that route's activation guards run — a block routes to `navigateToNotFound` rather than silently activating a guarded route. So a `role`-switching `replace()` cannot land a user on a `canActivate`-blocked route by URL ownership alone. The revalidation emit carries `opts.revalidate === true` for plugins that special-case it.
+> **Guards are consulted on a route-identity change.** Revalidation is a hybrid: if the URL still maps to the **same** route it survives untouched (keeping its plugin `context` — and route-meta); if the URL now maps to a **different** route (a reshuffle, or a newly-added `forwardTo`), that route's activation guards run — a block routes to `navigateToNotFound` rather than silently activating a guarded route. So a `role`-switching `replace()` cannot land a user on a `canActivate`-blocked route by URL ownership alone. The revalidation emit carries `opts.revalidate === true` for plugins that special-case it.
 
 ### Guard Origin Tracking
 
@@ -254,7 +254,7 @@ function App() {
         <Routes />
       </RouterProvider>
     </ErrorBoundary>
-  );
+);
 }
 ```
 
@@ -277,7 +277,7 @@ routesApi.replace([{ name: "home", path: "/" }]);
 
 ### Edge Cases
 
-- **Empty array `[]`**: Clears all routes; if the router was navigated, the active route surfaces as `UNKNOWN_ROUTE` (not-found) and `TRANSITION_SUCCESS` fires (#950). Preserves external guards
+- **Empty array `[]`**: Clears all routes; if the router was navigated, the active route surfaces as `UNKNOWN_ROUTE` (not-found) and `TRANSITION_SUCCESS` fires. Preserves external guards
 - **Single route (not array)**: Wraps in array, works as expected
 - **Unstarted router**: Works — no active state to revalidate, so `getState()` stays `undefined` (no event)
 - **Stopped router**: Works — no state revalidation (state is already `undefined`)

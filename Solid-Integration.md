@@ -56,7 +56,7 @@ function App() {
         </RouteView.NotFound>
       </RouteView>
     </RouterProvider>
-  );
+);
 }
 
 function UsersLayout() {
@@ -66,7 +66,7 @@ function UsersLayout() {
     <Show when={routeState().route}>
       {(route) => <div>Active: {route().name}</div>}
     </Show>
-  );
+);
 }
 ```
 
@@ -106,29 +106,29 @@ The Solid adapter is **not a 1:1 port** — it's designed around Solid's reactiv
 In React/Preact, hooks return values directly. In Solid, reactive hooks return `Accessor<T>` — a function you call to read the current value.
 
 ```tsx
-// React / Preact -- route is non-nullable (issue #535)
+// React / Preact -- route is non-nullable 
 const { route, previousRoute } = useRoute();
 return <div>{route.name}</div>;
 
 // Solid -- call the accessor; route is non-nullable
 const routeState = useRoute();
 return <div>{routeState().route.name}</div>;
-//                      ^^
-//              call it to read
+// ^^
+// call it to read
 ```
 
 **Which hooks return Accessors?**
 
-| Hook                      | React / Preact             | Solid                                                 |
+| Hook | React / Preact | Solid |
 | ------------------------- | -------------------------- | ----------------------------------------------------- |
-| `useRouter()`             | `Router`                   | `Router` (same — stable, not reactive)                |
-| `useNavigator()`          | `Navigator`                | `Navigator` (same — stable)                           |
-| `useRoute()`              | `RouteContext`             | `Accessor<RouteState>`                                |
-| `useRouteNode(name)`      | `RouteContext`             | `Accessor<RouteState>`                                |
-| `useRouteUtils()`         | `RouteUtils`               | `RouteUtils` (same — stable)                          |
-| `useRouterTransition()`   | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>`                  |
-| `useRouteStore()`         | —                          | `RouteState` as a **Solid store** (not `Accessor<T>`) |
-| `useRouteNodeStore(name)` | —                          | `RouteState` as a **Solid store** (not `Accessor<T>`) |
+| `useRouter()` | `Router` | `Router` (same — stable, not reactive) |
+| `useNavigator()` | `Navigator` | `Navigator` (same — stable) |
+| `useRoute()` | `RouteContext` | `Accessor<RouteState>` |
+| `useRouteNode(name)` | `RouteContext` | `Accessor<RouteState>` |
+| `useRouteUtils()` | `RouteUtils` | `RouteUtils` (same — stable) |
+| `useRouterTransition()` | `RouterTransitionSnapshot` | `Accessor<RouterTransitionSnapshot>` |
+| `useRouteStore()` | — | `RouteState` as a **Solid store** (not `Accessor<T>`) |
+| `useRouteNodeStore(name)` | — | `RouteState` as a **Solid store** (not `Accessor<T>`) |
 
 **Rule:** If it subscribes to changes → `Accessor<T>` (call it to read). If it's a stable reference → plain value. **Exception:** `useRouteStore` / `useRouteNodeStore` return a Solid store — property access (`state.route?.params.id`) is already reactive; do not call it like an accessor. See [Store-Based Granular Route State](#store-based-granular-route-state) below.
 
@@ -152,10 +152,10 @@ function UserCard(props: LinkProps) {
 
 React and Preact use 3 contexts (Router, Navigator, Route). Solid uses **2**:
 
-| Context         | Contains                                                                                                                                       |
+| Context | Contains |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RouterContext` | `{ router: Router, navigator: Navigator, routeSelector: (name: string) => boolean }` — all stable; `routeSelector` tracks reactively internally |
-| `RouteContext`  | `Accessor<RouteState>` — reactive signal                                                                                                        |
+| `RouteContext` | `Accessor<RouteState>` — reactive signal |
 
 Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together. `routeSelector` is a `createSelector`-backed predicate used by `<Link>` fast path for O(1) active-route detection.
 
@@ -236,10 +236,10 @@ Output structure is dual-entry (main + `/ssr` subpath), each emitted as ESM + CJ
 ```
 dist/
 ├── esm/
-│   ├── index.mjs
-│   ├── index.d.mts
-│   ├── ssr.mjs
-│   └── ssr.d.mts
+│ ├── index.mjs
+│ ├── index.d.mts
+│ ├── ssr.mjs
+│ └── ssr.d.mts
 └── cjs/
     ├── index.js
     ├── index.d.ts
@@ -259,7 +259,7 @@ below.
 
 ### Provider
 
-| Export                               | Description                        |
+| Export | Description |
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
@@ -297,26 +297,26 @@ below.
 
 ### Hooks
 
-| Export                                           | Returns                              | Description                                                                       |
+| Export | Returns | Description |
 | ------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
-| [`useRouter()`](./useRouter)                     | `Router`                             | Router instance (stable)                                                          |
-| [`useNavigator()`](./useNavigator)               | `Navigator`                          | Navigator for `navigate()`, `getState()` (stable)                                 |
-| [`useRoute()`](./useRoute)                       | `Accessor<RouteState>`               | Current route + previousRoute (reactive)                                          |
-| [`useRouteNode(name)`](./useRouteNode)           | `Accessor<RouteState>`               | Route state filtered by node — emits when the node's slice changes (activation, deactivation, or params change inside the subtree) |
-| [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                         | Route tree utilities (stable)                                                     |
-| [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive)                                                       |
-| `useRouteStore()`                                | `RouteState` (store)                 | Granular per-property reactivity                                                  |
-| `useRouteNodeStore(name)`                        | `RouteState` (store)                 | Granular per-property, node-scoped                                                |
-| [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                               | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at hook call) |
-| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                               | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at hook call) |
+| [`useRouter()`](./useRouter) | `Router` | Router instance (stable) |
+| [`useNavigator()`](./useNavigator) | `Navigator` | Navigator for `navigate()`, `getState()` (stable) |
+| [`useRoute()`](./useRoute) | `Accessor<RouteState>` | Current route + previousRoute (reactive) |
+| [`useRouteNode(name)`](./useRouteNode) | `Accessor<RouteState>` | Route state filtered by node — emits when the node's slice changes (activation, deactivation, or params change inside the subtree) |
+| [`useRouteUtils()`](./useRouteUtils) | `RouteUtils` | Route tree utilities (stable) |
+| [`useRouterTransition()`](./useRouterTransition) | `Accessor<RouterTransitionSnapshot>` | Transition state (reactive) |
+| `useRouteStore()` | `RouteState` (store) | Granular per-property reactivity |
+| `useRouteNodeStore(name)` | `RouteState` (store) | Granular per-property, node-scoped |
+| [`useRouteExit(handler, opts?)`](./useRouteExit) | `void` | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at hook call) |
+| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void` | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at hook call) |
 
 ### Components
 
-| Export                                         | Description                                 |
+| Export | Description |
 | ---------------------------------------------- | ------------------------------------------- |
-| [`Link`](./Link)                               | Navigation link with active state detection |
-| [`RouteView`](./RouteView)                     | Declarative route matching (no keepAlive)   |
-| [`RouterErrorBoundary`](./RouterErrorBoundary) | Declarative navigation error handling       |
+| [`Link`](./Link) | Navigation link with active state detection |
+| [`RouteView`](./RouteView) | Declarative route matching (no keepAlive) |
+| [`RouterErrorBoundary`](./RouterErrorBoundary) | Declarative navigation error handling |
 
 ### SSR Components & Utilities (`@real-router/solid/ssr`)
 
@@ -332,46 +332,46 @@ below.
 
 ### Directives
 
-| Export | Description                                    |
+| Export | Description |
 | ------ | ---------------------------------------------- |
 | `link` | Directive to add navigation to any DOM element |
 
 ### Primitives
 
-| Export                   | Description                                      |
+| Export | Description |
 | ------------------------ | ------------------------------------------------ |
-| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge         |
-| `createStoreFromSource`  | `RouterSource<T>` → Solid store with `reconcile` |
+| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge |
+| `createStoreFromSource` | `RouterSource<T>` → Solid store with `reconcile` |
 
 ### Contexts
 
-| Export                | Description                                                                                       |
+| Export | Description |
 | --------------------- | ------------------------------------------------------------------------------------------------- |
-| `RouterContext`       | `{ router, navigator, routeSelector }` — for advanced use                                         |
-| `RouteContext`        | `Accessor<RouteState>` — for advanced use                                                         |
-| `RouterContextValue`  | Type alias for the `RouterContext` value shape — re-export for custom hook wrappers (advanced)    |
+| `RouterContext` | `{ router, navigator, routeSelector }` — for advanced use |
+| `RouteContext` | `Accessor<RouteState>` — for advanced use |
+| `RouterContextValue` | Type alias for the `RouterContext` value shape — re-export for custom hook wrappers (advanced) |
 
 ### Types
 
-| Export                       | Description                                                                                |
+| Export | Description |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `RouteState`                 | `{ route, previousRoute }`                                                                 |
-| `RouterContextValue`         | `{ router, navigator, routeSelector }` — shape of `RouterContext` (advanced)               |
-| `LinkProps`                  | Props for `<Link>` (DOM)                                                                   |
-| `LinkDirectiveOptions`       | Options for `use:link` directive                                                           |
-| `RouteViewProps`             | Props for `<RouteView>`                                                                    |
-| `RouteViewMatchProps`        | Props for `<RouteView.Match>` (`segment`, `exact?`, `fallback?`, `children`)               |
-| `RouteViewSelfProps`         | Props for `<RouteView.Self>` (`fallback?`, `children`)                                     |
-| `RouteViewNotFoundProps`     | Props for `<RouteView.NotFound>` (`children`)                                              |
-| `RouterErrorBoundaryProps`   | Props for `<RouterErrorBoundary>` (`fallback`, `onError?`, `children`)                     |
-| `RouteExitContext`           | Argument shape passed to `useRouteExit` handler                                            |
-| `RouteExitHandler`           | Function signature for `useRouteExit` handler — may return `Promise` to block transition  |
-| `UseRouteExitOptions`        | Options bag for `useRouteExit` (`skipSameRoute?`)                                          |
-| `RouteEnterContext`          | Argument shape passed to `useRouteEnter` handler                                           |
-| `RouteEnterHandler`          | Function signature for `useRouteEnter` handler — fire-and-forget                          |
-| `UseRouteEnterOptions`       | Options bag for `useRouteEnter` (`skipSameRoute?`, `skipInitial?`)                         |
-| `Navigator`                  | Re-exported from `@real-router/core`                                                       |
-| `RouterTransitionSnapshot`   | Re-exported from `@real-router/sources` — includes `isLeaveApproved` field                 |
+| `RouteState` | `{ route, previousRoute }` |
+| `RouterContextValue` | `{ router, navigator, routeSelector }` — shape of `RouterContext` (advanced) |
+| `LinkProps` | Props for `<Link>` (DOM) |
+| `LinkDirectiveOptions` | Options for `use:link` directive |
+| `RouteViewProps` | Props for `<RouteView>` |
+| `RouteViewMatchProps` | Props for `<RouteView.Match>` (`segment`, `exact?`, `fallback?`, `children`) |
+| `RouteViewSelfProps` | Props for `<RouteView.Self>` (`fallback?`, `children`) |
+| `RouteViewNotFoundProps` | Props for `<RouteView.NotFound>` (`children`) |
+| `RouterErrorBoundaryProps` | Props for `<RouterErrorBoundary>` (`fallback`, `onError?`, `children`) |
+| `RouteExitContext` | Argument shape passed to `useRouteExit` handler |
+| `RouteExitHandler` | Function signature for `useRouteExit` handler — may return `Promise` to block transition |
+| `UseRouteExitOptions` | Options bag for `useRouteExit` (`skipSameRoute?`) |
+| `RouteEnterContext` | Argument shape passed to `useRouteEnter` handler |
+| `RouteEnterHandler` | Function signature for `useRouteEnter` handler — fire-and-forget |
+| `UseRouteEnterOptions` | Options bag for `useRouteEnter` (`skipSameRoute?`, `skipInitial?`) |
+| `Navigator` | Re-exported from `@real-router/core` |
+| `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` — includes `isLeaveApproved` field |
 
 ---
 
@@ -416,7 +416,7 @@ function SearchView() {
 function ProtectedRoute() {
   const routeState = useRoute();
 
-  // useRoute() throws if there is no active state (issue #535) — no
+  // useRoute() throws if there is no active state — no
   // <Show when={routeState().route}> wrapper needed.
   return <div>Page: {routeState().route.name}</div>;
 }
@@ -430,7 +430,7 @@ function UsersBranch() {
     <Show when={node().route} fallback={<div>Users branch inactive</div>}>
       {(route) => <div>Active: {route().name}</div>}
     </Show>
-  );
+);
 }
 ```
 
@@ -469,7 +469,7 @@ function Settings() {
       value={displayName()}
       onInput={(e) => setDisplayName(e.target.value)}
     />
-  );
+);
 }
 ```
 
@@ -487,7 +487,7 @@ function GlobalProgress() {
     <Show when={transition().isTransitioning}>
       <div class="progress-bar" />
     </Show>
-  );
+);
 }
 ```
 
@@ -508,13 +508,13 @@ function CustomActiveIndicator(props: {
       strict: false,
       ignoreQueryParams: true,
     }),
-  );
+);
 
   return <span classList={{ active: isActive() }}>{props.children}</span>;
 }
 ```
 
-`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `undefined` (or omit) as `routeParams` when no params are needed — it keys the cache `""` and shares one source with `<Link>` / `useIsActiveRoute(name)`; passing `{}` keys `"{}"` and creates a **separate** cached source / router subscription for the same question (#776). Pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
+`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `undefined` (or omit) as `routeParams` when no params are needed — it keys the cache `""` and shares one source with `<Link>` / `useIsActiveRoute(name)`; passing `{}` keys `"{}"` and creates a **separate** cached source / router subscription for the same question. Pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
 
 ---
 
@@ -564,7 +564,7 @@ import { link } from "@real-router/solid";
 </li>
 ```
 
-> **Pass the options object directly — not an accessor (#976).** Solid's compiler wraps a
+> **Pass the options object directly — not an accessor.** Solid's compiler wraps a
 > directive value into an accessor at compile time (`use:link={X}` → `link(el, () => X)`), so
 > the value you write *is* the options object. The **object form** `use:link={{ routeName: "home" }}`
 > is canonical. The **accessor form** `use:link={() => ({ routeName: "home" })}` double-wraps into
@@ -576,14 +576,14 @@ import { link } from "@real-router/solid";
 
 ### LinkDirectiveOptions
 
-| Option              | Type                               | Description                                                         |
+| Option | Type | Description |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------- |
-| `routeName`         | `string`                           | Route name to navigate to (required)                                |
-| `routeParams`       | `Params` (= `Record<string, unknown>` from `@real-router/core`) | Route parameters (optional)                            |
-| `routeOptions`      | `Record<string, unknown>`          | Navigation options passed through to `router.navigate()` (optional) |
-| `activeClassName`   | `string`                           | CSS class applied when route is active (optional)                   |
-| `activeStrict`      | `boolean`                          | Require exact match for active state (default: `false`)             |
-| `ignoreQueryParams` | `boolean`                          | Ignore query params when checking active state (default: `true`)    |
+| `routeName` | `string` | Route name to navigate to (required) |
+| `routeParams` | `Params` (= `Record<string, unknown>` from `@real-router/core`) | Route parameters (optional) |
+| `routeOptions` | `Record<string, unknown>` | Navigation options passed through to `router.navigate()` (optional) |
+| `activeClassName` | `string` | CSS class applied when route is active (optional) |
+| `activeStrict` | `boolean` | Require exact match for active state (default: `false`) |
+| `ignoreQueryParams` | `boolean` | Ignore query params when checking active state (default: `true`) |
 
 ---
 
@@ -614,7 +614,7 @@ Links with `activeStrict: true`, custom `routeParams`, or `ignoreQueryParams: fa
 >
 > ```tsx
 > <Show keyed when={route()}>
->   {(routeName) => <Link routeName={routeName} activeStrict />}
+> {(routeName) => <Link routeName={routeName} activeStrict />}
 > </Show>
 > ```
 >
@@ -640,14 +640,14 @@ function Navigation() {
         <div class="error-toast">
           {error.code} <button onClick={resetError}>×</button>
         </div>
-      )}
+)}
     >
       <nav>
         <Link routeName="home">Home</Link>
         <Link routeName="admin">Admin (guarded)</Link>
       </nav>
     </RouterErrorBoundary>
-  );
+);
 }
 ```
 
@@ -661,7 +661,7 @@ Use `onError` for logging or analytics without affecting the UI:
     <div class="toast">
       {error.code} <button onClick={resetError}>Dismiss</button>
     </div>
-  )}
+)}
   onError={(error, toRoute, fromRoute) => {
     analytics.track("navigation_error", { code: error.code });
   }}
@@ -706,13 +706,13 @@ export async function render(url: string, ctx: { currentUser: User | null }) {
       <RouterProvider router={router}>
         <App />
       </RouterProvider>
-    ));
+));
 
     return {
       html,
       hydrationScript: generateHydrationScript(),
       ssrJson: serializeRouterState(state),
-      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+      statusCode: state.name === UNKNOWN_ROUTE ? 404: 200,
     };
   } finally {
     router.dispose();
@@ -735,14 +735,14 @@ const router = createAppRouter({ currentUser: getCurrentUserFromDocument() });
 router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
-await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+await (ssrState ? hydrateRouter(router, ssrState): router.start());
 
 hydrate(
   () => (
     <RouterProvider router={router}>
       <App />
     </RouterProvider>
-  ),
+),
   document.querySelector("#root")!,
 );
 ```
@@ -751,7 +751,7 @@ hydrate(
 
 - **`generateHydrationScript()` is mandatory.** Without injecting the returned `<script>` into `<head>` ahead of the body, `_$HY` is undefined on the client and the streamed `<template id="...">` patches have nothing to splice into.
 - **`vite-plugin-solid({ ssr: true })` is mandatory.** Flips `hydratable: true` for both client and server bundles and `generate: 'ssr'` for the server. Without it, the client bundle has no hydration markers and the first render mismatches.
-- **`hydrate` and `render` are different functions.** Both live in `solid-js/web`; `render(fn, node)` mounts fresh, `hydrate(fn, node)` claims existing DOM. Mixing them silently produces flicker. SSG dual-mode mount: `const factory = rootElement.firstElementChild ? hydrate : render; factory(() => <RouterProvider>…</RouterProvider>, root)`.
+- **`hydrate` and `render` are different functions.** Both live in `solid-js/web`; `render(fn, node)` mounts fresh, `hydrate(fn, node)` claims existing DOM. Mixing them silently produces flicker. SSG dual-mode mount: `const factory = rootElement.firstElementChild ? hydrate: render; factory(() => <RouterProvider>…</RouterProvider>, root)`.
 - **Top-level `<Show>` for UNKNOWN_ROUTE**, not `<RouteView.NotFound>`. Adding `<RouteView.NotFound>` as a sibling to multiple `<RouteView.Match>` blocks triggers a hydration mismatch in vite-plugin-solid 2.11.x ("Hydration Mismatch. Unable to find DOM nodes for hydration key"). The example apps use an app-level `<Show when={routeState().route.name !== UNKNOWN_ROUTE} fallback={<NotFound />}>` to keep RouteView free of conditional siblings.
 - **Resolve adapter sources via `ssr.resolve.conditions`.** `@real-router/solid` ships compiled DOM output in `dist/` (uses `solid-js/web.template()` at module init). Set both `resolve.conditions` and `ssr.resolve.conditions` to `["@real-router/internal-source", "development"]` plus `ssr.noExternal: ["@real-router/solid"]` so Vite recompiles the source `.tsx` for the SSR codegen.
 - **`onMount` is SSR-safe.** Solid guarantees that `onMount` callbacks never fire during `renderToString`/`renderToStream`. The adapter's `RouterProvider` uses `onMount` for `announceNavigation` / `scrollRestoration` / `scrollSpy` / `viewTransitions` setup; all are correctly client-only by Solid runtime contract.

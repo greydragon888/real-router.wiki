@@ -37,7 +37,7 @@ interface UrlContext {
 
 ```ts
 router.subscribe(({ route }) => {
-  console.log(route.context.url?.hash);        // "profile"
+  console.log(route.context.url?.hash); // "profile"
   console.log(route.context.url?.hashChanged); // true on hash-only nav
 });
 ```
@@ -64,7 +64,7 @@ You write decoded values everywhere — the URL plugin handles encoding at the b
 
 ### `router.navigate(name, params, search, options)` — tri-state `hash`
 
-Options sit at position **4**: the query channel took position 3 in RFC-4 M2 (#1548). Pass `undefined` (or the query bag) for `search` when you only want the option.
+Options sit at position **4**: the query channel took position 3 in RFC-4 M2. Pass `undefined` (or the query bag) for `search` when you only want the option.
 
 ```ts
 // undefined (default) — preserve current URL hash
@@ -100,7 +100,7 @@ Every framework adapter exposes a `hash?: string` prop on `<Link>` (or `[realLin
 
 ### `navigateWithHash` helper
 
-The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` and the link points at the location you are already on, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. "The location you are already on" is decided by `router.isActiveRoute`, so it covers **both** channels (`routeParams` and `routeSearch`) and does not care how the values were written: a link with `routeSearch={{ page: "2" }}` matches a state parsed from `?page=2`, where the value is the number `2` (#1554 / #1555). This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
+The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` and the link points at the location you are already on, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. "The location you are already on" is decided by `router.isActiveRoute`, so it covers **both** channels (`routeParams` and `routeSearch`) and does not care how the values were written: a link with `routeSearch={{ page: "2" }}` matches a state parsed from `?page=2`, where the value is the number `2`. This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
 
 ## `<Link hash>` per Framework
 
@@ -169,7 +169,7 @@ function Settings() {
   const { route } = useRoute();
   const ctxHash = route.context.url?.hash;
   const activeTab =
-    ctxHash !== undefined && ctxHash !== "" ? ctxHash : DEFAULT_TAB;
+    ctxHash !== undefined && ctxHash !== "" ? ctxHash: DEFAULT_TAB;
 
   return (
     <div>
@@ -178,11 +178,11 @@ function Settings() {
           <Link key={tab} routeName="settings" hash={tab}>
             {tab}
           </Link>
-        ))}
+))}
       </nav>
       <section>{renderTabContent(activeTab)}</section>
     </div>
-  );
+);
 }
 ```
 
@@ -218,7 +218,7 @@ Both URL plugins read the URL fragment lazily in their first `onTransitionSucces
 - Fresh URL bar entry into `/settings#account` — same.
 - Cross-document back/forward into a hashed entry — same.
 
-This is **separate** from navigation-plugin's `navigationType` priming via `getActivationType()` (#531). That priming is Navigation-API-only metadata (`reload` / `traverse` / `push` / `replace`) and does not touch the URL fragment.
+This is **separate** from navigation-plugin's `navigationType` priming via `getActivationType()`. That priming is Navigation-API-only metadata (`reload` / `traverse` / `push` / `replace`) and does not touch the URL fragment.
 
 ## Browser-Driven Hash-Only Navigation
 
@@ -272,15 +272,15 @@ If you need URL fragments, use `browser-plugin` or `navigation-plugin` instead. 
 
 Three URL-fragment features ship under different layers — same `state.context.url.hash` source, different directions of effect:
 
-| Aspect          | `<Link hash>` (this page)                              | `anchorScrolling` ([Scroll Restoration](Scroll-Restoration)) | `createScrollSpy` ([Scroll Spy](Scroll-Spy))            |
+| Aspect | `<Link hash>` (this page) | `anchorScrolling` ([Scroll Restoration](Scroll-Restoration)) | `createScrollSpy` ([Scroll Spy](Scroll-Spy)) |
 | --------------- | ------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------- |
-| Owned by        | URL plugins (`browser-plugin` / `navigation-plugin`)   | `shared/dom-utils/scroll-restore.ts`                         | `shared/dom-utils/scroll-spy.ts`                        |
-| Direction       | URL → user click + active class                        | URL → scroll position                                        | Scroll position → URL                                   |
-| Trigger         | Click / popstate                                       | URL fragment change                                          | `IntersectionObserver` notification                     |
-| Side effect     | URL state, active class                                | `element.scrollIntoView()`                                   | `router.navigate({ hash, replace, force, hashChange })` |
-| Tab UIs         | ✅ Primary use case                                    | ❌ Wrong tool — jump-scrolls on every tab click              | ❌ Wrong tool — no scroll involved                      |
-| Long-form docs  | ✅ Manual section links                                | ✅ Anchor jump on initial / back                             | ✅ Primary use case (URL tracks scroll)                 |
-| Bookmark fidelity | ✅ Copy-paste URL re-renders correct tab/section     | ✅ Pair with this for "scroll to anchor on link click"       | ✅ URL always reflects visible section                  |
+| Owned by | URL plugins (`browser-plugin` / `navigation-plugin`) | `shared/dom-utils/scroll-restore.ts` | `shared/dom-utils/scroll-spy.ts` |
+| Direction | URL → user click + active class | URL → scroll position | Scroll position → URL |
+| Trigger | Click / popstate | URL fragment change | `IntersectionObserver` notification |
+| Side effect | URL state, active class | `element.scrollIntoView()` | `router.navigate({ hash, replace, force, hashChange })` |
+| Tab UIs | ✅ Primary use case | ❌ Wrong tool — jump-scrolls on every tab click | ❌ Wrong tool — no scroll involved |
+| Long-form docs | ✅ Manual section links | ✅ Anchor jump on initial / back | ✅ Primary use case (URL tracks scroll) |
+| Bookmark fidelity | ✅ Copy-paste URL re-renders correct tab/section | ✅ Pair with this for "scroll to anchor on link click" | ✅ URL always reflects visible section |
 
 When `scrollRestoration` is opted in **and** a URL fragment is set, `anchorScrolling` reads the hash from `state.context.url.hash` (decoded) rather than `globalThis.location.hash` (encoded). This avoids double-decode bugs on percent-escape edge cases and stays SSR-safe.
 
@@ -328,4 +328,3 @@ This is intentional — `state.context.url.hashChanged` provides the disambiguat
 - [hash-plugin](hash-plugin) — documented limitation
 - [Scroll Restoration](Scroll-Restoration) — anchor scrolling sibling feature (URL → scroll)
 - [Scroll Spy](Scroll-Spy) — opposite direction (scroll → URL); pair with `<Link hash>` for TOC sidebars
-- [IMPLEMENTATION_NOTES.md](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md) — sections "URL Fragment ('hash') Support — Plugin-Layer Design (#532)" and "Scroll Spy via Forced Same-States Transition (#575)" for full design rationale

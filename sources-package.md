@@ -18,17 +18,17 @@ Most factories cache sources **per router** (and per-args where applicable): rep
 
 Non-cached `create*` variants are kept for advanced cases where an isolated instance with working teardown is required.
 
-| Factory                            | Cached                            | `destroy()` behavior         |
+| Factory | Cached | `destroy()` behavior |
 | ---------------------------------- | --------------------------------- | ---------------------------- |
-| `createRouteSource`                | no                                | real teardown                |
-| `createRouteNodeSource`            | `(router, nodeName)`              | no-op                        |
-| `createActiveRouteSource`          | `(router, name, params, options)` | no-op                        |
-| `createTransitionSource`           | no (advanced-use)                 | real teardown                |
-| `getTransitionSource` (shared)     | `(router,)`                       | no-op                        |
-| `createErrorSource`                | no (advanced-use)                 | real teardown                |
-| `getErrorSource` (shared)          | `(router,)`                       | no-op                        |
-| `createDismissableError` (shared)  | `(router,)`                       | no-op                        |
-| `createActiveNameSelector` (shared) | `(router,)`                      | no-op                        |
+| `createRouteSource` | no | real teardown |
+| `createRouteNodeSource` | `(router, nodeName)` | no-op |
+| `createActiveRouteSource` | `(router, name, params, options)` | no-op |
+| `createTransitionSource` | no (advanced-use) | real teardown |
+| `getTransitionSource` (shared) | `(router,)` | no-op |
+| `createErrorSource` | no (advanced-use) | real teardown |
+| `getErrorSource` (shared) | `(router,)` | no-op |
+| `createDismissableError` (shared) | `(router,)` | no-op |
+| `createActiveNameSelector` (shared) | `(router,)` | no-op |
 
 Framework adapters (`@real-router/react`, `@real-router/vue`, etc.) always use the cached variants: a single shared source per router survives any number of mount/unmount cycles and any `destroy()` calls from adapter bridges (including Angular's `sourceToSignal` that unconditionally calls `destroy()` in `DestroyRef.onDestroy`).
 
@@ -106,9 +106,9 @@ function createRouteSource(router: Router): RouterSource<RouteSnapshot>;
 
 **Parameters:**
 
-| Parameter | Type     | Description                           |
+| Parameter | Type | Description |
 | --------- | -------- | ------------------------------------- |
-| `router`  | `Router` | Router instance from `createRouter()` |
+| `router` | `Router` | Router instance from `createRouter()` |
 
 **Returns:** `RouterSource<RouteSnapshot>`
 
@@ -180,9 +180,9 @@ function createRouteNodeSource(
 
 **Parameters:**
 
-| Parameter  | Type     | Description                                                            |
+| Parameter | Type | Description |
 | ---------- | -------- | ---------------------------------------------------------------------- |
-| `router`   | `Router` | Router instance                                                        |
+| `router` | `Router` | Router instance |
 | `nodeName` | `string` | Route node name to scope updates to. Use `""` (empty string) for root. |
 
 **Returns:** `RouterSource<RouteNodeSnapshot>`
@@ -208,12 +208,12 @@ unsubscribe();
 
 The source uses `router.shouldUpdateNode(nodeName)` to determine whether a transition affects this node. Internally, this checks if the node lies on the path between the activated and deactivated segments of the transition.
 
-| Current route      | Navigation target   | Node `"users"` updates? |
+| Current route | Navigation target | Node `"users"` updates? |
 | ------------------ | ------------------- | ----------------------- |
-| `home`             | `users.list`        | Yes                     |
-| `users.list`       | `users.profile`     | Yes                     |
-| `users.list`       | `settings`          | Yes                     |
-| `settings.profile` | `settings.security` | No                      |
+| `home` | `users.list` | Yes |
+| `users.list` | `users.profile` | Yes |
+| `users.list` | `settings` | Yes |
+| `settings.profile` | `settings.security` | No |
 
 **Root node (`""`):**
 
@@ -252,20 +252,20 @@ function createActiveRouteSource(
 
 **Parameters:**
 
-| Parameter   | Type                       | Description                        |
+| Parameter | Type | Description |
 | ----------- | -------------------------- | ---------------------------------- |
-| `router`    | `Router`                   | Router instance                    |
-| `routeName` | `string`                   | Route name to check                |
-| `params`    | `Params`                   | Optional params to match           |
-| `options`   | `ActiveRouteSourceOptions` | Matching options (see table below) |
+| `router` | `Router` | Router instance |
+| `routeName` | `string` | Route name to check |
+| `params` | `Params` | Optional params to match |
+| `options` | `ActiveRouteSourceOptions` | Matching options (see table below) |
 
 **Options:**
 
-| Option              | Type                  | Default     | Description                                                                                                                                                                                                              |
+| Option | Type | Default | Description |
 | ------------------- | --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `strict`            | `boolean`             | `false`     | When `true`, only matches the exact route, not descendants                                                                                                                                                               |
-| `ignoreQueryParams` | `boolean`             | `true`      | When `true`, ignores query parameters when matching                                                                                                                                                                      |
-| `hash`              | `string \| undefined` | `undefined` | When set, the source also requires `state.context.url.hash` to equal this value (issue #532). Tab-style UIs like `/settings#profile` ↔ `/settings#billing` flip per-hash. Under hash-plugin runtime returns always `false` because the `url` namespace is not claimed. |
+| `strict` | `boolean` | `false` | When `true`, only matches the exact route, not descendants |
+| `ignoreQueryParams` | `boolean` | `true` | When `true`, ignores query parameters when matching |
+| `hash` | `string \| undefined` | `undefined` | When set, the source also requires `state.context.url.hash` to equal this value. Tab-style UIs like `/settings#profile` ↔ `/settings#billing` flip per-hash. Under hash-plugin runtime returns always `false` because the `url` namespace is not claimed. |
 
 **Returns:** `RouterSource<boolean>`
 
@@ -317,10 +317,10 @@ Unlike `createRouteSource` (which uses lazy connection), this source subscribes 
 
 **Two variants:**
 
-| Factory                       | Cached    | `destroy()`    | When to use                                                           |
+| Factory | Cached | `destroy()` | When to use |
 | ----------------------------- | --------- | -------------- | --------------------------------------------------------------------- |
-| `getTransitionSource(router)` | per-router | no-op         | **Default** — integrations, shared UI consumers                       |
-| `createTransitionSource(router)` | no     | real teardown | Advanced — isolated instance with explicit ownership (e.g., tests)   |
+| `getTransitionSource(router)` | per-router | no-op | **Default** — integrations, shared UI consumers |
+| `createTransitionSource(router)` | no | real teardown | Advanced — isolated instance with explicit ownership (e.g., tests) |
 
 **Signature:**
 
@@ -332,9 +332,9 @@ function createTransitionSource(
 
 **Parameters:**
 
-| Parameter | Type     | Description                           |
+| Parameter | Type | Description |
 | --------- | -------- | ------------------------------------- |
-| `router`  | `Router` | Router instance from `createRouter()` |
+| `router` | `Router` | Router instance from `createRouter()` |
 
 **Returns:** `RouterSource<RouterTransitionSnapshot>`
 
@@ -365,14 +365,14 @@ unsubscribe();
 
 **Transition lifecycle:**
 
-| Event                       | `isTransitioning` | `isLeaveApproved` | `toRoute`      | `fromRoute`               |
+| Event | `isTransitioning` | `isLeaveApproved` | `toRoute` | `fromRoute` |
 | --------------------------- | ----------------- | ----------------- | -------------- | ------------------------- |
-| (idle)                      | `false`           | `false`           | `null`         | `null`                    |
-| `TRANSITION_START`          | `true`            | `false`           | target `State` | current `State` or `null` |
-| `TRANSITION_LEAVE_APPROVE`  | `true`            | `true`            | target `State` | current `State` or `null` |
-| `TRANSITION_SUCCESS`        | `false`           | `false`           | `null`         | `null`                    |
-| `TRANSITION_ERROR`          | `false`           | `false`           | `null`         | `null`                    |
-| `TRANSITION_CANCEL`         | `false`           | `false`           | `null`         | `null`                    |
+| (idle) | `false` | `false` | `null` | `null` |
+| `TRANSITION_START` | `true` | `false` | target `State` | current `State` or `null` |
+| `TRANSITION_LEAVE_APPROVE` | `true` | `true` | target `State` | current `State` or `null` |
+| `TRANSITION_SUCCESS` | `false` | `false` | `null` | `null` |
+| `TRANSITION_ERROR` | `false` | `false` | `null` | `null` |
+| `TRANSITION_CANCEL` | `false` | `false` | `null` | `null` |
 
 `isLeaveApproved` flips to `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending) and resets to `false` on every terminal event. UIs can use it to distinguish "loading next route" from "evaluating guards".
 
@@ -398,9 +398,9 @@ function createErrorSource(router: Router): RouterSource<RouterErrorSnapshot>;
 
 **Parameters:**
 
-| Parameter | Type     | Description                           |
+| Parameter | Type | Description |
 | --------- | -------- | ------------------------------------- |
-| `router`  | `Router` | Router instance from `createRouter()` |
+| `router` | `Router` | Router instance from `createRouter()` |
 
 **Returns:** `RouterSource<RouterErrorSnapshot>`
 
@@ -433,11 +433,11 @@ unsubscribe(); // source.destroy() is a no-op on the cached wrapper.
 
 **Error lifecycle:**
 
-| Event                | `error`       | `toRoute`                | `fromRoute`               | `version`  |
+| Event | `error` | `toRoute` | `fromRoute` | `version` |
 | -------------------- | ------------- | ------------------------ | ------------------------- | ---------- |
-| (idle)               | `null`        | `null`                   | `null`                    | `0`        |
-| `TRANSITION_ERROR`   | `RouterError` | target `State` or `null` | current `State` or `null` | increments |
-| `TRANSITION_SUCCESS` | `null`        | `null`                   | `null`                    | unchanged  |
+| (idle) | `null` | `null` | `null` | `0` |
+| `TRANSITION_ERROR` | `RouterError` | target `State` or `null` | current `State` or `null` | increments |
+| `TRANSITION_SUCCESS` | `null` | `null` | `null` | unchanged |
 
 The `version` field increments on every error, even when the same `RouterError` instance is reused. This allows consumers to detect repeated errors of the same type (e.g., clicking the same blocked link twice after dismissing the first error).
 
@@ -548,8 +548,8 @@ Fills missing fields with the defaults. Useful for adapter code that builds its 
 ```typescript
 import { normalizeActiveOptions } from "@real-router/sources";
 
-normalizeActiveOptions();              // { strict: false, ignoreQueryParams: true }
-normalizeActiveOptions({ strict: true });  // { strict: true, ignoreQueryParams: true }
+normalizeActiveOptions(); // { strict: false, ignoreQueryParams: true }
+normalizeActiveOptions({ strict: true }); // { strict: true, ignoreQueryParams: true }
 ```
 
 #### `canonicalJson(value)`
@@ -557,7 +557,7 @@ normalizeActiveOptions({ strict: true });  // { strict: true, ignoreQueryParams:
 Key-order-stable JSON serialization — sorts object keys at every level before stringifying. Used internally by `createActiveRouteSource` to build a stable cache key from the `params` argument.
 
 ```typescript
-canonicalJson({ a: 1, b: 2 }) === canonicalJson({ b: 2, a: 1 });  // true
+canonicalJson({ a: 1, b: 2 }) === canonicalJson({ b: 2, a: 1 }); // true
 ```
 
 Throws a `TypeError` on values that cannot be serialised without ambiguity: `BigInt`, `Map`, `Set`, `WeakMap`, `WeakSet`, `RegExp`, and circular references. (Map / Set / Weak\* / RegExp would otherwise collapse to `"{}"` and collide on cache keys; circular references would otherwise overflow the call stack.) `Symbol`-valued fields are dropped silently, matching native `JSON.stringify`. Callers (such as `createActiveRouteSource`) catch the exception and fall back to a fresh non-cached source.
@@ -576,11 +576,11 @@ interface RouterSource<T> {
 }
 ```
 
-| Method        | Description                                                                                                                                                                                                                                                   |
+| Method | Description |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscribe`   | Registers a listener called on state changes. Returns an unsubscribe function.                                                                                                                                                                                |
-| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` deduplicates by `path` (+ `state.context.url.hash` since #532, + `state.transition.reload`). Two transitions to the same URL (non-reload) yield the same snapshot reference. See [INVARIANTS.md #6](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md). |
-| `destroy`     | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
+| `subscribe` | Registers a listener called on state changes. Returns an unsubscribe function. |
+| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` deduplicates by `path` (+ `state.context.url.hash` since, + `state.transition.reload`). Two transitions to the same URL (non-reload) yield the same snapshot reference. |
+| `destroy` | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
 
@@ -651,7 +651,7 @@ interface ActiveRouteSourceOptions {
   strict?: boolean;
   ignoreQueryParams?: boolean;
   /**
-   * Hash-aware matching (#532). When set, the source returns `true` only if
+   * Hash-aware matching. When set, the source returns `true` only if
    * the route matches AND `state.context.url.hash === hash`. Tab-style UIs
    * (`/settings#profile` ↔ `/settings#billing`) flip per hash. Under
    * hash-plugin runtime (no `url` namespace) the source returns `false`.
@@ -762,7 +762,7 @@ function useRoute(router: Router) {
     source.subscribe,
     source.getSnapshot,
     source.getSnapshot, // SSR snapshot
-  );
+);
 }
 ```
 

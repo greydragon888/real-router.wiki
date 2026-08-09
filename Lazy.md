@@ -23,10 +23,10 @@ The dynamic `import("./HeavyChart.svelte")` resolves to a module whose `default`
 
 ## 3. Props
 
-| Prop       | Type                                        | Required | Default     | Description                                                                                                  |
+| Prop | Type | Required | Default | Description |
 | ---------- | ------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `loader`   | `() => Promise<{ default: Component }>`     | Yes      | —           | Function that returns a Promise resolving to a module with a `default` export. Typically `() => import(...)` |
-| `fallback` | `Component \| undefined`                    | No       | `undefined` | Component rendered while the loader is pending. Receives no props.                                            |
+| `loader` | `() => Promise<{ default: Component }>` | Yes | — | Function that returns a Promise resolving to a module with a `default` export. Typically `() => import(...)` |
+| `fallback` | `Component \| undefined` | No | `undefined` | Component rendered while the loader is pending. Receives no props. |
 
 ## 4. Behavior
 
@@ -35,7 +35,7 @@ The dynamic `import("./HeavyChart.svelte")` resolves to a module whose `default`
 `Lazy` keeps internal state in a tagged union (`loading` | `ready` | `error`). On mount, an `$effect` invokes `loader()` and:
 
 - **`ready`**: stores the loaded `default` export as the active component and renders it.
-- **`error`**: if `loader()` **rejects or throws synchronously** (a loader that throws before returning its promise is caught too — #1476), or resolves a module without a `default` export, the component renders a minimal `<p>Error loading component: …</p>` and never retries.
+- **`error`**: if `loader()` **rejects or throws synchronously** (a loader that throws before returning its promise is caught too), or resolves a module without a `default` export, the component renders a minimal `<p>Error loading component: …</p>` and never retries.
 - **`loading`**: the `fallback` (if provided) is rendered. Without a `fallback`, nothing is shown.
 
 ### Cancellation on unmount

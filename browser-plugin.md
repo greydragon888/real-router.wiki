@@ -27,10 +27,10 @@ router.usePlugin(browserPluginFactory(options));
 
 ## 3. Configuration Options
 
-| Option            | Type      | Default | Description                                                                  |
+| Option | Type | Default | Description |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
-| `base`            | `string`  | `""`    | Base path for all routes (e.g., `"/app"`)                                    |
-| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards (#524/#1645) |
+| `base` | `string` | `""` | Base path for all routes (e.g., `"/app"`) |
+| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards |
 
 > **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
@@ -64,23 +64,23 @@ The plugin performs runtime validation at factory time and throws a plain `Error
 - Normalised to canonical form via `normalizeBase`: leading `/`, no trailing `/`, no `//` runs. `"app"` → `"/app"`, `"/app/"` → `"/app"`, `"//app//"` → `"/app"`, `"/"` → `""`.
 
 ```typescript
-browserPluginFactory({ base: "../evil" });   // throws: must not contain '..' segments
-browserPluginFactory({ base: "/app\nX" });   // throws: must not contain control characters
+browserPluginFactory({ base: "../evil" }); // throws: must not contain '..' segments
+browserPluginFactory({ base: "/app\nX" }); // throws: must not contain control characters
 ```
 
 ## 4. Lifecycle Hooks
 
 The plugin implements the following hooks:
 
-| Hook                  | Implemented | Description                                    |
+| Hook | Implemented | Description |
 | --------------------- | ----------- | ---------------------------------------------- |
-| `onStart`             | ✅          | Subscribes to browser `popstate` events        |
-| `onStop`              | ✅          | Unsubscribes from `popstate` events            |
-| `onTransitionStart`   | ❌          | Not used                                       |
-| `onTransitionSuccess` | ✅          | Updates `history.state` and browser URL        |
-| `onTransitionError`   | ❌          | Not used                                       |
-| `onTransitionCancel`  | ❌          | Not used                                       |
-| `teardown`            | ✅          | Cleans up listeners, removes router extensions |
+| `onStart` | ✅ | Subscribes to browser `popstate` events |
+| `onStop` | ✅ | Unsubscribes from `popstate` events |
+| `onTransitionStart` | ❌ | Not used |
+| `onTransitionSuccess` | ✅ | Updates `history.state` and browser URL |
+| `onTransitionError` | ❌ | Not used |
+| `onTransitionCancel` | ❌ | Not used |
+| `teardown` | ✅ | Cleans up listeners, removes router extensions |
 
 ### Hook Implementation Details
 
@@ -98,7 +98,7 @@ The plugin implements the following hooks:
   - `reload: true` option with equal states
 - Preserves hash fragment when navigating to the same path
 - Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
-- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event (#1353). Redirect, path normalization, and corrupted/missing `history.state` still write
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, and corrupted/missing `history.state` still write
 
 #### teardown
 
@@ -113,39 +113,39 @@ The plugin implements the following hooks:
 
 The plugin adds the following methods to the router instance via [`extendRouter()`](./extendRouter) and `declare module` augmentation:
 
-| Method/Property       | Signature                                                                          | Purpose                                                                                              |
+| Method/Property | Signature | Purpose |
 | --------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `buildUrl`            | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string`           | Builds full URL with base path. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Optional `hash` (decoded) is encoded and appended (#532).            |
-| `matchUrl`            | `(url: string) => State \| undefined`                                              | Matches URL to router state                                                                          |
-| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void`             | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2, #1548); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. (#532) |
+| `buildUrl` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string` | Builds full URL with base path. Query channel at position 3 (RFC-4 M2); options shift to 4. Optional `hash` (decoded) is encoded and appended. |
+| `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state |
+| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void` | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2); options shift to 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search` (#1574). **The URL written beside the record comes from that same resolved triple (#1585)**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. A record written for a forwarding route therefore restores on Back with its query intact. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration (#1548).** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot leave the address bar describing a different state than `history.state` does. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. A record written for a forwarding route therefore restores on Back with its query intact. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
 ### router.start override
 
 The plugin makes `path` in `router.start(path?)` optional through two independent mechanisms:
 
-- **Runtime**: a start interceptor (`api.addInterceptor("start", ...)`) injects `browser.getLocation()` when `path` is omitted and passes it through unchanged otherwise.
+- **Runtime**: a start interceptor (`api.addInterceptor("start",...)`) injects `browser.getLocation()` when `path` is omitted and passes it through unchanged otherwise.
 - **Compile-time**: `declare module "@real-router/core"` in `index.ts` adds a `start(path?: string)` overload so TypeScript accepts the no-arg call.
 
 The two halves are independent — the interceptor provides the runtime value, the declaration merge only updates the signature.
 
 ### Used Router Methods
 
-| Method               | Purpose                                                                    |
+| Method | Purpose |
 | -------------------- | -------------------------------------------------------------------------- |
-| `buildPath`          | Building path from route name                                              |
-| `navigate`           | Navigation triggered by popstate event                                     |
+| `buildPath` | Building path from route name |
+| `navigate` | Navigation triggered by popstate event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
-| `getState`           | Getting current state (error recovery path)                                |
+| `getState` | Getting current state (error recovery path) |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
-| Method       | Purpose                             |
+| Method | Purpose |
 | ------------ | ----------------------------------- |
-| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` (#1574) |
-| `makeState`  | Creating full state object          |
-| `matchPath`  | Matching path to route              |
+| `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
+| `makeState` | Creating full state object |
+| `matchPath` | Matching path to route |
 
 ## 5a. State Context: `state.context.browser`
 
@@ -165,17 +165,17 @@ interface BrowserContext {
 
 `source`:
 
-| Value       | Meaning                                                     |
+| Value | Meaning |
 | ----------- | ----------------------------------------------------------- |
-| `"popstate"` | Navigation triggered by browser back/forward buttons       |
+| `"popstate"` | Navigation triggered by browser back/forward buttons |
 | `"navigate"` | Navigation triggered programmatically via `router.navigate()` |
 
-`direction` (added in #541):
+`direction`:
 
-| Value       | Meaning                                                                      |
+| Value | Meaning |
 | ----------- | ---------------------------------------------------------------------------- |
-| `"forward"` | Programmatic `router.navigate()` (or first start) — entering a new entry     |
-| `"back"`    | Any popstate — browser back, forward, hash jump, or restored history entry   |
+| `"forward"` | Programmatic `router.navigate()` (or first start) — entering a new entry |
+| `"back"` | Any popstate — browser back, forward, hash jump, or restored history entry |
 
 The Web Platform does not expose a true forward-vs-back distinction in `popstate` events, so `"back"` is the heuristic for any popstate. For most UI cases — slide-aware route transitions, animation choreography — that's the meaningful signal. Consumers needing finer detail (e.g. distinguishing browser-forward from hash-jump) can still attach their own popstate listener.
 
@@ -222,14 +222,14 @@ Or inside a framework hook (`useRouteEnter` from any adapter):
 useRouteEnter(({ route }) => {
   const direction = route.context.browser?.direction;
   ref.current?.classList.add(
-    direction === "back" ? "slide-from-left" : "slide-from-right",
-  );
+    direction === "back" ? "slide-from-left": "slide-from-right",
+);
 });
 ```
 
 For a ready-made `data-nav-direction="forward" | "back"` attribute on `<html>`, see the `createDirectionTracker(router)` companion utility in `shared/dom-utils/`. It must be installed **before** `router.usePlugin(browserPluginFactory())` so its popstate listener registers first.
 
-## 5b. State Context: `state.context.url` (#532)
+## 5b. State Context: `state.context.url`
 
 In addition to `state.context.browser`, browser-plugin claims a second namespace `state.context.url` for URL fragment support. Both namespaces are populated on every successful transition.
 
@@ -244,13 +244,13 @@ interface UrlContext {
 
 Browser-plugin samples `location.hash` in `onTransitionSuccess` (popstate events do not carry the URL — the plugin reads `getDecodedHash(browser)` directly) and writes the frozen `UrlContext` via `urlClaim.write(toState, ctx)`.
 
-Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2, #1548):
+Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2):
 
 - `undefined` (default) — preserve current hash
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2, #1548). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4 since the query channel took position 3 (RFC-4 M2). Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
 
 ### Mutual Exclusivity
 
@@ -262,7 +262,7 @@ For the full surface (encoding, F5 priming, hash-aware sources, recovery paths) 
 
 ### Type Guard Functions
 
-| Function  | Signature                            | Description                                       |
+| Function | Signature | Description |
 | --------- | ------------------------------------ | ------------------------------------------------- |
 | `isState` | `(value: unknown) => value is State` | Returns `true` if value is a valid router `State` |
 
@@ -297,11 +297,11 @@ The plugin is SSR-safe:
 
 ## 7. Integration with Other Plugins
 
-| Plugin                                  | Interaction                             |
+| Plugin | Interaction |
 | --------------------------------------- | --------------------------------------- |
-| `@real-router/logger-plugin`            | Works correctly, logs transitions       |
-| `@real-router/persistent-params-plugin` | Preserves persistent params in URL      |
-| Custom plugins                          | All hooks execute in registration order |
+| `@real-router/logger-plugin` | Works correctly, logs transitions |
+| `@real-router/persistent-params-plugin` | Preserves persistent params in URL |
+| Custom plugins | All hooks execute in registration order |
 
 ### Execution Order
 
@@ -324,7 +324,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
-- **Custom URL schemes**: `safeParseUrl` is scheme-agnostic (since [#496](https://github.com/greydragon888/real-router/pull/496)) — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
+- **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 
 ### Guarantees
@@ -373,7 +373,7 @@ const url = router.buildUrl("users.view", { id: "123" });
 
 // Matching URL
 const state = router.matchUrl("https://example.com/users/view/456");
-// → { name: "users.view", params: { id: "456" }, ... }
+// → { name: "users.view", params: { id: "456" },... }
 ```
 
 ### Advanced Example
@@ -409,7 +409,7 @@ await router.start();
 // URL will be: /app/users?lang=en&theme=dark&page=1
 // Query values ride the third argument — `page` is declared with `?` on the
 // route, `lang`/`theme` are persistent keys. Passing them in the second
-// (path) bag still works but logs a channel warning (#1572).
+// (path) bag still works but logs a channel warning.
 await router.navigate("users", {}, { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation

@@ -35,9 +35,9 @@ type DefaultParamsCallback<Dependencies = object> = (
 
 ### defaultRoute
 
-| Property       | Type                             | Default | Description                                                           |
+| Property | Type | Default | Description |
 | -------------- | -------------------------------- | ------- | --------------------------------------------------------------------- |
-| `defaultRoute` | `string \| DefaultRouteCallback` | `""`    | Route to navigate to when no initial path provided or route not found |
+| `defaultRoute` | `string \| DefaultRouteCallback` | `""` | Route to navigate to when no initial path provided or route not found |
 
 Accepts either a static string or a callback function that dynamically computes the route name using router dependencies.
 
@@ -59,7 +59,7 @@ import { getDependenciesApi } from "@real-router/core/api";
 const router = createRouter<MyDependencies>(routes, {
   defaultRoute: (getDependency) => {
     const role = getDependency("userRole");
-    return role === "admin" ? "admin.dashboard" : "home";
+    return role === "admin" ? "admin.dashboard": "home";
   },
 });
 
@@ -71,9 +71,9 @@ await router.start(""); // navigates to "admin.dashboard"
 
 ### defaultParams
 
-| Property        | Type                              | Default | Description                              |
+| Property | Type | Default | Description |
 | --------------- | --------------------------------- | ------- | ---------------------------------------- |
-| `defaultParams` | `Params \| DefaultParamsCallback` | `{}`    | Default parameters for the default route |
+| `defaultParams` | `Params \| DefaultParamsCallback` | `{}` | Default parameters for the default route |
 
 Accepts either a static `Params` object or a callback function that dynamically computes the parameters using router dependencies.
 
@@ -105,11 +105,11 @@ await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 
 ### defaultSearch
 
-| Property        | Type                                    | Default | Description                                |
+| Property | Type | Default | Description |
 | --------------- | --------------------------------------- | ------- | ------------------------------------------ |
-| `defaultSearch` | `SearchParams \| DefaultSearchCallback` | `{}`    | Default query params for the default route |
+| `defaultSearch` | `SearchParams \| DefaultSearchCallback` | `{}` | Default query params for the default route |
 
-The query-channel twin of `defaultParams` (RFC-4 M2, #1548), and the
+The query-channel twin of `defaultParams` (RFC-4 M2), and the
 router-level counterpart of a route's own `defaultSearch`. Passed to
 `navigateToDefault()` in the query slot, so it lands in `state.search` and —
 subject to [`queryParamsMode`](#queryparamsmode) — is printed into the URL.
@@ -153,15 +153,15 @@ const router = createRouter<MyDependencies>(routes, {
 
 ### trailingSlash
 
-| Property        | Type                                            | Default      | Description                            |
+| Property | Type | Default | Description |
 | --------------- | ----------------------------------------------- | ------------ | -------------------------------------- |
 | `trailingSlash` | `"strict" \| "never" \| "always" \| "preserve"` | `"preserve"` | How to handle trailing slashes in URLs |
 
-| Value        | Behavior                            |
+| Value | Behavior |
 | ------------ | ----------------------------------- |
-| `"strict"`   | Route must match exactly as defined |
-| `"never"`    | Always remove trailing slash        |
-| `"always"`   | Always add trailing slash           |
+| `"strict"` | Route must match exactly as defined |
+| `"never"` | Always remove trailing slash |
+| `"always"` | Always add trailing slash |
 | `"preserve"` | Keep the source path's trailing-slash choice |
 
 ```typescript
@@ -178,17 +178,17 @@ When both are set (also the defaults), `matchPath()` rewrites the path via the m
 
 ```typescript
 // defaults: trailingSlash: "preserve", rewritePathOnMatch: true
-api.matchPath("/users/"); // state.path === "/users/"  — trailing kept
-api.matchPath("/users");  // state.path === "/users"   — no trailing added
+api.matchPath("/users/"); // state.path === "/users/" — trailing kept
+api.matchPath("/users"); // state.path === "/users" — no trailing added
 ```
 
 Rewrite semantics (forwardTo, encoders, `defaultParams` merge) still apply — only trailing-slash behaviour is respected. This preserves the contract promised by `"preserve"`.
 
 ### caseSensitive
 
-| Property        | Type      | Default | Description                                          |
+| Property | Type | Default | Description |
 | --------------- | --------- | ------- | ---------------------------------------------------- |
-| `caseSensitive` | `boolean` | `true`  | Whether route **path** matching is case-sensitive    |
+| `caseSensitive` | `boolean` | `true` | Whether route **path** matching is case-sensitive |
 
 Default `true` (spec-correct — RFC 3986 §6.2.2.1 treats URL paths as case-sensitive). Set `false` to match a mixed-case URL against a lower-case route:
 
@@ -208,20 +208,20 @@ const router = createRouter([{ name: "team", path: "/team" }], {
 
 ### urlParamsEncoding
 
-| Property            | Type                                             | Default     | Description                  |
+| Property | Type | Default | Description |
 | ------------------- | ------------------------------------------------ | ----------- | ---------------------------- |
 | `urlParamsEncoding` | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"` | How to encode URL parameters |
 
-| Value            | Behavior                                  |
+| Value | Behavior |
 | ---------------- | ----------------------------------------- |
-| `"default"`      | Standard encoding                         |
-| `"uri"`          | URI encoding (`encodeURI`)                |
+| `"default"` | Standard encoding |
+| `"uri"` | URI encoding (`encodeURI`) |
 | `"uriComponent"` | Component encoding (`encodeURIComponent`) |
-| `"none"`         | No encoding                               |
+| `"none"` | No encoding |
 
 ### queryParamsMode
 
-| Property          | Type              | Default   | Description                    |
+| Property | Type | Default | Description |
 | ----------------- | ----------------- | --------- | ------------------------------ |
 | `queryParamsMode` | `QueryParamsMode` | `"loose"` | How to handle query parameters |
 
@@ -229,13 +229,13 @@ const router = createRouter([{ name: "team", path: "/team" }], {
 type QueryParamsMode = "default" | "strict" | "loose";
 ```
 
-| Value       | Undeclared key in the URL | Undeclared key in `state.search` | Undeclared key printed into `state.path` |
+| Value | Undeclared key in the URL | Undeclared key in `state.search` | Undeclared key printed into `state.path` |
 | ----------- | ------------------------- | -------------------------------- | ---------------------------------------- |
 | `"default"` | accepted — the URL still matches | **dropped** | no |
-| `"strict"`  | rejected — the URL does not match | **dropped** | no |
-| `"loose"`   | accepted | kept | yes |
+| `"strict"` | rejected — the URL does not match | **dropped** | no |
+| `"loose"` | accepted | kept | yes |
 
-**One rule behind the table (#1575): a key the mode does not PRINT does not
+**One rule behind the table: a key the mode does not PRINT does not
 enter `state.search` — from either direction.** So `state.search` only ever
 carries what `state.path` shows, in every mode:
 
@@ -243,12 +243,12 @@ carries what `state.path` shows, in every mode:
 // route: { name: "t", path: "/t" } — nothing declared with `?`
 // queryParamsMode: "default"
 const state = await router.navigate("t", {}, { foo: "1" });
-state.search; // {}    — `foo` is not printed, so it is not state either
-state.path;   // "/t"
+state.search; // {} — `foo` is not printed, so it is not state either
+state.path; // "/t"
 
 // queryParamsMode: "loose"
 state.search; // { foo: "1" }
-state.path;   // "/t?foo=1"
+state.path; // "/t?foo=1"
 ```
 
 What `"default"` keeps over `"strict"` is the **match**: `/t?foo=1` still
@@ -264,7 +264,7 @@ along with the key. Install
 
 ### queryParams
 
-| Property      | Type                 | Default     | Description                     |
+| Property | Type | Default | Description |
 | ------------- | -------------------- | ----------- | ------------------------------- |
 | `queryParams` | `QueryParamsOptions` | `undefined` | Query parameter parsing options |
 
@@ -279,36 +279,36 @@ interface QueryParamsOptions {
 
 #### arrayFormat
 
-| Value        | Example URL      | Parsed Result       |
+| Value | Example URL | Parsed Result |
 | ------------ | ---------------- | ------------------- |
-| `"none"`     | `?a=1&a=2`       | `{ a: ["1", "2"] }` |
-| `"brackets"` | `?a[]=1&a[]=2`   | `{ a: ["1", "2"] }` |
-| `"index"`    | `?a[0]=1&a[1]=2` | `{ a: ["1", "2"] }` |
-| `"comma"`    | `?a=1,2`         | `{ a: ["1", "2"] }` |
+| `"none"` | `?a=1&a=2` | `{ a: ["1", "2"] }` |
+| `"brackets"` | `?a[]=1&a[]=2` | `{ a: ["1", "2"] }` |
+| `"index"` | `?a[0]=1&a[1]=2` | `{ a: ["1", "2"] }` |
+| `"comma"` | `?a=1,2` | `{ a: ["1", "2"] }` |
 
 #### booleanFormat
 
-| Value          | Encoded (`build`)       | Decoded (`parse`)                                                     |
+| Value | Encoded (`build`) | Decoded (`parse`) |
 | -------------- | ----------------------- | --------------------------------------------------------------------- |
-| `"auto"` (default) | `true` → `?flag=true`, `false` → `?flag=false` | `?flag=true` → `{ flag: true }`, `?flag` → `{ flag: null }`           |
-| `"none"`       | `true` → `?flag=true`   | `?flag=true` → `{ flag: "true" }` (string), `?flag` → `{ flag: null }` |
+| `"auto"` (default) | `true` → `?flag=true`, `false` → `?flag=false` | `?flag=true` → `{ flag: true }`, `?flag` → `{ flag: null }` |
+| `"none"` | `true` → `?flag=true` | `?flag=true` → `{ flag: "true" }` (string), `?flag` → `{ flag: null }` |
 | `"empty-true"` | `true` → `?flag`, `false` → `?flag=false` | `?flag` → `{ flag: true }`, `?flag=false` → `{ flag: false }` (boolean) |
 
 #### nullFormat
 
-| Value           | Encoded (`build({ key: null })`) | Decoded (`parse("?key")`) |
+| Value | Encoded (`build({ key: null })`) | Decoded (`parse("?key")`) |
 | --------------- | -------------------------------- | ------------------------- |
-| `"default"`     | `?key` (key-only)                | `{ key: null }` (via `booleanFormat`) |
-| `"hidden"`      | (stripped — no segment)          | —                         |
+| `"default"` | `?key` (key-only) | `{ key: null }` (via `booleanFormat`) |
+| `"hidden"` | (stripped — no segment) | — |
 
 **`?flag` vs `?flag=` are distinct:** `?flag` parses to `null` (absent value), `?flag=` parses to `""` (explicit empty value). Three-state expressiveness.
 
 #### numberFormat
 
-| Value    | Example URL | Parsed Result    |
+| Value | Example URL | Parsed Result |
 | -------- | ----------- | ---------------- |
-| `"none"` | `?page=1`   | `{ page: "1" }`  |
-| `"auto"` | `?page=1`   | `{ page: 1 }`    |
+| `"none"` | `?page=1` | `{ page: "1" }` |
+| `"auto"` | `?page=1` | `{ page: 1 }` |
 
 Detects canonical decimal numbers — integers, decimals, and **negatives** (e.g., `42`, `12.5`, `-10`). Non-numeric strings are unaffected. Leading-zero values (`007`), exponent notation (`1e3`), unsafe integers, and negative zero (`-0`) are deliberately kept as strings to preserve their exact text and round-trip. No encoding change — numbers are serialized identically regardless of format, so a value keeps the same type whether it arrives from a URL or a programmatic `navigate()`.
 
@@ -325,15 +325,15 @@ const router = createRouter(routes, {
 
 **Which values are coerced.** `"auto"` coerces a numeric-looking value **only when its text survives the round-trip** — that is, when printing the parsed number reproduces the original characters exactly. Anything else is kept as a string, so the URL you matched is the URL the router rebuilds:
 
-| Value in the URL                                   | Parsed as | Why                                              |
+| Value in the URL | Parsed as | Why |
 | -------------------------------------------------- | --------- | ------------------------------------------------ |
-| `?page=42`, `?page=-5`, `?page=2.5`                | number    | prints back identically                          |
-| `?page=007`                                        | string    | leading zeros would be lost                      |
-| `?page=2.0`, `?page=0.50`                          | string    | trailing zeros would be lost                     |
-| `?page=1e5`                                        | string    | exponent notation is never emitted by the router  |
-| `?page=-0`                                         | string    | `-0` prints as `0`                               |
-| `?page=9007199254740993`                           | string    | beyond `Number.MAX_SAFE_INTEGER` — precision loss |
-| `?page=9007199254740993.5`                         | string    | decimal precision loss                           |
+| `?page=42`, `?page=-5`, `?page=2.5` | number | prints back identically |
+| `?page=007` | string | leading zeros would be lost |
+| `?page=2.0`, `?page=0.50` | string | trailing zeros would be lost |
+| `?page=1e5` | string | exponent notation is never emitted by the router |
+| `?page=-0` | string | `-0` prints as `0` |
+| `?page=9007199254740993` | string | beyond `Number.MAX_SAFE_INTEGER` — precision loss |
+| `?page=9007199254740993.5` | string | decimal precision loss |
 
 #### Params Contract (`undefined`-strip)
 
@@ -342,16 +342,16 @@ const router = createRouter(routes, {
 ```typescript
 router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter: "" });
 // URL: /search?q=hello&sort&filter=
-// state.params: { q: "hello", sort: null, filter: "" }  // "page" absent
+// state.params: { q: "hello", sort: null, filter: "" } // "page" absent
 ```
 
 `null` and `""` are NOT stripped — they produce distinct URL segments. See [navigate](./navigate) / [buildPath](./buildPath) for the full contract, and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the complete input → URL → `state.params` mapping.
 
 ### allowNotFound
 
-| Property        | Type      | Default | Description                             |
+| Property | Type | Default | Description |
 | --------------- | --------- | ------- | --------------------------------------- |
-| `allowNotFound` | `boolean` | `true`  | Allow navigation to non-existent routes |
+| `allowNotFound` | `boolean` | `true` | Allow navigation to non-existent routes |
 
 ```typescript
 const router = createRouter(routes, {
@@ -384,9 +384,9 @@ router.usePlugin(() => ({
 
 ### rewritePathOnMatch
 
-| Property             | Type      | Default | Description                      |
+| Property | Type | Default | Description |
 | -------------------- | --------- | ------- | -------------------------------- |
-| `rewritePathOnMatch` | `boolean` | `true`  | Rewrite `state.path` on successful match to the canonical form built from the matched route's pattern |
+| `rewritePathOnMatch` | `boolean` | `true` | Rewrite `state.path` on successful match to the canonical form built from the matched route's pattern |
 
 When `true` (the default), `matchPath()` returns `state.path` rebuilt via `buildPath()` — applying `forwardTo` aliases, encoders, `defaultParams` merging, and trailing-slash normalization per `trailingSlash`. When `false`, `state.path` is the original URL verbatim.
 
@@ -394,7 +394,7 @@ See [`trailingSlash: "preserve"`](#trailingslash) for how these two options inte
 
 ### logger
 
-| Property | Type                    | Default     | Description                                  |
+| Property | Type | Default | Description |
 | -------- | ----------------------- | ----------- | -------------------------------------------- |
 | `logger` | `Partial<LoggerConfig>` | `undefined` | Logger configuration for centralized logging |
 
@@ -407,19 +407,19 @@ interface LoggerConfig {
     level: "log" | "warn" | "error",
     context: string,
     message: string,
-  ) => void;
+) => void;
   callbackIgnoresLevel?: boolean;
 }
 ```
 
 #### Logger Level Thresholds
 
-| Level          | `log()` | `warn()` | `error()` |
+| Level | `log()` | `warn()` | `error()` |
 | -------------- | ------- | -------- | --------- |
-| `"all"`        | ✅      | ✅       | ✅        |
-| `"warn-error"` | ❌      | ✅       | ✅        |
-| `"error-only"` | ❌      | ❌       | ✅        |
-| `"none"`       | ❌      | ❌       | ❌        |
+| `"all"` | ✅ | ✅ | ✅ |
+| `"warn-error"` | ❌ | ✅ | ✅ |
+| `"error-only"` | ❌ | ❌ | ✅ |
+| `"none"` | ❌ | ❌ | ❌ |
 
 ```typescript
 const router = createRouter(routes, {
@@ -509,13 +509,13 @@ const router = createRouter(routes, {
 
 ### LimitsConfig
 
-| Property               | Type     | Default | Max      | Description                                |
+| Property | Type | Default | Max | Description |
 | ---------------------- | -------- | ------- | -------- | ------------------------------------------ |
-| `maxPlugins`           | `number` | `50`    | `1000`   | Maximum registered plugins                 |
-| `maxDependencies`      | `number` | `100`   | `10000`  | Maximum injected dependencies              |
-| `maxListeners`         | `number` | `10000` | `100000` | Maximum event listeners per event type     |
-| `warnListeners`        | `number` | `1000`  | `100000` | Per-event listener count that logs a one-time memory-leak warning (once per event; the hard `maxListeners` throw takes precedence) |
-| `maxLifecycleHandlers` | `number` | `200`   | `10000`  | Maximum canActivate/canDeactivate handlers |
+| `maxPlugins` | `number` | `50` | `1000` | Maximum registered plugins |
+| `maxDependencies` | `number` | `100` | `10000` | Maximum injected dependencies |
+| `maxListeners` | `number` | `10000` | `100000` | Maximum event listeners per event type |
+| `warnListeners` | `number` | `1000` | `100000` | Per-event listener count that logs a one-time memory-leak warning (once per event; the hard `maxListeners` throw takes precedence) |
+| `maxLifecycleHandlers` | `number` | `200` | `10000` | Maximum canActivate/canDeactivate handlers |
 
 Set any limit to `0` to disable the check (unlimited).
 
@@ -539,11 +539,11 @@ This option has been removed. Validation is now opt-in via [@real-router/validat
 
 When [@real-router/validation-plugin](./validation-plugin) is installed, several cross-field combinations are diagnosed at router construction or at the first runtime use (core has no such checks without the plugin — invalid combinations become silent DX bugs).
 
-| Combination                                                       | Diagnosis              | Detected                                                               |
+| Combination | Diagnosis | Detected |
 | ----------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown    | At `router.usePlugin(validationPlugin())` / `validateOptions()` call   |
-| `defaultRoute: "<name>"` pointing to a route absent in the tree   | Plain `Error` thrown   | At `usePlugin()` retrospective pass                                    |
-| `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown   | At runtime inside `resolveDefault()` — first `navigateToDefault()` / `start()` fallback |
+| `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown | At `router.usePlugin(validationPlugin())` / `validateOptions()` call |
+| `defaultRoute: "<name>"` pointing to a route absent in the tree | Plain `Error` thrown | At `usePlugin()` retrospective pass |
+| `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown | At runtime inside `resolveDefault()` — first `navigateToDefault()` / `start()` fallback |
 
 Without the plugin these cases produce no warning at construction.
 
@@ -566,7 +566,7 @@ const options = getPluginApi(router).getOptions();
 
 ## Related Methods
 
-| Method                           | Description                |
+| Method | Description |
 | -------------------------------- | -------------------------- |
-| [`getOptions()`](getOptions)     | Get current router options |
+| [`getOptions()`](getOptions) | Get current router options |
 | [`createRouter()`](createRouter) | Create router with options |

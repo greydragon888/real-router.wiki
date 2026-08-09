@@ -35,20 +35,20 @@ function App() {
     <RouterProvider router={router}>
       <MyApp />
     </RouterProvider>
-  );
+);
 }
 ```
 
 ## 3. Props
 
-| Prop                 | Type                        | Required | Default     | Description                                                                                              |
+| Prop | Type | Required | Default | Description |
 | -------------------- | --------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `router`             | `Router`                    | Yes      | —           | Router instance from `@real-router/core`                                                                 |
-| `children`           | `ReactNode`                 | Yes      | —           | Application child components                                                                             |
-| `announceNavigation` | `boolean`                   | No       | `false`     | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility)  |
-| `scrollRestoration`  | `ScrollRestorationOptions`  | No       | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration)         |
-| `scrollSpy`          | `ScrollSpyOptions`          | No       | `undefined` | Opt-in `IntersectionObserver`-driven URL hash spy — the URL hash tracks the topmost visible anchor as the user scrolls. See [Scroll Spy](./Scroll-Spy) |
-| `viewTransitions`    | `boolean`                   | No       | `false`     | Opt-in browser View Transitions API integration. See [View Transitions](./View-Transitions)              |
+| `router` | `Router` | Yes | — | Router instance from `@real-router/core` |
+| `children` | `ReactNode` | Yes | — | Application child components |
+| `announceNavigation` | `boolean` | No | `false` | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility) |
+| `scrollRestoration` | `ScrollRestorationOptions` | No | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration) |
+| `scrollSpy` | `ScrollSpyOptions` | No | `undefined` | Opt-in `IntersectionObserver`-driven URL hash spy — the URL hash tracks the topmost visible anchor as the user scrolls. See [Scroll Spy](./Scroll-Spy) |
+| `viewTransitions` | `boolean` | No | `false` | Opt-in browser View Transitions API integration. See [View Transitions](./View-Transitions) |
 
 > **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration`, `scrollSpy` и `viewTransitions` передаются во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
 
@@ -73,7 +73,7 @@ const router = createRouter([
 // Optional: start the router
 void router.start();
 
-<RouterProvider router={router}>{/* ... */}</RouterProvider>;
+<RouterProvider router={router}>{/*... */}</RouterProvider>;
 ```
 
 #### children
@@ -119,11 +119,11 @@ When set to an options object, enables scroll capture on transition and restorat
 
 Options:
 
-| Field              | Type                                 | Default     | Purpose                                                                                               |
+| Field | Type | Default | Purpose |
 | ------------------ | ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `mode`             | `"restore" \| "top" \| "native"`     | `"restore"` | `restore`: capture on leave, restore on back. `top`: always scroll to top. `native`: utility no-op — defer to browser's built-in `history.scrollRestoration` ("auto"). |
-| `anchorScrolling`  | `boolean`                            | `true`      | On push, scroll to `document.getElementById(hash)` if `#hash` present in URL.                         |
-| `scrollContainer`  | `() => HTMLElement \| null`          | `window`    | Custom scroll root for virtual scrollers. Invoked lazily on every event.                              |
+| `mode` | `"restore" \| "top" \| "native"` | `"restore"` | `restore`: capture on leave, restore on back. `top`: always scroll to top. `native`: utility no-op — defer to browser's built-in `history.scrollRestoration` ("auto"). |
+| `anchorScrolling` | `boolean` | `true` | On push, scroll to `document.getElementById(hash)` if `#hash` present in URL. |
+| `scrollContainer` | `() => HTMLElement \| null` | `window` | Custom scroll root for virtual scrollers. Invoked lazily on every event. |
 
 **Per-framework syntax:**
 
@@ -136,7 +136,7 @@ Options:
 
 ```vue
 <!-- Vue template -->
-<RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
+<RouterProvider:router="router":scroll-restoration="{ mode: 'restore' }">
   <App />
 </RouterProvider>
 ```
@@ -150,7 +150,7 @@ See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix
 
 #### scrollSpy
 
-When set to an options object with a non-empty `selector`, enables router-coordinated `IntersectionObserver`-driven URL hash spy (#575). The URL hash tracks the topmost visible anchor inside the configured scroll container as the user scrolls, syncing `state.context.url.hash` so sibling `<Link hash>` components re-highlight via the standard `createActiveRouteSource` pipeline.
+When set to an options object with a non-empty `selector`, enables router-coordinated `IntersectionObserver`-driven URL hash spy. The URL hash tracks the topmost visible anchor inside the configured scroll container as the user scrolls, syncing `state.context.url.hash` so sibling `<Link hash>` components re-highlight via the standard `createActiveRouteSource` pipeline.
 
 ```tsx
 <RouterProvider router={router} scrollSpy={{ selector: "[id]:is(h2,h3)" }}>
@@ -160,13 +160,13 @@ When set to an options object with a non-empty `selector`, enables router-coordi
 
 Options:
 
-| Field             | Type                            | Default                | Purpose                                                                                                                              |
+| Field | Type | Default | Purpose |
 | ----------------- | ------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `selector`        | `string`                        | required               | CSS selector for anchor candidates. Empty `""` → NOOP. Common values: `"[id]"`, `"[id]:is(h2,h3)"`, `"section[id]"`.                  |
-| `rootMargin`      | `string`                        | `"-20% 0px -60% 0px"`  | `IntersectionObserver` `rootMargin`. Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles.                  |
-| `scrollContainer` | `() => HTMLElement \| null`     | `window`               | Custom scroll root. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured (#780) — `null` returns fall back to the window viewport transparently.                       |
+| `selector` | `string` | required | CSS selector for anchor candidates. Empty `""` → NOOP. Common values: `"[id]"`, `"[id]:is(h2,h3)"`, `"section[id]"`. |
+| `rootMargin` | `string` | `"-20% 0px -60% 0px"` | `IntersectionObserver` `rootMargin`. Wider zones (`"0px 0px -20% 0px"`) feel more continuous on long-form articles. |
+| `scrollContainer` | `() => HTMLElement \| null` | `window` | Custom scroll root. Re-consulted on every reconcile (DOM mutation), so a container that mounts or changes after creation is honoured — `null` returns fall back to the window viewport transparently. |
 
-Emits a forced same-route transition with `{ hash, replace: true, force: true, hashChange: true }` — same write API as `<Link hash>` (#532), `replace: true` so the spy doesn't pollute history. Three anti-flicker gates (`isTransitioning`, `coolingDown` cleared on `scrollend` or 500 ms fallback, `selfEmitting`).
+Emits a forced same-route transition with `{ hash, replace: true, force: true, hashChange: true }` — same write API as `<Link hash>`, `replace: true` so the spy doesn't pollute history. Three anti-flicker gates (`isTransitioning`, `coolingDown` cleared on `scrollend` or 500 ms fallback, `selfEmitting`).
 
 **Per-framework syntax:**
 
@@ -179,7 +179,7 @@ Emits a forced same-route transition with `{ hash, replace: true, force: true, h
 
 ```vue
 <!-- Vue template -->
-<RouterProvider :router="router" :scroll-spy="{ selector: '[id]:is(h2,h3)' }">
+<RouterProvider:router="router":scroll-spy="{ selector: '[id]:is(h2,h3)' }">
   <App />
 </RouterProvider>
 ```
@@ -218,7 +218,7 @@ No-op on SSR and browsers without `document.startViewTransition` (Firefox before
 
 ```vue
 <!-- Vue template -->
-<RouterProvider :router="router" :view-transitions="true">
+<RouterProvider:router="router":view-transitions="true">
   <App />
 </RouterProvider>
 ```
@@ -262,11 +262,11 @@ See [View Transitions](./View-Transitions) for browser-support matrix, hero-morp
 
 ### Provided Contexts
 
-| Context            | Value                                 | Used in                    |
+| Context | Value | Used in |
 | ------------------ | ------------------------------------- | -------------------------- |
-| `RouterContext`    | `Router`                              | `useRouter`                |
-| `NavigatorContext` | `Navigator`                           | `useNavigator`             |
-| `RouteContext`     | `{ navigator, route, previousRoute }` | `useRoute`, `useRouteNode` |
+| `RouterContext` | `Router` | `useRouter` |
+| `NavigatorContext` | `Navigator` | `useNavigator` |
+| `RouteContext` | `{ navigator, route, previousRoute }` | `useRoute`, `useRouteNode` |
 
 ## 6. Styling
 
@@ -290,17 +290,17 @@ Does not require other providers. Is itself the root provider for all router hoo
 
 ### Provides Context For
 
-| Hook/Component          | Description                                     |
+| Hook/Component | Description |
 | ----------------------- | ----------------------------------------------- |
-| `useRouter`             | Getting router instance                         |
-| `useRoute`              | Getting current route with subscription         |
-| `useRouteNode`          | Subscribing to specific route node              |
-| `useNavigator`          | Getting navigator instance                      |
-| `useRouteUtils`         | Getting pre-computed route tree utilities       |
-| `useRouterTransition`   | Subscribing to transition lifecycle             |
-| `Link`                  | Navigation link component                       |
-| `RouteView`             | Declarative route matching                      |
-| `RouterErrorBoundary`   | Declarative navigation error handling           |
+| `useRouter` | Getting router instance |
+| `useRoute` | Getting current route with subscription |
+| `useRouteNode` | Subscribing to specific route node |
+| `useNavigator` | Getting navigator instance |
+| `useRouteUtils` | Getting pre-computed route tree utilities |
+| `useRouterTransition` | Subscribing to transition lifecycle |
+| `Link` | Navigation link component |
+| `RouteView` | Declarative route matching |
+| `RouterErrorBoundary` | Declarative navigation error handling |
 
 ## 9. Events
 
@@ -329,13 +329,13 @@ Component does not generate its own events. All routing events are handled via `
 
 ## 11. Related Components
 
-| Component/Hook | Relationship                |
+| Component/Hook | Relationship |
 | -------------- | --------------------------- |
-| `useRouter`    | Consumer of `RouterContext` |
-| `useRoute`     | Consumer of `RouteContext`  |
-| `useRouteNode` | Consumer of contexts        |
-| `Link`         | Consumer of contexts        |
-| `RouteView`    | Consumer of contexts        |
+| `useRouter` | Consumer of `RouterContext` |
+| `useRoute` | Consumer of `RouteContext` |
+| `useRouteNode` | Consumer of contexts |
+| `Link` | Consumer of contexts |
+| `RouteView` | Consumer of contexts |
 
 ## 12. Usage Examples
 
@@ -357,7 +357,7 @@ function App() {
     <RouterProvider router={router}>
       <MainContent />
     </RouterProvider>
-  );
+);
 }
 ```
 
@@ -379,7 +379,7 @@ function App() {
     <RouterProvider router={router}>
       <MainContent />
     </RouterProvider>
-  );
+);
 }
 ```
 
@@ -402,7 +402,7 @@ function App() {
     <RouterProvider router={router}>
       <MainContent />
     </RouterProvider>
-  );
+);
 }
 ```
 
@@ -422,7 +422,7 @@ function App() {
         <ModalNavigation />
       </RouterProvider>
     </div>
-  );
+);
 }
 ```
 
@@ -453,7 +453,7 @@ function Bad() {
         <Content />
       </RouterProvider>
     </RouterProvider>
-  );
+);
 }
 
 // One provider per component tree
@@ -462,7 +462,7 @@ function Good() {
     <RouterProvider router={router}>
       <Content />
     </RouterProvider>
-  );
+);
 }
 ```
 
@@ -500,6 +500,6 @@ function Good() {
     <RouterProvider router={router}>
       <Content /> {/* Can use useRoute here */}
     </RouterProvider>
-  );
+);
 }
 ```

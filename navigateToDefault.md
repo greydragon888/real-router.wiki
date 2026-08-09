@@ -44,7 +44,7 @@ router.navigate("other-route"); // Previous is cancelled
 const router = createRouter<MyDependencies>(routes, {
   defaultRoute: (getDependency) => {
     const role = getDependency("userRole");
-    return role === "admin" ? "admin.dashboard" : "home";
+    return role === "admin" ? "admin.dashboard": "home";
   },
 });
 getDependenciesApi(router).set("userRole", "admin");
@@ -56,10 +56,10 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ### Call Forms
 
-| Form                      | Description                       |
+| Form | Description |
 | ------------------------- | --------------------------------- |
-| `navigateToDefault()`     | Simple navigation without options |
-| `navigateToDefault(opts)` | Navigation with options           |
+| `navigateToDefault()` | Simple navigation without options |
+| `navigateToDefault(opts)` | Navigation with options |
 
 ### Argument Descriptions
 
@@ -72,12 +72,12 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ### Options (NavigationOptions)
 
-| Option    | Type          | Default     | Description                                                                         |
+| Option | Type | Default | Description |
 | --------- | ------------- | ----------- | ----------------------------------------------------------------------------------- |
-| `replace` | `boolean`     | `false`     | Replace current browser history entry instead of adding new one                     |
-| `reload`  | `boolean`     | `false`     | Reload route even if already on it                                                  |
-| `force`   | `boolean`     | `false`     | Force navigation, ignoring same state check                                         |
-| `signal`  | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
+| `replace` | `boolean` | `false` | Replace current browser history entry instead of adding new one |
+| `reload` | `boolean` | `false` | Reload route even if already on it |
+| `force` | `boolean` | `false` | Force navigation, ignoring same state check |
+| `signal` | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
 
 ## 4. Return Value
 
@@ -100,27 +100,27 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 ## 6. Possible Errors
 
-| Condition                                          | Behavior                                                            | How to Handle                                                         |
+| Condition | Behavior | How to Handle |
 | -------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `defaultRoute` not set                             | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
-| `defaultRoute` route doesn't exist                 | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND`      | Ensure route is added to router                                       |
-| Router not started                                 | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED`   | Call only after `router.start()`                                      |
-| Called from a plugin's `onStart` or a `$start` listener (#1647) | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
-| Called from a **start interceptor**, before `next()` (#1647) | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
-| Guard returned `false`                             | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE`      | Check canActivate guards logic                                        |
-| Navigation cancelled                               | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()`           |
-| Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES`          | Use `{ force: true }` or `{ reload: true }`                           |
-| Invalid options type                               | `TypeError` is thrown                                               | Pass only object                                                      |
+| `defaultRoute` not set | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
+| `defaultRoute` route doesn't exist | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Ensure route is added to router |
+| Router not started | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED` | Call only after `router.start()` |
+| Called from a plugin's `onStart` or a `$start` listener | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
+| Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
+| Guard returned `false` | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE` | Check canActivate guards logic |
+| Navigation cancelled | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
+| Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES` | Use `{ force: true }` or `{ reload: true }` |
+| Invalid options type | `TypeError` is thrown | Pass only object |
 
 ## 7. Related Methods
 
-| Method                                   | When to use                                                          |
+| Method | When to use |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `navigate(name, params?, opts?)`         | For navigation to specific route with parameters                     |
-| `router.navigateToNotFound()`            | Set not-found state, preserving the URL                              |
-| `createRouter(routes, { defaultRoute })` | To set default route at creation time                                |
-| `getOptions()`                           | To get current settings including `defaultRoute` and `defaultParams` |
-| `isActive()`                             | To check if router is active                                         |
+| `navigate(name, params?, opts?)` | For navigation to specific route with parameters |
+| `router.navigateToNotFound()` | Set not-found state, preserving the URL |
+| `createRouter(routes, { defaultRoute })` | To set default route at creation time |
+| `getOptions()` | To get current settings including `defaultRoute` and `defaultParams` |
+| `isActive()` | To check if router is active |
 
 ## 8. Behavior
 

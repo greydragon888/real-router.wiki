@@ -347,4 +347,3 @@ Live in [`examples/web/react/hash-examples/scroll-spy/src/components/TocSidebar.
 - [View Transitions](./View-Transitions) — sibling `shared/dom-utils/` utility with the same adapter pattern.
 - [Navigation-Plugin](./Navigation-Plugin) — alternative URL plugin with richer `direction` / `traverse` signals.
 - [`examples/web/react/hash-examples/scroll-spy/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/hash-examples/scroll-spy) — runnable demo: 12-section article, TOC sidebar, plugin (`?plugin=browser`) and spy-mode (`?spy=per-route`) switchers, 10 Playwright e2e scenarios.
-- [`IMPLEMENTATION_NOTES.md` — Scroll Spy via Forced Same-States Transition](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md) — design rationale (why `force + hashChange` over `replaceHistoryState`, why `selfEmitting` guard, anti-flicker architecture deep-dive).

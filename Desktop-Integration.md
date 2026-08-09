@@ -18,25 +18,25 @@ If you're targeting **React Native** or **Ink** (terminal UI) — use `@real-rou
 
 ## Plugin × Runtime compatibility matrix
 
-| Host                             | `browser-plugin` | `hash-plugin` | `navigation-plugin` | `memory-plugin` |
+| Host | `browser-plugin` | `hash-plugin` | `navigation-plugin` | `memory-plugin` |
 |----------------------------------|:----------------:|:-------------:|:-------------------:|:---------------:|
-| Electron (`app://` custom)       | ✅               | ✅            | ✅                  | ✅              |
-| Electron (`file://`)             | ❌ SecurityError | ✅            | ❌ SecurityError    | ✅              |
-| Tauri Windows (WebView2)         | ✅               | ✅            | ✅                  | ✅              |
-| Tauri Android (Chrome WebView)   | ✅               | ✅            | ✅                  | ✅              |
-| Tauri macOS ≥ 26.2 (WKWebView)   | ✅               | ✅            | ✅                  | ✅              |
-| Tauri macOS ≤ 26.1 (WKWebView)   | ✅               | ✅            | ❌                  | ✅              |
-| Tauri iOS ≥ 26.2 (WKWebView)     | ✅               | ✅            | ✅                  | ✅              |
-| Tauri iOS ≤ 26.1 (WKWebView)     | ✅               | ✅            | ❌                  | ✅              |
-| Tauri Linux WebKitGTK ≥ 2.52     | ✅               | ✅            | ✅                  | ✅              |
-| Tauri Linux WebKitGTK ≤ 2.50     | ✅               | ✅            | ❌                  | ✅              |
+| Electron (`app://` custom) | ✅ | ✅ | ✅ | ✅ |
+| Electron (`file://`) | ❌ SecurityError | ✅ | ❌ SecurityError | ✅ |
+| Tauri Windows (WebView2) | ✅ | ✅ | ✅ | ✅ |
+| Tauri Android (Chrome WebView) | ✅ | ✅ | ✅ | ✅ |
+| Tauri macOS ≥ 26.2 (WKWebView) | ✅ | ✅ | ✅ | ✅ |
+| Tauri macOS ≤ 26.1 (WKWebView) | ✅ | ✅ | ❌ | ✅ |
+| Tauri iOS ≥ 26.2 (WKWebView) | ✅ | ✅ | ✅ | ✅ |
+| Tauri iOS ≤ 26.1 (WKWebView) | ✅ | ✅ | ❌ | ✅ |
+| Tauri Linux WebKitGTK ≥ 2.52 | ✅ | ✅ | ✅ | ✅ |
+| Tauri Linux WebKitGTK ≤ 2.50 | ✅ | ✅ | ❌ | ✅ |
 
 **Two things drive this matrix:**
 
 - **Navigation API on WebKit** — Baseline "Newly available" as of Safari 26.2 (late 2025) and WebKitGTK 2.52 (early 2026). Until Baseline "Widely available" (~30 months later), running `navigation-plugin` on older WebKit is an informed choice — use it when you control the fleet OS (corporate desktop, kiosk, embedded) or when the exclusive methods are worth the OS requirement.
 - **`SecurityError` on `file://`** — the History API (`pushState`, `replaceState`) throws `SecurityError` on `file://` origins in both Chromium and the Navigation API. Hash routing sidesteps the History API entirely; `memory-plugin` does not touch the URL at all.
 
-> **Why does the matrix exist at all?** Many routers silently downgrade on desktop WebViews, or refuse to load. Real-Router takes the opposite stance — plugins work out of the box in desktop runtimes, and we publish the exact compatibility you can expect. The [`safeParseUrl` refactor in #496](https://github.com/greydragon888/real-router/blob/master/IMPLEMENTATION_NOTES.md#safeparseurl--scheme-agnostic-parser-496) removed the scheme whitelist that previously rejected `app://`, `tauri://`, and `file://`.
+> **Why does the matrix exist at all?** Many routers silently downgrade on desktop WebViews, or refuse to load. Real-Router takes the opposite stance — plugins work out of the box in desktop runtimes, and we publish the exact compatibility you can expect. `safeParseUrl` is scheme-agnostic, so `app://`, `tauri://` and `file://` all parse.
 
 ---
 
@@ -67,15 +67,15 @@ app.whenReady().then(() => {
     const filePath =
       url.pathname === "/" || url.pathname === ""
         ? path.join(__dirname, "../dist/index.html")
-        : path.join(__dirname, "../dist", url.pathname);
+: path.join(__dirname, "../dist", url.pathname);
 
     return net
-      .fetch(pathToFileURL(filePath).toString())
-      .catch(() =>
+.fetch(pathToFileURL(filePath).toString())
+.catch(() =>
         net.fetch(
           pathToFileURL(path.join(__dirname, "../dist/index.html")).toString(),
-        ),
-      );
+),
+);
   });
 
   const win = new BrowserWindow({ width: 900, height: 700 });
@@ -124,14 +124,14 @@ Runnable demo: [`examples/electron/react-hash`](https://github.com/greydragon888
 
 Tauri serves the frontend from a native URL that differs per-OS:
 
-| OS              | Renderer URL                   |
+| OS | Renderer URL |
 |-----------------|--------------------------------|
-| Windows         | `https://tauri.localhost`      |
-| Linux (GTK)     | `https://tauri.localhost`      |
-| macOS / iOS     | `tauri://localhost`            |
-| Android         | `https://tauri.localhost`      |
+| Windows | `https://tauri.localhost` |
+| Linux (GTK) | `https://tauri.localhost` |
+| macOS / iOS | `tauri://localhost` |
+| Android | `https://tauri.localhost` |
 
-All four are "real" origins in their respective WebViews, so `browser-plugin` works uniformly across every Tauri platform. The only gotcha is the `safeParseUrl` refactor (resolved in #496) — the scheme check no longer rejects `tauri://`.
+All four are "real" origins in their respective WebViews, so `browser-plugin` works uniformly across every Tauri platform. The only gotcha is the `safeParseUrl` refactor (since resolved) — the scheme check no longer rejects `tauri://`.
 
 ### `vite.config.ts` for Tauri
 
@@ -148,7 +148,7 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     host: host ?? false,
-    hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
+    hmr: host ? { protocol: "ws", host, port: 1421 }: undefined,
     watch: { ignored: ["**/src-tauri/**"] },
   },
 });
@@ -182,16 +182,16 @@ Runnable demo: [`examples/tauri/react`](https://github.com/greydragon888/real-ro
 
 If you use `@real-router/navigation-plugin` in Tauri, its availability is **gated by the host OS WebView**:
 
-| Host                          | WebView                   | Navigation API         |
+| Host | WebView | Navigation API |
 | ----------------------------- | ------------------------- | ---------------------- |
-| Tauri Windows                 | WebView2 (Chromium)       | ✅ Yes                 |
-| Tauri Android                 | Chrome WebView (Chromium) | ✅ Yes                 |
-| Tauri macOS ≥ 26.2            | WKWebView                 | ✅ Yes                 |
-| Tauri iOS ≥ 26.2              | WKWebView                 | ✅ Yes                 |
-| Tauri Linux WebKitGTK ≥ 2.52  | WebKitGTK                 | ✅ Yes                 |
-| Tauri macOS ≤ 26.1            | WKWebView                 | ❌ Crashes at startup  |
-| Tauri iOS ≤ 26.1              | WKWebView                 | ❌ Crashes at startup  |
-| Tauri Linux WebKitGTK ≤ 2.50  | WebKitGTK                 | ❌ Crashes at startup  |
+| Tauri Windows | WebView2 (Chromium) | ✅ Yes |
+| Tauri Android | Chrome WebView (Chromium) | ✅ Yes |
+| Tauri macOS ≥ 26.2 | WKWebView | ✅ Yes |
+| Tauri iOS ≥ 26.2 | WKWebView | ✅ Yes |
+| Tauri Linux WebKitGTK ≥ 2.52 | WebKitGTK | ✅ Yes |
+| Tauri macOS ≤ 26.1 | WKWebView | ❌ Crashes at startup |
+| Tauri iOS ≤ 26.1 | WKWebView | ❌ Crashes at startup |
+| Tauri Linux WebKitGTK ≤ 2.50 | WebKitGTK | ❌ Crashes at startup |
 
 **The plugin throws at startup** on unsupported WebViews:
 
@@ -210,15 +210,15 @@ Runnable demo: [`examples/tauri/react-navigation`](https://github.com/greydragon
 ```
 Do you need peekBack / hasVisited / getVisitedRoutes / traverseToLast?
 ├── Yes → navigation-plugin
-│         ├── Electron                          → ✅ works (Chromium always supports Navigation API since Chrome 102, 2022)
-│         ├── Tauri Windows / Android           → ✅ works (Chromium WebView)
-│         └── Tauri macOS/iOS/Linux             → check OS matrix above
-│                                                 └─ if target includes older WebKit → fall back to browser-plugin
+│ ├── Electron → ✅ works (Chromium always supports Navigation API since Chrome 102, 2022)
+│ ├── Tauri Windows / Android → ✅ works (Chromium WebView)
+│ └── Tauri macOS/iOS/Linux → check OS matrix above
+│ └─ if target includes older WebKit → fall back to browser-plugin
 └── No
-    ├── Electron + custom protocol (app://)     → browser-plugin
-    ├── Tauri (all OS)                          → browser-plugin
-    ├── Electron + file:// without protocol     → hash-plugin
-    └── No URL needed (kiosk, embedded)         → memory-plugin
+    ├── Electron + custom protocol (app://) → browser-plugin
+    ├── Tauri (all OS) → browser-plugin
+    ├── Electron + file:// without protocol → hash-plugin
+    └── No URL needed (kiosk, embedded) → memory-plugin
 ```
 
 ---
@@ -227,7 +227,7 @@ Do you need peekBack / hasVisited / getVisitedRoutes / traverseToLast?
 
 ### "Invalid URL protocol" warnings
 
-**Pre-#496 behavior.** The old `safeParseUrl` rejected any scheme other than `http:` / `https:` with a `console.warn`, and plugins treated the URL as invalid. If you're seeing this warning on `app://`, `tauri://`, or `file://`, update `@real-router/browser-plugin` / `@real-router/hash-plugin` / `@real-router/navigation-plugin` to a version that contains the [#496 minor bump](https://github.com/greydragon888/real-router/issues/496). The new parser is scheme-agnostic.
+**Earlier behavior.** The old `safeParseUrl` rejected any scheme other than `http:` / `https:` with a `console.warn`, and plugins treated the URL as invalid. If you're seeing this warning on `app://`, `tauri://`, or `file://`, update `@real-router/browser-plugin` / `@real-router/hash-plugin` / `@real-router/navigation-plugin` — the current parser is scheme-agnostic.
 
 ### "SecurityError" on `pushState`
 
@@ -276,4 +276,3 @@ Every example is a standalone Vite project — `cd examples/electron/react && pn
 - [React-Integration](./React-Integration) — DOM React setup (same renderer as every example above)
 - [Ink-Integration](./Ink-Integration) — Terminal-UI analogue (non-DOM runtime, also uses `memory-plugin`)
 - [Plugin Architecture](./plugin-architecture) — How plugins compose with the core router
-- [Issue #496](https://github.com/greydragon888/real-router/issues/496) — the `safeParseUrl` refactor that made this matrix possible

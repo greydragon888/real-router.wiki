@@ -15,10 +15,10 @@ Two types of guards exist:
 
 Common use cases:
 
-| Guard type | Typical use                                                   |
+| Guard type | Typical use |
 | ---------- | ------------------------------------------------------------- |
-| Activate   | Authentication checks, permission checks, subscription gating |
-| Deactivate | Unsaved changes warnings, in-progress upload protection       |
+| Activate | Authentication checks, permission checks, subscription gating |
+| Deactivate | Unsaved changes warnings, in-progress upload protection |
 
 ## Activate vs Deactivate Guards
 
@@ -258,7 +258,7 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => {
 
 The factory runs at registration time, and the returned `GuardFn` runs on every navigation to that route. So you can do one-time setup (like grabbing a service reference) in the factory and keep the actual guard function lean.
 
-> **The factory runs once per registration, per router — but "per registration" is not "once ever", so keep it side-effect-free with respect to the router.** It re-runs whenever the guard is REGISTERED again: [`cloneRouter()`](./clone) compiles every definition guard afresh per clone, and route CRUD (`add` / `update` / [`replace`](./replaceRoutes)) compiles the batch it installs. It does **not** re-run when the router merely re-derives a slot internally — clearing one origin while the other survives reads the survivor's already-compiled guard (since #1649), so the post-leave cleanup of a navigation no longer executes your factory at an unpredictable moment.
+> **The factory runs once per registration, per router — but "per registration" is not "once ever", so keep it side-effect-free with respect to the router.** It re-runs whenever the guard is REGISTERED again: [`cloneRouter()`](./clone) compiles every definition guard afresh per clone, and route CRUD (`add` / `update` / [`replace`](./replaceRoutes)) compiles the batch it installs. It does **not** re-run when the router merely re-derives a slot internally — clearing one origin while the other survives reads the survivor's already-compiled guard (since), so the post-leave cleanup of a navigation no longer executes your factory at an unpredictable moment.
 >
 > Two practical consequences:
 >
@@ -332,7 +332,7 @@ const routes = [
     // forwardTo runs before guards -- if the user isn't an admin, redirect to login
     forwardTo: (getDependency) => {
       const auth = getDependency("auth");
-      return auth.isAdmin() ? "admin.dashboard" : "login";
+      return auth.isAdmin() ? "admin.dashboard": "login";
     },
     children: [{ name: "dashboard", path: "/dashboard" }], // → admin.dashboard at /admin/dashboard
   },
@@ -382,16 +382,16 @@ See: [navigateToNotFound](./navigateToNotFound)
 
 ## Related Pages
 
-| Page                                             | What it covers                                                     |
+| Page | What it covers |
 | ------------------------------------------------ | ------------------------------------------------------------------ |
-| [addActivateGuard](./addActivateGuard)           | Full API for registering activate guards                           |
-| [addDeactivateGuard](./addDeactivateGuard)       | Full API for registering deactivate guards                         |
-| [removeActivateGuard](./removeActivateGuard)     | Removing activate guards at runtime                                |
-| [removeDeactivateGuard](./removeDeactivateGuard) | Removing deactivate guards at runtime                              |
-| [Route](./Route)                                 | Route config including `canActivate`, `canDeactivate`, `forwardTo` |
-| [navigate](./navigate)                           | Navigation API and options                                         |
-| [error-codes](./error-codes)                     | `CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`, and other error codes      |
-| [getDependency](./getDependency)                 | Reading dependencies from the router                               |
-| [setDependency](./setDependency)                 | Registering dependencies on the router                             |
-| [navigation-lifecycle](./navigation-lifecycle)   | Full transition pipeline overview                                  |
-| [core-concepts](./core-concepts)                 | Router fundamentals                                                |
+| [addActivateGuard](./addActivateGuard) | Full API for registering activate guards |
+| [addDeactivateGuard](./addDeactivateGuard) | Full API for registering deactivate guards |
+| [removeActivateGuard](./removeActivateGuard) | Removing activate guards at runtime |
+| [removeDeactivateGuard](./removeDeactivateGuard) | Removing deactivate guards at runtime |
+| [Route](./Route) | Route config including `canActivate`, `canDeactivate`, `forwardTo` |
+| [navigate](./navigate) | Navigation API and options |
+| [error-codes](./error-codes) | `CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`, and other error codes |
+| [getDependency](./getDependency) | Reading dependencies from the router |
+| [setDependency](./setDependency) | Registering dependencies on the router |
+| [navigation-lifecycle](./navigation-lifecycle) | Full transition pipeline overview |
+| [core-concepts](./core-concepts) | Router fundamentals |

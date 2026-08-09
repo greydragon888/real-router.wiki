@@ -791,7 +791,7 @@ Use your framework's standard testing harness (React Testing Library, Vue Test U
 
 ### 2. Property-based tests
 
-Run against `createActiveRouteSource` and `createRouteNodeSource` with `@fast-check/vitest`. The invariants live in `packages/sources/INVARIANTS.md`:
+Run against `createActiveRouteSource` and `createRouteNodeSource` with `@fast-check/vitest`. The invariants are:
 
 - **Idempotent identity** — `createRouteNodeSource(r, n)` returns the same instance for the same args.
 - **Canonical params equivalence** — `createActiveRouteSource(r, name, {a:1,b:2})` and `createActiveRouteSource(r, name, {b:2,a:1})` hit the same cache entry.
@@ -1024,7 +1024,7 @@ All route-state sources implement deduplication via `stabilizeState` — they on
 - `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` (post-stabilization) changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
 - `createActiveRouteSource` — only notifies when the boolean value changes (`Object.is()` comparison)
 
-The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRoute` hook stability. See [INVARIANTS.md](https://github.com/greydragon888/real-router/tree/master/packages/sources/INVARIANTS.md) #6 for the formal statement.
+The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRoute` hook stability. The formal statement is the source-stability invariant: a source may only skip an emit when the snapshot it would publish is reference-identical to the last one.
 
 ### shouldUpdateNode caching
 

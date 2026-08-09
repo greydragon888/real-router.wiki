@@ -45,9 +45,9 @@ router.usePlugin(
 );
 ```
 
-| Option             | Type     | Default | Description                                                                       |
+| Option | Type | Default | Description |
 | ------------------ | -------- | ------- | --------------------------------------------------------------------------------- |
-| `maxHistoryLength` | `number` | `1000`  | Maximum number of history entries. `0` = unlimited. Non-integer, non-finite (`NaN`, `±Infinity`), and negative values throw `TypeError`. |
+| `maxHistoryLength` | `number` | `1000` | Maximum number of history entries. `0` = unlimited. Non-integer, non-finite (`NaN`, `±Infinity`), and negative values throw `TypeError`. |
 
 When the history exceeds `maxHistoryLength`, the oldest entries are trimmed from the beginning and the current index is adjusted accordingly.
 
@@ -65,16 +65,16 @@ Options are frozen after validation — changes after calling `memoryPluginFacto
 
 The plugin implements the following hooks:
 
-| Hook                      | Implemented | Description                                                         |
+| Hook | Implemented | Description |
 | ------------------------- | ----------- | ------------------------------------------------------------------- |
-| `onStart`                 | ---          | Not used                                                            |
-| `onStop`                  | Yes          | Clears history entries and resets index                             |
-| `onTransitionStart`       | ---          | Not used                                                            |
-| `onTransitionLeaveApprove`| ---          | Not used                                                            |
-| `onTransitionSuccess`     | Yes          | Records new entry (push or replace) into history stack              |
-| `onTransitionError`       | ---          | Not used                                                            |
-| `onTransitionCancel`      | ---          | Not used                                                            |
-| `teardown`                | Yes          | Removes router extensions (`back`, `forward`, etc.) and clears history |
+| `onStart` | --- | Not used |
+| `onStop` | Yes | Clears history entries and resets index |
+| `onTransitionStart` | --- | Not used |
+| `onTransitionLeaveApprove`| --- | Not used |
+| `onTransitionSuccess` | Yes | Records new entry (push or replace) into history stack |
+| `onTransitionError` | --- | Not used |
+| `onTransitionCancel` | --- | Not used |
+| `teardown` | Yes | Removes router extensions (`back`, `forward`, etc.) and clears history |
 
 ### Hook Implementation Details
 
@@ -100,13 +100,13 @@ Removes all five router extensions from the router instance, releases the `"memo
 
 The plugin extends the router instance with five methods via [`extendRouter()`](./plugin-architecture):
 
-| Method           | Returns   | Description                                                                   |
+| Method | Returns | Description |
 | ---------------- | --------- | ----------------------------------------------------------------------------- |
-| `back()`         | `void`    | Navigate to the previous history entry (`go(-1)`)                             |
-| `forward()`      | `void`    | Navigate to the next history entry (`go(1)`)                                  |
-| `go(delta)`      | `void`    | Navigate by `delta` steps (negative = back, positive = forward, `0` = no-op) |
-| `canGoBack()`    | `boolean` | `true` if there is at least one previous entry (index > 0)                    |
-| `canGoForward()` | `boolean` | `true` if there is at least one next entry (index < length - 1)              |
+| `back()` | `void` | Navigate to the previous history entry (`go(-1)`) |
+| `forward()` | `void` | Navigate to the next history entry (`go(1)`) |
+| `go(delta)` | `void` | Navigate by `delta` steps (negative = back, positive = forward, `0` = no-op) |
+| `canGoBack()` | `boolean` | `true` if there is at least one previous entry (index > 0) |
+| `canGoForward()` | `boolean` | `true` if there is at least one next entry (index < length - 1) |
 
 ### Fire-and-Forget Navigation
 
@@ -120,7 +120,7 @@ router.subscribe(({ route }) => {
 router.back();
 ```
 
-A `navigate()` fired in the **same tick** as `back()`/`forward()`/`go()` — the cancel-and-redirect pattern, e.g. `router.back(); router.navigate("login")` — is recorded as a normal forward push, not swallowed as a history replay. The history-restore commit and its bookkeeping are observed synchronously, so the immediate `navigate()` truncates the forward leg and lands at the correct index ([#807](https://github.com/greydragon888/real-router/issues/807)).
+A `navigate()` fired in the **same tick** as `back()`/`forward()`/`go()` — the cancel-and-redirect pattern, e.g. `router.back(); router.navigate("login")` — is recorded as a normal forward push, not swallowed as a history replay. The history-restore commit and its bookkeeping are observed synchronously, so the immediate `navigate()` truncates the forward leg and lands at the correct index.
 
 ### Guard Interaction
 
@@ -149,9 +149,9 @@ router.back(); // retries "admin" — succeeds this time
 
 If `back()` or `forward()` would land on a history entry whose `path` equals the current router state path (e.g. history `[home, home]` after a `replace`), the plugin updates `#index` synchronously and skips `router.navigate()`. `canGoBack()`/`canGoForward()` reflect the new index immediately.
 
-`state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index, so a **synchronous** `router.getState().context.memory` read right after `back()`/`forward()` reflects the move (fixed in [#508](https://github.com/greydragon888/real-router/issues/508)). The state object reference is preserved (no full transition).
+`state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index, so a **synchronous** `router.getState().context.memory` read right after `back()`/`forward()` reflects the move (fixed). The state object reference is preserved (no full transition).
 
-A short-circuit emits **no transition event**, however: it returns before `navigateToState`, so `router.subscribe` listeners and framework adapters (which re-render on `TRANSITION_SUCCESS`) are **not** notified. A same-path `back()`/`forward()` is a metadata-only move — the visible route does not change — so event-based consumers read the updated `context.memory` only on the next emitted transition ([#808](https://github.com/greydragon888/real-router/issues/808)).
+A short-circuit emits **no transition event**, however: it returns before `navigateToState`, so `router.subscribe` listeners and framework adapters (which re-render on `TRANSITION_SUCCESS`) are **not** notified. A same-path `back()`/`forward()` is a metadata-only move — the visible route does not change — so event-based consumers read the updated `context.memory` only on the next emitted transition.
 
 ## 6. History Management
 
@@ -231,7 +231,7 @@ expect(router.canGoForward()).toBe(false);
 
 // Simulate back button
 router.back();
-// ... wait for state change ...
+//... wait for state change...
 expect(router.getState()?.name).toBe("dashboard");
 ```
 
@@ -266,10 +266,10 @@ interface MemoryContext {
 }
 ```
 
-| Field          | Type              | Description                                                           |
+| Field | Type | Description |
 | -------------- | ----------------- | --------------------------------------------------------------------- |
-| `direction`    | `MemoryDirection` | `"back"` / `"forward"` for history traversal, `"navigate"` for new navigations |
-| `historyIndex` | `number`          | Current position in the history stack after the transition            |
+| `direction` | `MemoryDirection` | `"back"` / `"forward"` for history traversal, `"navigate"` for new navigations |
+| `historyIndex` | `number` | Current position in the history stack after the transition |
 
 ### Module Augmentation
 
@@ -308,10 +308,10 @@ function ScreenTransition({ children }) {
   const direction = route?.context.memory?.direction;
 
   return (
-    <Animated.View style={direction === "back" ? slideRight : slideLeft}>
+    <Animated.View style={direction === "back" ? slideRight: slideLeft}>
       {children}
     </Animated.View>
-  );
+);
 }
 ```
 

@@ -32,15 +32,15 @@ addEventListener<E extends EventName>(
 
 ### Event Types and Their Callback Signatures
 
-| Event Constant                      | Event Name         | Plugin Method                | Callback Signature                                                                       |
+| Event Constant | Event Name | Plugin Method | Callback Signature |
 | ----------------------------------- | ------------------ | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| `events.ROUTER_START`               | `"$start"`         | `onStart`                    | `() => void`                                                                             |
-| `events.ROUTER_STOP`                | `"$stop"`          | `onStop`                     | `() => void`                                                                             |
-| `events.TRANSITION_START`           | `"$$start"`        | `onTransitionStart`          | `(toState: State, fromState?: State) => void`                                            |
-| `events.TRANSITION_LEAVE_APPROVE`   | `"$$leaveApprove"` | `onTransitionLeaveApprove`   | `(toState: State, fromState?: State) => void`                                            |
-| `events.TRANSITION_CANCEL`          | `"$$cancel"`       | `onTransitionCancel`         | `(toState: State, fromState?: State) => void`                                            |
-| `events.TRANSITION_SUCCESS`         | `"$$success"`      | `onTransitionSuccess`        | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       |
-| `events.TRANSITION_ERROR`           | `"$$error"`        | `onTransitionError`          | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
+| `events.ROUTER_START` | `"$start"` | `onStart` | `() => void` |
+| `events.ROUTER_STOP` | `"$stop"` | `onStop` | `() => void` |
+| `events.TRANSITION_START` | `"$$start"` | `onTransitionStart` | `(toState: State, fromState?: State) => void` |
+| `events.TRANSITION_LEAVE_APPROVE` | `"$$leaveApprove"` | `onTransitionLeaveApprove` | `(toState: State, fromState?: State) => void` |
+| `events.TRANSITION_CANCEL` | `"$$cancel"` | `onTransitionCancel` | `(toState: State, fromState?: State) => void` |
+| `events.TRANSITION_SUCCESS` | `"$$success"` | `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void` |
+| `events.TRANSITION_ERROR` | `"$$error"` | `onTransitionError` | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` |
 
 ### Usage Examples
 
@@ -118,17 +118,17 @@ unsub(); // Safe
 
 ## 5. Possible Errors
 
-| Condition                                            | Error Type    | Message                                                    |
+| Condition | Error Type | Message |
 | ---------------------------------------------------- | ------------- | ---------------------------------------------------------- |
-| Router is disposed                                   | `RouterError` | `DISPOSED`                                                 |
-| Invalid event name                                   | `Error`       | `Invalid event name: {eventName}`                          |
-| Callback is not a function                           | `TypeError`   | `Expected callback to be a function for event {eventName}` |
-| Same callback reference registered twice for one event | `Error`     | `Duplicate listener for "{eventName}"`                     |
+| Router is disposed | `RouterError` | `DISPOSED` |
+| Invalid event name | `Error` | `Invalid event name: {eventName}` |
+| Callback is not a function | `TypeError` | `Expected callback to be a function for event {eventName}` |
+| Same callback reference registered twice for one event | `Error` | `Duplicate listener for "{eventName}"` |
 | Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
 
 Validation order: disposed check runs first, then event name, then callback type, then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()`.
 
-**Proactive listener-count threshold (#1188)** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
+**Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
 ### Duplicate-Registration Contract — Strict (throws)
 
@@ -146,10 +146,10 @@ To re-register, unsubscribe first or wrap each registration in a fresh closure (
 
 ## 6. Related Methods
 
-| Method                     | When to use                                          |
+| Method | When to use |
 | -------------------------- | ---------------------------------------------------- |
 | [`subscribe()`](subscribe) | Simplified subscription to `TRANSITION_SUCCESS` only |
-| [`usePlugin()`](usePlugin) | Register a plugin object with multiple event hooks   |
+| [`usePlugin()`](usePlugin) | Register a plugin object with multiple event hooks |
 
 ## 7. Behavior
 
@@ -228,7 +228,7 @@ await router.start("/home");
 // cb2 and cb3 are still called
 ```
 
-Both **synchronous throws** and **`async` callback rejections** are isolated (#1412). A callback registered here is typed as returning `void`, but if it is an `async` function (or otherwise returns a Promise) that rejects, the emitter routes the rejection to the same error sink — so it does **not** escape as a Node `unhandledRejection` (fatal under `--unhandled-rejections=strict`, the Node 22+ default):
+Both **synchronous throws** and **`async` callback rejections** are isolated. A callback registered here is typed as returning `void`, but if it is an `async` function (or otherwise returns a Promise) that rejects, the emitter routes the rejection to the same error sink — so it does **not** escape as a Node `unhandledRejection` (fatal under `--unhandled-rejections=strict`, the Node 22+ default):
 
 ```typescript
 pluginApi.addEventListener(events.ROUTER_START, async () => {
@@ -244,6 +244,6 @@ Because the rejection is swallowed into the log, a callback **cannot signal fail
 ### Guarantees
 
 - Callback is called synchronously in registration order
-- Error in one callback does not interrupt other listeners — a **synchronous throw** and an **`async` rejection** are both isolated to the error sink (#1412)
+- Error in one callback does not interrupt other listeners — a **synchronous throw** and an **`async` rejection** are both isolated to the error sink
 - Listener list is cloned before iteration (safe against modification during dispatch)
 - Unsubscribe function is safe for multiple calls

@@ -72,25 +72,25 @@ Route entries also accept the `{ ssr?, loader? }` long form to declare the SSR m
 
 ```typescript
 const loaders: DataLoaderFactoryMap = {
-  home: () => async () => fetchHomeData(),                                 // short — defaults to "full"
-  "admin.dashboard": { ssr: false },                                       // false → "client-only", no loader runs
+  home: () => async () => fetchHomeData(), // short — defaults to "full"
+  "admin.dashboard": { ssr: false }, // false → "client-only", no loader runs
   "users.profile": {
-    ssr: "data-only",                                                       // server runs the loader, ships JSON only
+    ssr: "data-only", // server runs the loader, ships JSON only
     loader: () => async (params) => fetchUser(params.id),
   },
-  "docs.detail": {                                                         // function-form resolver, per-navigation
-    ssr: (state) => state.params.format === "pdf" ? "client-only" : "full",
+  "docs.detail": { // function-form resolver, per-navigation
+    ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
     loader: () => async (params) => fetchDoc(params.id),
   },
 };
 ```
 
-| `ssr` value                  | mode marker     | loader behaviour                |
+| `ssr` value | mode marker | loader behaviour |
 | ---------------------------- | --------------- | ------------------------------- |
-| omitted / `true` / `"full"`  | `"full"`        | runs                            |
-| `"data-only"`                | `"data-only"`   | runs (app may render shell-only HTML and ship JSON) |
-| `false` / `"client-only"`    | `"client-only"` | **skipped** unconditionally     |
-| `(state) => SsrMode`         | resolver result | resolved per-navigation         |
+| omitted / `true` / `"full"` | `"full"` | runs |
+| `"data-only"` | `"data-only"` | runs (app may render shell-only HTML and ship JSON) |
+| `false` / `"client-only"` | `"client-only"` | **skipped** unconditionally |
+| `(state) => SsrMode` | resolver result | resolved per-navigation |
 
 The mode is published to `state.context.ssrDataMode` (typed via module augmentation). Read it via `getSsrDataMode(state)`:
 
@@ -147,38 +147,38 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 
 **Factory-time** (when you call `ssrDataPluginFactory(loaders)`):
 
-| Input                                                          | Error                                                                                                |
+| Input | Error |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `null`, `undefined`, non-object, array                         | `loaders must be a non-null object`                                                                  |
-| Entry is not a function and not an object                      | `entry for route "X" must be a function or { ssr?, loader? } object`                                 |
-| Object-form has unknown keys (anything other than `ssr`/`loader`) | `unexpected key "Y" in route "X" config`                                                          |
-| Object-form `loader` is set but not a function                  | `loader for route "X" must be a function`                                                            |
-| Object-form `ssr` is not a string / boolean / function          | `ssr for route "X" must be SsrMode string, boolean, or (state) => SsrMode`                          |
-| Object-form `ssr` is a string outside the allowed mode set      | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only`                       |
+| `null`, `undefined`, non-object, array | `loaders must be a non-null object` |
+| Entry is not a function and not an object | `entry for route "X" must be a function or { ssr?, loader? } object` |
+| Object-form has unknown keys (anything other than `ssr`/`loader`) | `unexpected key "Y" in route "X" config` |
+| Object-form `loader` is set but not a function | `loader for route "X" must be a function` |
+| Object-form `ssr` is not a string / boolean / function | `ssr for route "X" must be SsrMode string, boolean, or (state) => SsrMode` |
+| Object-form `ssr` is a string outside the allowed mode set | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only` |
 
 **Plugin-registration-time** (during `usePlugin()`):
 
-| Input                                | Error                                            |
+| Input | Error |
 | ------------------------------------ | ------------------------------------------------ |
-| Factory returns non-function         | `factory for route "X" must return a function`  |
+| Factory returns non-function | `factory for route "X" must return a function` |
 
 **Runtime** (per-navigation, function-form `ssr` resolver):
 
-| Input                                                                | Error                                                                                                |
+| Input | Error |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Function-form `ssr(state)` returns a value outside the allowed modes | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only`                       |
+| Function-form `ssr(state)` returns a value outside the allowed modes | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only` |
 
 ## 4. Lifecycle Hooks
 
-| Hook                  | Implemented | Description                                              |
+| Hook | Implemented | Description |
 | --------------------- | ----------- | -------------------------------------------------------- |
-| `onStart`             | ❌          |                                                          |
-| `onStop`              | ❌          |                                                          |
-| `onTransitionStart`   | ❌          |                                                          |
-| `onTransitionSuccess` | ❌          |                                                          |
-| `onTransitionError`   | ❌          |                                                          |
-| `onTransitionCancel`  | ❌          |                                                          |
-| `teardown`            | ✅          | Removes `start` interceptor and releases context claim   |
+| `onStart` | ❌ |                                                          |
+| `onStop` | ❌ |                                                          |
+| `onTransitionStart` | ❌ |                                                          |
+| `onTransitionSuccess` | ❌ |                                                          |
+| `onTransitionError` | ❌ |                                                          |
+| `onTransitionCancel` | ❌ |                                                          |
+| `teardown` | ✅ | Removes `start` interceptor and releases context claim |
 
 The plugin uses an interceptor instead of lifecycle hooks for data loading. This ensures data is available **before** the `start()` promise resolves.
 
@@ -186,10 +186,10 @@ The plugin uses an interceptor instead of lifecycle hooks for data loading. This
 
 ### Interception Mechanism
 
-| Interception                       | What It Does                                                                                                                                                                                                              |
+| Interception | What It Does |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `addInterceptor("start", fn)`      | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`.                              |
-| `router.subscribeLeave(fn)`        | CSR revalidation channel (#605). Peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase. When stale + the destination has a loader entry, re-runs the loader and writes fresh payload **before** `TRANSITION_SUCCESS` fires. Cheap when not stale (`WeakMap.get → Set.has → return`). |
+| `addInterceptor("start", fn)` | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`. |
+| `router.subscribeLeave(fn)` | CSR revalidation channel. Peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase. When stale + the destination has a loader entry, re-runs the loader and writes fresh payload **before** `TRANSITION_SUCCESS` fires. Cheap when not stale (`WeakMap.get → Set.has → return`). |
 
 ### State Context: `state.context.data`
 
@@ -210,12 +210,12 @@ declare module "@real-router/core/types" {
 
 Each namespace is claimed and released by the plugin in lock-step:
 
-| Namespace                  | Purpose                                                                                |
+| Namespace | Purpose |
 | -------------------------- | -------------------------------------------------------------------------------------- |
-| `data`                     | Loader's resolved value (or `defer().critical` when using the deferred API).             |
-| `ssrDataMode`              | Resolved per-route SSR mode (`"full" \| "data-only" \| "client-only"`). Read via `getSsrDataMode(state)`. |
-| `ssrDataDeferred`          | Record of in-flight promises from `defer()`. Server: live promises. Client: registry-backed. |
-| `ssrDataDeferredKeys`      | Declared key list — included in the SSR JSON state so the client can reconstruct the map. |
+| `data` | Loader's resolved value (or `defer().critical` when using the deferred API). |
+| `ssrDataMode` | Resolved per-route SSR mode (`"full" \| "data-only" \| "client-only"`). Read via `getSsrDataMode(state)`. |
+| `ssrDataDeferred` | Record of in-flight promises from `defer()`. Server: live promises. Client: registry-backed. |
+| `ssrDataDeferredKeys` | Declared key list — included in the SSR JSON state so the client can reconstruct the map. |
 
 ### Data Flow
 
@@ -226,30 +226,30 @@ router.start(url)
   start interceptor
     │
     ├── state = await next(path)
-    │     └── core resolves route (guards → state change)
+    │ └── core resolves route (guards → state change)
     │
     ├── entry = compiledLoaders.get(state.name)
-    │     └── not found → skip (no data, no mode for this route)
+    │ └── not found → skip (no data, no mode for this route)
     │
-    ├── mode = resolveMode(entry.ssr, state)       (function-form resolver called once)
-    ├── modeClaim.write(state, mode)               → state.context.ssrDataMode
+    ├── mode = resolveMode(entry.ssr, state) (function-form resolver called once)
+    ├── modeClaim.write(state, mode) → state.context.ssrDataMode
     │
     ├── mode === "client-only"? → skip loader (no data written)
     │
     ├── hydration scratchpad hit?
-    │     └── reuse server-resolved `data`; reconstruct deferred map
-    │         from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
-    │         (registry-backed promises settle as inline scripts land)
+    │ └── reuse server-resolved `data`; reconstruct deferred map
+    │ from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
+    │ (registry-backed promises settle as inline scripts land)
     │
     ├── data = await entry.loader(state.params)
     │
     ├── isDeferred(data)?
-    │     yes: dataClaim.write(state, data.critical)             → state.context.data
-    │          deferredClaim.write(state, data.deferred)         → state.context.ssrDataDeferred
-    │          deferredKeysClaim.write(state, Object.keys(...))  → state.context.ssrDataDeferredKeys
-    │     no:  dataClaim.write(state, data)                      → state.context.data
+    │ yes: dataClaim.write(state, data.critical) → state.context.data
+    │ deferredClaim.write(state, data.deferred) → state.context.ssrDataDeferred
+    │ deferredKeysClaim.write(state, Object.keys(...)) → state.context.ssrDataDeferredKeys
+    │ no: dataClaim.write(state, data) → state.context.data
     │
-    └── return state  →  start() promise resolves
+    └── return state →  start() promise resolves
                           │
                           ▼
                      state.context.{data, ssrDataMode, ssrDataDeferred?, ssrDataDeferredKeys?}
@@ -290,16 +290,16 @@ export async function render(url, deps) {
       <RouterProvider router={router}>
         <App />
       </RouterProvider>
-    );
+);
 
-    // XSS-safe serialization for client hydration (#563).
+    // XSS-safe serialization for client hydration.
     // serializeRouterState strips state.transition (per-navigation meta) but
     // keeps state.context.data so the client sees server-loaded data without
     // a re-fetch. On the client, hydrateRouter(router, window.__SSR_STATE__)
     // commits via router.start(state.path).
     const serialized = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
 
-    return { html, serialized, statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200 };
+    return { html, serialized, statusCode: state.name === UNKNOWN_ROUTE ? 404: 200 };
   } finally {
     router.dispose();
   }
@@ -317,10 +317,10 @@ export async function render(url, deps) {
 
 This plugin intercepts `start()` only — not `navigate()`:
 
-| Method       | Intercepted             | Reason                                                                         |
+| Method | Intercepted | Reason |
 | ------------ | ----------------------- | ------------------------------------------------------------------------------ |
-| `start()`    | ✅ via interceptor      | SSR entry point — data needed before `renderToString()`                        |
-| `navigate()` | ❌ (default)            | CSR hot path — data loading after state change is useless without subscription |
+| `start()` | ✅ via interceptor | SSR entry point — data needed before `renderToString()` |
+| `navigate()` | ❌ (default) | CSR hot path — data loading after state change is useless without subscription |
 | `navigate()` | ✅ via `subscribeLeave` listener — **only when `invalidate(router, "data")` was called** | Explicit opt-in CSR refresh channel (see [§8](#8-revalidation-with-invalidate)) |
 
 CSR data fetching is otherwise the application's responsibility (React Query, Suspense, `useEffect`, etc.). The `subscribeLeave` listener is cheap when no flag is set — a `WeakMap.get` + `Set.has` early-return.
@@ -410,7 +410,7 @@ const loaders: DataLoaderFactoryMap = {
   "users.profile": (_router, getDep) => (params) => {
     const upstreamSignal = (
       getDep as unknown as (k: string) => AbortSignal | undefined
-    )("abortSignal");
+)("abortSignal");
 
     return withTimeout(
       "users.profile",
@@ -421,7 +421,7 @@ const loaders: DataLoaderFactoryMap = {
         return { user };
       },
       { upstreamSignal },
-    );
+);
   },
   "users.legacy": () => (params) => {
     throw new LoaderRedirect(`/users/${params.id}`, 301);
@@ -447,7 +447,7 @@ so consumers can identify errors across realms or bundle boundaries.
 (Node 20.3+) — typically the request-scoped signal threaded through
 `cloneRouter(base, { abortSignal })`.
 
-## 10. Post-hydration loader skip (#596)
+## 10. Post-hydration loader skip
 
 When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
@@ -481,19 +481,19 @@ Data is stored directly on the state object at `state.context.data`:
 
 ```typescript
 const state = await router.start(url);
-state.context.data;               // loader result
-router.getState()?.context.data;  // same data via current state
+state.context.data; // loader result
+router.getState()?.context.data; // same data via current state
 // undefined if no loader matched or router has no state
 ```
 
 ## 12. Error Handling
 
-| Scenario               | Behavior                                                                     |
+| Scenario | Behavior |
 | ---------------------- | ---------------------------------------------------------------------------- |
-| Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` (#763). On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
-| Guard blocks `start()` | `next()` rejects before commit — loader never runs, router stays not started   |
-| No matching loader     | `state.context.data` is `undefined`                                          |
-| Router disposed        | `teardown` runs automatically, removes interceptor and releases claim        |
+| Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true`. On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
+| Guard blocks `start()` | `next()` rejects before commit — loader never runs, router stays not started |
+| No matching loader | `state.context.data` is `undefined` |
+| Router disposed | `teardown` runs automatically, removes interceptor and releases claim |
 
 ## 13. Teardown
 
@@ -557,7 +557,7 @@ import {
 const reactStream = await renderToReadableStream(<App />);
 const deferred =
   (state.context as { ssrDataDeferred?: Record<string, Promise<unknown>> })
-    .ssrDataDeferred ?? {};
+.ssrDataDeferred ?? {};
 
 // Wrap the framework stream — settle scripts are interleaved in resolution order.
 const stream = injectDeferredScripts(reactStream, deferred, {
@@ -609,10 +609,10 @@ The `defer()` API is opt-in. Adapters expose `<Await>` / `useDeferred` for cross
 
 `@real-router/ssr-data-plugin` and `@real-router/rsc-server-plugin` share the **same factory pattern** (claim-based namespace + `start()` interceptor + `subscribeLeave` revalidation listener) and are designed to run **side-by-side** on the same router. Their namespaces are distinct, so neither interferes with the other:
 
-| Plugin                                   | `state.context.*`     | Payload type                 |
+| Plugin | `state.context.*` | Payload type |
 | ---------------------------------------- | --------------------- | ---------------------------- |
-| `ssr-data-plugin`                        | `data`                | plain JSON / `unknown`       |
-| `rsc-server-plugin`                      | `rsc`                 | `ReactNode` / RSC payload    |
+| `ssr-data-plugin` | `data` | plain JSON / `unknown` |
+| `rsc-server-plugin` | `rsc` | `ReactNode` / RSC payload |
 
 ```typescript
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
@@ -635,7 +635,7 @@ router.usePlugin(
 const state = await router.start("/users/42");
 
 state.context.data; // JSON — hydrate via window.__SSR_STATE__
-state.context.rsc;  // ReactNode — render Flight stream separately
+state.context.rsc; // ReactNode — render Flight stream separately
 
 const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
 const flight = renderToReadableStream(state.context.rsc); // bundler's renderer

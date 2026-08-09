@@ -65,9 +65,9 @@ useEffect(() => {
 
 ### Callback Argument Structure
 
-| Field           | Type                 | Description                                           |
+| Field | Type | Description |
 | --------------- | -------------------- | ----------------------------------------------------- |
-| `route`         | `State`              | Target state (new route)                              |
+| `route` | `State` | Target state (new route) |
 | `previousRoute` | `State \| undefined` | Previous state (may be undefined on first transition) |
 
 ## 4. Return Value
@@ -86,29 +86,29 @@ useEffect(() => {
 
 ## 6. Possible Errors
 
-| Condition                  | Error Type                        | Message                                       |
+| Condition | Error Type | Message |
 | -------------------------- | --------------------------------- | --------------------------------------------- |
-| Listener is not a function | `TypeError`                       | `[router.subscribe] Expected a function...`   |
-| Listener is null           | `TypeError`                       | `[router.subscribe] Expected a function...`   |
-| Listener is an object      | `TypeError`                       | `[router.subscribe] Expected a function...`   |
-| Called after `dispose()`   | `RouterError` (`ROUTER_DISPOSED`) | also via a reference bound before disposal (#946) |
-| Too many listeners on `$$success` (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "$$success"` — a structural backstop for a subscription leak (#766) |
+| Listener is not a function | `TypeError` | `[router.subscribe] Expected a function...` |
+| Listener is null | `TypeError` | `[router.subscribe] Expected a function...` |
+| Listener is an object | `TypeError` | `[router.subscribe] Expected a function...` |
+| Called after `dispose()` | `RouterError` (`ROUTER_DISPOSED`) | also via a reference bound before disposal |
+| Too many listeners on `$$success` (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "$$success"` — a structural backstop for a subscription leak |
 
-**Proactive listener-count threshold (#1188)** — with `@real-router/validation-plugin` installed, a `[router.subscribe]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, so a subscription leak (a missing `unsubscribe`) is caught early. Core keeps the bare cap as the OOM-class backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
+**Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.subscribe]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, so a subscription leak (a missing `unsubscribe`) is caught early. Core keeps the bare cap as the OOM-class backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
 **Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
 
-**Async listener rejections are isolated by core (#944)** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener.
+**Async listener rejections are isolated by core** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener.
 
-**A synchronous reentrant `router.navigate()` from inside a listener is banned (#1030, RFC §4)** — it throws `RouterError(REENTRANT_NAVIGATION)` synchronously. Inside a listener the throw is isolated per-listener (surfaced via the error sink, non-fatal: other listeners still run and the outer navigation commits), but the listener's own navigation does **not** happen. To navigate in reaction to a transition, defer it: use an `async` listener (navigate after the first `await`), `queueMicrotask(() => router.navigate(...))`, or `router.navigate(...).catch(...)` outside the listener body. (The former model — a bounded `RecursionDepthError` at the `maxEventDepth` ceiling, suppressed per #945 — was removed in #1033: re-entrant emits are now coalesced at the emitter and the depth bound no longer exists.)
+**A synchronous reentrant `router.navigate()` from inside a listener is banned** — it throws `RouterError(REENTRANT_NAVIGATION)` synchronously. Inside a listener the throw is isolated per-listener (surfaced via the error sink, non-fatal: other listeners still run and the outer navigation commits), but the listener's own navigation does **not** happen. To navigate in reaction to a transition, defer it: use an `async` listener (navigate after the first `await`), `queueMicrotask(() => router.navigate(...))`, or `router.navigate(...).catch(...)` outside the listener body. Re-entrant emits are coalesced at the emitter; there is no depth bound.
 
 ## 7. Related Methods
 
-| Method                                      | When to use                                        |
+| Method | When to use |
 | ------------------------------------------- | -------------------------------------------------- |
-| `addEventListener()`                        | For subscribing to specific event types            |
-| `observable(router)` from `@real-router/rx` | For Observable API (RxJS-compatible)               |
-| `navigate()`                                | Initiates transition that will trigger `subscribe` |
+| `addEventListener()` | For subscribing to specific event types |
+| `observable(router)` from `@real-router/rx` | For Observable API (RxJS-compatible) |
+| `navigate()` | Initiates transition that will trigger `subscribe` |
 
 ## 8. Behavior
 
@@ -169,15 +169,15 @@ expect(spy2).toHaveBeenCalled();
 const spy = vi.fn();
 
 const unsubA = router.subscribe(spy);
-const unsubB = router.subscribe(spy);   // second, independent subscription
+const unsubB = router.subscribe(spy); // second, independent subscription
 
 await router.navigate("users");
-expect(spy).toHaveBeenCalledTimes(2);    // fired twice — both registrations active
+expect(spy).toHaveBeenCalledTimes(2); // fired twice — both registrations active
 
-unsubB();                                // removes only the second registration
+unsubB(); // removes only the second registration
 
 await router.navigate("orders");
-expect(spy).toHaveBeenCalledTimes(3);    // fired once more via unsubA's slot
+expect(spy).toHaveBeenCalledTimes(3); // fired once more via unsubA's slot
 ```
 
 This contract differs from [`addEventListener`](addEventListener), which **throws** on duplicate same-reference registration. `subscribe()` is silent because it's the end-user surface (UI bindings register from per-component effects and may legitimately re-subscribe across re-renders). If you want idempotent registration, gate yourself:
@@ -253,14 +253,14 @@ observable(router).subscribe({
 
 `subscribe()` and `subscribeLeave()` are symmetric — one for arrivals, one for departures:
 
-|                     | `subscribe()`        | `subscribeLeave()`                      |
+| | `subscribe()` | `subscribeLeave()` |
 | ------------------- | -------------------- | --------------------------------------- |
-| Event               | TRANSITION_SUCCESS   | TRANSITION_LEAVE_APPROVE                |
-| Timing              | After state changes  | Before state changes                    |
-| `router.getState()` | New route            | Still current route                     |
-| Async support       | No (fire-and-forget) | Yes — `Promise<void>` blocks pipeline   |
-| AbortSignal         | No                   | Yes — `signal` in callback state        |
-| Use for             | Arrival side-effects | Departure side-effects, exit animations |
+| Event | TRANSITION_SUCCESS | TRANSITION_LEAVE_APPROVE |
+| Timing | After state changes | Before state changes |
+| `router.getState()` | New route | Still current route |
+| Async support | No (fire-and-forget) | Yes — `Promise<void>` blocks pipeline |
+| AbortSignal | No | Yes — `signal` in callback state |
+| Use for | Arrival side-effects | Departure side-effects, exit animations |
 
 ```typescript
 // subscribe: "I arrived here"

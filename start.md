@@ -50,7 +50,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **Type**: `Promise<State>`
 - **Successful result**: Promise resolves with State; router is marked as started, state is set
-- **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error (#763). ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (#1661 / #1662, and since #1647 by the reentrancy ban — `$start` is a counted dispatch). Before that fix an `onStart` navigating to the boot's own route committed first, so the boot met its same-state check and `await start()` threw `SAME_STATES` while the router sat active and holding the right state
+- **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error. ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (and since by the reentrancy ban — `$start` is a counted dispatch). Before that fix an `onStart` navigating to the boot's own route committed first, so the boot met its same-state check and `await start()` threw `SAME_STATES` while the router sat active and holding the right state
 - **Special cases**:
   - On repeated call to started router rejects with `ROUTER_ALREADY_STARTED`
 
@@ -61,7 +61,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
   - `isActive() === true` during and after transition
   - Sets current state via `setState()`
 - **Event triggers** (in order of invocation on success):
-  1. `ROUTER_START` — start pipeline enters the navigation (two-phase: fires **before** the transition, #940)
+  1. `ROUTER_START` — start pipeline enters the navigation (two-phase: fires **before** the transition)
   2. `TRANSITION_START` — transition begins
   3. `TRANSITION_LEAVE_APPROVE` — deactivation approved (emitted even on the first navigation, where `fromState` is `undefined`; `subscribeLeave` **listeners** are deliberately NOT invoked then)
   4. `TRANSITION_SUCCESS` — transition completed
@@ -72,24 +72,24 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 ## 6. Possible Errors
 
-| Condition                        | Error Code                              | Description                                                  |
+| Condition | Error Code | Description |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
-| Router already started           | `ROUTER_ALREADY_STARTED`                | Repeated `start()` call; Promise rejects immediately         |
-| Path is not a string             | `TypeError` (native, no `code`)         | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` (#939) |
-| Path doesn't match any route     | `ROUTE_NOT_FOUND`                       | Route not found when `allowNotFound: false`; Promise rejects |
-| Guard blocked transition         | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects                      |
-| Transition cancelled             | `TRANSITION_CANCELLED`                  | `stop()` called during async transition; Promise rejects     |
+| Router already started | `ROUTER_ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
+| Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
+| Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
+| Guard blocked transition | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects |
+| Transition cancelled | `TRANSITION_CANCELLED` | `stop()` called during async transition; Promise rejects |
 
 ## 7. Related Methods
 
-| Method                                    | When to use                               |
+| Method | When to use |
 | ----------------------------------------- | ----------------------------------------- |
-| `stop()`                                  | To stop the router                        |
-| `isActive()`                              | To check if starting or router is started |
-| `navigate()`                              | For navigation after start                |
-| `getState()`                              | To get current state                      |
-| `createRouter(routes, { defaultRoute })`  | To set default route at creation time     |
-| `createRouter(routes, { allowNotFound })` | To allow unknown routes                   |
+| `stop()` | To stop the router |
+| `isActive()` | To check if starting or router is started |
+| `navigate()` | For navigation after start |
+| `getState()` | To get current state |
+| `createRouter(routes, { defaultRoute })` | To set default route at creation time |
+| `createRouter(routes, { allowNotFound })` | To allow unknown routes |
 
 ## 8. Behavior
 
@@ -110,7 +110,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - **Breaking (pre-1.0)**: When `allowNotFound: true` and the start path doesn't match any route, the resulting state now has `params: {}` instead of `params: { path: "/..." }`. The unmatched path is available via `state.path`.
 - **Repeated start**: Rejects with `ROUTER_ALREADY_STARTED` immediately
-- **`start(undefined)` without browser-plugin**: rejects with a `TypeError` (`[router.start] path must be a string …`). Core is platform-agnostic — a non-string path with no browser-plugin to inject a location is a programmer error, not a cryptic `codePointAt` crash (#939). The FSM still recovers (STARTING → IDLE) so a later well-formed `start()` succeeds. The guard runs **after** the start interceptor chain, so a browser-plugin's location injection is unaffected.
+- **`start(undefined)` without browser-plugin**: rejects with a `TypeError` (`[router.start] path must be a string …`). Core is platform-agnostic — a non-string path with no browser-plugin to inject a location is a programmer error, not a cryptic `codePointAt` crash. The FSM still recovers (STARTING → IDLE) so a later well-formed `start()` succeeds. The guard runs **after** the start interceptor chain, so a browser-plugin's location injection is unaffected.
 - **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
@@ -120,10 +120,10 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 - FSM reaches `READY` state only after successful transition
 - `getState()` is defined only after successful transition
-- `ROUTER_START` marks the start pipeline entering the navigation — two-phase, it fires **before** the transition (#940). A guard-blocked start still emits `ROUTER_START`, then `TRANSITION_ERROR` and a balancing `ROUTER_STOP` (plugin `onStart`/`onStop` stay paired); only the strict not-found path (`allowNotFound: false`) rejects before `ROUTER_START`
+- `ROUTER_START` marks the start pipeline entering the navigation — two-phase, it fires **before** the transition. A guard-blocked start still emits `ROUTER_START`, then `TRANSITION_ERROR` and a balancing `ROUTER_STOP` (plugin `onStart`/`onStop` stay paired); only the strict not-found path (`allowNotFound: false`) rejects before `ROUTER_START`
 - `TRANSITION_ERROR` is emitted for ALL error types
-- A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error (#763)
-- An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not `router.navigate` — so operators can filter start failures distinctly from navigation failures (#931)
+- A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error
+- An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not `router.navigate` — so operators can filter start failures distinctly from navigation failures
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
@@ -134,30 +134,30 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 ```
 start() called
        |
-   isActive() = true   (FSM: IDLE → STARTING)
+   isActive() = true (FSM: IDLE → STARTING)
        |
 +-----------------------------------+
-|  Success                          |
-|       |                           |
-|  FSM: STARTING → READY           |
-|       |                           |
-|  ROUTER_START                     |  (two-phase: before the transition)
-|       |                           |
-|  TRANSITION_START                 |
-|       |                           |
-|  guards execute                   |
-|       |                           |
-|  TRANSITION_SUCCESS               |
-|       |                           |
-|  Promise resolves with state      |
+| Success |
+| | |
+| FSM: STARTING → READY |
+| | |
+| ROUTER_START | (two-phase: before the transition)
+| | |
+| TRANSITION_START |
+| | |
+| guards execute |
+| | |
+| TRANSITION_SUCCESS |
+| | |
+| Promise resolves with state |
 +-----------------------------------+
 +-----------------------------------+
-|  Error (e.g. no route match)      |
-|       |                           |
-|  FSM: STARTING → IDLE            |
-|       |                           |
-|  TRANSITION_ERROR                 |  (ROUTER_START NOT emitted)
-|       |                           |
-|  Promise rejects with error       |
+| Error (e.g. no route match) |
+| | |
+| FSM: STARTING → IDLE |
+| | |
+| TRANSITION_ERROR | (ROUTER_START NOT emitted)
+| | |
+| Promise rejects with error |
 +-----------------------------------+
 ```

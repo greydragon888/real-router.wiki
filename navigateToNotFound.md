@@ -19,9 +19,9 @@ router.navigateToNotFound(path: string): State;
 
 ## 3. Parameters
 
-| Parameter | Type     | Required | Description                                                                                          |
+| Parameter | Type | Required | Description |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path`    | `string` | No       | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does** (#1644 / #1647): a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `ROUTER_NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
+| `path` | `string` | No | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does**: a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `ROUTER_NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
 
 ## 4. Return Value
 
@@ -41,11 +41,11 @@ router.navigateToNotFound(path: string): State;
 
 ## 6. Possible Errors
 
-| Condition                                                    | Error Code           | How to Handle                                                    |
+| Condition | Error Code | How to Handle |
 | ------------------------------------------------------------ | -------------------- | ---------------------------------------------------------------- |
-| Router not started, still starting, or stopped               | `ROUTER_NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
-| Router disposed                                              | `ROUTER_DISPOSED`    | Create a new router instance                                     |
-| A `canDeactivate` guard on the current route refused (#1643) | `CANNOT_DEACTIVATE`  | The state is untouched — this is the guard doing its job         |
+| Router not started, still starting, or stopped | `ROUTER_NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
+| Router disposed | `ROUTER_DISPOSED` | Create a new router instance |
+| A `canDeactivate` guard on the current route refused | `CANNOT_DEACTIVATE` | The state is untouched — this is the guard doing its job |
 
 ## 7. Usage Examples
 
@@ -92,14 +92,14 @@ function App() {
         context={route.transition?.from} // "items.view" — which route was active
         path={route.path} // "/items/10000" — which URL failed
       />
-    );
+);
   }
 
   return (
     <Layout>
       <Outlet />
     </Layout>
-  );
+);
 }
 ```
 
@@ -152,7 +152,7 @@ function NotFoundPage({ context, path }: { context?: string; path: string }) {
         Item at {path} was not found.{" "}
         <Link routeName="items">Browse all items</Link>
       </p>
-    );
+);
   }
 
   if (context?.startsWith("users")) {
@@ -160,14 +160,14 @@ function NotFoundPage({ context, path }: { context?: string; path: string }) {
       <p>
         User not found. <Link routeName="users">View all users</Link>
       </p>
-    );
+);
   }
 
   return (
     <p>
       Page {path} does not exist. <Link routeName="home">Go home</Link>
     </p>
-  );
+);
 }
 ```
 
@@ -195,12 +195,12 @@ lifecycle.addActivateGuard("secret", () => (toState) => {
 
 ## 8. Related Methods
 
-| Method                       | When to use                                                |
+| Method | When to use |
 | ---------------------------- | ---------------------------------------------------------- |
-| `router.navigate()`          | Navigate to a known route (async, goes through guards)     |
-| `router.navigateToDefault()` | Redirect to the default route (URL changes, async)         |
-| `router.start()`             | Initial navigation — handles `allowNotFound` automatically |
-| `router.canNavigateTo()`     | Check if navigation is allowed without navigating          |
+| `router.navigate()` | Navigate to a known route (async, goes through guards) |
+| `router.navigateToDefault()` | Redirect to the default route (URL changes, async) |
+| `router.start()` | Initial navigation — handles `allowNotFound` automatically |
+| `router.canNavigateTo()` | Check if navigation is allowed without navigating |
 
 ## 9. Behavior
 
@@ -216,22 +216,22 @@ lifecycle.addActivateGuard("secret", () => (toState) => {
 
 The resulting state has a special shape:
 
-| Property                          | Value                            | Description                                 |
+| Property | Value | Description |
 | --------------------------------- | -------------------------------- | ------------------------------------------- |
-| `name`                            | `"@@router/UNKNOWN_ROUTE"`       | Special constant, import as `UNKNOWN_ROUTE` |
-| `params`                          | `{}`                             | Always empty                                |
-| `path`                            | `"/failed/url"`                  | The URL that led to 404                     |
-| `transition.from`                 | `"previous.route"`               | Previous route name (if any)                |
-| `transition.segments.deactivated` | `["previous.route", "previous"]` | Segments that were left                     |
-| `transition.segments.activated`   | `["@@router/UNKNOWN_ROUTE"]`     | Always single-element                       |
+| `name` | `"@@router/UNKNOWN_ROUTE"` | Special constant, import as `UNKNOWN_ROUTE` |
+| `params` | `{}` | Always empty |
+| `path` | `"/failed/url"` | The URL that led to 404 |
+| `transition.from` | `"previous.route"` | Previous route name (if any) |
+| `transition.segments.deactivated` | `["previous.route", "previous"]` | Segments that were left |
+| `transition.segments.activated` | `["@@router/UNKNOWN_ROUTE"]` | Always single-element |
 
 ### Difference from `navigateToDefault()`
 
-| Aspect              | `navigateToNotFound()`           | `navigateToDefault()`        |
+| Aspect | `navigateToNotFound()` | `navigateToDefault()` |
 | ------------------- | -------------------------------- | ---------------------------- |
-| URL                 | Preserved (user sees failed URL) | Changes to default route URL |
-| Return              | `State` (sync)                   | `Promise<State>` (async)     |
-| Guards              | `canDeactivate` only             | Execute normally             |
-| Use case            | "This resource doesn't exist"    | "Go to starting page"        |
-| Transition metadata | Full (`from`, `segments`)        | Standard                     |
-| History             | Always replaces                  | Depends on options           |
+| URL | Preserved (user sees failed URL) | Changes to default route URL |
+| Return | `State` (sync) | `Promise<State>` (async) |
+| Guards | `canDeactivate` only | Execute normally |
+| Use case | "This resource doesn't exist" | "Go to starting page" |
+| Transition metadata | Full (`from`, `segments`) | Standard |
+| History | Always replaces | Depends on options |

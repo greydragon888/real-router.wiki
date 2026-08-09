@@ -16,11 +16,11 @@
 
 The architecture is a one-to-one mirror of [`@real-router/ssr-data-plugin`](./ssr-data-plugin) with three differences:
 
-| Aspect                   | `ssr-data-plugin`              | `rsc-server-plugin`                          |
+| Aspect | `ssr-data-plugin` | `rsc-server-plugin` |
 | ------------------------ | ------------------------------ | -------------------------------------------- |
-| Namespace claim          | `"data"`                       | `"rsc"`                                      |
-| Loader return type       | `Promise<unknown>`             | `Promise<ReactNode> \| ReactNode` (sync ok)  |
-| Generic on factory       | only on `DataLoaderFactoryMap` | also on `rscServerPluginFactory<Deps>()`     |
+| Namespace claim | `"data"` | `"rsc"` |
+| Loader return type | `Promise<unknown>` | `Promise<ReactNode> \| ReactNode` (sync ok) |
+| Generic on factory | only on `DataLoaderFactoryMap` | also on `rscServerPluginFactory<Deps>()` |
 
 The reasoning: a plugin **is** the right layer for per-route data publication via `claim.write()`. RSC payload is per-route data; the only architectural difference is the value's type (`ReactNode` instead of plain JSON), which has knock-on effects only at serialization time (see [§5](#5-serialization)).
 
@@ -97,12 +97,12 @@ Keys are **route names** (e.g., `"users.profile"`), not paths. Loaders may retur
 
 ```typescript
 const loaders: RscLoaderFactoryMap = {
-  home: () => () => <HomePage />,                   // sync
-  "users.profile": () => async (params) => {        // async
+  home: () => () => <HomePage />, // sync
+  "users.profile": () => async (params) => { // async
     const user = await fetchUser(params.id);
     return <UserProfile user={user} />;
   },
-  "posts.list": (_router, getDep) => async () => {  // DI
+  "posts.list": (_router, getDep) => async () => { // DI
     const db = getDep("db");
     return <PostsList posts={await db.posts.findAll()} />;
   },
@@ -117,24 +117,24 @@ Routes without a matching loader leave `state.context.rsc` as `undefined` and `g
 
 ```typescript
 const loaders: RscLoaderFactoryMap = {
-  home: () => () => <HomePage />,                                 // short form, defaults to "full"
-  "admin.dashboard": { ssr: false },                              // false → "client-only", no loader runs
+  home: () => () => <HomePage />, // short form, defaults to "full"
+  "admin.dashboard": { ssr: false }, // false → "client-only", no loader runs
   "users.profile": {
     ssr: "full",
     loader: () => async (params) => <UserProfile user={await fetchUser(params.id)} />,
   },
-  "docs.detail": {                                                // function-form resolver, per-navigation
-    ssr: (state) => state.params.format === "pdf" ? "client-only" : "full",
+  "docs.detail": { // function-form resolver, per-navigation
+    ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
     loader: () => () => <Doc />,
   },
 };
 ```
 
-| `ssr` value                  | mode marker     | loader behaviour                |
+| `ssr` value | mode marker | loader behaviour |
 | ---------------------------- | --------------- | ------------------------------- |
-| omitted / `true` / `"full"`  | `"full"`        | runs                            |
-| `false` / `"client-only"`    | `"client-only"` | **skipped** unconditionally     |
-| `(state) => RscSsrMode`      | resolver result | resolved per-navigation         |
+| omitted / `true` / `"full"` | `"full"` | runs |
+| `false` / `"client-only"` | `"client-only"` | **skipped** unconditionally |
+| `(state) => RscSsrMode` | resolver result | resolved per-navigation |
 
 The mode is published to `state.context.ssrRscMode` (typed via module augmentation). Read it via `getSsrRscMode(state)`:
 
@@ -283,13 +283,13 @@ if (request.method === "POST") {
 const router = cloneRouter(baseRouter, requestDeps);
 router.usePlugin(
   rscServerPluginFactory(loaders),
-  rscActionPluginFactory(() => actionResult),  // closure captures live mutation
+  rscActionPluginFactory(() => actionResult), // closure captures live mutation
 );
 
 const state = await router.start(pathname);
 
-state.context.rsc;        // ReactNode — Flight-stream
-state.context.rscAction;  // RscActionResult — JSON-serializable
+state.context.rsc; // ReactNode — Flight-stream
+state.context.rscAction; // RscActionResult — JSON-serializable
 
 const flight = renderToReadableStream(buildRscPayload(state));
 ```
@@ -364,7 +364,7 @@ const loaders: RscLoaderFactoryMap = {
   "users.profile": (_router, getDep) => (params) => {
     const upstreamSignal = (
       getDep as unknown as (k: string) => AbortSignal | undefined
-    )("abortSignal");
+)("abortSignal");
 
     return withTimeout(
       "users.profile",
@@ -375,7 +375,7 @@ const loaders: RscLoaderFactoryMap = {
         return <UserProfile user={user} />;
       },
       { upstreamSignal },
-    );
+);
   },
   "users.legacy": () => (params) => {
     throw new LoaderRedirect(`/users/${params.id}`, 301);
@@ -399,7 +399,7 @@ try {
 composes via `AbortSignal.any` (Node 20.3+) — typically the request-scoped
 signal threaded through `cloneRouter(base, { abortSignal })`.
 
-## 11. Post-hydration loader skip (#596)
+## 11. Post-hydration loader skip
 
 When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
@@ -444,7 +444,7 @@ Both `"rsc"` and `"rscAction"` namespaces are exclusive (collision detection in 
 
 ### Loader errors propagate
 
-If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. On the `start()` path the loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` (#763) — on SSR the per-request router is discarded, on the client it stays consistent with the observed success. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
+If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. On the `start()` path the loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` — on SSR the per-request router is discarded, on the client it stays consistent with the observed success. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
 
 ### `invalidate(router, "rsc")` is fire-and-forget
 
@@ -452,7 +452,7 @@ If a loader throws (sync or async), the error propagates through the `start()` p
 
 ### Post-hydration scratchpad rarely fires for RSC
 
-The plugin honours `state.context.rsc` from the post-hydration scratchpad (#596) — but RSC apps typically `excludeContext: ["rsc"]` on the SSR JSON. With `rsc` stripped, the scratchpad has no entry and the loader runs as today. The skip path matters only when the bundler-specific Flight pipeline arranges to thread an already-resolved `ReactNode` through hydration. See [§11](#11-post-hydration-loader-skip-596).
+The plugin honours `state.context.rsc` from the post-hydration scratchpad — but RSC apps typically `excludeContext: ["rsc"]` on the SSR JSON. With `rsc` stripped, the scratchpad has no entry and the loader runs as today. The skip path matters only when the bundler-specific Flight pipeline arranges to thread an already-resolved `ReactNode` through hydration. See [§11](#11-post-hydration-loader-skip).
 
 ### Coverage report appears empty in stdout
 
