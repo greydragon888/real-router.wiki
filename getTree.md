@@ -16,8 +16,6 @@
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
-import type { RouteTree } from "route-tree";
-// RouteTree is also re-exported from @real-router/core for convenience:
 import type { RouteTree } from "@real-router/core";
 
 const pluginApi = getPluginApi(router);
@@ -25,7 +23,7 @@ const pluginApi = getPluginApi(router);
 pluginApi.getTree(): RouteTree
 ```
 
-> **Note:** `getTree()` returns a properly typed `RouteTree`. The type is re-exported from `@real-router/core` for convenience — no need to import from internal `route-tree` package.
+> **Note:** `getTree()` returns a properly typed `RouteTree`, exported from `@real-router/core`. The route-tree layer lives inside core as `src/engine`; there is no separate package to import from.
 
 ### Return Value
 

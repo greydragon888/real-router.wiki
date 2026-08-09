@@ -77,7 +77,7 @@ deps.service.count = 42; // CHANGES original service
 
 | Method                                          | Description                                           |
 | ----------------------------------------------- | ----------------------------------------------------- |
-| [getDependenciesApi().get](getDependency)       | Get one dependency (throws ReferenceError if missing) |
+| [getDependenciesApi().get](getDependency)       | Get one dependency (`ReferenceError` if missing — needs [`@real-router/validation-plugin`](./validation-plugin); bare core returns `undefined`) |
 | [getDependenciesApi().has](hasDependency)       | Check if dependency exists                            |
 | [getDependenciesApi().set](setDependency)       | Set a single dependency                               |
 | [getDependenciesApi().setAll](setDependencies)  | Set multiple dependencies at once                     |
@@ -87,8 +87,9 @@ deps.service.count = 42; // CHANGES original service
 ### Comparison with get
 
 ```typescript
-// get — one dependency, throws if missing
-const api = depsApi.get("api"); // ReferenceError if missing
+// get — one dependency; ReferenceError if missing ONLY with
+// @real-router/validation-plugin. Bare core returns undefined — measured.
+const api = depsApi.get("api");
 
 // getAll — all dependencies, no errors
 const deps = depsApi.getAll();

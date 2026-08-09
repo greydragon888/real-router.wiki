@@ -81,7 +81,7 @@ console.log(api.getRootPath()); // "/admin"
 
 ### Plugin Implementation Pattern
 
-Every plugin that modifies root path should follow this pattern:
+Every plugin that modifies root path should follow this pattern — with one caveat spelled out below it:
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
@@ -103,3 +103,13 @@ const myPlugin = (router) => {
   };
 };
 ```
+
+
+### When `teardown()` actually restores
+
+The restore lands only when the plugin is removed from a **live** router — `usePlugin()` returns an `Unsubscribe`, and calling it runs `teardown()` while the router still accepts writes. Measured: `rootPath` goes back to `""`.
+
+Two paths do not restore, and neither is a bug you need to handle:
+
+- **`router.dispose()`** — the FSM enters `DISPOSED` *before* plugin teardown runs, so `setRootPath` throws `RouterError(DISPOSED)` inside `teardown()`. Core swallows it, `dispose()` completes normally, and `rootPath` keeps the plugin's value. Harmless: the router is gone. `@real-router/persistent-params-plugin` wraps its own restore in `try {} catch {}` for exactly this reason.
+- **`router.stop()`** — does not run plugin teardown at all; the plugin stays installed and `rootPath` keeps its value, ready for the next `start()`.
