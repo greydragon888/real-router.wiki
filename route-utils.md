@@ -684,6 +684,15 @@ isEditPage("edit"); // true
 isEditPage("view"); // false
 ```
 
+Currying is safe on a dynamic route name: an empty string or a non-string still
+returns a **function** (which then answers `false`), so a call site can curry
+first and check later without guarding the type.
+
+```typescript
+const test = startsWithSegment(maybeRouteName); // always a function
+test("users"); // false when the name was empty or not a string
+```
+
 ### Checking Route Hierarchy
 
 ```typescript
@@ -705,6 +714,6 @@ const siblings = utils.getSiblings("users.list");
 
 ## See Also
 
-- [useRouteUtils](./useRouteUtils) — React hook for RouteUtils access
+- [useRouteUtils](./useRouteUtils) — adapter door to `RouteUtils`: a hook/composable of that name in React, Preact, Solid, Vue and Svelte; Angular exposes `injectRouteUtils` instead
 - [getTree](./getTree) — Getting the RouteTree from router
 - [createRouter](./createRouter) — Core router
