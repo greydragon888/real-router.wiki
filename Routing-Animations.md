@@ -124,7 +124,7 @@ Defaults that work for most apps:
 
 ## Per-Adapter Notes
 
-All four recipes ship for all six adapters — React, Preact, Solid, Vue, Svelte, Angular. The `useRouteExit` / `useRouteEnter` primitives are identical across them; the differences are in the framework's idiomatic syntax for ref binding, signal access, and library integration.
+All four recipes ship for all six adapters — React, Preact, Solid, Vue, Svelte, Angular. The `useRouteExit` / `useRouteEnter` primitives are identical across the five hook-based adapters, and Angular ships the same pair as `injectRouteExit` / `injectRouteEnter`; the differences are in the framework's idiomatic syntax for ref binding, signal access, and library integration.
 
 | Adapter | "Library-driven" recipe uses |
 | --- | --- |

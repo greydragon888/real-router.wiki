@@ -1,6 +1,6 @@
 # useRouteUtils
 
-> Hook — `@real-router/react` · `@real-router/preact`
+> Hook — `@real-router/react` · `@real-router/preact` · `@real-router/solid` · `@real-router/vue` · `@real-router/svelte`; Angular exposes it as `injectRouteUtils`
 
 ## 1. Overview
 
@@ -65,7 +65,9 @@ return getRouteUtils(getPluginApi(router).getTree());
 
 1. Gets the router from context via `useRouter()`
 2. Gets the route tree via `getPluginApi(router).getTree()`
-3. Returns cached `RouteUtils` instance via `getRouteUtils()` — cached per-router via WeakMap, never recomputed across renders or navigations
+3. Returns cached `RouteUtils` instance via `getRouteUtils()` — the cache is a `WeakMap` keyed by the **tree node**, not by the router
+
+The tree keeps its identity across renders and navigations, so the same instance comes back every time. A route-CRUD call does rebuild it: measured, `routes.add()` and `routes.remove()` each replace the tree node, so the next `useRouteUtils()` returns a freshly computed instance — which is what you want, since the old one describes a tree that no longer exists.
 
 ## 5. Possible Errors
 
