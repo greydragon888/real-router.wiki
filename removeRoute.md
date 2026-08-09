@@ -99,7 +99,7 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 | `name` doesn't match pattern    | `TypeError`   | does not match pattern      |
 | `name` exceeds 10000 characters | `TypeError`   | exceeds maximum length      |
 | Unicode characters              | `TypeError`   | does not match pattern      |
-| Router is disposed              | `RouterError` | `ROUTER_DISPOSED`           |
+| Router is disposed              | `RouterError` | `DISPOSED`           |
 
 ### Behavior WITHOUT error (warning + no-op)
 
@@ -137,7 +137,7 @@ routesApi.remove("parent");
 
 // Error: router is disposed
 router.dispose();
-routesApi.remove("home"); // throws RouterError(ROUTER_DISPOSED)
+routesApi.remove("home"); // throws RouterError(DISPOSED)
 ```
 
 ## 7. Related Methods
@@ -338,4 +338,4 @@ If a navigation is in progress, the route can still be removed, but a warning is
 - Children are removed when parent is removed
 - Active route is not removed (protection from inconsistent state)
 - During navigation -- warning logged, but removal proceeds
-- `RouterError(ROUTER_DISPOSED)` if called on a disposed router
+- `RouterError(DISPOSED)` if called on a disposed router

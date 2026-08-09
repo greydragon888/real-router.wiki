@@ -76,7 +76,7 @@ lifecycle.addDeactivateGuard("form", newGuardFactory);
 | `name` not a string      | `TypeError`   | `[router.removeDeactivateGuard] Route name must be a string, got {type}` |
 | Invalid route name       | `TypeError`   | `[router.removeDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                 |
 | Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
-| Router is disposed       | `RouterError` | `ROUTER_DISPOSED`                         |
+| Router is disposed       | `RouterError` | `DISPOSED`                         |
 
 ## 7. Related Methods
 
@@ -179,7 +179,7 @@ const lifecycle = getLifecycleApi(router);
 
 router.dispose();
 
-lifecycle.removeDeactivateGuard("home"); // Throws RouterError(ROUTER_DISPOSED)
+lifecycle.removeDeactivateGuard("home"); // Throws RouterError(DISPOSED)
 ```
 
 ### Guarantees

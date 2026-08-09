@@ -450,7 +450,7 @@ See [plugin-architecture](./plugin-architecture) and [State](./State) for the fu
 
 **When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()` called synchronously from either side of the transition announce —
 
-- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, or — since — a plugin `onStart` hook / a raw `ROUTER_START` listener;
+- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, or a plugin `onStart` hook / a raw `ROUTER_START` listener;
 - **while the navigation is being prepared**: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, or a `defaultRoute` / `defaultParams` / `defaultSearch` option callback. **Not** `decodeParams` — it runs from `matchPath`, which prepares no navigation.
 
 Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log.
@@ -518,7 +518,7 @@ See [Routes-Mutation-Event](./Routes-Mutation-Event) for the full subscribeChang
 **How to fix**: to swap the route tree on a **running** router use `replace(routes)`, which is atomic, notifies subscribers and preserves external guards. To genuinely tear the router down, `stop()` first.
 
 ```typescript
-// ❌ throws ROUTER_NOT_STOPPED
+// ❌ throws NOT_STOPPED
 // getRoutesApi(router).clear();
 // getRoutesApi(router).add(newRoutes);
 

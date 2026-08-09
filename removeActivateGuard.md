@@ -72,7 +72,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 | `name` not a string      | `TypeError`   | `[router.removeActivateGuard] Route name must be a string, got {type}` |
 | Invalid route name       | `TypeError`   | `[router.removeActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                 |
 | Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
-| Router is disposed       | `RouterError` | `ROUTER_DISPOSED`                         |
+| Router is disposed       | `RouterError` | `DISPOSED`                         |
 
 ## 6. Related Methods
 
@@ -114,11 +114,11 @@ expect(() => {
   lifecycle.removeActivateGuard(null); // TypeError
 }).toThrowError(TypeError);
 
-// ROUTER_DISPOSED after dispose
+// DISPOSED after dispose
 router.dispose();
 expect(() => {
   lifecycle.removeActivateGuard("home");
-}).toThrowError("ROUTER_DISPOSED");
+}).toThrowError("DISPOSED");
 ```
 
 ### Edge Cases

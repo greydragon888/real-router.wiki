@@ -89,7 +89,7 @@ Extensions are tracked in `RouterInternals.routerExtensions`. During `router.dis
 
 ### Disposal Guard
 
-Calling `extendRouter` on a disposed router throws `RouterError(ROUTER_DISPOSED)`:
+Calling `extendRouter` on a disposed router throws `RouterError(DISPOSED)`:
 
 ```typescript
 router.dispose();

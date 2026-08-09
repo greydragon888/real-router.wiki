@@ -168,7 +168,7 @@ routesApi.update("dashboard", {
 
 | Condition                                      | Error            | Message                                                                                       |
 | ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
-| Router disposed                                | `RouterError`    | `ROUTER_DISPOSED`                                                                             |
+| Router disposed                                | `RouterError`    | `DISPOSED`                                                                             |
 | `name` not string                              | `TypeError`      | `Route name must be a string`                                                                 |
 | `name` whitespace-only                         | `TypeError`      | `must not be whitespace-only`                                                                 |
 | `name` doesn't match pattern                   | `TypeError`      | `does not match pattern`                                                                      |
@@ -190,7 +190,7 @@ routesApi.update("dashboard", {
 | `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
 | `forwardTo` target requires unavailable params | `Error`          | `[real-router] forwardTo target "X" requires params [Y] that are not available in source "Z"` |
 
-> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `ROUTER_DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and an **async `forwardTo` callback** are always thrown. The async check is now a core guard (`forwardTo callback cannot be async for route "X"`, parity with `add`/`replace`); with the plugin its own `forwardTo callback cannot be an async function` message fires first (row above), without it core's message does — either way `update` rejects it at registration instead of deferring a `TypeError` to navigation. A **reserved `@@` route name** is also always rejected (`[router.updateRoute] Route name "@@…" uses the reserved "@@" prefix` — internal routes cannot be updated, with or without the plugin). The type-validation rows, `route does not exist` (for a non-`@@` name), and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a **genuine no-op**: it neither throws nor seeds any config/guard, and emits no `TREE_CHANGED` event. Register `validationPlugin()` (typically `__DEV__`-gated) for the throwing checks.
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and an **async `forwardTo` callback** are always thrown. The async check is now a core guard (`forwardTo callback cannot be async for route "X"`, parity with `add`/`replace`); with the plugin its own `forwardTo callback cannot be an async function` message fires first (row above), without it core's message does — either way `update` rejects it at registration instead of deferring a `TypeError` to navigation. A **reserved `@@` route name** is also always rejected (`[router.updateRoute] Route name "@@…" uses the reserved "@@" prefix` — internal routes cannot be updated, with or without the plugin). The type-validation rows, `route does not exist` (for a non-`@@` name), and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a **genuine no-op**: it neither throws nor seeds any config/guard, and emits no `TREE_CHANGED` event. Register `validationPlugin()` (typically `__DEV__`-gated) for the throwing checks.
 
 ### Warning (non-blocking)
 
@@ -225,7 +225,7 @@ routesApi.update("r", { decodeParams: async (p) => p }); // TypeError: cannot be
 
 // Router disposed
 router.dispose();
-routesApi.update("home", {}); // RouterError: ROUTER_DISPOSED
+routesApi.update("home", {}); // RouterError: DISPOSED
 ```
 
 ## 7. Related Methods

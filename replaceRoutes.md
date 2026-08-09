@@ -76,7 +76,7 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 
 | Aspect | `clear()` + `add()` | `replace()` |
 | ------------------------- | ---------------------------- | ------------------------- |
-| Allowed on a running router | **No** (throws `ROUTER_NOT_STOPPED`) | Yes |
+| Allowed on a running router | **No** (throws `NOT_STOPPED`) | Yes |
 | Tree rebuilds | 2 | 1 |
 | State preservation | Lost | Preserved if route exists |
 | Subscribers notified | No | Yes (`TRANSITION_SUCCESS`, `revalidate: true`) |
@@ -90,14 +90,14 @@ Since this is not merely a preference: `clear()` refuses while a state is commit
 
 | Condition | Error | Message |
 | ------------------ | ------------- | ------------------------------------------------------- |
-| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
+| Router disposed | `RouterError` | `DISPOSED` |
 | Route not object | `TypeError` | `[router.addRoute] Route must be an object, got {type}` |
 | Name not string | `TypeError` | `[router.addRoute] Route name must be a string` |
 | Path not string | `TypeError` | `[router.addRoute] path must be a string` |
 | Whitespace in path | `Error` | `[router.addRoute] whitespace not allowed` |
 | Duplicate in batch | `Error` | `[router.addRoute] Duplicate route "{name}" in batch` |
 
-> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `ROUTER_DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard since — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), **reserved `@@` names** and **in-batch duplicate paths** (`[router.addRoute] Path "/x" is already defined`, the silent-shadow case where a later route's path hides an earlier one), and the core `forwardTo` errors (`Circular forwardTo`, async callback, chain-depth, invalid path constraint). The reserved-name + dup-path checks have bare-core parity with `add`. Only the name/path **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
+> **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), **reserved `@@` names** and **in-batch duplicate paths** (`[router.addRoute] Path "/x" is already defined`, the silent-shadow case where a later route's path hides an earlier one), and the core `forwardTo` errors (`Circular forwardTo`, async callback, chain-depth, invalid path constraint). The reserved-name + dup-path checks have bare-core parity with `add`. Only the name/path **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
 
 ### Blocking (error log + no-op)
 
@@ -272,7 +272,7 @@ routesApi.replace([{ name: "home", path: "/" }]);
 // Throws on disposed router
 router.dispose();
 routesApi.replace([{ name: "home", path: "/" }]);
-// RouterError: ROUTER_DISPOSED
+// RouterError: DISPOSED
 ```
 
 ### Edge Cases
@@ -281,7 +281,7 @@ routesApi.replace([{ name: "home", path: "/" }]);
 - **Single route (not array)**: Wraps in array, works as expected
 - **Unstarted router**: Works — no active state to revalidate, so `getState()` stays `undefined` (no event)
 - **Stopped router**: Works — no state revalidation (state is already `undefined`)
-- **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
+- **Disposed router**: Throws `RouterError` with `DISPOSED` code
 - **During navigation**: Logged no-op (`logger.error`) — not silent
 - **Nested routes**: Fully supported via `children`
 - **Validation**: Requires [@real-router/validation-plugin](./validation-plugin). External guards are preserved regardless of validation mode

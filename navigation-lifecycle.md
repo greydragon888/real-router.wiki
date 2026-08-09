@@ -13,7 +13,7 @@ Here's what happens from the moment `navigate()` is called to the moment the pro
 ```mermaid
 flowchart TD
     A([navigate called]) --> B{Router started?}
-    B -- No --> ERR1([Reject: ROUTER_NOT_STARTED])
+    B -- No --> ERR1([Reject: NOT_STARTED])
     B -- Yes --> C{Route exists?}
     C -- No --> ERR2([Reject: ROUTE_NOT_FOUND])
     C -- Yes --> D{forwardTo redirect?}
@@ -139,14 +139,14 @@ Navigation can fail at several points. Each failure produces a specific error co
 
 | When it fails              | Error code             | Events emitted                            |
 | -------------------------- | ---------------------- | ----------------------------------------- |
-| Router not started         | `ROUTER_NOT_STARTED`   | None                                      |
+| Router not started         | `NOT_STARTED`   | None                                      |
 | Route doesn't exist        | `ROUTE_NOT_FOUND`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Same state, no reload      | `SAME_STATES`          | `TRANSITION_ERROR`, `onTransitionError`   |
 | Deactivation guard blocked or threw | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
 | Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Navigation cancelled                | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 
-**ROUTER_NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
+**NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
 **CANNOT_DEACTIVATE** and **CANNOT_ACTIVATE** both carry a `segment` field on the error, telling you which route segment's guard blocked the navigation. This is useful for debugging when you have guards on multiple segments.
 

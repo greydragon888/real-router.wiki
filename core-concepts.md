@@ -177,7 +177,7 @@ stateDiagram-v2
 
 ### What each state means for you
 
-**`IDLE`** — The router exists but hasn't started. Calling `navigate()` will fail with `ROUTER_NOT_STARTED`. This is the initial state and also where the router returns after `stop()`.
+**`IDLE`** — The router exists but hasn't started. Calling `navigate()` will fail with `NOT_STARTED`. This is the initial state and also where the router returns after `stop()`.
 
 **`STARTING`** — `start()` was called and the router is performing its initial navigation. Guards run, plugins initialize. If initialization fails, the router returns to `IDLE`.
 

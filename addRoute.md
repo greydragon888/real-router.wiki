@@ -156,7 +156,7 @@ routesApi.add({
 
 ## 6. Possible Errors
 
-> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design; a path duplicating an already-registered route is silently last-wins-**shadowed**), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), an async `forwardTo` callback, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `DISPOSED`, the reserved `@@`-prefix name, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design; a path duplicating an already-registered route is silently last-wins-**shadowed**), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), an async `forwardTo` callback, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
 
 > **Default-channel guard — always on.** A route whose `defaultParams` names a key its own `path` declares with `?` is rejected at registration, with or without the plugin. The slot is the channel: put the value in `defaultSearch`.
 >
@@ -173,7 +173,7 @@ routesApi.add({
 
 | Condition                        | Error         | Message                                                        | Bare core? |
 | -------------------------------- | ------------- | -------------------------------------------------------------- | ---------- |
-| Router disposed                  | `RouterError` | `ROUTER_DISPOSED`                                              | ✅ always  |
+| Router disposed                  | `RouterError` | `DISPOSED`                                              | ✅ always  |
 | Reentrant CRUD (from `subscribeChanges`) | `RouterError` | `REENTRANT_TREE_MUTATION`                             | ✅ always  |
 | Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        | plugin     |
 | Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                | plugin     |
@@ -241,7 +241,7 @@ routesApi.add({
 // Router disposed
 router.dispose();
 routesApi.add({ name: "x", path: "/x" });
-// Error: RouterError ROUTER_DISPOSED
+// Error: RouterError DISPOSED
 ```
 
 ## 7. Related Methods
@@ -413,7 +413,7 @@ routesApi.add({
 
 - **Empty batch `[]`**: Works without error, nothing added
 - **Stopped router**: Can add routes to stopped router
-- **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
+- **Disposed router**: Throws `RouterError` with `DISPOSED` code
 - **Query params in path**: `"/search?q&page"` works
 - **Matrix params**: `"/product/:id;color;size"` works
 - **Splat/wildcard**: `"/files/*path"` works

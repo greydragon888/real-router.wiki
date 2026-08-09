@@ -79,7 +79,7 @@ The method does not throw exceptions and does not return errors. It is always sa
 | `dispose()`  | To permanently terminate (cannot restart)          |
 | `isActive()` | To check if router is active (started or starting) |
 | `getState()` | Returns `undefined` after stopping                 |
-| `navigate()` | Returns `ROUTER_NOT_STARTED` after stopping        |
+| `navigate()` | Returns `NOT_STARTED` after stopping        |
 
 ## 8. Behavior
 
@@ -114,7 +114,7 @@ After `stop()` the following are preserved:
 
 ### Protection from Navigation After Stop
 
-After `stop()` all navigation methods return `ROUTER_NOT_STARTED` error:
+After `stop()` all navigation methods return `NOT_STARTED` error:
 
 - `navigate()`
 - `navigateToDefault()`
@@ -153,7 +153,7 @@ router.getState() === undefined
 
 ### Overview
 
-- **What it does**: Permanently destroys the router, clearing all state, routes, plugins, and event listeners. Unlike `stop()`, the router cannot be restarted after `dispose()` — all methods throw `ROUTER_DISPOSED` error.
+- **What it does**: Permanently destroys the router, clearing all state, routes, plugins, and event listeners. Unlike `stop()`, the router cannot be restarted after `dispose()` — all methods throw `DISPOSED` error.
 - **When to use**:
   - When completely shutting down the application
   - In cleanup handlers for long-lived applications
@@ -188,7 +188,7 @@ useEffect(() => {
 
 // After dispose, all methods throw
 router.dispose();
-router.navigate("home"); // Throws RouterError(ROUTER_DISPOSED)
+router.navigate("home"); // Throws RouterError(DISPOSED)
 ```
 
 ### Parameters
@@ -212,18 +212,17 @@ The method takes no parameters.
   - `isActive()` returns `false`
 - **Event triggers**:
   - `ROUTER_STOP` — emitted only if router was started (before disposal)
-  - `ROUTER_DISPOSE` — emitted after all cleanup
+  - No dispose-specific event exists — plugins observe teardown through their `teardown` hook
 - **Cleanup order**:
   1. Abort any in-flight navigation
   2. Cancel active transitions
   3. Stop router if running (emit `ROUTER_STOP`)
-  4. Emit `ROUTER_DISPOSE` event
-  5. Clear all event listeners
-  6. Dispose all plugins
-  7. Clear all routes
-  8. Clear all guards
-  9. Reset state
-  10. Clear dependencies
+  4. Clear all event listeners
+  5. Dispose all plugins (each `teardown` hook runs)
+  6. Clear all routes
+  7. Clear all guards
+  8. Reset state
+  9. Clear dependencies
 - **Configuration destruction**: Options, routes, plugins, and event listeners are all permanently removed
 
 ### Possible Errors
@@ -245,7 +244,7 @@ The method does not throw exceptions. It is always safe to call.
 - **Disposing a started router**: Stops router, clears all state and configuration
 - **Calling on non-started router**: Safe, nothing happens
 - **Multiple calls**: Idempotent — second call is a no-op
-- **After dispose**: All mutating methods throw `ROUTER_DISPOSED` error
+- **After dispose**: All mutating methods throw `DISPOSED` error
 
 #### Difference from stop()
 
@@ -270,7 +269,7 @@ router.dispose(); // Safe — no-op, no error
 #### Guarantees
 
 - Method is always safe to call
-- `ROUTER_DISPOSE` event is emitted exactly once per router instance
+- Plugin `teardown` hooks run on disposal
 - All cleanup happens synchronously
 - Multiple calls are idempotent
 - After dispose, the router instance is unusable

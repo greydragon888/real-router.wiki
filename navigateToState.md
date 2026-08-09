@@ -62,11 +62,11 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 
 | Error                             | Condition                                                        |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `RouterError` (`ROUTER_DISPOSED`) | Router has been disposed via `dispose()`                          |
+| `RouterError` (`DISPOSED`) | Router has been disposed via `dispose()`                          |
 | `TypeError`                       | `state` is not a valid State object (missing `name` or `path`)    |
 | `TypeError`                       | `options` is not a plain object (e.g. `null`, `string`, `number`) |
 
-The `ROUTER_DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
+The `DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
 
 ```typescript
 router.dispose();
@@ -76,7 +76,7 @@ const api = getPluginApi(router);
 try {
   void api.navigateToState(state, {});
 } catch (err) {
-  // RouterError with code ROUTER_DISPOSED
+  // RouterError with code DISPOSED
 }
 ```
 

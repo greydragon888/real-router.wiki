@@ -87,7 +87,7 @@ depsApi.set("version", "1.0.0"); // No warning
 | `name` is not a string                  | `TypeError`   | `[router.setDependency] dependency name must be a string, got {type}`        |
 | Dependency limit exceeded (default 100) | `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
 
-> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
 
 
 ### Error Examples

@@ -140,7 +140,7 @@ This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugi
 | **Error isolation** | A throwing handler is reported and does not stop other handlers or re-throw to the caller. |
 | **Duplicates** | Lenient — each `subscribeChanges` call is an independent subscription with its own unsubscribe. |
 | **Clone isolation** | A cloned router ([`cloneRouter`](./clone)) has an independent channel; mutations never cross the clone boundary. |
-| **dispose** | `router.dispose()` releases all subscriptions before tearing down routes — no event fires during disposal. A `subscribeChanges` call **after** `dispose()` — including a reference bound beforehand (`const s = routes.subscribeChanges.bind(routes)`) — throws `RouterError(ROUTER_DISPOSED)` rather than silently re-registering a dead listener, consistent with [`router.subscribe`](./subscribe) / `subscribeLeave`. |
+| **dispose** | `router.dispose()` releases all subscriptions before tearing down routes — no event fires during disposal. A `subscribeChanges` call **after** `dispose()` — including a reference bound beforehand (`const s = routes.subscribeChanges.bind(routes)`) — throws `RouterError(DISPOSED)` rather than silently re-registering a dead listener, consistent with [`router.subscribe`](./subscribe) / `subscribeLeave`. |
 
 > **Forward-compatibility:** write `switch (event.op)` with an explicit `default`. Do not depend on `Object.keys(event)`, array ordering, or the absence of future fields.
 

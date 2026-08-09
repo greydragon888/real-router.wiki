@@ -116,7 +116,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 
 | Condition                    | Error Type    | Message                                                                                 |
 | ---------------------------- | ------------- | --------------------------------------------------------------------------------------- |
-| Router disposed              | `RouterError` | `ROUTER_DISPOSED`                                                                       |
+| Router disposed              | `RouterError` | `DISPOSED`                                                                       |
 | `name` not a string          | `TypeError`   | `[router.addDeactivateGuard] Route name must be a string, got {type}`                                               |
 | Invalid route name           | `TypeError`   | `[router.addDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                                                               |
 | Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
@@ -267,4 +267,4 @@ lifecycle.addDeactivateGuard("route1", false); // Overwrite -- OK
 - Self-modification is blocked to prevent desync
 - Limits are separate for addActivateGuard and addDeactivateGuard (200 each)
 - Boolean shorthand is compiled to function
-- Throws `RouterError(ROUTER_DISPOSED)` if the router has been disposed
+- Throws `RouterError(DISPOSED)` if the router has been disposed

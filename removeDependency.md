@@ -89,7 +89,7 @@ depsApi.get("tempService"); // ReferenceError
 | Router disposed   | `RouterError` | `DISPOSED`                                                                |
 | `name` not string | `TypeError`   | `[router.removeDependency] dependency name must be a string, got {type}` |
 
-> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
 
 
 Non-existent dependency does **not** throw -- it logs a warning instead. This is intentional for idempotent cleanup.

@@ -119,7 +119,7 @@ On plugin detachment:
 
 1. Calls unsubscribe functions returned by `addInterceptor("buildPath", fn)` and `addInterceptor("forwardState", fn)`
 2. Releases the `persistentParams` context-namespace claim
-3. Restores original `rootPath` via `api.setRootPath()` (swallows the `ROUTER_DISPOSED` throw during `router.dispose()`)
+3. Restores original `rootPath` via `api.setRootPath()` (swallows the `DISPOSED` throw during `router.dispose()`)
 
 ## 5. Router Interaction
 

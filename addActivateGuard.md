@@ -123,7 +123,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 
 | Condition                       | Error Type    | Message                                                                                                         |
 | ------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
-| Router is disposed              | `RouterError` | `DISPOSED` (error code: `ROUTER_DISPOSED`)                                                                      |
+| Router is disposed              | `RouterError` | `DISPOSED`                                                                      |
 | `name` is not a string          | `TypeError`   | `[router.addActivateGuard] Route name must be a string, got {type}`                                             |
 | Invalid route name format       | `TypeError`   | `[router.addActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...` |
 | Name is whitespace only         | `TypeError`   | `[router.addActivateGuard] Route name cannot contain only whitespace`                                           |
@@ -245,7 +245,7 @@ Name and handler validation requires [@real-router/validation-plugin](./validati
 
 ### Disposed Router
 
-Calling `addActivateGuard` after `router.dispose()` throws a `RouterError` with code `ROUTER_DISPOSED`:
+Calling `addActivateGuard` after `router.dispose()` throws a `RouterError` with code `DISPOSED`:
 
 ```typescript
 const router = createRouter(routes);

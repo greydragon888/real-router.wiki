@@ -63,7 +63,7 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 
 | Condition                  | Error Type    | Message                                                      |
 | -------------------------- | ------------- | ------------------------------------------------------------ |
-| Router is disposed         | `RouterError` | `ROUTER_DISPOSED`                                            |
+| Router is disposed         | `RouterError` | `DISPOSED`                                            |
 | `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The disposed check always runs.

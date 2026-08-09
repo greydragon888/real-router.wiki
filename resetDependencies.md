@@ -80,7 +80,7 @@ Method takes no parameters.
 
 | Condition       | Error Type    | Code              |
 | --------------- | ------------- | ----------------- |
-| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
+| Router disposed | `RouterError` | `DISPOSED` |
 
 Idempotent -- does not throw when called on an already-empty container.
 
@@ -91,7 +91,7 @@ router.dispose();
 const depsApi = getDependenciesApi(router);
 
 depsApi.reset();
-// RouterError: ROUTER_DISPOSED
+// RouterError: DISPOSED
 ```
 
 ## 7. Related Methods
@@ -122,7 +122,7 @@ depsApi.reset();
 
 - **Removes all dependencies**: `getAll()` returns `{}`
 - **Idempotency**: Safe to call multiple times, including on empty container
-- **Throws after dispose**: `RouterError(ROUTER_DISPOSED)`
+- **Throws after dispose**: `RouterError(DISPOSED)`
 
 ### From Tests
 
@@ -282,7 +282,7 @@ expect(depsApi.has("testDep2")).toBe(false);
 
 - Returns `void`
 - Idempotency -- safe to call on empty container
-- Throws `RouterError(ROUTER_DISPOSED)` if router is disposed
+- Throws `RouterError(DISPOSED)` if router is disposed
 - All dependencies removed (including falsy values)
 - All special keys removed (Unicode, empty string, special characters)
 - Can set new dependencies after reset
