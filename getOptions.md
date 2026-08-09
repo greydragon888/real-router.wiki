@@ -73,18 +73,27 @@ Method takes no parameters.
 
 ### Options Fields
 
-| Option               | Type                                             | Default                                   | Description                                    |
-| -------------------- | ------------------------------------------------ | ----------------------------------------- | ---------------------------------------------- |
-| `defaultRoute`       | `string \| DefaultRouteCallback`                 | `""`                                      | Default route to navigate to on start          |
-| `defaultParams`      | `Params \| DefaultParamsCallback`                | `{}`                                      | Default parameters for the default route       |
-| `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"`                              | How to handle trailing slashes in URLs         |
-| `queryParamsMode`    | `"default" \| "strict" \| "loose"`               | `"loose"`                                 | How to handle query parameters during matching |
-| `queryParams`        | `QueryParamsOptions`                             | See below                                 | Query parameter parsing options                |
-| `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`                               | How to encode URL parameters                   |
-| `allowNotFound`      | `boolean`                                        | `true`                                    | Allow matching routes that don't exist         |
-| `rewritePathOnMatch` | `boolean`                                        | `true`                                    | Rewrite path on successful match               |
-| `logger`             | `Partial<LoggerConfig>`                          | `undefined`                               | Logger configuration                           |
-| `limits`             | `Partial<LimitsConfig>`                          | See [RouterOptions](RouterOptions#limits) | Resource limits configuration                  |
+Ten keys are always present, in this order:
+
+| Option               | Type                                             | Default        | Description                                    |
+| -------------------- | ------------------------------------------------ | -------------- | ---------------------------------------------- |
+| `defaultRoute`       | `string \| DefaultRouteCallback`                 | `""`           | Default route to navigate to on start          |
+| `defaultParams`      | `Params \| DefaultParamsCallback`                | `{}`           | Path-channel defaults for the default route    |
+| `defaultSearch`      | `SearchParams \| DefaultSearchCallback`          | `{}`           | Query-channel defaults for the default route   |
+| `trailingSlash`      | `"strict" \| "never" \| "always" \| "preserve"`  | `"preserve"`   | How to handle trailing slashes in URLs         |
+| `caseSensitive`      | `boolean`                                        | `true`         | Whether `/Users` matches route `/users`        |
+| `queryParamsMode`    | `"default" \| "strict" \| "loose"`               | `"loose"`      | How to handle query parameters during matching |
+| `queryParams`        | `QueryParamsOptions`                             | See below      | Query parameter parsing options                |
+| `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`    | How to encode URL parameters                   |
+| `allowNotFound`      | `boolean`                                        | `true`         | Allow matching routes that don't exist         |
+| `rewritePathOnMatch` | `boolean`                                        | `true`         | Rewrite path on successful match               |
+
+Two constructor options behave differently and are **not** part of that ten:
+
+| Option   | In the returned object?                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
+| `logger` | **Never** — measured, it is absent even when supplied to `createRouter`. The config is consumed at construction; read the effective behaviour through the logger itself |
+| `limits` | Only when you supplied it. Absent otherwise, so read it defensively: `getOptions().limits?.maxPlugins`        |
 
 ### `queryParams` Default Value
 
@@ -97,7 +106,7 @@ Method takes no parameters.
 }
 ```
 
-> **Note:** If `defaultRoute` or `defaultParams` were configured as callback functions, `getOptions()` returns the **function reference**, not the resolved value. The callbacks are resolved internally at the point of use (`start()`, `navigateToDefault()`).
+> **Note:** If `defaultRoute`, `defaultParams` or `defaultSearch` were configured as callback functions, `getOptions()` returns the **function reference**, not the resolved value (measured). The callbacks are resolved internally at the point of use (`start()`, `navigateToDefault()`).
 
 For full details on each option, see [RouterOptions](RouterOptions).
 
