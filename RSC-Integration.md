@@ -2,7 +2,7 @@
 
 React Server Components (RSC) split your component tree across two runtimes — Server Components run on the server with `react-server` condition (no hooks, no client state), Client Components run in the browser. Real-router's role in this picture is the same as in classic SSR: **map URLs to state**. Everything else — bundling, Flight rendering, HTML streaming — is a bundler concern.
 
-This guide explains how the pieces fit together, why the architecture looks the way it does, and how to wire up an end-to-end RSC application using [@real-router/rsc-server-plugin](./rsc-server-plugin) plus a Vite-native RSC bundler (`@vitejs/plugin-rsc`). The complete reference implementation lives in [`examples/web/react/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-rsc).
+This guide explains how the pieces fit together, why the architecture looks the way it does, and how to wire up an end-to-end RSC application using [@real-router/rsc-server-plugin](./rsc-server-plugin) plus a Vite-native RSC bundler (`@vitejs/plugin-rsc`). The complete reference implementation lives in [`examples/web/react/ssr-examples/ssr-rsc/`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc).
 
 ---
 
@@ -524,5 +524,5 @@ Read that example top-to-bottom before starting your own RSC app. It's deliberat
 - [SSR Hydration](./SSR-Hydration) — `serializeRouterState` + `hydrateRouter` lifecycle, including `excludeContext`
 - [Data Loading](./Data-Loading) — overall data-loading patterns (router + store + UI) for non-RSC apps
 - [Plugin Architecture](./plugin-architecture) — `claimContextNamespace`, `addInterceptor`
-- [@vitejs/plugin-rsc](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-rsc) — multi-environment RSC bundler used in the example
+- [@vitejs/plugin-rsc](https://github.com/vitejs/vite-plugin-react/tree/main/packages/rsc-server-plugin) — multi-environment RSC bundler used in the example
 - [rsc-html-stream](https://github.com/devongovett/rsc-html-stream) — Flight injection library (server + client)

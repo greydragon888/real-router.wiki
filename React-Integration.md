@@ -487,7 +487,7 @@ No built-in SSR support. For SSR:
 - Initialize with the matched URL (`router.start(url)`).
 - `previousRoute` will be undefined on server.
 
-See the [`examples/react/ssr`](https://github.com/greydragon888/real-router/tree/master/examples/react/ssr) directory for a full Express + React 19 setup.
+See the [`examples/web/react/ssr-examples/ssr`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr) directory for a full Express + React 19 setup.
 
 ---
 

@@ -89,7 +89,7 @@ app.whenReady().then(() => {
 - `protocol.handle` with a **SPA fallback** (`.catch(() => net.fetch(index.html))`) — deep-link reloads hit `app://real-router/users/123`, not a file on disk.
 - `privileges: { standard: true, secure: true, supportFetchAPI: true }` — `standard` makes the scheme a real origin, `secure` allows service workers / mixed content, `supportFetchAPI` lets your renderer `fetch("/api/...")` relative to the app origin.
 
-Runnable demo: [`examples/electron/react`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react) (browser-plugin) · [`examples/electron/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react-navigation) (navigation-plugin + full exclusive methods).
+Runnable demo: [`examples/desktop/electron/react`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react) (browser-plugin) · [`examples/desktop/electron/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react-navigation) (navigation-plugin + full exclusive methods).
 
 ### `file://` + hash fallback — for existing CRA ports
 
@@ -114,7 +114,7 @@ router.usePlugin(hashPluginFactory({ hashPrefix: "!" }));
 // URLs become: file:///.../index.html#!/dashboard
 ```
 
-Runnable demo: [`examples/electron/react-hash`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react-hash).
+Runnable demo: [`examples/desktop/electron/react-hash`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react-hash).
 
 > **Do not use `browser-plugin` with `loadFile`.** `pushState({}, "", "/dashboard")` on `file://` throws `SecurityError`. The plugin will fail at the first navigation.
 
@@ -176,7 +176,7 @@ export default defineConfig({
 - `identifier` must be unique across every Tauri app installed on the test machine, otherwise `tauri build` refuses to generate the bundle.
 - `productName` must also be unique — drives the app-bundle name.
 
-Runnable demo: [`examples/tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/tauri/react) (browser-plugin).
+Runnable demo: [`examples/desktop/tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/tauri/react) (browser-plugin).
 
 ### Navigation API caveat (WebKit OS matrix)
 
@@ -199,9 +199,9 @@ If you use `@real-router/navigation-plugin` in Tauri, its availability is **gate
 Error: [navigation-plugin] Navigation API is not supported. Use @real-router/browser-plugin instead.
 ```
 
-This is intentional — failing fast is better than silent degradation, because the exclusive methods (`peekBack`, `hasVisited`, `traverseToLast`, etc.) cannot be emulated without the API. For a wider OS matrix, use [`examples/tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/tauri/react) with `browser-plugin` instead.
+This is intentional — failing fast is better than silent degradation, because the exclusive methods (`peekBack`, `hasVisited`, `traverseToLast`, etc.) cannot be emulated without the API. For a wider OS matrix, use [`examples/desktop/tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/tauri/react) with `browser-plugin` instead.
 
-Runnable demo: [`examples/tauri/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/tauri/react-navigation).
+Runnable demo: [`examples/desktop/tauri/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/tauri/react-navigation).
 
 ---
 
@@ -257,13 +257,13 @@ You're using `browser-plugin` or `navigation-plugin` on a `file://` URL. The His
 
 | Example | Plugin | Scheme | Demonstrates |
 | --- | --- | --- | --- |
-| [`electron/react`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react) | `browser-plugin` | `app://` | Custom protocol, deep-link reload, SPA fallback |
-| [`electron/react-hash`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react-hash) | `hash-plugin` | `file://` | `loadFile` + hash routing, CRA-port migration path |
-| [`electron/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/electron/react-navigation) | `navigation-plugin` | `app://` | All 9 exclusive methods, `HistoryPanel` UI |
-| [`tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/tauri/react) | `browser-plugin` | `tauri://` / `https://tauri.localhost` | Universal Tauri setup, works on every OS |
-| [`tauri/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/tauri/react-navigation) | `navigation-plugin` | `tauri://` / `https://tauri.localhost` | Navigation API with WebKit OS matrix |
+| [`electron/react`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react) | `browser-plugin` | `app://` | Custom protocol, deep-link reload, SPA fallback |
+| [`electron/react-hash`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react-hash) | `hash-plugin` | `file://` | `loadFile` + hash routing, CRA-port migration path |
+| [`electron/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/electron/react-navigation) | `navigation-plugin` | `app://` | All 9 exclusive methods, `HistoryPanel` UI |
+| [`tauri/react`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/tauri/react) | `browser-plugin` | `tauri://` / `https://tauri.localhost` | Universal Tauri setup, works on every OS |
+| [`tauri/react-navigation`](https://github.com/greydragon888/real-router/tree/master/examples/desktop/tauri/react-navigation) | `navigation-plugin` | `tauri://` / `https://tauri.localhost` | Navigation API with WebKit OS matrix |
 
-Every example is a standalone Vite project — `cd examples/electron/react && pnpm dev` launches the Electron window; `cd examples/tauri/react && pnpm tauri dev` launches Tauri (requires the Rust toolchain).
+Every example is a standalone Vite project — `cd examples/desktop/electron/react && pnpm dev` launches the Electron window; `cd examples/desktop/tauri/react && pnpm tauri dev` launches Tauri (requires the Rust toolchain).
 
 ---
 

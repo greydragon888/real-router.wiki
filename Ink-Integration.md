@@ -104,7 +104,7 @@ render(
 );
 ```
 
-A full runnable app lives at [`examples/react/ink-demo`](https://github.com/greydragon888/real-router/tree/master/examples/react/ink-demo).
+A full runnable app lives at [`examples/console/react-ink`](https://github.com/greydragon888/real-router/tree/master/examples/console/react-ink).
 
 ---
 
