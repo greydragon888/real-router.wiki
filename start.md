@@ -52,7 +52,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - **Successful result**: Promise resolves with State; router is marked as started, state is set
 - **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error. ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (and since by the reentrancy ban — `$start` is a counted dispatch). Before that fix an `onStart` navigating to the boot's own route committed first, so the boot met its same-state check and `await start()` threw `SAME_STATES` while the router sat active and holding the right state
 - **Special cases**:
-  - On repeated call to started router rejects with `ROUTER_ALREADY_STARTED`
+  - On repeated call to started router rejects with `ALREADY_STARTED`
 
 ## 5. Side Effects
 
@@ -74,7 +74,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 
 | Condition | Error Code | Description |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
-| Router already started | `ROUTER_ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
+| Router already started | `ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
 | Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
 | Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
 | Guard blocked transition | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects |
@@ -109,9 +109,9 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 ### Edge Cases
 
 - **Breaking (pre-1.0)**: When `allowNotFound: true` and the start path doesn't match any route, the resulting state now has `params: {}` instead of `params: { path: "/..." }`. The unmatched path is available via `state.path`.
-- **Repeated start**: Rejects with `ROUTER_ALREADY_STARTED` immediately
+- **Repeated start**: Rejects with `ALREADY_STARTED` immediately
 - **`start(undefined)` without browser-plugin**: rejects with a `TypeError` (`[router.start] path must be a string …`). Core is platform-agnostic — a non-string path with no browser-plugin to inject a location is a programmer error, not a cryptic `codePointAt` crash. The FSM still recovers (STARTING → IDLE) so a later well-formed `start()` succeeds. The guard runs **after** the start interceptor chain, so a browser-plugin's location injection is unaffected.
-- **Concurrent calls**: Second `start()` during async transition gets `ROUTER_ALREADY_STARTED`
+- **Concurrent calls**: Second `start()` during async transition gets `ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
 - **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
 - **Empty string as path**: normalized to `"/"` — resolves to the root route if defined, else an `UNKNOWN_ROUTE` state (default, `allowNotFound: true`) or `ROUTE_NOT_FOUND` under `allowNotFound: false` — no `defaultRoute` fallback (see `allowNotFound`)

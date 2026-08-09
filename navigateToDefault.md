@@ -104,9 +104,9 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | -------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `defaultRoute` not set | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
 | `defaultRoute` route doesn't exist | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Ensure route is added to router |
-| Router not started | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED` | Call only after `router.start()` |
+| Router not started | Promise rejects with `RouterError` with code `NOT_STARTED` | Call only after `router.start()` |
 | Called from a plugin's `onStart` or a `$start` listener | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
-| Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `ROUTER_NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
+| Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
 | Guard returned `false` | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE` | Check canActivate guards logic |
 | Navigation cancelled | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
 | Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES` | Use `{ force: true }` or `{ reload: true }` |
@@ -141,7 +141,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 - **Callback returns unknown route**: If `DefaultRouteCallback` returns a name absent in the route tree, `navigate()` rejects with `ROUTE_NOT_FOUND`. With [@real-router/validation-plugin](./validation-plugin) installed, the rejection carries an explicit message identifying the `defaultRoute` callback as the source
 - **Concurrent calls**: With multiple simultaneous calls previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`
-- **Call on stopped router**: Delegates to `navigate()`, which returns `ROUTER_NOT_STARTED` error
+- **Call on stopped router**: Delegates to `navigate()`, which returns `NOT_STARTED` error
 - **Special characters in params**: Supports unicode, URL characters, empty strings, zero and negative numbers in `defaultParams`
 
 ### Guarantees
@@ -149,4 +149,4 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 - Promise resolves or rejects exactly once
 - Guards execute in normal order
 - Options validation happens before navigation starts with clear error message
-- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `TRANSITION_CANCELLED`, `ROUTER_NOT_STARTED`, and `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` for guard blocks — are internally suppressed, so no `unhandledRejection` or spurious error log is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection
+- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `TRANSITION_CANCELLED`, `NOT_STARTED`, and `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` for guard blocks — are internally suppressed, so no `unhandledRejection` or spurious error log is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection

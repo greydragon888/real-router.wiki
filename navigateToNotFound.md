@@ -21,13 +21,13 @@ router.navigateToNotFound(path: string): State;
 
 | Parameter | Type | Required | Description |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path` | `string` | No | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does**: a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `ROUTER_NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
+| `path` | `string` | No | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does**: a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
 
 ## 4. Return Value
 
 - **Type**: `State` (synchronous — not a Promise)
 - **Successful result**: Returns the new `State` object with `name: UNKNOWN_ROUTE`
-- **No rejection**: it is synchronous, so failures are thrown, never rejected. It throws `ROUTER_NOT_STARTED`, `ROUTER_DISPOSED`, or `CANNOT_DEACTIVATE` when a guard refuses the departure (see Possible Errors)
+- **No rejection**: it is synchronous, so failures are thrown, never rejected. It throws `NOT_STARTED`, `DISPOSED`, or `CANNOT_DEACTIVATE` when a guard refuses the departure (see Possible Errors)
 
 ## 5. Side Effects
 
@@ -43,8 +43,8 @@ router.navigateToNotFound(path: string): State;
 
 | Condition | Error Code | How to Handle |
 | ------------------------------------------------------------ | -------------------- | ---------------------------------------------------------------- |
-| Router not started, still starting, or stopped | `ROUTER_NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
-| Router disposed | `ROUTER_DISPOSED` | Create a new router instance |
+| Router not started, still starting, or stopped | `NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
+| Router disposed | `DISPOSED` | Create a new router instance |
 | A `canDeactivate` guard on the current route refused | `CANNOT_DEACTIVATE` | The state is untouched — this is the guard doing its job |
 
 ## 7. Usage Examples

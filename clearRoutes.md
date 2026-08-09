@@ -3,7 +3,7 @@
 ## 1. Overview
 
 - **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards, and resets both state cells (`getState()` and `getPreviousState()`) to `undefined`.
-- **⚠ Requires a router with no committed state.** `clear()` is a **teardown** primitive: it is legal **before `start()`** and **after `stop()`**, and throws `RouterError(ROUTER_NOT_STOPPED)` otherwise. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
+- **⚠ Requires a router with no committed state.** `clear()` is a **teardown** primitive: it is legal **before `start()`** and **after `stop()`**, and throws `RouterError(NOT_STOPPED)` otherwise. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
 - **When to use**:
   - Resetting a not-yet-started router to a different tree
   - Tearing a router down (`stop()` → `clear()`)
@@ -82,8 +82,8 @@ Method takes no parameters.
 
 | Condition | Error | Message |
 | ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Router disposed | `RouterError` | `ROUTER_DISPOSED` |
-| A state is committed | `RouterError` | `ROUTER_NOT_STOPPED` — "Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first." |
+| Router disposed | `RouterError` | `DISPOSED` |
+| A state is committed | `RouterError` | `NOT_STOPPED` — "Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first." |
 
 The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the one window where a navigation is in flight and **no** state is committed yet — the initial `start()`.
 
@@ -124,7 +124,7 @@ routesApi.clear(); // OK
 // Disposed router throws
 router.dispose();
 routesApi.clear();
-// RouterError: ROUTER_DISPOSED
+// RouterError: DISPOSED
 ```
 
 ## 7. Related Methods
@@ -248,7 +248,7 @@ explicit — and both state cells go with it:
 await router.navigate("home");
 expect(router.getState()?.name).toBe("home");
 
-// ❌ throws ROUTER_NOT_STOPPED — a state is committed
+// ❌ throws NOT_STOPPED — a state is committed
 // routesApi.clear();
 
 router.stop();
@@ -278,7 +278,7 @@ await router.navigate("dashboard");
 - **Multiple calls**: Safe to call multiple times in a row
 - **Not started router**: Works before calling `start()`
 - **Stopped router**: Works after calling `stop()`
-- **Disposed router**: Throws `RouterError` with `ROUTER_DISPOSED` code
+- **Disposed router**: Throws `RouterError` with `DISPOSED` code
 - **Independent instances**: Does not affect other router instances
 
 ### Guarantees
