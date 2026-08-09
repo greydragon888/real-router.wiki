@@ -121,12 +121,12 @@ unsub(); // Safe
 | Condition | Error Type | Message |
 | ---------------------------------------------------- | ------------- | ---------------------------------------------------------- |
 | Router is disposed | `RouterError` | `DISPOSED` |
-| Invalid event name | `Error` | `Invalid event name: {eventName}` |
-| Callback is not a function | `TypeError` | `Expected callback to be a function for event {eventName}` |
+| Invalid event name | `TypeError` | `[router.addEventListener] Invalid event name: {eventName}. Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error` — **needs [`@real-router/validation-plugin`](./validation-plugin)**; bare core registers the listener under the unknown name, where nothing will ever emit it |
+| Callback is not a function | `TypeError` | `[router.addEventListener] callback must be a function, got {type}` — **needs the same plugin**; bare core accepts the value and never calls it |
 | Same callback reference registered twice for one event | `Error` | `Duplicate listener for "{eventName}"` |
 | Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
 
-Validation order: disposed check runs first, then event name, then callback type, then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()`.
+Validation order: the disposed check runs first and is always on; the event-name and callback-type checks follow **only when the validation plugin is installed**; then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()` — those two are core's own, and fire with or without the plugin (measured).
 
 **Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
@@ -137,9 +137,9 @@ Validation order: disposed check runs first, then event name, then callback type
 ```typescript
 const handler = () => {};
 
-pluginApi.addEventListener("transition_success", handler);
-pluginApi.addEventListener("transition_success", handler);
-// → throws: Duplicate listener for "transition_success"
+pluginApi.addEventListener(events.TRANSITION_SUCCESS, handler);
+pluginApi.addEventListener(events.TRANSITION_SUCCESS, handler);
+// → throws: Duplicate listener for "$$success"
 ```
 
 To re-register, unsubscribe first or wrap each registration in a fresh closure (rare; usually the underlying intent is "I want N independent listeners with the same body", which is exactly what `subscribe()` already supports).
