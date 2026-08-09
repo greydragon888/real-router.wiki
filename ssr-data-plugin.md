@@ -62,7 +62,7 @@ type DataRouteEntry =
 type DataLoaderFactoryMap = Record<string, DataRouteEntry>;
 ```
 
-The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#9-revalidation-with-invalidate) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§9a](#9a-cancellation-aware-loaders) for the recommended pattern.
+The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidaterouter-data) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§9a](#8a-cancellation-aware-loaders) for the recommended pattern.
 
 Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader receives the route's `params` and returns `Promise<unknown> | unknown` (sync return is permitted — `await` on a non-Promise resolves synchronously to the value).
 
@@ -255,7 +255,7 @@ router.start(url)
                      state.context.{data, ssrDataMode, ssrDataDeferred?, ssrDataDeferredKeys?}
 ```
 
-The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek `isStale`, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, then `clearStale` only on a successful, non-cancelled write. See [§9](#9-revalidation-with-invalidate) for the full semantics.
+The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek `isStale`, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, then `clearStale` only on a successful, non-cancelled write. See [§9](#8-revalidation-with-invalidaterouter-data) for the full semantics.
 
 **Timing note:** Because the writes happen inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behaviour for SSR — read from the returned state, not from a subscription.
 
@@ -321,7 +321,7 @@ This plugin intercepts `start()` only — not `navigate()`:
 | ------------ | ----------------------- | ------------------------------------------------------------------------------ |
 | `start()` | ✅ via interceptor | SSR entry point — data needed before `renderToString()` |
 | `navigate()` | ❌ (default) | CSR hot path — data loading after state change is useless without subscription |
-| `navigate()` | ✅ via `subscribeLeave` listener — **only when `invalidate(router, "data")` was called** | Explicit opt-in CSR refresh channel (see [§8](#8-revalidation-with-invalidate)) |
+| `navigate()` | ✅ via `subscribeLeave` listener — **only when `invalidate(router, "data")` was called** | Explicit opt-in CSR refresh channel (see [§8](#8-revalidation-with-invalidaterouter-data)) |
 
 CSR data fetching is otherwise the application's responsibility (React Query, Suspense, `useEffect`, etc.). The `subscribeLeave` listener is cheap when no flag is set — a `WeakMap.get` + `Set.has` early-return.
 

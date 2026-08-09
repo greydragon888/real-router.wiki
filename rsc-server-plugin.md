@@ -91,7 +91,7 @@ type RscRouteEntry<Deps> =
 type RscLoaderFactoryMap<Deps> = Record<string, RscRouteEntry<Deps>>;
 ```
 
-The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidate) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§8a](#8a-cancellation-aware-loaders) for the recommended pattern.
+The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidaterouter-rsc) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§8a](#8a-cancellation-aware-loaders) for the recommended pattern.
 
 Keys are **route names** (e.g., `"users.profile"`), not paths. Loaders may return a `ReactNode` synchronously — `Promise.resolve` wrapping is not required:
 
