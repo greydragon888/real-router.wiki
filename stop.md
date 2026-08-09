@@ -64,7 +64,7 @@ The method takes no parameters.
   - `getState()` returns `undefined`
 - **Event triggers**:
   - `ROUTER_STOP` — emitted only if router was started
-- **Transition cancellation**: All active asynchronous transitions are cancelled with `TRANSITION_CANCELLED` error. The internal `AbortController` for the current navigation is aborted, which also cancels any `fetch()` or other abortable operations using the signal in guards
+- **Transition cancellation**: All active asynchronous transitions are cancelled with the `CANCELLED` error code. The internal `AbortController` for the current navigation is aborted, which also cancels any `fetch()` or other abortable operations using the signal in guards
 - **Configuration preservation**: Options, routes and plugins are preserved for next `start()`
 
 ## 6. Possible Errors
@@ -107,7 +107,7 @@ After `stop()` the following are preserved:
 
 ### Edge Cases
 
-- **Stop during async transition**: Transition is cancelled with `TRANSITION_CANCELLED`
+- **Stop during async transition**: the pending `navigate()` rejects with `RouterError` code `CANCELLED`
 - **Stop after navigation**: Clears all navigation history
 - **Stop with UNKNOWN_ROUTE**: Correctly clears state
 - **Stop after corrupted state**: Safe, does not throw exceptions
@@ -121,8 +121,9 @@ After `stop()` all navigation methods return `NOT_STARTED` error:
 
 ### Plugins
 
-- **Not triggered on stop**: Plugins are not called
-- **Preserved for next start**: On subsequent `start()` plugins work
+- **`onStop` runs**: every plugin that implements the hook is called, right after the `ROUTER_STOP` event
+- **`teardown` does NOT run**: that fires only on `dispose()`, so the plugin stays installed
+- **Preserved for next start**: On subsequent `start()` plugins work, including their `onStart` hook
 
 ### Guarantees
 

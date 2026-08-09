@@ -118,6 +118,7 @@ useEffect(() => {
 - **Receiving events**: Callback is called on each `TRANSITION_SUCCESS`
 - **Data format**: Callback receives `{ route: State, previousRoute: State | undefined }`
 - **Unsubscribe**: After calling `unsubscribe()`, callback is not invoked
+- **Survives a restart**: `stop()` does not drop subscriptions — the same listener keeps firing after the next `start()`. Only `unsubscribe()` and `dispose()` end a subscription
 
 ### Test Examples
 
