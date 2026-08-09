@@ -445,6 +445,28 @@ The `version` field increments on every error, even when the same `RouterError` 
 
 ---
 
+#### `primeErrorSource(router)`
+
+Eagerly creates (and therefore subscribes) the per-router error source. Adapters
+call it from `RouterProvider` so a navigation error that fires **before** a
+`RouterErrorBoundary` mounts is still captured.
+
+It is deliberately forgiving: a router-like object without an internals-registry
+entry — a test stub, an `Object.create`-derived object, anything not produced by
+`createRouter` — makes the underlying `getErrorSource` throw, and this helper
+degrades to a no-op instead. `createRouteSource` tolerates such routers, so a
+provider that primes the stricter error source must not crash where the route
+source would not. A boundary mounting later still creates the error source
+lazily and surfaces a genuine invalid-router error there.
+
+```typescript
+import { primeErrorSource } from "@real-router/sources";
+
+primeErrorSource(router); // safe on any router-like
+```
+
+---
+
 ### `createDismissableError(router)`
 
 Derived source wrapping `getErrorSource` with integrated dismissal state. Returns a `DismissableErrorSnapshot` including a `resetError` callback that advances an internal `dismissedVersion` — the error, `toRoute`, and `fromRoute` are exposed as `null` while `version <= dismissedVersion`.
@@ -494,6 +516,26 @@ source.subscribe(() => {
 
 ---
 
+### `createActiveSource(router, routeName, params, search, strict, ignoreQueryParams, hash)`
+
+The dispatcher adapters use for `<Link>` active state — it picks between the two
+mechanisms below instead of making each adapter choose.
+
+- **Fast path** — a default-options link (non-empty `routeName`, no custom
+  `params`/`search`, non-strict, query params ignored, no `hash`) shares the
+  per-router [`createActiveNameSelector`](#createactivenameselectorrouter): one
+  `router.subscribe` handle serves any number of distinct-`routeName` links.
+  `destroy()` is a no-op there — the selector is per-router cached and outlives
+  the link.
+- **Slow path** — any deviation (custom `params`/`search`, `strict`,
+  `ignoreQueryParams: false`, a `hash`) falls to the per-link
+  [`createActiveRouteSource`](#createactiveroutesourcerouter-routename-params-options),
+  whose cache covers the full argument surface.
+
+An **empty `routeName`** also takes the slow path deliberately: the selector
+treats the root as active, while `router.isActiveRoute("")` is `false`, and the
+slow path preserves the router's answer.
+
 ### `createActiveNameSelector(router)`
 
 O(1) active-name selector. One shared `router.subscribe` handle services any number of distinct `routeName` listeners — `N` `Link` components with different names produce ONE router subscription, not `N`.
@@ -532,6 +574,46 @@ unsub();
 ```
 
 **Integration status:** currently used inline by `@real-router/solid`'s `RouterProvider` via its `routeSelector` pattern. Other adapters can opt in for Link-heavy UIs (framework-agnostic port of that approach).
+
+---
+
+### Navigation-window guards
+
+Two helpers that adapters use to run user code at a route boundary. They are
+plain functions, not sources — no subscription, no snapshot.
+
+#### `createRouteEnterGate()`
+
+Returns a gate `(route, previousRoute, skipSameRoute) => RouteEnterContext | undefined`.
+It answers with a context (`{ route, previousRoute }`) exactly when the caller
+should run its enter handler, and `undefined` otherwise — so an adapter's
+`useRouteEnter` fires once per navigation-driven entry rather than on every
+re-render.
+
+Both fields of the context are required, which decides the edge cases:
+
+| Call | Result |
+| ---- | ------ |
+| First state, `previousRoute` is `undefined` | `undefined` — the initial mount is not an entry |
+| Same route, `skipSameRoute: true` | `undefined` |
+| A different route | context |
+
+#### `guardLeaveListener(handler, options?)`
+
+Wraps a `subscribeLeave` handler with the two guards every adapter needs:
+an already-aborted signal short-circuits, and `options.skipSameRoute` suppresses
+the callback when the departure lands on the same route. The handler receives
+`RouteExitContext` — `{ route, nextRoute, signal }`.
+
+```typescript
+import { guardLeaveListener } from "@real-router/sources";
+
+const unsubscribe = router.subscribeLeave(
+  guardLeaveListener(async ({ nextRoute, signal }) => {
+    await save({ signal });
+  }, { skipSameRoute: true }),
+);
+```
 
 ---
 
