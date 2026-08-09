@@ -117,8 +117,8 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | Condition                    | Error Type    | Message                                                                                 |
 | ---------------------------- | ------------- | --------------------------------------------------------------------------------------- |
 | Router disposed              | `RouterError` | `ROUTER_DISPOSED`                                                                       |
-| `name` not a string          | `TypeError`   | `Route name must be a string, got {type}`                                               |
-| Invalid route name           | `TypeError`   | `Invalid route name: ...`                                                               |
+| `name` not a string          | `TypeError`   | `[router.addDeactivateGuard] Route name must be a string, got {type}`                                               |
+| Invalid route name           | `TypeError`   | `[router.addDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                                                               |
 | Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
 | Factory returns non-function | `TypeError`   | `Factory must return a function, got {type}`                                            |
