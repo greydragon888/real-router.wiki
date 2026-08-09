@@ -4,7 +4,7 @@
 
 ## Why This Is Not a Plugin
 
-Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `document.startViewTransition()` is a DOM concern, so the integration lives in `shared/dom-utils/createViewTransitions.ts` alongside `createRouteAnnouncer` and `createScrollRestoration`. The routing-layer inputs it needs (leave Promise, post-commit subscription) are part of the public router contract — `subscribeLeave` + `subscribe` — so a plugin would duplicate channels that already exist.
+Real-router's core is DOM-agnostic — it produces `{ name, params, search, path }` states, not DOM side-effects. `document.startViewTransition()` is a DOM concern, so the integration lives in `shared/dom-utils/createViewTransitions.ts` alongside `createRouteAnnouncer` and `createScrollRestoration`. The routing-layer inputs it needs (leave Promise, post-commit subscription) are part of the public router contract — `subscribeLeave` + `subscribe` — so a plugin would duplicate channels that already exist.
 
 This parallels the layered architecture: **routing = identity**, **view adapters = DOM**.
 

@@ -102,7 +102,7 @@ expect(router.getState().params.id).toBe("42");
 | Aspect | Framework-specific routers | Real Router |
 | --- | --- | --- |
 | **Core dependency** | Tied to one framework (React Context, Vue reactivity, etc.) | Zero framework dependencies |
-| **URL → ?** | URL → Component | URL → Data (`{ name, params }`) |
+| **URL → ?** | URL → Component | URL → Data (`{ name, params, search, path }`) |
 | **SSR** | Requires special mode, mock browser, or framework-specific adapter | Works naturally — `start(url)` with a string |
 | **Plugin reuse** | Plugins work with one framework only | Plugins work with all frameworks |
 | **Testing** | Requires rendering or framework test utilities | Plain function calls, no rendering needed |

@@ -235,7 +235,7 @@ You're using `browser-plugin` or `navigation-plugin` on a `file://` URL. The His
 
 **Fixes:**
 
-1. **Preferred** — register an Electron custom protocol (`app://`), load with `win.loadURL("app://.../")`, keep `browser-plugin`. See [Electron setup](#custom-protocol-app-recommended-for-new-apps).
+1. **Preferred** — register an Electron custom protocol (`app://`), load with `win.loadURL("app://.../")`, keep `browser-plugin`. See [Electron setup](#custom-protocol-app--recommended-for-new-apps).
 2. **Alternative** — switch to `hash-plugin` and keep `loadFile`. See [file:// + hash fallback](#file--hash-fallback--for-existing-cra-ports).
 
 ### "[navigation-plugin] Navigation API is not supported"
