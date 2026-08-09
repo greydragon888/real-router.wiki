@@ -45,12 +45,12 @@ function App() {
 | -------------------- | --------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `router` | `Router` | Yes | — | Router instance from `@real-router/core` |
 | `children` | `ReactNode` | Yes | — | Application child components |
-| `announceNavigation` | `boolean` | No | `false` | Enable WCAG-compliant screen reader announcements on route change. See [Accessibility](./Accessibility) |
+| `announceNavigation` | `boolean \| RouteAnnouncerOptions` | No | `false` | Enable WCAG-compliant screen reader announcements on route change. Pass an object to customise the text. See [Accessibility](./Accessibility) |
 | `scrollRestoration` | `ScrollRestorationOptions` | No | `undefined` | Opt-in scroll capture/restore across navigations. See [Scroll Restoration](./Scroll-Restoration) |
 | `scrollSpy` | `ScrollSpyOptions` | No | `undefined` | Opt-in `IntersectionObserver`-driven URL hash spy — the URL hash tracks the topmost visible anchor as the user scrolls. See [Scroll Spy](./Scroll-Spy) |
 | `viewTransitions` | `boolean` | No | `false` | Opt-in browser View Transitions API integration. See [View Transitions](./View-Transitions) |
 
-> **Angular.** `provideRealRouter(router, options?)` — `scrollRestoration`, `scrollSpy` и `viewTransitions` передаются во втором аргументе, `announceNavigation` не предусмотрен (используется отдельный компонент `<navigation-announcer />`). См. [Angular-Integration](./Angular-Integration).
+> **Angular.** `provideRealRouter(router, options?)` takes `scrollRestoration`, `scrollSpy` and `viewTransitions` in its second argument. There is no `announceNavigation` option — use the standalone `<navigation-announcer />` component instead. See [Angular-Integration](./Angular-Integration).
 
 ### Props Details
 
@@ -104,6 +104,24 @@ When `true`, creates a WCAG-compliant screen reader announcer that:
   <App />
 </RouterProvider>
 ```
+
+The prop also accepts an options object (`RouteAnnouncerOptions`) — same shape
+in React, Preact, Solid, Vue and Svelte:
+
+```tsx
+<RouterProvider
+  router={router}
+  announceNavigation={{
+    prefix: "Navigated to",
+    getAnnouncementText: (route) => route.name,
+  }}
+>
+  <App />
+</RouterProvider>
+```
+
+`getAnnouncementText` falls back to the default `h1 → title → route-name` chain
+when it returns an empty string or throws.
 
 See [Accessibility](./Accessibility) for full details, customization options, and design decisions.
 
