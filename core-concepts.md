@@ -171,7 +171,7 @@ stateDiagram-v2
     DISPOSED --> [*]
 ```
 
-> **A transition never goes straight to `IDLE`.** `stop()` and `dispose()` first cancel whatever is in flight — the machine returns to `READY` on the current route — and only then leave it. So a `stop()` during a navigation is two steps, not one edge, and the navigation rejects with `TRANSITION_CANCELLED`.
+> **A transition never goes straight to `IDLE`.** `stop()` and `dispose()` first cancel whatever is in flight — the machine returns to `READY` on the current route — and only then leave it. So a `stop()` during a navigation is two steps, not one edge, and the navigation rejects with `CANCELLED`.
 >
 > `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects. The direct `STARTING → DISPOSED` edge is the safety net that lets `dispose()` terminate the router even if a start interceptor threw and left the machine mid-initialization.
 

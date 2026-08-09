@@ -115,7 +115,7 @@ Checking `isActive()` blocks second `start()` during async transition of first `
 ### Edge Cases
 
 - **Concurrent start() calls**: Second `start()` receives `ALREADY_STARTED` if first is still in progress
-- **stop() during async start()**: `isActive()` resets, transition is cancelled with `TRANSITION_CANCELLED`
+- **stop() during async start()**: `isActive()` resets, transition is cancelled with `CANCELLED`
 - **After plugin/guard error**: `isActive()` resets to `false`
 
 ### Guarantees

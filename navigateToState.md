@@ -88,7 +88,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | ---------------------- | ------------------------------------------------------------- |
 | `CANNOT_ACTIVATE`      | A `canActivate` guard returned `false`, threw, or rejected    |
 | `CANNOT_DEACTIVATE`    | A `canDeactivate` guard returned `false`, threw, or rejected  |
-| `TRANSITION_CANCELLED` | Another navigation started before this one completed          |
+| `CANCELLED` | Another navigation started before this one completed          |
 
 A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE` — with the thrown error's `message` preserved (and its `cause`, if any). The router does **not** emit a separate `TRANSITION_ERR` for guard failures.
 

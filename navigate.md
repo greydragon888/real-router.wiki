@@ -66,12 +66,12 @@ await router.navigate(
 
 // Concurrent navigation cancels previous
 router.navigate("slow-route", { id: 1 });
-router.navigate("fast-route"); // Previous promise rejects with TRANSITION_CANCELLED
+router.navigate("fast-route"); // Previous promise rejects with CANCELLED
 
 // Cancel via AbortController
 const controller = new AbortController();
 router.navigate("route", {}, undefined, { signal: controller.signal });
-controller.abort(); // Promise rejects with TRANSITION_CANCELLED
+controller.abort(); // Promise rejects with CANCELLED
 
 // Timeout via AbortSignal.timeout()
 await router.navigate("slow-route", {}, undefined, {
@@ -159,7 +159,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 - **Special cases**:
   - For `NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — Promise rejects, no events emitted for `NOT_STARTED`
   - The three rejections above are pre-allocated **frozen singletons** shared process-wide (a performance optimization) — treat a caught navigation error as read-only: an in-place write (`err.retried = true`) throws a `TypeError` in strict mode, and their `stack` points at the allocation site, not the call site
-  - For cancellation — starting a new navigation cancels the previous one; `stop()`, `dispose()`, or aborting an external `AbortSignal` also cancel in-flight transitions. The Promise rejects with `TRANSITION_CANCELLED`
+  - For cancellation — starting a new navigation cancels the previous one; `stop()`, `dispose()`, or aborting an external `AbortSignal` also cancel in-flight transitions. The Promise rejects with `CANCELLED`
 
 ## 5. Side Effects
 
@@ -182,7 +182,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | Current and target states equal        | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event  | Use `reload: true` or `force: true`                                             |
 | Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event  | Check guard logic                                                               |
 | Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`                                                     |
-| Transition cancelled                   | `TRANSITION_CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
+| Transition cancelled                   | `CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
 | Reentrant `navigate()` from a transition listener | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site (isolated by listener-error handling when thrown inside a listener) | Defer with `queueMicrotask` / `await`, or move the navigation to the call site (see [Behavior](#reentrant-navigation-from-a-transition-listener-banned)) |
 | Reentrant `navigate()` from an interceptor / codec / `defaultRoute` callback | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site | Defer with `queueMicrotask` (see [Behavior](#reentrant-navigation-while-a-navigation-is-being-prepared-banned)) — guards and `matchPath()` are unaffected |
 | Query key passed in the `params` bag   | —                      | **Throws a `TypeError` synchronously**, always — before any transition exists | Move the key to the `search` slot; the message names the route and the key |
@@ -216,12 +216,12 @@ For declarative error handling without `try/catch`, see [RouterErrorBoundary](./
 ### Edge Cases
 
 - **Navigating from UNKNOWN_ROUTE**: When the current state is `UNKNOWN_ROUTE` (set by `navigateToNotFound()`), `navigate()` automatically forces `replace: true` even if not explicitly passed. This prevents the browser history from accumulating not-found entries that the user would cycle through with the back button.
-- **Parallel navigations**: When starting new navigation during async transition — previous transition is cancelled (`TRANSITION_CANCELLED`) and previous navigation's internal `AbortController` is aborted
-- **Calling `router.stop()` during guard**: Transition is cancelled with `TRANSITION_CANCELLED` and internal `AbortController` is aborted
+- **Parallel navigations**: When starting new navigation during async transition — previous transition is cancelled (`CANCELLED`) and previous navigation's internal `AbortController` is aborted
+- **Calling `router.stop()` during guard**: Transition is cancelled with `CANCELLED` and internal `AbortController` is aborted
 - **Pre-aborted signal**: If `opts.signal` is already aborted, navigation rejects immediately without starting a transition
-- **AbortError in guards**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is auto-converted to `TRANSITION_CANCELLED`
+- **AbortError in guards**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is auto-converted to `CANCELLED`
 - **Promise in guard resolves after cancellation**: Ignored (Promise not resolved/rejected again)
-- **Non-cooperative / never-settling guard**: an async guard whose Promise *never settles* (and ignores its `signal`) does not wedge `navigate()` forever. The guard await is raced against the navigation's abort, so a superseding `navigate()`, `stop()`, `dispose()`, or an external `opts.signal` abort still reject the parked navigation with `TRANSITION_CANCELLED` instead of hanging. Cooperative guards should still observe their `signal` (3rd argument) to abort their own work (e.g. `fetch(url, { signal })`)
+- **Non-cooperative / never-settling guard**: an async guard whose Promise *never settles* (and ignores its `signal`) does not wedge `navigate()` forever. The guard await is raced against the navigation's abort, so a superseding `navigate()`, `stop()`, `dispose()`, or an external `opts.signal` abort still reject the parked navigation with `CANCELLED` instead of hanging. Cooperative guards should still observe their `signal` (3rd argument) to abort their own work (e.g. `fetch(url, { signal })`)
 - **External `opts.signal` abort recovers the FSM**: aborting a supplied `opts.signal` cancels the in-flight navigation through the *same* path as `stop()` / `dispose()` / supersede — the FSM is the single owner of cancellation (FSM `CANCEL`), so the router settles back to a usable `READY` state. After the abort `router.isActive()` stays `true`, `router.isLeaveApproved()` is `false`, and route mutations (`getRoutesApi(router).replace()` / `clear()`) are not silently blocked
 - **Dot notation edge cases** (`.users`, `users.`, `users..view`) — `ROUTE_NOT_FOUND`
 - **Case-sensitive**: Routes are case-sensitive (`Users` != `users`)

@@ -31,7 +31,7 @@ try {
 ```typescript
 // Fire-and-forget — safe, expected errors are suppressed
 void router.start("/home");
-router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled rejection
+router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 ```
 
 > **Note:** `path` is required in core. When using `@real-router/browser-plugin`, the plugin overrides `start(path?)` to make path optional — it injects the current browser URL when no path is given.
@@ -78,7 +78,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 | Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
 | Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
 | Guard blocked transition | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects |
-| Transition cancelled | `TRANSITION_CANCELLED` | `stop()` called during async transition; Promise rejects |
+| Transition cancelled | `CANCELLED` | `stop()` called during async transition; Promise rejects |
 
 ## 7. Related Methods
 
@@ -113,7 +113,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - **`start(undefined)` without browser-plugin**: rejects with a `TypeError` (`[router.start] path must be a string …`). Core is platform-agnostic — a non-string path with no browser-plugin to inject a location is a programmer error, not a cryptic `codePointAt` crash. The FSM still recovers (STARTING → IDLE) so a later well-formed `start()` succeeds. The guard runs **after** the start interceptor chain, so a browser-plugin's location injection is unaffected.
 - **Concurrent calls**: Second `start()` during async transition gets `ALREADY_STARTED`
 - **Error in `defaultRoute`**: If `defaultRoute` doesn't exist, rejects with `ROUTE_NOT_FOUND`
-- **`stop()` during start**: Cancels transition with `TRANSITION_CANCELLED`
+- **`stop()` during start**: Cancels transition with `CANCELLED`
 - **Empty string as path**: normalized to `"/"` — resolves to the root route if defined, else an `UNKNOWN_ROUTE` state (default, `allowNotFound: true`) or `ROUTE_NOT_FOUND` under `allowNotFound: false` — no `defaultRoute` fallback (see `allowNotFound`)
 
 ### Guarantees
@@ -127,7 +127,7 @@ router.stop(); // TRANSITION_CANCELLED is silently suppressed — no unhandled r
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
-- Fire-and-forget usage is safe: expected errors (`TRANSITION_CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior
+- Fire-and-forget usage is safe: expected errors (`CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior
 
 ### Event Lifecycle
 

@@ -116,13 +116,13 @@ if (state.transition?.redirected) {
 | -------- | ------------- | ----------- | --------------------------------------------------- |
 | `signal` | `AbortSignal` | `undefined` | External abort signal for cancelling the navigation |
 
-Pass an `AbortSignal` to cancel a navigation from userland. Each navigation creates an internal `AbortController`; when you pass `signal`, it is linked to this internal controller. Aborting the signal cancels the navigation and rejects the Promise with `TRANSITION_CANCELLED`.
+Pass an `AbortSignal` to cancel a navigation from userland. Each navigation creates an internal `AbortController`; when you pass `signal`, it is linked to this internal controller. Aborting the signal cancels the navigation and rejects the Promise with `CANCELLED`.
 
 ```typescript
 // Cancel via AbortController
 const controller = new AbortController();
 router.navigate("route", {}, undefined, { signal: controller.signal });
-controller.abort(); // rejects with TRANSITION_CANCELLED
+controller.abort(); // rejects with CANCELLED
 
 // Timeout via AbortSignal.timeout()
 router.navigate("route", {}, undefined, { signal: AbortSignal.timeout(5000) });
@@ -149,7 +149,7 @@ lifecycle.addActivateGuard(
 
 **Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
 
-**AbortError auto-conversion**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is automatically converted to `TRANSITION_CANCELLED`.
+**AbortError auto-conversion**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is automatically converted to `CANCELLED`.
 
 ## Usage Examples
 

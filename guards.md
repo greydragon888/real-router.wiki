@@ -197,7 +197,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 });
 ```
 
-If the signal fires while `fetch()` is in flight, it throws an `AbortError`. The router catches that and converts it to a `TRANSITION_CANCELLED` error. Your guard doesn't need to handle it explicitly.
+If the signal fires while `fetch()` is in flight, it throws an `AbortError`. The router catches that and converts it to a `CANCELLED` error. Your guard doesn't need to handle it explicitly.
 
 You can also check `signal.aborted` manually if you need to bail out of non-fetch async work:
 

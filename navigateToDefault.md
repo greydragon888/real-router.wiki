@@ -108,7 +108,7 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 | Called from a plugin's `onStart` or a `$start` listener | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
 | Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
 | Guard returned `false` | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE` | Check canActivate guards logic |
-| Navigation cancelled | Promise rejects with `RouterError` with code `TRANSITION_CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
+| Navigation cancelled | Promise rejects with `RouterError` with code `CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
 | Already on target route (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES` | Use `{ force: true }` or `{ reload: true }` |
 | Invalid options type | `TypeError` is thrown | Pass only object |
 
@@ -149,4 +149,4 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 - Promise resolves or rejects exactly once
 - Guards execute in normal order
 - Options validation happens before navigation starts with clear error message
-- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `TRANSITION_CANCELLED`, `NOT_STARTED`, and `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` for guard blocks — are internally suppressed, so no `unhandledRejection` or spurious error log is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection
+- **Fire-and-forget is safe**: called without `await` (e.g. `void router.navigateToDefault()`), expected rejections — `ROUTE_NOT_FOUND` for an unset/empty `defaultRoute`, plus `SAME_STATES`, `CANCELLED`, `NOT_STARTED`, and `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` for guard blocks — are internally suppressed, so no `unhandledRejection` or spurious error log is emitted (matching `navigate()`). Callers that do `await` / `.catch()` still observe the rejection

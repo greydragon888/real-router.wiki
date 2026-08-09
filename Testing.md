@@ -329,7 +329,7 @@ it("onTransitionError receives errors from guard rejections", async () => {
 });
 ```
 
-Note: `onTransitionError` does NOT fire for `TRANSITION_CANCELLED` — use `onTransitionCancel` for that.
+Note: `onTransitionError` does NOT fire for `CANCELLED` — use `onTransitionCancel` for that.
 
 ### Testing AbortSignal cancellation
 
@@ -352,7 +352,7 @@ it("aborts in-flight navigation", async () => {
   controller.abort();
 
   await expect(navPromise).rejects.toMatchObject({
-    code: "TRANSITION_CANCELLED",
+    code: "CANCELLED",
   });
   vi.useRealTimers();
 });
@@ -402,7 +402,7 @@ it("second navigation cancels in-flight first", async () => {
   await vi.advanceTimersByTimeAsync(500);
 
   await expect(firstNav).rejects.toMatchObject({
-    code: "TRANSITION_CANCELLED",
+    code: "CANCELLED",
   });
   expect((await secondNav).name).toBe("about");
 });
@@ -616,7 +616,7 @@ it("outer sidebar 'Users' has active class on any users.* route", async () => {
 
 ## Common Pitfalls
 
-**`onTransitionError` does not fire for `TRANSITION_CANCELLED`.**
+**`onTransitionError` does not fire for `CANCELLED`.**
 Use `onTransitionCancel` instead. These are separate plugin callbacks because cancellation is not an error — it's a normal part of competing navigation.
 
 **Store is a singleton — state leaks between tests.**

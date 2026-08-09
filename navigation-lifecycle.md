@@ -29,7 +29,7 @@ flowchart TD
     J -- No --> LA[FSM: TRANSITION_STARTED → LEAVE_APPROVED\nEmit TRANSITION_LEAVE_APPROVE\nNotify plugins: onTransitionLeaveApprove\nFire subscribeLeave callbacks]
     K --> KCHECK{Guard passed?}
     KCHECK -- No --> ERR4([Reject: CANNOT_DEACTIVATE\nEmit TRANSITION_ERROR\nonTransitionError])
-    KCHECK -- Cancelled? --> ERR5([Reject: TRANSITION_CANCELLED\nEmit TRANSITION_CANCEL\nonTransitionCancel])
+    KCHECK -- Cancelled? --> ERR5([Reject: CANCELLED\nEmit TRANSITION_CANCEL\nonTransitionCancel])
     KCHECK -- Yes --> LA
     LA --> L{Has segments\nto activate?}
     L -- Yes --> M[Run activation guards\nforward order: shallowest first]
@@ -144,7 +144,7 @@ Navigation can fail at several points. Each failure produces a specific error co
 | Same state, no reload      | `SAME_STATES`          | `TRANSITION_ERROR`, `onTransitionError`   |
 | Deactivation guard blocked or threw | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
 | Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
-| Navigation cancelled                | `TRANSITION_CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
+| Navigation cancelled                | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 
 **NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
@@ -154,7 +154,7 @@ A guard that **throws** (instead of returning `false`) still rejects with its ph
 
 When a guard blocks navigation, the router emits `TRANSITION_ERROR` and calls `onTransitionError(toState, fromState, err)` on all plugins. Note that `toState` can be `undefined` in some edge cases (for example, when the route doesn't exist and no target state could be constructed).
 
-**Cancellation outranks a guard verdict.** The guard rows above describe a navigation that is still the one in flight. If the navigation has been **cancelled** by the time its guard's verdict arrives — superseded by a newer `navigate()`, or ended by `stop()`/`dispose()`/an aborted `opts.signal` — the outcome is `TRANSITION_CANCELLED` with `TRANSITION_CANCEL`, and **no** `TRANSITION_ERROR` is emitted. Every navigation gets exactly one terminal event, never a cancel followed by an error. The original guard error is kept on the rejection's `reason` if you need it.
+**Cancellation outranks a guard verdict.** The guard rows above describe a navigation that is still the one in flight. If the navigation has been **cancelled** by the time its guard's verdict arrives — superseded by a newer `navigate()`, or ended by `stop()`/`dispose()`/an aborted `opts.signal` — the outcome is `CANCELLED` with `TRANSITION_CANCEL`, and **no** `TRANSITION_ERROR` is emitted. Every navigation gets exactly one terminal event, never a cancel followed by an error. The original guard error is kept on the rejection's `reason` if you need it.
 
 ```typescript
 // Handling guard failures
@@ -171,16 +171,16 @@ router.navigate("admin").catch((err) => {
 
 ## Cancellation
 
-A navigation can be cancelled at any point during the guard phase. Cancellation produces `TRANSITION_CANCELLED`, emits `TRANSITION_CANCEL`, and calls `onTransitionCancel(toState, fromState)` on plugins.
+A navigation can be cancelled at any point during the guard phase. Cancellation produces `CANCELLED`, emits `TRANSITION_CANCEL`, and calls `onTransitionCancel(toState, fromState)` on plugins.
 
 ### Concurrent navigation
 
-Starting a new navigation while one is in progress cancels the previous one. The router aborts the in-flight transition's internal signal, which causes any awaited guard to stop. The first promise rejects with `TRANSITION_CANCELLED`. The second navigation proceeds normally.
+Starting a new navigation while one is in progress cancels the previous one. The router aborts the in-flight transition's internal signal, which causes any awaited guard to stop. The first promise rejects with `CANCELLED`. The second navigation proceeds normally.
 
 ```typescript
 const p1 = router.navigate("users");
 const p2 = router.navigate("admin");
-// p1 rejects with TRANSITION_CANCELLED
+// p1 rejects with CANCELLED
 // p2 resolves normally
 ```
 
@@ -194,7 +194,7 @@ lifecycle.addActivateGuard("admin", (router) => () => {
   return false;
 });
 
-// navigate("admin") rejects with TRANSITION_CANCELLED (not CANNOT_ACTIVATE),
+// navigate("admin") rejects with CANCELLED (not CANNOT_ACTIVATE),
 // emits TRANSITION_CANCEL only, and "login" commits normally.
 ```
 
@@ -202,11 +202,11 @@ The guard's own `false` is a verdict about a navigation that no longer exists, s
 
 ### router.stop() during transition
 
-Calling `router.stop()` while a navigation is in progress aborts the transition immediately. The in-flight promise rejects with `TRANSITION_CANCELLED`. The router returns to a stopped state and can be restarted.
+Calling `router.stop()` while a navigation is in progress aborts the transition immediately. The in-flight promise rejects with `CANCELLED`. The router returns to a stopped state and can be restarted.
 
 ### AbortSignal
 
-You can pass an external `AbortSignal` via `opts.signal`. If the signal is aborted before or during the transition, navigation cancels with `TRANSITION_CANCELLED`.
+You can pass an external `AbortSignal` via `opts.signal`. If the signal is aborted before or during the transition, navigation cancels with `CANCELLED`.
 
 ```typescript
 const controller = new AbortController();
@@ -229,7 +229,7 @@ lifecycle.addActivateGuard(
 );
 ```
 
-If `fetch` throws an `AbortError` because the signal fired, the router automatically converts it to `TRANSITION_CANCELLED`. You don't need to catch it in the guard.
+If `fetch` throws an `AbortError` because the signal fired, the router automatically converts it to `CANCELLED`. You don't need to catch it in the guard.
 
 If you pass a signal that's already aborted, the navigation rejects immediately without starting a transition at all.
 

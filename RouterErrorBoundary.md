@@ -138,7 +138,7 @@ Use `onError` for side-effects that should not affect the UI:
 | `CANNOT_DEACTIVATE`    | Deactivation guard rejects            | Yes              |
 | `ROUTE_NOT_FOUND`      | Navigate to unknown route name        | Yes              |
 | `SAME_STATES`          | Navigate to current route             | Yes              |
-| `TRANSITION_CANCELLED` | New navigation replaces in-flight one | No (normal flow) |
+| `CANCELLED` | New navigation replaces in-flight one | No (normal flow) |
 
 ## 7. Scope
 

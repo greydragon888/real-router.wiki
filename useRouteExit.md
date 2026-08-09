@@ -125,7 +125,7 @@ useRouteExit(async ({ signal }) => {
 });
 ```
 
-If the Promise **rejects**, the router rejects `navigate()` with the handler's **original error** and emits `TRANSITION_ERROR` — it is **not** re-coded to `TRANSITION_CANCELLED`. `TRANSITION_CANCELLED` arises only when the navigation's `signal` aborts (a superseding `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal`).
+If the Promise **rejects**, the router rejects `navigate()` with the handler's **original error** and emits `TRANSITION_ERROR` — it is **not** re-coded to `CANCELLED`. `CANCELLED` arises only when the navigation's `signal` aborts (a superseding `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal`).
 
 ## 6. Common Recipes
 
