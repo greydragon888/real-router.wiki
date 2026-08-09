@@ -266,7 +266,7 @@ along with the key. Install
 
 | Property | Type | Default | Description |
 | ------------- | -------------------- | ----------- | ------------------------------- |
-| `queryParams` | `QueryParamsOptions` | `undefined` | Query parameter parsing options |
+| `queryParams` | `QueryParamsOptions` | `{ arrayFormat: "none", booleanFormat: "auto", nullFormat: "default", numberFormat: "auto" }` | Query parameter parsing options — each sub-option has its own default, so parsing is never a no-op |
 
 ```typescript
 interface QueryParamsOptions {
@@ -281,7 +281,7 @@ interface QueryParamsOptions {
 
 | Value | Example URL | Parsed Result |
 | ------------ | ---------------- | ------------------- |
-| `"none"` | `?a=1&a=2` | `{ a: ["1", "2"] }` |
+| `"none"` (default) | `?a=1&a=2` | `{ a: ["1", "2"] }` |
 | `"brackets"` | `?a[]=1&a[]=2` | `{ a: ["1", "2"] }` |
 | `"index"` | `?a[0]=1&a[1]=2` | `{ a: ["1", "2"] }` |
 | `"comma"` | `?a=1,2` | `{ a: ["1", "2"] }` |
@@ -298,7 +298,7 @@ interface QueryParamsOptions {
 
 | Value | Encoded (`build({ key: null })`) | Decoded (`parse("?key")`) |
 | --------------- | -------------------------------- | ------------------------- |
-| `"default"` | `?key` (key-only) | `{ key: null }` (via `booleanFormat`) |
+| `"default"` (default) | `?key` (key-only) | `{ key: null }` (via `booleanFormat`) |
 | `"hidden"` | (stripped — no segment) | — |
 
 **`?flag` vs `?flag=` are distinct:** `?flag` parses to `null` (absent value), `?flag=` parses to `""` (explicit empty value). Three-state expressiveness.
@@ -308,7 +308,7 @@ interface QueryParamsOptions {
 | Value | Example URL | Parsed Result |
 | -------- | ----------- | ---------------- |
 | `"none"` | `?page=1` | `{ page: "1" }` |
-| `"auto"` | `?page=1` | `{ page: 1 }` |
+| `"auto"` (default) | `?page=1` | `{ page: 1 }` |
 
 Detects canonical decimal numbers — integers, decimals, and **negatives** (e.g., `42`, `12.5`, `-10`). Non-numeric strings are unaffected. Leading-zero values (`007`), exponent notation (`1e3`), unsafe integers, and negative zero (`-0`) are deliberately kept as strings to preserve their exact text and round-trip. No encoding change — numbers are serialized identically regardless of format, so a value keeps the same type whether it arrives from a URL or a programmatic `navigate()`.
 

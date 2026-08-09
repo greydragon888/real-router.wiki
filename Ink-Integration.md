@@ -388,13 +388,13 @@ The full Ink test suite lives alongside the DOM tests in [`packages/react/tests/
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | [@real-router/core](https://www.npmjs.com/package/@real-router/core)                   | Router engine (required)                                   |
 | [@real-router/memory-plugin](./memory-plugin)                                          | History stack for terminal/SSR/RN environments (required)  |
-| [@real-router/react](https://www.npmjs.com/package/@real-router/react)                 | Host package — `/ink` is one of its three entry points     |
+| [@real-router/react](https://www.npmjs.com/package/@real-router/react)                 | Host package — `/ink` is one of its five entry points     |
 
 ---
 
 ## See Also
 
-- [@real-router/react README](https://github.com/greydragon888/real-router/tree/master/packages/react#ink-terminal-ui) — overview of all three entry points
+- [@real-router/react README](https://github.com/greydragon888/real-router/tree/master/packages/react#ink-terminal-ui) — the Ink surface of the host package
 - [Link](./Link) · [RouterProvider](./RouterProvider) — DOM counterparts
 - [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouterTransition](./useRouterTransition) — shared hooks
 - [memory-plugin](./memory-plugin) — required history backend for terminal apps
