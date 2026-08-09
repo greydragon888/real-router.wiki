@@ -144,7 +144,17 @@ events$(router)
 
 ### `observable(router)`
 
-Creates a **TC39-style** Observable wrapper (`Symbol.observable`) for RxJS interop.
+Creates a **TC39-style** Observable wrapper for RxJS interop. It is a semantic
+alias for `state$(router)` — same stream, same `SubscribeState` items; the name
+signals intent at the call site.
+
+Interop is exposed twice, and which one RxJS picks depends on the runtime:
+`RxObservable` defines both `[Symbol.observable]()` and the string-keyed
+`["@@observable"]()`, each returning the observable itself. `Symbol.observable`
+is not a standard well-known symbol — without a polyfill (RxJS ships one, plain
+Node does not) the string key is what `from()` finds. Measured in bare Node:
+`o["@@observable"]()` returns the observable, and `Symbol.observable` is
+`undefined`.
 
 **Signature:**
 
