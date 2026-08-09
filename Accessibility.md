@@ -194,7 +194,7 @@ For manual lifecycle control — or to wire an announcer outside `RouterProvider
 import { createRouteAnnouncer } from "dom-utils";
 
 const announcer = createRouteAnnouncer(router, {
-  prefix: "Перешли на ",
+  prefix: "Navigated to ",
   getAnnouncementText: (route) => `Page: ${route.name}`,
 });
 
@@ -228,7 +228,7 @@ Based on research from [@reach/router](https://reach.tech/router/accessibility),
 
 ## Relationship to Scroll Restoration
 
-A11y и scroll restoration работают ортогонально. Обе фичи подключаются независимо через `RouterProvider`:
+A11y and scroll restoration are orthogonal. Each is opted into independently on `RouterProvider`:
 
 ```tsx
 <RouterProvider
@@ -242,9 +242,9 @@ A11y и scroll restoration работают ортогонально. Обе ф�
 
 Interaction notes:
 
-- `createRouteAnnouncer` moves focus to `<h1>` with `preventScroll: true` — **не** триггерит скролл страницы.
-- `createScrollRestoration` вызывает `scrollIntoView()` для anchor'а (`#hash`) или `window.scrollTo()` для восстановления позиции — это **не** влияет на focus state.
-- Обе утилиты используют `requestAnimationFrame` для задержки до commit'а DOM фреймворком, но таймингом не синхронизированы.
+- `createRouteAnnouncer` moves focus to `<h1>` with `preventScroll: true` — it does **not** scroll the page.
+- `createScrollRestoration` calls `scrollIntoView()` for an anchor (`#hash`) or `window.scrollTo()` to restore a position — neither touches focus state.
+- Both utilities use `requestAnimationFrame` to wait for the framework to commit the DOM, but their timing is not synchronised with each other.
 
 See [Scroll Restoration](./Scroll-Restoration) for full details.
 
