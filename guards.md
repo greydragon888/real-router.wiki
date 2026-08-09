@@ -226,7 +226,7 @@ lifecycle.addDeactivateGuard("editor", () => (toState, fromState, signal) => {
 
 So `signal.aborted` is worth checking inside a long async guard, to bail out of work already started. It is not needed to prevent a guard from running for a dead navigation: the router does that.
 
-This holds for every cancellation source — a concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal` — which was not always true: the external signal used to be the one source whose navigation kept asking guards after the router had announced `TRANSITION_CANCEL`.
+This holds for every cancellation source — a concurrent `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal`.
 
 ⚠ **`subscribeLeave` listeners are the deliberate exception** — they still fire after a cancellation, with `signal.aborted === true`. A leave listener is subscribed to an approved departure and is called so that it can wind down; a guard decides the fate of a navigation that no longer exists. See [leave](leave).
 
@@ -313,7 +313,8 @@ When a guard returns falsy, the navigation fails with `CANNOT_ACTIVATE` or `CANN
 // WRONG -- GuardFn cannot return a state or route name
 lifecycle.addActivateGuard("admin", (router) => (toState) => {
   if (!isLoggedIn()) {
-    return "login"; // This is NOT valid. The router ignores non-boolean truthy values... actually it treats them as truthy and allows navigation.
+    return "login"; // NOT a redirect — and worse than a no-op: the string is
+    // truthy, so the guard reads as "allow" and the navigation proceeds.
   }
   return true;
 });
@@ -376,7 +377,6 @@ try {
 }
 ```
 
-> Until this shipped, `navigateToNotFound()` bypassed **all** guards, which meant an editor with unsaved changes lost them to any URL that no longer matched a route, with the app's own confirm dialog never shown.
 
 See: [navigateToNotFound](./navigateToNotFound)
 
