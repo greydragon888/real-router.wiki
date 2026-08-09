@@ -101,6 +101,9 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 | Object with getters       | `TypeError`   | `Getters not allowed: "{key}"`           |
 | Dependency limit exceeded | `Error`       | `Dependency limit exceeded (100)...`     |
 
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+
+
 ### Error Examples
 
 ```typescript

@@ -94,7 +94,10 @@ depsApi.has("empty"); // true (value is null)
 
 | Condition         | Error Type  | Message                                                                |
 | ----------------- | ----------- | ---------------------------------------------------------------------- |
-| `name` not string | `TypeError` | `[router.hasDependency]: dependency name must be a string, got {type}` |
+| `name` not string | `TypeError` | `[router.hasDependency] dependency name must be a string, got {type}` |
+
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+
 
 ### Error Examples
 
@@ -103,13 +106,13 @@ const depsApi = getDependenciesApi(router);
 
 // TypeError: not a string
 depsApi.has(123);
-// TypeError: [router.hasDependency]: dependency name must be a string, got number
+// TypeError: [router.hasDependency] dependency name must be a string, got number
 
 depsApi.has(null);
-// TypeError: [router.hasDependency]: dependency name must be a string, got object
+// TypeError: [router.hasDependency] dependency name must be a string, got object
 
 depsApi.has(undefined);
-// TypeError: [router.hasDependency]: dependency name must be a string, got undefined
+// TypeError: [router.hasDependency] dependency name must be a string, got undefined
 ```
 
 ## 6. Related Methods

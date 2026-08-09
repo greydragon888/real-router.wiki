@@ -49,7 +49,7 @@ depsApi.set("version", "1.0.0"); // No warning
 - **Type**: `K extends keyof Dependencies & string`
 - **Purpose**: Dependency name
 - **Allowed values**: Any string (including empty)
-- **On error**: `TypeError` -- `[router.setDependency]: dependency name must be a string, got {type}`
+- **On error**: `TypeError` -- `[router.setDependency] dependency name must be a string, got {type}`
 
 ### `value` (required)
 
@@ -84,8 +84,11 @@ depsApi.set("version", "1.0.0"); // No warning
 | Condition                               | Error Type    | Message                                                                       |
 | --------------------------------------- | ------------- | ----------------------------------------------------------------------------- |
 | Router disposed                         | `RouterError` | Code: `DISPOSED`                                                              |
-| `name` is not a string                  | `TypeError`   | `[router.setDependency]: dependency name must be a string, got {type}`        |
+| `name` is not a string                  | `TypeError`   | `[router.setDependency] dependency name must be a string, got {type}`        |
 | Dependency limit exceeded (default 100) | `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
+
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+
 
 ### Error Examples
 
@@ -96,10 +99,10 @@ const depsApi = getDependenciesApi(router);
 
 // TypeError: invalid name
 depsApi.set(123, "value");
-// TypeError: [router.setDependency]: dependency name must be a string, got number
+// TypeError: [router.setDependency] dependency name must be a string, got number
 
 depsApi.set(null, "value");
-// TypeError: [router.setDependency]: dependency name must be a string, got object
+// TypeError: [router.setDependency] dependency name must be a string, got object
 
 // RouterError: router disposed
 router.dispose();

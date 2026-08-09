@@ -87,7 +87,10 @@ depsApi.get("tempService"); // ReferenceError
 | Condition         | Error Type    | Message                                                                   |
 | ----------------- | ------------- | ------------------------------------------------------------------------- |
 | Router disposed   | `RouterError` | `DISPOSED`                                                                |
-| `name` not string | `TypeError`   | `[router.removeDependency]: dependency name must be a string, got {type}` |
+| `name` not string | `TypeError`   | `[router.removeDependency] dependency name must be a string, got {type}` |
+
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `ROUTER_DISPOSED` check is always on.
+
 
 Non-existent dependency does **not** throw -- it logs a warning instead. This is intentional for idempotent cleanup.
 
@@ -99,7 +102,7 @@ const depsApi = getDependenciesApi(router);
 // TypeError: not a string
 // @ts-expect-error
 depsApi.remove(123);
-// TypeError: [router.removeDependency]: dependency name must be a string, got number
+// TypeError: [router.removeDependency] dependency name must be a string, got number
 
 // RouterError: disposed router
 router.dispose();

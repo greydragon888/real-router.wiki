@@ -66,8 +66,11 @@ const analytics = depsApi.get("analytics"); // Type: Analytics
 
 | Condition          | Error Type       | Message                                                                |
 | ------------------ | ---------------- | ---------------------------------------------------------------------- |
-| `key` not a string | `TypeError`      | `[router.getDependency]: dependency name must be a string, got {type}` |
-| Dependency missing | `ReferenceError` | `[router.getDependency]: dependency "{name}" not found`                |
+| `key` not a string | `TypeError`      | `[router.getDependency] dependency name must be a string, got {type}` |
+| Dependency missing | `ReferenceError` | `[router.getDependency] dependency "{name}" not found`                |
+
+> **Both rows need [`@real-router/validation-plugin`](./validation-plugin).** Bare core neither checks the argument nor reports a missing key — measured, `get(123)` and `get("ghost")` both return `undefined` instead of throwing. Under the plugin the same two calls raise the `TypeError` and the `ReferenceError` above.
+
 
 ### Error Examples
 
@@ -75,11 +78,11 @@ const analytics = depsApi.get("analytics"); // Type: Analytics
 // TypeError: not a string
 // @ts-expect-error
 depsApi.get(123);
-// TypeError: [router.getDependency]: dependency name must be a string, got number
+// TypeError: [router.getDependency] dependency name must be a string, got number
 
 // ReferenceError: not found
 depsApi.get("nonexistent");
-// ReferenceError: [router.getDependency]: dependency "nonexistent" not found
+// ReferenceError: [router.getDependency] dependency "nonexistent" not found
 ```
 
 ## 6. Related Methods
