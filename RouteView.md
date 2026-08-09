@@ -160,7 +160,7 @@ Svelte uses a different pattern -- `<Lazy>` component inside snippets instead of
 
 RouteView subscribes to a route node via `useRouteNode(nodeName)` and matches children against the active route:
 
-1. Collects all `<RouteView.Match>` and `<RouteView.NotFound>` from children (recursively unwraps fragments)
+1. Collects all `<RouteView.Match>`, `<RouteView.Self>` and `<RouteView.NotFound>` from children (recursively unwraps fragments)
 2. Iterates Match elements — **first match wins** (subsequent matches are skipped unless `keepAlive`)
 3. Segment matching: constructs `fullSegmentName` as `nodeName.segment` (or just `segment` if `nodeName` is `""`)
 4. Default matching uses `startsWithSegment` (prefix match). With `exact`, uses strict equality.
