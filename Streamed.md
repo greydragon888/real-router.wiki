@@ -39,7 +39,13 @@
 | ---------- | ---------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
 | `pending`  | `Promise<T>`     | Yes      | —           | Promise to await — typically the return value of `useDeferred<T>(key)` or any user-supplied Promise.             |
 | `children` | `Snippet<[T]>`   | Yes      | —           | Render snippet for the resolved value. Receives the awaited value as its single positional argument.             |
-| `fallback` | `Snippet`        | No       | `undefined` | Snippet rendered while `pending` is unresolved. Omit for silent loading.                                         |
+| `fallback` | `Snippet`        | No       | `undefined` | Snippet rendered while `pending` is unresolved. Omit for silent loading. |
+
+> **The table above is the Svelte surface**, which is the one that differs. Svelte
+> has no `<Suspense>`, so `<Streamed>` takes the promise itself (`pending`) and
+> wraps `{#await}`. In React, Preact and Solid it is a thin alias for the
+> framework's own boundary — `fallback` + `children`, no `pending`; the promise is
+> awaited by a descendant (`<Await>`, or `use(promise)` in React).                                         |
 
 ## 4. Behavior
 

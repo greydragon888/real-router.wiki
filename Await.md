@@ -5,7 +5,7 @@
 - **Name**: `Await`
 - **Purpose**: Render a `children` snippet with the resolved value of a deferred SSR promise, with an optional `fallback` while pending.
 - **When to use**: Inside an SSR-rendered route component, read deferred data published by an SSR loader (`defer({ deferred: { <key>: Promise } })`) and surface it to the template.
-- **Availability**: All 5 framework adapters ship an `<Await>` component with symmetric semantics — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. The Svelte variant wraps the native `{#await}` block.
+- **Availability**: All 5 framework adapters ship an `<Await>` component — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. The Svelte variant wraps the native `{#await}` block. The *purpose* is the same everywhere, but the prop surface is not — see the note under Props.
 
 ## 2. Import and Basic Usage
 
@@ -35,7 +35,13 @@
 | ---------- | ------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------- |
 | `name`     | `string`            | Yes      | —           | Deferred key declared in the loader's `defer({ deferred: { <name>: Promise } })`                     |
 | `children` | `Snippet<[T]>`      | Yes      | —           | Render snippet for the resolved value. Receives the awaited value as its single positional argument. |
-| `fallback` | `Snippet`           | No       | `undefined` | Snippet rendered while the deferred promise is pending. Omit for silent loading.                     |
+| `fallback` | `Snippet`           | No       | `undefined` | Snippet rendered while the deferred promise is pending. Omit for silent loading. **Svelte only** — see below. |
+
+> **The table above is the Svelte surface.** `fallback` is a prop only there.
+> Elsewhere the pending state is expressed by the framework's own mechanism:
+> React, Preact and Solid take `name` + `children` and suspend, so the pending UI
+> comes from an enclosing `<Suspense>` (or `<Streamed>`); Vue takes `name` and
+> renders through its default slot.
 
 ## 4. Behavior
 
