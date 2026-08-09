@@ -5,7 +5,7 @@
 - **Name**: `HttpStatusCode`
 - **Purpose**: Declare the HTTP response status from inside the rendered tree. Writes `code` to the nearest [`<HttpStatusProvider>`](./HttpStatusProvider)'s sink during component init; the SSR entry reads `sink.code` after `await render()` and applies it to the response.
 - **When to use**: Render-time status decisions — primarily 404 (catch-all routes), 410 (gone resources), 451 (legal-block), or any status driven by the rendered route content rather than a loader. Loader-driven errors (`LoaderNotFound` → 404, `LoaderRedirect` → 30x) keep working via `ssr-data-plugin` without this component.
-- **Availability**: All 5 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. Semantics identical across adapters.
+- **Availability**: All 6 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`, `@real-router/angular/ssr`. Same semantics everywhere; Angular differs in form (see Props).
 
 ## 2. Import and Basic Usage
 
@@ -30,6 +30,11 @@ On the client, `<HttpStatusCode>` is a silent no-op (no `<HttpStatusProvider>` m
 | Prop   | Type     | Required | Default | Description                                                                                |
 | ------ | -------- | -------- | ------- | ------------------------------------------------------------------------------------------ |
 | `code` | `number` | Yes      | —       | HTTP status code to apply. Common values: 404, 410, 451, 503. Valid range: 100-999 (per Node `res.end()`). |
+
+> **Angular differs in form.** `<http-status-code [code]="404" />` takes `code` as a
+> signal input and injects the sink from DI (`HTTP_STATUS_SINK`, optional), so it does not
+> read a provider component from the tree — see [HttpStatusProvider](./HttpStatusProvider).
+
 
 ## 4. Behavior
 

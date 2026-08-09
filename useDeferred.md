@@ -5,7 +5,7 @@
 - **Name**: `useDeferred<T>(key: string)`
 - **Purpose**: Read a deferred Promise published by an SSR loader via `defer({ deferred: { <key>: Promise } })`. Returns the raw `Promise<T>` for use inside `{#await}` blocks or the higher-level `<Await>` / `<Streamed>` components.
 - **When to use**: Inside a route component that consumes deferred (non-critical) SSR data.
-- **Availability**: All 5 framework adapters expose a `useDeferred` composable/hook with symmetric semantics — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`.
+- **Availability**: All 5 framework adapters expose a `useDeferred` composable/hook with symmetric semantics — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. Angular exposes the same capability as `injectDeferred(key)` from `@real-router/angular/ssr`, which returns a `Signal<T | undefined>` rather than a hook value.
 
 ## 2. Import and Basic Usage
 

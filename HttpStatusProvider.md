@@ -5,7 +5,7 @@
 - **Name**: `HttpStatusProvider`
 - **Purpose**: Wrap an SSR tree with a render-scoped `HttpStatusSink`, exposed via context for descendant [`<HttpStatusCode>`](./HttpStatusCode) instances to write into.
 - **When to use**: Once per server-side `render()` call, around the root tree, before rendering. The SSR entry reads `sink.code` after `await render()` to set the HTTP response status.
-- **Availability**: All 5 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. Semantics identical across adapters; Svelte uses `setContext`.
+- **Availability**: All 5 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. Semantics identical across adapters; Svelte uses `setContext`. **Angular has no provider component**: it supplies the sink through DI instead — `provideHttpStatusSink(sink)` returns `EnvironmentProviders` for the server bootstrap, and `<http-status-code>` injects `HTTP_STATUS_SINK`.
 
 ## 2. Import and Basic Usage
 

@@ -5,7 +5,7 @@
 - **Name**: `ServerOnly`
 - **Purpose**: Render `children` on the server and remove them after hydration on the client. The symmetric inverse of [`ClientOnly`](./ClientOnly).
 - **When to use**: SEO meta strips, server-only progressive-enhancement content, no-JS fallbacks, or any tree that should appear in the initial HTML but should disappear once the SPA takes over.
-- **Availability**: All 5 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`. Semantics identical across adapters.
+- **Availability**: All 6 framework adapters — `@real-router/react/ssr`, `@real-router/preact/ssr`, `@real-router/solid/ssr`, `@real-router/vue/ssr`, `@real-router/svelte/ssr`, `@real-router/angular/ssr`. Same semantics everywhere; the prop shape differs per framework (see Props).
 
 ## 2. Import and Basic Usage
 
@@ -31,6 +31,13 @@ On the server, `<SeoMetaStrip />` is part of the HTML. After hydration on the cl
 | ---------- | --------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
 | `children` | `Snippet` | Yes      | —           | Snippet rendered on the server and during hydration; removed once `$effect` fires.                                   |
 | `fallback` | `Snippet` | No       | `undefined` | Optional snippet that REPLACES `children` after hydration. Omit to render nothing on the client.                     |
+
+> **The table above is the Svelte surface.** The component ships in six shapes:
+> React and Preact take `children` / `fallback` as props, where `fallback` defaults to
+> `null`; Solid takes the same two props and renders them through `<Show>`; Vue uses its
+> `default` and `fallback` slots; Svelte takes the two snippets above; Angular projects
+> `<ng-content>` and takes `fallback` as a `TemplateRef` input on `<server-only>`.
+
 
 ## 4. Behavior
 
@@ -164,7 +171,7 @@ The server emits the full content (good for SEO); the client swaps to a truncate
 ## 7. Dependencies
 
 - No `<RouterProvider>` requirement.
-- Requires Svelte 5.x for runes.
+- The snippets above need Svelte 5.7+ for runes; every adapter carries its own baseline, taken from its `peerDependencies` — React 18+, Preact 10.28+, Solid 1.7+, Vue 3.3+, Angular 22+.
 
 ## 8. Related
 
