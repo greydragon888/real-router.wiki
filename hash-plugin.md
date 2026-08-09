@@ -248,7 +248,7 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **No hash fragment preservation**: The hash IS the route — there is no separate hash fragment concept. `replaceHistoryState` explicitly drops any pre-existing hash when rewriting the URL.
 - **URL Fragments via `<Link hash>` / `opts.hash` not supported**: `browser-plugin` and `navigation-plugin` ship first-class URL-fragment support via tri-state `router.navigate(name, params, search, { hash })` and a `state.context.url` namespace. Hash-plugin uses `#` as the route delimiter, so URL fragments are structurally incompatible. The `{ hash }` option is accepted for typing parity (TS interface merge) but ignored at runtime, with a one-time `console.warn`. `state.context.url` is `undefined`. Hash-aware sources / `<Link hash>` active state always return `false` under hash-plugin. Mutually exclusive with the other URL plugins. See [Hash](Hash) for the supported alternative.
 - **Restricted `hashPrefix` character set**: `/`, `#`, `?`, and control characters are rejected at factory time to prevent malformed URLs and silent `matchPath` failures.
-- **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.params`. The outer query is used exclusively as a fallback when the hash has no query of its own.
+- **Outer URL query is secondary**: When a URL contains both an outer query (`?a=1` before `#`) and a hash-internal query (`?b=2` inside the hash path), only the inner query is parsed into `state.search`. The outer query is used exclusively as a fallback when the hash has no query of its own.
 - **Circular references**: Parameters with circular references cause error (not serializable in `history.state`)
 - **Factory pool — one live router per factory (last-wins)**: A factory created by `hashPluginFactory(...)` keeps a single shared `popstate`/`hashchange` registration (both listeners share one slot via a combined remover). Each router that starts with the same factory **replaces** the previous router's listeners. This is fine for a pool where routers are created/destroyed sequentially, but if you keep **two or more routers from the same factory live at the same time** on one window, only the **last-started** one reacts to back/forward and external hash changes — earlier routers silently stop syncing with the URL. For genuinely concurrent routers, create a **separate factory** for each.
 
@@ -331,13 +331,13 @@ router.replaceHistoryState("users", {}, { page: "2" });
 
 ### Query Source of Truth
 
-When a URL embeds both an outer query and a hash-internal query, only the inner one is parsed into `state.params`.
+When a URL embeds both an outer query and a hash-internal query, only the inner one is parsed into `state.search`. The route must declare the key — under `queryParamsMode: "default"` an undeclared query key is dropped rather than stored.
 
 ```typescript
 const router = createRouter(
   [
     { name: "home", path: "/" },
-    { name: "users", path: "/users" },
+    { name: "users", path: "/users?page" },
   ],
   { defaultRoute: "home", queryParamsMode: "default" },
 );
@@ -346,11 +346,11 @@ router.usePlugin(hashPluginFactory());
 
 // Outer ?outer=1 is ignored — the hash owns the route's query.
 router.matchUrl("https://example.com/?outer=1#/users?page=2");
-// → { name: "users", params: { page: 2 }, path: "/users" }
+// → { name: "users", params: {}, search: { page: 2 }, path: "/users?page=2" }
 
 // If the hash has no query, the outer query is used as a fallback.
 router.matchUrl("https://example.com/?page=3#/users");
-// → { name: "users", params: { page: 3 }, path: "/users" }
+// → { name: "users", params: {}, search: { page: 3 }, path: "/users?page=3" }
 ```
 
 ---

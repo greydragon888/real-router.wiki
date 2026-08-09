@@ -318,7 +318,7 @@ const router = createRouter(routes, {
 });
 
 // /users?page=3&limit=20&offset=-5&sort=name
-// → state.params: { page: 3, limit: 20, offset: -5, sort: "name" }
+// → state.search: { page: 3, limit: 20, offset: -5, sort: "name" }
 ```
 
 **Roundtrip gotcha:** `numberFormat: "auto"` means `{ id: "42" }` (string) round-trips as `{ id: 42 }` (number) after a navigate — type changes silently (the same applies to negatives: `"-5"` → `-5`). If you need strings to remain strings, set `numberFormat: "none"` or use `@real-router/search-schema-plugin` with explicit Zod types.
@@ -342,7 +342,7 @@ const router = createRouter(routes, {
 ```typescript
 router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter: "" });
 // URL: /search?q=hello&sort&filter=
-// state.params: { q: "hello", sort: null, filter: "" } // "page" absent
+// state.search: { q: "hello", sort: null, filter: "" } // "page" absent
 ```
 
 `null` and `""` are NOT stripped — they produce distinct URL segments. See [navigate](./navigate) / [buildPath](./buildPath) for the full contract, and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the complete input → URL → `state.params` mapping.
