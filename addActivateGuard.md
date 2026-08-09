@@ -140,7 +140,7 @@ Name and handler validation requires [@real-router/validation-plugin](./validati
 | `getLifecycleApi().addDeactivateGuard(name, handler)` | Register a guard for route deactivation            | [addDeactivateGuard](addDeactivateGuard)       |
 | `getLifecycleApi().removeDeactivateGuard(name)`       | Remove a previously registered deactivate guard    | [removeDeactivateGuard](removeDeactivateGuard) |
 | `router.canNavigateTo(name)`                          | Check if navigation to a route is allowed          | --                                             |
-| `router.navigate(name, params)`                       | Navigate to a route (guards run during navigation) | --                                             |
+| `router.navigate(name, params, search)`               | Navigate to a route (guards run during navigation) | --                                             |
 
 ## Behavior
 
@@ -218,7 +218,7 @@ lifecycle.addActivateGuard(
 - If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), `fetch()` throws `AbortError`, which the router auto-converts to `TRANSITION_CANCELLED`.
 - Guards that don't use the signal continue to work as before — the parameter is optional.
 
-### External guards win over config guards (#1174)
+### External guards win over config guards
 
 When a route carries **both** a `canActivate`/`canDeactivate` in its route config (a _definition_ guard) and a guard added via `addActivateGuard`/`addDeactivateGuard` (an _external_ guard), the **external** guard is the effective one — regardless of the order they were registered. External guards also survive `replace()` (definition guards are cleared by it). This keeps app-added authorization guards authoritative over config defaults, and makes [`cloneRouter`](clone) deterministic: the clone runs the same effective guard as the base.
 
@@ -241,7 +241,7 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
 
 ### Validation
 
-Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies).
+Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies), and an invalid handler becomes a **deferred crash**: measured, `addActivateGuard("home", "nope")` in bare core registers silently and throws `TypeError: factory is not a function` later, when the guard is compiled. A non-string name is accepted and simply never matches a route.
 
 ### Disposed Router
 

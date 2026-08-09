@@ -242,13 +242,17 @@ router.usePlugin(persistentParamsPluginFactory(["lang"]));
 
 ### Params Diff Format
 
-When navigating within same route with different parameters:
+When navigating within the same route with different values. The two channels
+are diffed **separately** and each line is labelled with the channel it belongs
+to, so a query-only change (pagination, sorting) is not mistaken for a path one:
 
 ```
-Changed: { id: "123" → "456" }
-Added: {"newParam": "value"}
-Removed: {"oldParam": "value"}
+[logger-plugin]  params Changed: { cat: "a" → "b" }
+[logger-plugin]  search Changed: { page: 1 → "2" }, Removed: {"sort":"asc"}
 ```
+
+A channel with no differences prints no line at all. The `Added` / `Changed` /
+`Removed` groups appear on one line per channel, in that order.
 
 ### Edge Cases
 
