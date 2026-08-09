@@ -135,7 +135,8 @@ routesApi.add({
 | `children`      | Array (if specified)                                    |
 | `canActivate`   | Function (if specified)                                 |
 | `canDeactivate` | Function (if specified)                                 |
-| `defaultParams` | Plain object (if specified)                             |
+| `defaultParams` | Plain object (if specified). **Path channel** — naming a key the route declares with `?` is rejected **always**, plugin or not (see below) |
+| `defaultSearch` | Plain object (if specified). **Query channel** — the slot for a `?`-declared name |
 | `decodeParams`  | Synchronous function (if specified)                     |
 | `encodeParams`  | Synchronous function (if specified)                     |
 | `forwardTo`     | Route-name string or synchronous function. Target **existence** is checked **only with `@real-router/validation-plugin`** — bare core defers a missing target to navigation (`ROUTE_NOT_FOUND`) |
@@ -148,14 +149,27 @@ routesApi.add({
 ## 5. Side Effects
 
 - **Route tree**: the tree is rebuilt (and the matcher re-derived)
-- **Config**: `decoders`, `encoders`, `defaultParams`, `forwardMap` are registered
+- **Config**: `decoders`, `encoders`, `defaultParams`, `defaultSearch`, `forwardMap` are registered
 - **Lifecycle handlers**: `canActivate` and `canDeactivate` handlers are registered
 - **Forward cache**: the forward-redirect cache is revalidated
-- **`TREE_CHANGED` event**: a successful `add` emits `{ op: "add", added: [...] }` (FLAT, full dotted names) to `getRoutesApi(router).subscribeChanges(...)` listeners — see [Routes-Mutation-Event](Routes-Mutation-Event.md). `add([])` with a listener still emits `{ op: "add", added: [] }` for a no-op batch. A route-CRUD op called **from inside** a `subscribeChanges` handler throws `RouterError(REENTRANT_TREE_MUTATION)` (#1032) — defer with `queueMicrotask`.
+- **`TREE_CHANGED` event**: a successful `add` emits `{ op: "add", added: [...] }` (FLAT, full dotted names) to `getRoutesApi(router).subscribeChanges(...)` listeners — see [Routes-Mutation-Event](Routes-Mutation-Event.md). `add([])` with a listener still emits `{ op: "add", added: [] }` for a no-op batch. A route-CRUD op called **from inside** a `subscribeChanges` handler throws `RouterError(REENTRANT_TREE_MUTATION)` — defer with `queueMicrotask`.
 
 ## 6. Possible Errors
 
-> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name (#1047/#238), a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design #955; a path duplicating an already-registered route is silently last-wins-**shadowed**, tracked as #1153), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`, #1032), an async `forwardTo` callback (#967), and circular / too-deep `forwardTo` chains. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch** (#1351), so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core — a duplicate-name sibling passed to `createRouter` previously last-wins-dropped the first route silently. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see #1194 or the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `ROUTER_DISPOSED`, the reserved `@@`-prefix name, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design; a path duplicating an already-registered route is silently last-wins-**shadowed**), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), an async `forwardTo` callback, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The **type/shape** rows — name/path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, getters/class instances, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a non-string `name` reaches `assertNoInternalRouteName` and throws a cryptic `TypeError: name.startsWith is not a function` (in minified dist: `e.startsWith is not a function`) instead of the readable message below; a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`; and a **dotted route name** mis-routes (see the batch example above) rather than throwing "cannot contain dots". Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+
+> **Default-channel guard — always on.** A route whose `defaultParams` names a key its own `path` declares with `?` is rejected at registration, with or without the plugin. The slot is the channel: put the value in `defaultSearch`.
+>
+> ```typescript
+> routesApi.add({ name: "x", path: "/x?page", defaultParams: { page: "1" } });
+> // TypeError: [router.addRoute] Route "x" declares `page` as a query param,
+> // but it was given in this route's `defaultParams` — the path channel.
+> // Move it to `defaultSearch`
+>
+> routesApi.add({ name: "y", path: "/y?page", defaultSearch: { page: "1" } }); // ok
+> ```
+>
+> It reaches nested children too, naming the full dotted route (`Route "p.c" declares …`), and the batch stays untouched on rejection — measured, neither the parent nor the child is registered.
 
 | Condition                        | Error         | Message                                                        | Bare core? |
 | -------------------------------- | ------------- | -------------------------------------------------------------- | ---------- |
@@ -354,7 +368,7 @@ expect(() => {
 routesApi.has("new"); // false
 ```
 
-> **Atomic for malformed guards too (#956, #1046).** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. With `@real-router/validation-plugin` installed, the per-type lifecycle-handler limit (`maxLifecycleHandlers`) is also pre-flighted before the swap (#1046), so an at-limit batch that adds a new guard slot aborts **before** any mutation rather than throwing after it. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path), throwing guard factories, *and* the handler-limit `RangeError`.
+> **Atomic for malformed guards too.** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. With `@real-router/validation-plugin` installed, the per-type lifecycle-handler limit (`maxLifecycleHandlers`) is also pre-flighted before the swap, so an at-limit batch that adds a new guard slot aborts **before** any mutation rather than throwing after it. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path), throwing guard factories, *and* the handler-limit `RangeError`.
 
 ### forwardTo Chains
 
