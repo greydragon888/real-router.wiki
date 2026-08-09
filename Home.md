@@ -258,7 +258,7 @@ const lifecycle = getLifecycleApi(router);
 - [getRootPath](./getRootPath) - Get current root path
 - [navigateToState](./navigateToState) - Internal navigation method
 - [addEventListener](./addEventListener) - Add event listener
-- [getRouteConfig](./getRoute#getrouteconfig) - Get custom route config fields
+- [getRouteConfig](./plugin-architecture#getrouteconfig) - Get custom route config fields
 - [getOptions](./getOptions) - Get router options
 - [getTree](./getTree) - Get route tree structure
 

@@ -424,7 +424,7 @@ The cache holds at most 32 entries (insertion-order eviction). This covers viewp
 
 - [Plugin Architecture](./plugin-architecture) — How plugins integrate with the router
 - [Route](./Route) — Route configuration reference (`preload` is a custom field)
-- [getRouteConfig](./getRoute#getRouteConfig) — How plugins read custom route fields
+- [getRouteConfig](./plugin-architecture#getrouteconfig) — How plugins read custom route fields
 - [extendRouter](./extendRouter) — How plugins add methods to the router
 - [@real-router/browser-plugin](./browser-plugin) — Required for `matchUrl`
 - [@real-router/lifecycle-plugin](./lifecycle-plugin) — Route-level lifecycle hooks (same `getRouteConfig` pattern)

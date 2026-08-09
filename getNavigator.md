@@ -398,7 +398,6 @@ The following Router methods and standalone APIs are **intentionally excluded** 
 
 ## See Also
 
-- [RFC-3: getNavigator() Method](https://github.com/greydragon888/real-router/blob/main/packages/core/.claude/rfc/1-dx-improve-rfc-list/rfc-3-get-navigator-method.md) — Original design rationale
 - [canNavigateTo](./canNavigateTo.md) — RBAC use case documentation
 - [navigate](./navigate.md) — Navigation method documentation
 - [subscribe](./subscribe.md) — Subscription method documentation

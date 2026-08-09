@@ -271,5 +271,5 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 
 - [Error Codes](error-codes) - Complete list of error codes
 - [`navigate()`](navigate) - Navigation method that may throw RouterError
-- [`canActivate()`](canActivate) - Guard that can reject with RouterError
-- [`canDeactivate()`](canDeactivate) - Guard that can reject with RouterError
+- [`canActivate()`](./guards#route-config-canactivate--candeactivate) - Guard that can reject with RouterError
+- [`canDeactivate()`](./guards#route-config-canactivate--candeactivate) - Guard that can reject with RouterError

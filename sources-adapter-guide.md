@@ -861,7 +861,7 @@ export default {
 | Svelte | < 6 500 | < 500 |
 | Angular | < 15 000 | < 12 000 |
 
-(React and Angular absolute bounds are wide because of React runtime / TestBed overhead — not adapter leaks. See `.claude/react-adapter-memory-investigation-2026-04-18.md` in the monorepo for the full breakdown.)
+(React and Angular absolute bounds are wide because of React runtime / TestBed overhead — not adapter leaks.)
 
 ### 4. FinalizationRegistry check
 

@@ -143,7 +143,7 @@ Same guard factory, same route config, different dependency values. No `if (type
 
 ## Data Loading
 
-Routes often need data before rendering — a user profile, a list of items, page metadata. The [`@real-router/ssr-data-plugin`](./ssr-data-plugin) handles this via a `start()` [interceptor](./plugin-architecture#interceptors):
+Routes often need data before rendering — a user profile, a list of items, page metadata. The [`@real-router/ssr-data-plugin`](./ssr-data-plugin) handles this via a `start()` [interceptor](./plugin-architecture#intercepting-start):
 
 ```typescript
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";

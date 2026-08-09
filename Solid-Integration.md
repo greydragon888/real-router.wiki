@@ -89,7 +89,7 @@ import {
 } from "@real-router/solid/ssr";
 ```
 
-`useDeferred(key)` returns `Accessor<Promise<T>>`; `<Await>` wraps it in `createResource` + native `<Suspense>` for the cross-adapter render-prop shape. The Solid streaming example uses `createResource` directly because Solid's `$df()` splice protocol already serializes resolved resources — see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+`useDeferred(key)` returns `Accessor<Promise<T>>`; `<Await>` wraps it in `createResource` + native `<Suspense>` for the cross-adapter render-prop shape. The Solid streaming example uses `createResource` directly because Solid's `$df()` splice protocol already serializes resolved resources — see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#14-defer-critical-deferred---critical--streamed-split).
 
 > **`<Await>` gates on `resource.state === "ready"`, not truthiness.** Falsy resolved values (`0`, `false`, `null`, `""`) still reach `children(value)` — important when the deferred loader can legitimately yield a falsy result. A naive `value && children(value)` check inside `<Await>` would suppress those.
 

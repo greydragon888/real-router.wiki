@@ -602,4 +602,4 @@ try {
 
 - [RouterError](RouterError) - Error class documentation
 - [`navigate()`](navigate) - Navigation method
-- [`getLifecycleApi()`](getLifecycleApi) - Activation and deactivation guards
+- [`getLifecycleApi()`](./guards#standalone-api-addactivateguard--adddeactivateguard) - Activation and deactivation guards

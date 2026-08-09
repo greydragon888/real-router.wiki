@@ -223,7 +223,7 @@ interface TransitionMeta {
 }
 ```
 
-The `replace`, `reload`, and `redirected` flags are **portable across URL plugins**: every `router.subscribe(...)` listener can read them under `@real-router/browser-plugin`, `@real-router/hash-plugin`, `@real-router/navigation-plugin`, `@real-router/memory-plugin`, or no plugin at all. They reflect what the caller passed in `NavigationOptions` (or what core auto-forced — `forceReplaceFromUnknown`, `navigateToNotFound`). For browser-classified types like `traverse` (back/forward), read [`state.context.navigation.navigationType`](Navigation-Plugin) instead — that signal is `@real-router/navigation-plugin` specific and complements the core flags rather than replacing them. See [Core vs plugin signals](Navigation-Plugin#core-vs-plugin-signals--statetransition-vs-statecontextnavigationnavigationtype).
+The `replace`, `reload`, and `redirected` flags are **portable across URL plugins**: every `router.subscribe(...)` listener can read them under `@real-router/browser-plugin`, `@real-router/hash-plugin`, `@real-router/navigation-plugin`, `@real-router/memory-plugin`, or no plugin at all. They reflect what the caller passed in `NavigationOptions` (or what core auto-forced — `forceReplaceFromUnknown`, `navigateToNotFound`). For browser-classified types like `traverse` (back/forward), read [`state.context.navigation.navigationType`](Navigation-Plugin) instead — that signal is `@real-router/navigation-plugin` specific and complements the core flags rather than replacing them. See [Core vs plugin signals](Navigation-Plugin#6b-state-context-statecontextnavigation).
 
 The `transition` field and its nested objects are **deeply frozen**. Transition timing is available via `@real-router/logger-plugin`.
 

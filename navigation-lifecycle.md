@@ -274,7 +274,7 @@ router.subscribeLeave(({ route, nextRoute }) => {
 });
 ```
 
-For enter logic, `onTransitionSuccess` remains the right place — `toState.transition.segments` tells you exactly which segments were activated. See [Plugin Architecture — Per-Route Reactions](./plugin-architecture#per-route-reactions) and [subscribeLeave()](./leave) for full documentation.
+For enter logic, `onTransitionSuccess` remains the right place — `toState.transition.segments` tells you exactly which segments were activated. See [Plugin Architecture — Per-Route Reactions](./plugin-architecture#writing-a-custom-plugin) and [subscribeLeave()](./leave) for full documentation.
 
 ---
 

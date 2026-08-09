@@ -96,7 +96,7 @@ import {
 } from "@real-router/svelte/ssr";
 ```
 
-`useDeferred(key)` returns `Promise<T>` for direct use in `{#await}` blocks; `<Await>` and `<Streamed>` are `.svelte` components that wrap the same primitive with the cross-adapter snippet shape. The Svelte streaming example uses native `{#await}` directly because Svelte 5 has no progressive HTTP-flush — `<Await>` ships for cross-framework consistency. See [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#11-defer-critical-deferred--critical--streamed-split).
+`useDeferred(key)` returns `Promise<T>` for direct use in `{#await}` blocks; `<Await>` and `<Streamed>` are `.svelte` components that wrap the same primitive with the cross-adapter snippet shape. The Svelte streaming example uses native `{#await}` directly because Svelte 5 has no progressive HTTP-flush — `<Await>` ships for cross-framework consistency. See [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#14-defer-critical-deferred---critical--streamed-split).
 
 ---
 

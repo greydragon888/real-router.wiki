@@ -90,7 +90,7 @@ The cast is one-way — the helper doesn't validate the runtime shape. Wrong key
 
 ### Must be called during component init
 
-Like all Svelte composables in this adapter, `useDeferred` calls `getContext` (via `useRoute`) which requires synchronous component init. Don't call it inside `$effect` or async callbacks — see [Svelte Integration Guide](./Svelte-Integration#composable-discipline).
+Like all Svelte composables in this adapter, `useDeferred` calls `getContext` (via `useRoute`) which requires synchronous component init. Don't call it inside `$effect` or async callbacks — see [Svelte Integration Guide](./Svelte-Integration#composables).
 
 ### Reactivity
 
@@ -237,5 +237,5 @@ export const loader = async (params) => {
 - [Await](./Await) — higher-level component that wraps `useDeferred` + `{#await}` with `name` prop
 - [Streamed](./Streamed) — Suspense-style boundary for grouping multiple deferred reads
 - [Streaming SSR](./Streaming-SSR) — cross-framework streaming model
-- [Svelte Integration Guide](./Svelte-Integration#ssr-feature-surface) — full SSR surface overview
+- [Svelte Integration Guide](./Svelte-Integration#svelte-specific-gotchas-under-ssr) — full SSR surface overview
 - `@real-router/ssr-data-plugin` — the `defer()` server-side primitive

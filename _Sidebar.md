@@ -110,7 +110,7 @@
 - [getRootPath](./getRootPath)
 - [navigateToState](./navigateToState)
 - [addEventListener](./addEventListener)
-- [getRouteConfig](./getRoute#getRouteConfig)
+- [getRouteConfig](./plugin-architecture#getrouteconfig)
 - [getOptions](./getOptions)
 - [extendRouter](./extendRouter)
 - [getTree](./getTree)
