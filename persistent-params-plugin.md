@@ -215,7 +215,7 @@ router.subscribe((state) => {
 
 Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
 
-> **Caveat.** Since `search-schema-plugin` validates the route's whole **query channel** on both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
+> **Caveat.** `search-schema-plugin` validates the route's whole **query channel** in both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
 
 ## 8. Behavior
 
