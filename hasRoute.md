@@ -84,12 +84,17 @@ Route name validation requires [@real-router/validation-plugin](./validation-plu
 
 | Condition                | Error       | Message                         |
 | ------------------------ | ----------- | ------------------------------- |
-| `name` not string        | `TypeError` | Route name must be a string     |
+| `name` not string        | `TypeError` | `[router.hasRoute] Route name must be a string, got {type}` |
 | Whitespace-only          | `TypeError` | must not be whitespace-only     |
 | Doesn't match pattern    | `TypeError` | does not match pattern          |
 | Exceeds 10000 characters | `TypeError` | exceeds maximum length          |
 | Unicode characters       | `TypeError` | does not match pattern          |
 | Leading/trailing dot     | `TypeError` | does not match pattern          |
+
+> **Every row needs [`@real-router/validation-plugin`](./validation-plugin).**
+> Bare core does not validate the argument — measured, `has(123)`, `has(null)`
+> and `has("")` all return `false` instead of throwing. An empty string answers
+> `false` in both modes: the root node is not a named route.
 | Consecutive dots         | `TypeError` | does not match pattern          |
 | Starts with number       | `TypeError` | segment cannot start with digit |
 | Special characters       | `TypeError` | does not match pattern          |

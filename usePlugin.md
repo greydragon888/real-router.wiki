@@ -112,6 +112,21 @@ unsub(); // Plugin removed, teardown called
   - `Error` on re-registration of same factory
   - `Error` when exceeding limit (50 plugins)
 
+#### Falsy entries are skipped
+
+`usePlugin` ignores `false`, `null` and `undefined`, so a plugin can be enabled
+inline without a wrapper:
+
+```typescript
+router.usePlugin(
+  browserPluginFactory(),
+  __DEV__ && validationPlugin(), // skipped when __DEV__ is false
+);
+```
+
+Measured: each falsy value alone still returns an unsubscribe function, and in a
+mixed batch only the real factories run.
+
 ### PluginFactory Requirements
 
 Factory function must:
