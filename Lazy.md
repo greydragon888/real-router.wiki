@@ -42,15 +42,20 @@ The dynamic `import("./HeavyChart.svelte")` resolves to a module whose `default`
 
 The `$effect` cleanup sets an internal `active = false` flag. If the loader resolves *after* unmount, state updates are skipped — no setState-after-unmount, no leak. Verified by `tests/stress/lazy-loading.stress.ts` (30 mount → immediate unmount cycles, discarded results stay bounded).
 
-### Loader is captured at mount
+### Swapping the loader re-runs the load
 
-The `loader` function is invoked once on mount via the `$effect`. Passing a new `loader` reference reactively does NOT re-trigger the load. To swap content, remount via `{#key}`:
+`loader` is read inside the `$effect`, so the effect is reactive to it: passing a
+new reference re-runs the load and shows the `fallback` again. A result from the
+previous loader that arrives late is discarded — the effect's cleanup clears an
+`active` flag, so a stale resolution cannot overwrite the newer component.
 
 ```svelte
-{#key tab}
-  <Lazy loader={loaders[tab]} fallback={Spinner} />
-{/key}
+<!-- Swapping the prop is enough — no {#key} needed -->
+<Lazy loader={loaders[tab]} fallback={Spinner} />
 ```
+
+Pinned by `tests/functional/Lazy.test.ts` — "should discard stale loader result
+when loader prop changes" and its error-path twin.
 
 ### No SSR data hydration
 
