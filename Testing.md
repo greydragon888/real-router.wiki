@@ -641,7 +641,7 @@ Without it, Svelte components won't resolve browser conditions correctly in jsdo
 
 ## Live Examples
 
-Every pattern shown above has a working test in the combined example across all 5 frameworks:
+Every pattern shown above has a working test in the combined example across all 6 frameworks:
 
 | Framework                                                                                         | Unit Tests                  | Integration Tests               |
 | ------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------- |
@@ -650,6 +650,9 @@ Every pattern shown above has a working test in the combined example across all 
 | [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/combined/tests)   | `router.test.ts` (11 tests) | `components.test.tsx` (3 tests) |
 | [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/combined/tests)       | `router.test.ts` (11 tests) | `components.test.ts` (3 tests)  |
 | [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/combined/tests) | `router.test.ts` (11 tests) | `components.test.ts` (3 tests)  |
+| [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/combined/tests) | `router.test.ts` (11 tests) | `components.test.ts` (7 tests) |
+
+Angular ships tests for `combined` only — the `async-guards` and `auth-guards` example sets below have no Angular counterpart.
 
 The async-guards examples add patterns not covered by combined: guard state toggling, competing navigation cancellation, and progress bar testing.
 
