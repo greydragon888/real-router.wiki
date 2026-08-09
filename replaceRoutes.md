@@ -49,7 +49,7 @@ routesApi.replace([]);
 - **Purpose**: New route set that completely replaces all existing routes
 - **Allowed values**: Plain object(s) with required `name` and `path`
 
-Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`.
+Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `defaultParams` (path channel), `defaultSearch` (query channel), `decodeParams`, `encodeParams`.
 
 **No `parent` option** — `replace()` always replaces the entire root-level route set.
 
