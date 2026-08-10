@@ -63,7 +63,7 @@ If `key` doesn't match a loader-declared entry, `useDeferred` returns a shared `
 
 ```svelte
 <!-- Loader declares "reviews", consumer asks for "reveiws" (typo) -->
-{#await useDeferred("reveiws")}
+{#await useDeferred("reviews")}
   <Spinner />  <!-- Forever-pending — never resolves. -->
 {:then reviews}
   …

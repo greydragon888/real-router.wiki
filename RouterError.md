@@ -76,7 +76,7 @@ try {
 setAdditionalFields(fields: Record<string, unknown>): void
 ```
 
-Adds custom fields to the error. Reserved properties (`code`, `segment`, `path`, `redirect`) are ignored.
+Adds custom fields to the error. Three property names are reserved — `code`, `segment`, `path` — and passing any of them **throws** `TypeError: [RouterError.setAdditionalFields] Cannot set reserved property "{key}"`; the call is rejected outright, not partially applied. `redirect` is not reserved and can be set this way. The method names `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField` and `toJSON` are skipped silently, so a field with one of those names never shadows the method.
 
 ```typescript
 const error = new RouterError("TRANSITION_ERR");
@@ -261,9 +261,10 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 ## Important Notes
 
 - `RouterError` extends native `Error` class
-- `redirect` property is frozen (immutable) if provided
-- Reserved properties cannot be overwritten via `setAdditionalFields`
-- Methods like `setCode`, `setErrorInstance` are silently ignored in `setAdditionalFields`
+- `redirect` is an ordinary field — measured, it is writable, and the object it holds is not frozen
+- `code`, `segment` and `path` cannot be set through `setAdditionalFields` — it throws `TypeError` rather than ignoring them, and the instance is left untouched. All three are plain writable properties, so direct assignment still works, as does `setCode()`
+- `setCode(next)` replaces the code alone. Measured: an error built as `new RouterError("OLD")` carries `message === "OLD"`, and after `setCode("NEW")` the code reads `"NEW"` while the message still reads `"OLD"` — the two are not kept in step, so re-read `message` rather than assuming it followed
+- The six method names — `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField`, `toJSON` — are silently skipped in `setAdditionalFields`
 - Error is compatible with JSON serialization via `toJSON()`
 - **Treat caught navigation errors as read-only.** The common rejections (`SAME_STATES`, `ROUTE_NOT_FOUND`, `NOT_STARTED`) are pre-allocated frozen singletons shared by every router in the process — an in-place write to one (`err.retried = true`, `err.setCode(...)`) throws a `TypeError` in strict mode. They also share one stack trace (pointing at their allocation site), so rely on `code` / `message`, not `stack`, for these three
 
