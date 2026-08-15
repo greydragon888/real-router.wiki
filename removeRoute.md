@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Removes a route and all its descendant routes from the router. Clears all related configurations (lifecycle handlers, decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields).
+- **What it does**: Removes a route and every route nested under it (its real `children`) from the router. Clears all related configurations (lifecycle handlers, decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields).
 - **When to use**:
   - Dynamic route removal at runtime
   - Cleaning up routes when exiting a module or plugin
@@ -87,7 +87,7 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 - **Lifecycle cleanup**:
   - `canActivate[name]` -- removed
   - `canDeactivate[name]` -- removed
-- **Children cascade**: All descendants (`name.*`) are cleaned up with the same rules
+- **Children cascade**: real `children` are cleaned up with the same rules. ⚠ "Descendant" means a node nested under this one, **not** a name that starts with `name.` — a route declared as a flat dotted leaf (`{ name: "users.view" }` written beside `{ name: "users" }` rather than as its child) is a standalone route and is left completely alone by `remove("users")`
 - **Logging**: Warning if route not found or route is currently active
 
 ## 6. Possible Errors
@@ -296,7 +296,9 @@ routesApi.remove("newDashboard");
 
 ### Active Route Protection
 
-The router prevents removal of the currently active route (or any parent of the active route) to avoid inconsistent state. A warning is logged and the removal is silently skipped.
+The router prevents removal of the currently active route (or any real ancestor of it) to avoid inconsistent state. A warning is logged and the removal is silently skipped.
+
+⚠ "Ancestor" is a question about the **tree**, not about the name: with a flat dotted leaf (`{ name: "users.view" }` declared beside `{ name: "users" }`) standing on `users.view` does **not** block `remove("users")` — they are unrelated routes that merely share a prefix.
 
 ```typescript
 await router.start("/dashboard");
@@ -344,7 +346,7 @@ Either way the committed state is left where it was, on a route that still exist
 
 - Removed route does not match via `matchPath`
 - `buildPath` throws error for removed route
-- All related configurations are cleaned up (decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields) -- on the route and, cascading, on every descendant
+- All related configurations are cleaned up (decoders, encoders, defaultParams, defaultSearch, forwardMap, forwardFnMap, custom fields) -- on the route and, cascading, on every route nested under it, and on **no others**: a route that survives the removal keeps its config and its guards
 - All lifecycle handlers are cleaned up (canActivate, canDeactivate)
 - Children are removed when parent is removed
 - Active route is not removed (protection from inconsistent state)

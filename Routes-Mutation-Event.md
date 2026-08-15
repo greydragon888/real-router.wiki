@@ -42,6 +42,7 @@ type TreeStructuralPatch = Pick<
 ```
 
 - Route arrays are **flat** and use **full dotted names** (`"users.profile"`), with descendants included.
+- For `remove`, `removedSubtree` names **exactly what left the tree** — the route plus the routes nested under it — and nothing that survived. Nesting is what `children` says, not what the dots say: a route declared as a flat dotted leaf (`{ name: "users.view" }` written beside `{ name: "users" }`) is a standalone route, so `remove("users")` neither removes it nor lists it. A payload entry is therefore always safe to treat as gone — `has()` will agree.
 - `parent` is present on `add` only when you added under a parent (`add(routes, { parent })`).
 
 ## 3. Usage
