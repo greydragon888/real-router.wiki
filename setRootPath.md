@@ -65,8 +65,21 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 | -------------------------- | ------------- | ------------------------------------------------------------ |
 | Router is disposed         | `RouterError` | `DISPOSED`                                            |
 | `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
+| Called from inside a [subscribeChanges](./Routes-Mutation-Event) handler | `RouterError` | `REENTRANT_TREE_MUTATION` |
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The disposed check always runs.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The other two checks always run.
+
+`setRootPath` rebuilds the route tree **and** the matcher, so it is a structural tree mutation and carries the same reentrancy ban as the five [route-CRUD](./Routes-Mutation-Event) operations: calling it while a `TREE_CHANGED` emit is on the stack would swap what the router resolves against while the listeners still queued in that dispatch reason about the payload's tree. Defer it instead:
+
+```typescript
+getRoutesApi(router).subscribeChanges(() => {
+  queueMicrotask(() => {
+    getPluginApi(router).setRootPath("/app");
+  });
+});
+```
+
+Note the order: on a router being disposed you still get `DISPOSED` — the disposed check runs first.
 
 ## 6. Related Methods
 

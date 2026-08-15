@@ -479,9 +479,9 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 | ------------------------- | --------------------------- |
 | `REENTRANT_TREE_MUTATION` | `"REENTRANT_TREE_MUTATION"` |
 
-**Description**: A route-CRUD operation was called synchronously from inside a `subscribeChanges` handler — while a `TREE_CHANGED` emit was still on the stack.
+**Description**: A tree mutation was called synchronously from inside a `subscribeChanges` handler — while a `TREE_CHANGED` emit was still on the stack.
 
-**When thrown**: [add()](./addRoute) / [remove()](./removeRoute) / [update()](./updateRoute) / [clear()](./clearRoutes) / [replace()](./replaceRoutes), called from a [subscribeChanges](./Routes-Mutation-Event) handler. This is the route-tree twin of [REENTRANT_NAVIGATION](#reentrant_navigation), and it throws for the same reason: the tree must stay atomic, and a mutation nested inside the announcement of another one is not.
+**When thrown**: [add()](./addRoute) / [remove()](./removeRoute) / [update()](./updateRoute) / [clear()](./clearRoutes) / [replace()](./replaceRoutes) on `getRoutesApi`, **or [setRootPath()](./setRootPath) on `getPluginApi`** — six doors in all — called from a [subscribeChanges](./Routes-Mutation-Event) handler. This is the route-tree twin of [REENTRANT_NAVIGATION](#reentrant_navigation), and it throws for the same reason: the tree must stay atomic, and a mutation nested inside the announcement of another one is not.
 
 It throws **synchronously and BEFORE mutating**, so the tree is untouched. Inside a handler the throw is surfaced non-fatally by the router's listener-error isolation, and the OUTER operation completes normally — so, as with its twin, the mutation is simply never made unless you look at the log.
 
