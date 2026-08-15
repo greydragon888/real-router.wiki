@@ -132,7 +132,7 @@ This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugi
 
 | Property | Behavior |
 | --- | --- |
-| **Timing** | Post-commit — the handler observes the new tree via `get()` / `has()`. For `replace`, it fires after the tree swap but before state revalidation (new tree, still-old state). |
+| **Timing** | Post-commit — the handler observes the new tree via `get()` / `has()`. For `replace`, it fires after the tree swap but before state revalidation (new tree, still-old state). ⚠ The revalidation that follows runs application code — the route's own `decodeParams`, and the activation guards consulted on a route-identity change — and the reentrancy ban does **not** reach it: this dispatch has already returned by then, so route-CRUD called from there applies. The commit itself checks that the route it is about to commit still exists (#1753). |
 | **Atomicity** | One CRUD call = one event. `add([r1, r2, r3])` emits **one** event with three entries, not three. |
 | **`update` filter** | Emits **only** when the patch contains a structural field (`forwardTo` / `defaultParams` / `encodeParams` / `decodeParams`). Guard-only (`canActivate` / `canDeactivate`), custom-field-only (lifecycle hooks / `preload` / `searchSchema`), and empty patches are silent — those consumers read lazily via `getRouteConfig`, so no observation channel is needed. |
 | **Fire-and-forget** | The handler cannot cancel the mutation; any returned Promise is ignored. |
