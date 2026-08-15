@@ -15,7 +15,7 @@
 import { getPluginApi } from "@real-router/core/api";
 
 const api = getPluginApi(router);
-api.setRootPath(rootPath: string): void
+api.setRootPath(rootPath: string): boolean
 ```
 
 ## 3. Parameters
@@ -57,7 +57,8 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 
 ## 4. Return Value
 
-- **Type**: `void`
+- **Type**: `boolean` — whether the change **applied**. `false` means it was refused because a navigation is in flight and the root's PATH half would move (#1755).
+- Every caller may ignore it except a plugin's `teardown()`: a teardown cannot wait for the navigation to settle, so a refused restore is permanent and the return value is the only way to notice.
 
 ## 5. Possible Errors
 
@@ -66,8 +67,9 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 | Router is disposed         | `RouterError` | `DISPOSED`                                            |
 | `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
 | Called from inside a [subscribeChanges](./Routes-Mutation-Event) handler | `RouterError` | `REENTRANT_TREE_MUTATION` |
+| Called while a navigation is in progress, changing the root's **path** | *(no error)* | logged `router.setRootPath` error, call is a **no-op** |
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The other two checks always run.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The other three checks — disposed, reentrancy, navigation-in-flight — always run.
 
 `setRootPath` rebuilds the route tree **and** the matcher, so it is a structural tree mutation and carries the same reentrancy ban as the five [route-CRUD](./Routes-Mutation-Event) operations: calling it while a `TREE_CHANGED` emit is on the stack would swap what the router resolves against while the listeners still queued in that dispatch reason about the payload's tree. Defer it instead:
 
@@ -80,6 +82,8 @@ getRoutesApi(router).subscribeChanges(() => {
 ```
 
 Note the order: on a router being disposed you still get `DISPOSED` — the disposed check runs first.
+
+It is also **refused while a navigation is in progress if it changes the root's PATH** — a logged no-op, like [`replace()`](./replaceRoutes) in the same window. ([`clear()`](./clearRoutes) is refused there too, but it *throws* `ROUTER_NOT_STOPPED`, and for a different reason: it refuses whenever a state is committed at all, navigation or none.) It rebuilds the tree *and* the matcher from the same definitions, so every route name survives while every route **path** moves: called from an activation guard it used to move the URL out from under that guard's own navigation, which then committed a state naming a route the tree no longer routed that path to — with the URL already in the address bar. Changing only the `?`-declared query names is **allowed** in that window: those declare params on every route but move no paths, and refusing them would break the restore-in-`teardown()` pattern below — `@real-router/persistent-params-plugin` uses exactly that shape. A log rather than a throw because the condition clears by itself; the reentrancy ban above throws because a `TREE_CHANGED` dispatch cannot be waited out from inside it. When both apply, the ban wins.
 
 ## 6. Related Methods
 
@@ -137,7 +141,10 @@ const myPlugin = (router) => {
 
   return {
     teardown() {
-      api.setRootPath(originalRootPath);
+      if (!api.setRootPath(originalRootPath)) {
+        // Refused — a navigation was in flight and the restore moves paths.
+        // Re-apply on the next settle, or keep the plugin alive until then.
+      }
     },
   };
 };
