@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards, and resets both state cells (`getState()` and `getPreviousState()`) to `undefined`.
+- **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), and clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards. It does **not** touch the committed state: `getState()` is already `undefined` (the precondition below refuses otherwise) and `getPreviousState()` survives, exactly as it survives `stop()`.
 - **⚠ Requires a router with no committed state.** `clear()` is a **teardown** primitive: it is legal **before `start()`** and **after `stop()`**, and throws `RouterError(NOT_STOPPED)` otherwise. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
 - **When to use**:
   - Resetting a not-yet-started router to a different tree
@@ -64,7 +64,7 @@ Method takes no parameters.
 ## 5. Side Effects
 
 - **Route store**: Route tree, route definitions, and matcher are completely reset
-- **State**: Current state (`router.getState()`) is reset to `undefined`
+- **State**: untouched. `router.getState()` is already `undefined` — `clear()` refuses while a state is committed — and `router.getPreviousState()` keeps whatever `stop()` left there
 - **Lifecycle cleanup**:
   - `canActivate` -- all handlers removed
   - `canDeactivate` -- all handlers removed
@@ -143,7 +143,7 @@ routesApi.clear();
 ### Main Scenarios
 
 - **Complete cleanup**: All routes removed, `getPluginApi(router).matchPath()` returns `undefined`
-- **State reset**: `router.getState()` and `router.getPreviousState()` both return `undefined`
+- **State**: `router.getState()` returns `undefined` (it already did — see the precondition); `router.getPreviousState()` is **not** reset
 - **Re-add**: Can add new routes after clearing
 - **Multiple calls**: Safe to call multiple times in a row
 
@@ -241,8 +241,9 @@ expect(eventLog).toContain("success"); // listener fired
 
 ### State After clear
 
-`clear()` refuses while a state is committed, so the teardown is
-explicit — and both state cells go with it:
+`clear()` refuses while a state is committed, so the teardown is explicit — and
+it is a TREE operation only: the committed pair is left alone, exactly as `add`,
+`update`, `remove` and `replace` leave it alone.
 
 ```typescript
 await router.navigate("home");
@@ -255,7 +256,7 @@ router.stop();
 routesApi.clear();
 
 expect(router.getState()).toBeUndefined();
-expect(router.getPreviousState()).toBeUndefined(); // previous survives stop(), not clear()
+expect(router.getPreviousState()?.name).toBe("home"); // survives stop() AND clear()
 
 // Rebuild and start again
 routesApi.add({ name: "dashboard", path: "/dashboard" });
@@ -284,7 +285,7 @@ await router.navigate("dashboard");
 ### Guarantees
 
 - All routes are removed
-- Both state cells are reset to `undefined`
+- The committed pair is untouched — `getPreviousState()` survives (it is zeroed by the next commit or by `dispose()`)
 - Requires a router with no committed state — before `start()` or after `stop()`
 - All lifecycle handlers (`canActivate`, `canDeactivate`) are removed
 - Route store (tree, definitions, matcher) is completely reset

@@ -155,6 +155,11 @@ expect(Object.isFrozen(previousState)).toBe(true);
 
 - **Before first navigation**: `undefined`
 - **After `stop()` and re-`start()`**: Previous state is preserved until next navigation
+- **After `getRoutesApi(router).clear()`**: also preserved. `clear()` is a tree
+  operation and does not touch the committed pair — the same as `add`, `update`,
+  `remove` and `replace`. It is zeroed by the next commit or by `dispose()`.
+  ⚠ Consequence worth knowing: a stopped-and-cleared router that is kept alive
+  still retains its last state object; `dispose()` is the release point
 
 ### Guarantees
 
