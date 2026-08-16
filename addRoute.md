@@ -36,9 +36,10 @@ routesApi.add({ name: "users", path: "/users" });
 
 // Array of routes (batch) — preferred over loop.
 // Nest children INSIDE the batch entry. A flat dotted name like "users.view" is
-// NOT auto-nested — it would mount standalone at "/:id" (not "/users/:id"), and
-// `@real-router/validation-plugin` rejects it ("cannot contain dots"). Use a
-// `children` array (below) or the `{ parent }` option instead.
+// REJECTED — with or without the validation plugin ("cannot contain dots").
+// Use a `children` array (below) or the `{ parent }` option instead; the full
+// dotted name is what the tree derives, and it is what you pass everywhere a
+// route is ADDRESSED.
 routesApi.add([
   {
     name: "users",
@@ -177,7 +178,7 @@ routesApi.add({
 | Reentrant CRUD (from `subscribeChanges`) | `RouterError` | `REENTRANT_TREE_MUTATION`                             | ✅ always  |
 | Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        | plugin     |
 | Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string`                | plugin     |
-| Dotted route name                | `TypeError`   | `[router.addRoute] Route name "{name}" cannot contain dots. Use children array or { parent } option instead.` | plugin |
+| Dotted route name                | `TypeError`   | `[router.addRoute] Route name "{name}" cannot contain dots. Use children array or { parent } option in addRoute() instead.` | ✅ always |
 | Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` | ✅ always |
 | Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      | plugin     |
 | Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     | plugin     |

@@ -265,9 +265,9 @@ import { createRouter } from "@real-router/core";
 // Minimal router
 expect(() => createRouter()).not.toThrowError();
 
-// Nested routes with children. A flat dotted name like "home.dashboard" is NOT
-// auto-nested — it would mount standalone at "/dashboard" and the validation
-// plugin rejects it; nest via `children` (the full dotted name is derived).
+// Nested routes with children. A flat dotted name like "home.dashboard" is
+// REJECTED — with or without the validation plugin; nest via `children`, and
+// the full dotted name is derived for you.
 const router = createRouter([
   {
     name: "home",
