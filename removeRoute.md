@@ -324,6 +324,8 @@ expect(routesApi.has("dashboard")).toBe(false);
 
 If a navigation is in progress, the route can still be removed — the guard above protects the route you are **on**, not the one you are heading for. A warning is logged, and if what you removed is the route being navigated to (or an ancestor of it), that navigation then fails at the commit door.
 
+The warning is emitted **after** the removal, so a `name` that is not a route gets only the ordinary `not found. No changes made.` — it is not told a navigation may have died of a removal that never happened.
+
 **Which code you see depends on the channel**, and the two do not agree:
 
 | | removal lands while the guard walk is still **synchronous** | …once it has **gone async** |

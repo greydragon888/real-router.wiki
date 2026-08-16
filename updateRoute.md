@@ -198,6 +198,8 @@ routesApi.update("dashboard", {
 | ---------------------- | ----------------------------------- |
 | Navigation in progress | `console.error()`, update continues |
 
+The diagnostic is emitted **after** the existence check, so `update()` of a name that is not a route logs nothing — it is a silent no-op (#1205), and announcing an update that does not happen was worse than saying nothing.
+
 Unlike `replaceRoutes` / `clearRoutes` (which **no-op** during an in-flight navigation) and `removeRoute` (which blocks removing the active route), `update` only logs a warning and **proceeds** — an in-flight navigation that reads the route's guard/encoder *after* the update sees the new config (no snapshot isolation). Prefer updating outside an active transition.
 
 ### Error Examples
