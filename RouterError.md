@@ -28,13 +28,44 @@ interface RouterError extends Error {
 
 | Property   | Type                  | Description                                            |
 | ---------- | --------------------- | ------------------------------------------------------ |
-| `code`     | `string`              | Error code identifier (see [Error Codes](error-codes)) |
-| `segment`  | `string \| undefined` | Route segment where error occurred                     |
-| `path`     | `string \| undefined` | Path being navigated to when error occurred            |
-| `redirect` | `State \| undefined`  | Redirect state if error includes redirect info         |
-| `message`  | `string`              | Error message (inherited from Error)                   |
-| `name`     | `string`              | Always `"RouterError"`                                 |
-| `stack`    | `string`              | Stack trace (inherited from Error)                     |
+| Property    | Type                        | Description                                                                                                                        |
+| ----------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `code`      | `string`                    | Error code identifier (see [Error Codes](error-codes))                                                                             |
+| `segment`   | `string \| undefined`       | Route segment where the error occurred                                                                                             |
+| `path`      | `string \| undefined`       | Path being navigated to when the error occurred                                                                                    |
+| `routeName` | `string \| undefined`       | The route a NAVIGATION failure is about — `navigateToState`'s own refusals (`ROUTE_NOT_FOUND`, `WRONG_CHANNEL`) and the commit door when a route vanished mid-navigation. ⚠ NOT on every `ROUTE_NOT_FOUND`: `navigate("missing")` leaves it `undefined` |
+| `reason`    | `unknown`                   | **The original error, when this one is a restatement.** See [Reading a restated failure](#reading-a-restated-failure) below         |
+| `message`   | `string`                    | Error message (inherited from Error)                                                                                               |
+| `name`      | `string`                    | Always `"RouterError"`                                                                                                             |
+| `stack`     | `string`                    | Stack trace (inherited from Error)                                                                                                 |
+
+⚠ `code`, `segment` and `path` are declared members; `routeName` and `reason` arrive through the constructor's custom-field channel (the same one [setAdditionalFields](#setadditionalfields) uses), so TypeScript will not complete them — read them as you would any custom field.
+
+### Reading a restated failure
+
+When the router has already left a transition by the time it settles the failure, it **restates** that failure as `TRANSITION_CANCELLED` and keeps the original whole on `reason`. So `error.code` alone is not enough to classify what went wrong — and which one you get depends on whether the guard walk was still synchronous:
+
+```typescript
+// A route removed by the activation guard of the navigation heading for it:
+//   synchronous guard  → { code: "CANCELLED", reason: { code: "ROUTE_NOT_FOUND", routeName: "a" } }
+//   asynchronous guard → { code: "ROUTE_NOT_FOUND", routeName: "a" }
+//
+// `onTransitionError` reports "ROUTE_NOT_FOUND" on BOTH — it is only the
+// rejected promise that varies.
+const rootCode = (error: RouterError): string | undefined => {
+  if (error.code !== "CANCELLED") {
+    return error.code;
+  }
+
+  // `reason` is a custom field, so read it through the accessor rather than as
+  // a property — `error.reason` does not type-check.
+  const wrapped = error.getField("reason");
+
+  return wrapped instanceof RouterError ? wrapped.code : undefined;
+};
+```
+
+Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation failed rather than on the fact that it did. The router itself does this: `start()` reads `reason` to decide whether a boot whose route was removed mid-window may degrade into the not-found state.
 
 ## Methods
 

@@ -336,7 +336,8 @@ const active = router.isActive(); // false
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
 - Route was removed during navigation
-- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the synchronous guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`). The guard's original error is kept on `error.reason`.
+- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the synchronous guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`).
+- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — not only a guard's error. A `ROUTE_NOT_FOUND` from the commit door, raised because a route was removed mid-navigation, arrives the same way, and on the SYNCHRONOUS guard walk that is the only place it can be read: `error.code` says `CANCELLED` there while `onTransitionError` says `ROUTE_NOT_FOUND`. Classify on `reason` when the cause matters.
 
 **How to fix**: This is often intentional; handle gracefully.
 
