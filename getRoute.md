@@ -155,12 +155,15 @@ const config = pluginApi.getRouteConfig("dashboard");
 - **`undefined`**: Route not found, or route has no custom fields
 - **Object**: Only the non-standard fields (everything except the members `Route` declares: `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`, `defaultSearch`)
 
-> ⚠ **`defaultSearch` currently comes back here too.** It is a core config field —
-> the query-channel twin of `defaultParams` — but it is missing from the set core
-> classifies against, so it is filed as a custom field and appears in this object
-> alongside your own. Measured on a route declaring `defaultSearch` plus one
-> plugin field: `getRouteConfig()` returns **both** keys. `.get(name)` returns it
-> as well, and the two copies agree. If you iterate this object, skip the key.
+> ⚠ **`defaultSearch` used to come back here, and no longer does (#1738).** It is a
+> core config field — the query-channel twin of `defaultParams` — and it was
+> missing from the set core classifies against, so for 33 releases (0.82.0 through
+> 0.92.1) it was filed as a custom field and appeared in this object alongside your
+> own. It is a standard field now: `getRouteConfig()` returns your fields only, and
+> a route whose sole extra field was `defaultSearch` gets `undefined` back. Read a
+> route's own query defaults through `getRoutesApi(router).get(name).defaultSearch`
+> — which was always the correct door and is unchanged. If you wrote a plugin that
+> iterated this object and skipped the key by hand, the workaround is now dead code.
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
