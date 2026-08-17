@@ -324,7 +324,7 @@ const { getRouteConfig } = getPluginApi(router);
 getRouteConfig(routeName: string): Record<string, unknown> | undefined
 ```
 
-Returns the custom (non-standard) fields for a route. Standard fields (`name`, `path`, `canActivate`, `canDeactivate`, `forwardTo`, `defaultParams`, `encodeParams`, `decodeParams`, `children`) are excluded — only your custom fields are returned.
+Returns the custom (non-standard) fields for a route. Standard fields — every member the `Route` type declares: `name`, `path`, `canActivate`, `canDeactivate`, `forwardTo`, `defaultParams`, `defaultSearch`, `encodeParams`, `decodeParams`, `children` — are excluded, so only your custom fields are returned. Read a route's own config through `getRoutesApi(router).get(name)` instead; `defaultSearch` was reachable here until #1738 and no longer is.
 
 Returns `undefined` if the route does not exist or has no custom fields.
 

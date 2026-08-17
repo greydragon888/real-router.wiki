@@ -3,7 +3,7 @@
 ## 1. Overview
 
 - **What it does**: Retrieves route configuration by name. Two complementary methods:
-  - `.get(name)` -- returns the full enriched `Route` object (name, path, children, forwardTo, defaultParams, decodeParams, encodeParams, canActivate, canDeactivate)
+  - `.get(name)` -- returns the full enriched `Route` object (name, path, children, forwardTo, defaultParams, defaultSearch, decodeParams, encodeParams, canActivate, canDeactivate)
   - `pluginApi.getRouteConfig(name)` -- returns only the custom (non-standard) fields attached to a route (moved to Plugin API, see [getPluginApi])
 - **When to use**:
   - Inspecting full route configuration at runtime
@@ -153,7 +153,7 @@ const config = pluginApi.getRouteConfig("dashboard");
 
 - **Type**: `Record<string, unknown> | undefined`
 - **`undefined`**: Route not found, or route has no custom fields
-- **Object**: Only the non-standard fields (everything except `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`)
+- **Object**: Only the non-standard fields (everything except the members `Route` declares: `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`, `defaultSearch`)
 
 > ⚠ **`defaultSearch` currently comes back here too.** It is a core config field —
 > the query-channel twin of `defaultParams` — but it is missing from the set core

@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `decodeParams`, `encodeParams`, `canActivate`, `canDeactivate`, and plugin-defined **custom fields** (lifecycle hooks, `preload`, `searchSchema`, …). Use `null` to remove a property.
+- **What it does**: Updates configuration of an existing route without rebuilding the route tree. Allows changing `forwardTo`, `defaultParams`, `defaultSearch`, `decodeParams`, `encodeParams`, `canActivate`, `canDeactivate` — the seven members of `RouteConfigUpdate` — and plugin-defined **custom fields** (lifecycle hooks, `preload`, `searchSchema`, …). Use `null` to remove a property.
 - **When to use**:
   - Dynamic redirect changes (`forwardTo`)
   - Updating default parameters
@@ -162,7 +162,7 @@ routesApi.update("dashboard", {
 | `name`     | Route name cannot be changed           |
 | `path`     | Route path cannot be changed           |
 | `children` | Children cannot be modified via update |
-| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Call `navigate(name, params, search, { reload: true })` to rebuild it. |
+| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `defaultSearch` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Measured: on `defaultSearch: {page:"1"} → {page:"9"}` the committed path stays `/q?page=1` while `buildPath` already returns `/q?page=9`. Call `navigate(name, params, search, { reload: true })` to rebuild it. |
 
 ## 6. Possible Errors
 
