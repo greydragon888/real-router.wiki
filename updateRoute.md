@@ -460,6 +460,20 @@ routesApi.update("dashboard", { onNavigate: null });
 - Shallow-merge by patch key — sibling custom fields are preserved.
 - `null` removes a single field; removing the last one drops the route's custom-field record entirely (`getPluginApi(router).getRouteConfig(name)` returns `undefined`).
 - `undefined` (or an absent key) is a no-op.
+- A field whose NAME shadows an `Object.prototype` member is stored as ordinary
+  data, whatever the name — including `"__proto__"`, which the router writes with
+  `Object.defineProperty` for exactly that reason (#1788). Until then a
+  `"__proto__"` key hit the inherited setter instead: an object value swapped the
+  record's prototype (so plugins read the injected fields by key while
+  `Object.keys` showed nothing) and a scalar vanished silently.
+- Whether a patch even CARRIES such a key depends on how you built it, and the
+  rule is "define vs assign" rather than a list of APIs. Anything that DEFINES the
+  property produces the own entry — `JSON.parse`, a computed key
+  (`{ ["__proto__"]: v }`), a spread of a parsed bag, `Object.fromEntries`,
+  `structuredClone`, `Object.defineProperty`. Anything that ASSIGNS does not,
+  because it hits the same inherited setter: a source literal
+  (`{ __proto__: v }`), `Object.assign({}, parsed)`, and `bag[key] = v` at
+  runtime. All nine measured.
 
 **Typing:** custom fields are typed precisely only when the owning plugin augments `RouteConfigUpdate` (each does, mirroring its `Route` augmentation). The interface stays closed — typos in structural field names remain compile errors.
 
