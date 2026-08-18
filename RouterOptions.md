@@ -277,6 +277,17 @@ interface QueryParamsOptions {
 }
 ```
 
+**A value outside these unions throws, in both directions.** TypeScript rejects a
+literal typo at compile time, but a config assembled at runtime — read from JSON,
+an env var, or a generator — is not checked, so the router fails fast instead:
+`buildPath()` and `matchPath()` / `start()` both raise a named
+`TypeError: [search-params] Unknown numberFormat "…" — expected "none" | "auto"`.
+This covers ordinary typos and names that happen to belong to `Object.prototype`
+(`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter used to be accepted
+and silently install a native method as the parser. A malformed URL is unaffected
+— an invalid percent sequence still resolves to `UNKNOWN_ROUTE` rather than
+throwing.
+
 #### arrayFormat
 
 | Value | Example URL | Parsed Result |
