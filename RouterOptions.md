@@ -277,16 +277,23 @@ interface QueryParamsOptions {
 }
 ```
 
-**A value outside these unions throws, in both directions.** TypeScript rejects a
+**A value outside these unions throws at `createRouter()`.** TypeScript rejects a
 literal typo at compile time, but a config assembled at runtime — read from JSON,
-an env var, or a generator — is not checked, so the router fails fast instead:
-`buildPath()` and `matchPath()` / `start()` both raise a named
-`TypeError: [search-params] Unknown numberFormat "…" — expected "none" | "auto"`.
-This covers ordinary typos and names that happen to belong to `Object.prototype`
-(`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter used to be accepted
-and silently install a native method as the parser. A malformed URL is unaffected
-— an invalid percent sequence still resolves to `UNKNOWN_ROUTE` rather than
-throwing.
+an env var, or a generator — is not checked, so the router refuses to be built:
+
+```
+TypeError: [search-params] Unknown numberFormat "…" — expected "auto" | "none"
+```
+
+The four strategies are resolved once, when the matcher is constructed, so the
+error names the bad option at the line that supplied it. No later call can raise
+it — `buildPath()`, `matchPath()` and `start()` are past the check, which matters
+because URL plugins call `matchPath()` from popstate and hover handlers where
+nothing catches. This covers ordinary typos and names that happen to belong to
+`Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
+used to be accepted and silently install a native method as the parser. A
+malformed URL is unaffected — an invalid percent sequence still resolves to
+`UNKNOWN_ROUTE` rather than throwing.
 
 #### arrayFormat
 
