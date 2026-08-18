@@ -126,7 +126,13 @@ expect(() => {
 - **Empty string**: Valid name for root route
 - **Non-existent route**: No error thrown, operation is silent
 - **Non-existent guard**: No error thrown, operation is silent
-- **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe (Map-based storage)
+- **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe. Storage is `Map`-based, and
+  since [#1801](https://github.com/greydragon888/real-router/issues/1801) so are the internal lookup records the
+  router builds from those maps and reads when it answers `getRoutesApi(router).get(name)`, fills a
+  `subscribeChanges` payload, or re-registers guards in `cloneRouter()`. Before that fix the storage was safe while
+  those lookup records were plain objects, so a route named after an `Object.prototype` member came back carrying a
+  guard it never had, and a `__proto__`-named route lost its guard on the clone. (The objects you receive are
+  ordinary ones either way — the null prototype is internal.)
 
 ### Atomicity and Consistency
 
