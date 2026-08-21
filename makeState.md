@@ -32,9 +32,15 @@ api.makeState<
 > accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
 > the inherited setter: no entry is created, the value vanishes with no error, and
 > an OBJECT value replaces the target's prototype instead. The router therefore
-> never carries that name into `state.params` or `state.search` — it is skipped
-> wherever the router copies your bag into its own, and every other key is
-> unaffected.
+> never carries that name among the OWN KEYS of `state.params` or `state.search` —
+> it is skipped wherever the router copies your bag into its own, and every other
+> key is unaffected.
+>
+> ⚠ One level deep, deliberately. The copies are `copy[key] = value`, so an
+> object-valued entry is carried by REFERENCE: a bag nested inside your bag stays
+> yours, unfrozen and with the keys you gave it, and `Object.assign({}, …)` or
+> `JSON.stringify` still reach it there. Sanitise what you nest, or keep the
+> channels flat.
 >
 > It is dropped rather than rejected because bags routinely arrive from outside
 > your code — `JSON.parse` of a server response, `history.state`, a query string
