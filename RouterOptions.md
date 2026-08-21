@@ -282,7 +282,7 @@ literal typo at compile time, but a config assembled at runtime — read from JS
 an env var, or a generator — is not checked, so the router refuses to be built:
 
 ```
-TypeError: [router.options] Invalid "queryParams.numberFormat": "…" — expected "auto" | "none"
+TypeError: [router.constructor] Invalid "queryParams.numberFormat": "…" — expected "auto" | "none"
 ```
 
 ⚠ `null` counts as ABSENCE, not as a bad value — a config that spells an unset
