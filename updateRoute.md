@@ -474,6 +474,13 @@ routesApi.update("dashboard", { onNavigate: null });
   because it hits the same inherited setter: a source literal
   (`{ __proto__: v }`), `Object.assign({}, parsed)`, and `bag[key] = v` at
   runtime. All nine measured.
+- ⚠ **This is the custom-field rule, and it is the OPPOSITE of the state-channel
+  one.** A `defaultParams` / `defaultSearch` patch is not stored as data: those
+  bags feed `state.params` and `state.search`, where an own `__proto__` is
+  DROPPED at every copy site (#1792). So the same key on the same call is kept
+  when it names a custom field and dropped when it names a default — deliberately,
+  because a custom field is your own record and a state channel is a published
+  surface.
 
 **Typing:** custom fields are typed precisely only when the owning plugin augments `RouteConfigUpdate` (each does, mirroring its `Route` augmentation). The interface stays closed — typos in structural field names remain compile errors.
 
