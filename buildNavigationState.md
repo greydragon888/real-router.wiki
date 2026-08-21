@@ -22,13 +22,30 @@ pluginApi.buildNavigationState(
 ): State | undefined
 ```
 
+> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
+> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
+> the inherited setter: no entry is created, the value vanishes with no error, and
+> an OBJECT value replaces the target's prototype instead. The router therefore
+> never carries that name into `state.params` or `state.search` — it is skipped
+> wherever the router copies your bag into its own, and every other key is
+> unaffected.
+>
+> It is dropped rather than rejected because bags routinely arrive from outside
+> your code — `JSON.parse` of a server response, `history.state`, a query string
+> you parsed yourself — and a router that threw on them would break links and the
+> Back button. Rename the field if you need to carry that name as data.
+>
+> ⚠ The guarantee covers an ORDINARY bag: plain data that does not change while
+> the router reads it. Nothing is promised about a bag backed by accessors that
+> rewrite it mid-read — that one is yours to control.
+
 ### Parameters
 
-| Parameter | Type           | Required | Description                                              |
-| --------- | -------------- | -------- | -------------------------------------------------------- |
-| `name`    | `string`       | Yes      | Route name (e.g. `'users.view'`)                         |
-| `params`  | `Params`       | No       | **Path** channel — route params (default: `{}`)          |
-| `search`  | `SearchParams` | No       | **Query** channel; omitted behaves exactly as before     |
+| Parameter | Type           | Required | Description                                          |
+| --------- | -------------- | -------- | ---------------------------------------------------- |
+| `name`    | `string`       | Yes      | Route name (e.g. `'users.view'`)                     |
+| `params`  | `Params`       | No       | **Path** channel — route params (default: `{}`)      |
+| `search`  | `SearchParams` | No       | **Query** channel; omitted behaves exactly as before |
 
 ### Return Value
 
@@ -60,11 +77,11 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ## 4. Related Methods
 
-| Method                         | Difference                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| [makeState](./makeState)       | Low-level State factory -- for plugin authors                                   |
-| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params, search }`           |
-| [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                              |
+| Method                         | Difference                                                            |
+| ------------------------------ | --------------------------------------------------------------------- |
+| [makeState](./makeState)       | Low-level State factory -- for plugin authors                         |
+| [forwardState](./forwardState) | Resolves forwarding chains only -- returns `{ name, params, search }` |
+| [matchPath](./matchPath)       | Matches a URL path to a route -- reverse direction                    |
 
 ## 5. Behavior
 
@@ -126,7 +143,11 @@ always-on channel guard throws before anything is built, whether or not the
 caller also passed the key in `search`.
 
 ```typescript
-pluginApi.buildNavigationState("q", { id: "7", lang: "PARAM" }, { lang: "SEARCH" });
+pluginApi.buildNavigationState(
+  "q",
+  { id: "7", lang: "PARAM" },
+  { lang: "SEARCH" },
+);
 // TypeError: [router.buildNavigationState] Route "q" declares `lang` as a query
 // param, but it was given in the `params` argument — the path channel.
 // Pass it in `search` instead.
@@ -182,6 +203,7 @@ const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("home");
 // Works -- returns valid State
 ```
+
 ## See Also
 
 - [State](./State) -- State object structure

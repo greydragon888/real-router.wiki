@@ -23,6 +23,34 @@ pluginApi.navigateToState(
 ): Promise<State>
 ```
 
+> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
+> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
+> the inherited setter: no entry is created, the value vanishes with no error, and
+> an OBJECT value replaces the target's prototype instead. The router therefore
+> never carries that name into `state.params` or `state.search` — it is skipped
+> wherever the router copies your bag into its own, and every other key is
+> unaffected.
+>
+> It is dropped rather than rejected because bags routinely arrive from outside
+> your code — `JSON.parse` of a server response, `history.state`, a query string
+> you parsed yourself — and a router that threw on them would break links and the
+> Back button. Rename the field if you need to carry that name as data.
+>
+> ⚠ The guarantee covers an ORDINARY bag: plain data that does not change while
+> the router reads it. Nothing is promised about a bag backed by accessors that
+> rewrite it mid-read — that one is yours to control.
+>
+> ⚑ **This door also copies.** It commits a State you already built, so both of
+> its channels are re-copied into the router's own frozen bags before the commit.
+> `getState().params` is therefore NOT the object you handed in, writing into it
+> throws in strict mode, `undefined`-valued and symbol-keyed entries are dropped,
+> and a later mutation of your own object no longer reaches the committed state.
+> `context` is copied too — it stays mutable, but it is the router's object now.
+>
+> The one bag that comes back identical is one that WAS the shared `EMPTY_PARAMS`
+> singleton going in. Reuse keys on that identity, not on emptiness: a `{}` you
+> minted yourself comes back as a fresh frozen `{}`.
+
 > The router derives the previous state internally from `router.getState()` —
 > there is **no** `fromState` parameter.
 
@@ -60,11 +88,11 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 
 ### Synchronous Errors (thrown immediately)
 
-| Error                             | Condition                                                        |
-| --------------------------------- | ---------------------------------------------------------------- |
+| Error                      | Condition                                                         |
+| -------------------------- | ----------------------------------------------------------------- |
 | `RouterError` (`DISPOSED`) | Router has been disposed via `dispose()`                          |
-| `TypeError`                       | `state` is not a valid State object (missing `name` or `path`)    |
-| `TypeError`                       | `options` is not a plain object (e.g. `null`, `string`, `number`) |
+| `TypeError`                | `state` is not a valid State object (missing `name` or `path`)    |
+| `TypeError`                | `options` is not a plain object (e.g. `null`, `string`, `number`) |
 
 The `DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
 
@@ -84,22 +112,22 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ### Async Errors (Promise rejection)
 
-| Code                   | When                                                          |
-| ---------------------- | ------------------------------------------------------------- |
-| `CANNOT_ACTIVATE`      | A `canActivate` guard returned `false`, threw, or rejected    |
-| `CANNOT_DEACTIVATE`    | A `canDeactivate` guard returned `false`, threw, or rejected  |
-| `CANCELLED` | Another navigation started before this one completed          |
+| Code                | When                                                         |
+| ------------------- | ------------------------------------------------------------ |
+| `CANNOT_ACTIVATE`   | A `canActivate` guard returned `false`, threw, or rejected   |
+| `CANNOT_DEACTIVATE` | A `canDeactivate` guard returned `false`, threw, or rejected |
+| `CANCELLED`         | Another navigation started before this one completed         |
 
 A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE` — with the thrown error's `message` preserved (and its `cause`, if any). The router does **not** emit a separate `TRANSITION_ERR` for guard failures.
 
 ## 6. Related Methods
 
-| Method                                         | Difference                                                                          |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [navigate](./navigate)                         | Takes route name + params, builds State internally. For application code            |
-| [navigateToDefault](./navigateToDefault)       | Navigates to the configured default route                                           |
-| [makeState](./makeState)                       | Creates a `State` object for use with `navigateToState`                             |
-| [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation                      |
+| Method                                         | Difference                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| [navigate](./navigate)                         | Takes route name + params, builds State internally. For application code |
+| [navigateToDefault](./navigateToDefault)       | Navigates to the configured default route                                |
+| [makeState](./makeState)                       | Creates a `State` object for use with `navigateToState`                  |
+| [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation           |
 
 ## 7. Behavior
 
@@ -211,6 +239,7 @@ const browserPlugin: PluginFactory = (router) => {
 | Forwarding     | Resolved automatically | Already resolved in the provided State      |
 | Typical caller | Application code       | Plugins                                     |
 | Return type    | `Promise<State>`       | `Promise<State>`                            |
+
 ## See Also
 
 - [NavigationOptions](./NavigationOptions) -- Navigation options reference

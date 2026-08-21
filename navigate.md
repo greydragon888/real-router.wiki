@@ -23,6 +23,23 @@ router.navigate(
 ): Promise<State>;
 ```
 
+> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
+> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
+> the inherited setter: no entry is created, the value vanishes with no error, and
+> an OBJECT value replaces the target's prototype instead. The router therefore
+> never carries that name into `state.params` or `state.search` — it is skipped
+> wherever the router copies your bag into its own, and every other key is
+> unaffected.
+>
+> It is dropped rather than rejected because bags routinely arrive from outside
+> your code — `JSON.parse` of a server response, `history.state`, a query string
+> you parsed yourself — and a router that threw on them would break links and the
+> Back button. Rename the field if you need to carry that name as data.
+>
+> ⚠ The guarantee covers an ORDINARY bag: plain data that does not change while
+> the router reads it. Nothing is promised about a bag backed by accessors that
+> rewrite it mid-read — that one is yours to control.
+
 ⚠ **The third positional slot is `search`, not options.** `navigate("user", { id }, { replace: true })` does not replace anything — it puts `replace=true` into the query string and navigates to `/user/1?replace=true`. Options go in the fourth slot, or in the second one when you pass a descriptor.
 
 ### Usage Examples
@@ -50,12 +67,10 @@ try {
 router.navigate("list", {}, { page: "2", sort: "name" }); // "/list?page=2&sort=name"
 
 // Navigation with options — the fourth slot
-const state = await router.navigate(
-  "orders.view",
-  { id: 42 },
-  undefined,
-  { replace: true, reload: true },
-);
+const state = await router.navigate("orders.view", { id: 42 }, undefined, {
+  replace: true,
+  reload: true,
+});
 console.log("Arrived at:", state.path);
 
 // The same call as a descriptor — options move to the second slot
@@ -83,14 +98,14 @@ await router.navigate("slow-route", {}, undefined, {
 
 ### Call Forms (polymorphic method)
 
-| Form                                    | Description                                        |
-| --------------------------------------- | -------------------------------------------------- |
-| `navigate(name)`                        | Simple navigation without parameters               |
-| `navigate(name, params)`                | Navigation with path parameters                    |
-| `navigate(name, params, search)`        | Adds query parameters                              |
-| `navigate(name, params, search, opts)`  | Full positional form — options last                |
-| `navigate(target)`                      | Descriptor `{ name, params?, search? }`            |
-| `navigate(target, opts)`                | Descriptor with options                            |
+| Form                                   | Description                             |
+| -------------------------------------- | --------------------------------------- |
+| `navigate(name)`                       | Simple navigation without parameters    |
+| `navigate(name, params)`               | Navigation with path parameters         |
+| `navigate(name, params, search)`       | Adds query parameters                   |
+| `navigate(name, params, search, opts)` | Full positional form — options last     |
+| `navigate(target)`                     | Descriptor `{ name, params?, search? }` |
+| `navigate(target, opts)`               | Descriptor with options                 |
 
 Pass `undefined` in the `search` slot when a positional call needs options but no query params.
 
@@ -119,12 +134,12 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 
 **`null` and `""` are distinct, defined values** — they are NOT stripped:
 
-| Value                | URL result                                  | `state.params` after navigation |
-| -------------------- | ------------------------------------------- | ------------------------------- |
-| `undefined`          | stripped                                    | key absent                      |
-| `null`               | `?key` (key-only, via `nullFormat: "default"`) | `null`                          |
-| `""` (empty string)  | `?key=` (explicit empty value)              | `""`                            |
-| `0`, `false`         | `?key=0` / `?key=false` (falsy-defined)    | preserved                       |
+| Value               | URL result                                     | `state.params` after navigation |
+| ------------------- | ---------------------------------------------- | ------------------------------- |
+| `undefined`         | stripped                                       | key absent                      |
+| `null`              | `?key` (key-only, via `nullFormat: "default"`) | `null`                          |
+| `""` (empty string) | `?key=` (explicit empty value)                 | `""`                            |
+| `0`, `false`        | `?key=0` / `?key=false` (falsy-defined)        | preserved                       |
 
 See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL table.
 
@@ -173,22 +188,22 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 
 ## 6. Possible Errors
 
-| Condition                              | Error Code             | Behavior                                    | How to Handle                                                                   |
-| -------------------------------------- | ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| Router not started                     | `NOT_STARTED`   | Promise rejects with error, no events       | Check `router.isActive()`                                                       |
-| Called from a plugin's `onStart` or a `$start` listener | `REENTRANT_NAVIGATION` | **Throws synchronously**, no events | Defer with `queueMicrotask` / `await`, or navigate after `start()` resolves. The `$start` emit is a counted dispatch, so this is the same ban a transition listener gets |
-| Called from a **start interceptor**, before `next()` | `NOT_STARTED` | Promise rejects, no events | The message names the boot window. ⚠ `isActive()` is already `true` here — the router is starting, it just has nothing committed yet |
-| Route not found                        | `ROUTE_NOT_FOUND`      | Promise rejects + `TRANSITION_ERROR` event  | Check route name                                                                |
-| Current and target states equal        | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event  | Use `reload: true` or `force: true`                                             |
-| Guard `canActivate` returned `false`   | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event  | Check guard logic                                                               |
-| Guard `canDeactivate` returned `false` | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event  | Use `forceDeactivate: true`                                                     |
-| Transition cancelled                   | `CANCELLED` | Promise rejects + `TRANSITION_CANCEL` event | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()` |
-| Reentrant `navigate()` from a transition listener | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site (isolated by listener-error handling when thrown inside a listener) | Defer with `queueMicrotask` / `await`, or move the navigation to the call site (see [Behavior](#reentrant-navigation-from-a-transition-listener-banned)) |
-| Reentrant `navigate()` from an interceptor / codec / `defaultRoute` callback | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site | Defer with `queueMicrotask` (see [Behavior](#reentrant-navigation-while-a-navigation-is-being-prepared-banned)) — guards and `matchPath()` are unaffected |
-| Query key passed in the `params` bag   | —                      | **Throws a `TypeError` synchronously**, always — before any transition exists | Move the key to the `search` slot; the message names the route and the key |
-| Invalid `name` (null/undefined/number) | `ROUTE_NOT_FOUND`      | Promise rejects; **with `@real-router/validation-plugin`** a `TypeError` naming the type instead | Validate input data                    |
-| Invalid `opts` (not object)            | —                      | **Only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. Bare core ignores the object | Add the validation plugin           |
-| Invalid params (NaN/Infinity)          | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`) | Add the validation plugin; use finite numbers |
+| Condition                                                                    | Error Code             | Behavior                                                                                                       | How to Handle                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router not started                                                           | `NOT_STARTED`          | Promise rejects with error, no events                                                                          | Check `router.isActive()`                                                                                                                                                |
+| Called from a plugin's `onStart` or a `$start` listener                      | `REENTRANT_NAVIGATION` | **Throws synchronously**, no events                                                                            | Defer with `queueMicrotask` / `await`, or navigate after `start()` resolves. The `$start` emit is a counted dispatch, so this is the same ban a transition listener gets |
+| Called from a **start interceptor**, before `next()`                         | `NOT_STARTED`          | Promise rejects, no events                                                                                     | The message names the boot window. ⚠ `isActive()` is already `true` here — the router is starting, it just has nothing committed yet                                     |
+| Route not found                                                              | `ROUTE_NOT_FOUND`      | Promise rejects + `TRANSITION_ERROR` event                                                                     | Check route name                                                                                                                                                         |
+| Current and target states equal                                              | `SAME_STATES`          | Promise rejects + `TRANSITION_ERROR` event                                                                     | Use `reload: true` or `force: true`                                                                                                                                      |
+| Guard `canActivate` returned `false`                                         | `CANNOT_ACTIVATE`      | Promise rejects + `TRANSITION_ERROR` event                                                                     | Check guard logic                                                                                                                                                        |
+| Guard `canDeactivate` returned `false`                                       | `CANNOT_DEACTIVATE`    | Promise rejects + `TRANSITION_ERROR` event                                                                     | Use `forceDeactivate: true`                                                                                                                                              |
+| Transition cancelled                                                         | `CANCELLED`            | Promise rejects + `TRANSITION_CANCEL` event                                                                    | Expected with concurrent navigation, `signal.abort()`, `stop()`, or `dispose()`                                                                                          |
+| Reentrant `navigate()` from a transition listener                            | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site (isolated by listener-error handling when thrown inside a listener)  | Defer with `queueMicrotask` / `await`, or move the navigation to the call site (see [Behavior](#reentrant-navigation-from-a-transition-listener-banned))                 |
+| Reentrant `navigate()` from an interceptor / codec / `defaultRoute` callback | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site                                                                      | Defer with `queueMicrotask` (see [Behavior](#reentrant-navigation-while-a-navigation-is-being-prepared-banned)) — guards and `matchPath()` are unaffected                |
+| Query key passed in the `params` bag                                         | —                      | **Throws a `TypeError` synchronously**, always — before any transition exists                                  | Move the key to the `search` slot; the message names the route and the key                                                                                               |
+| Invalid `name` (null/undefined/number)                                       | `ROUTE_NOT_FOUND`      | Promise rejects; **with `@real-router/validation-plugin`** a `TypeError` naming the type instead               | Validate input data                                                                                                                                                      |
+| Invalid `opts` (not object)                                                  | —                      | **Only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. Bare core ignores the object | Add the validation plugin                                                                                                                                                |
+| Invalid params (NaN/Infinity)                                                | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`)          | Add the validation plugin; use finite numbers                                                                                                                            |
 
 For declarative error handling without `try/catch`, see [RouterErrorBoundary](./RouterErrorBoundary).
 
@@ -221,14 +236,14 @@ For declarative error handling without `try/catch`, see [RouterErrorBoundary](./
 - **Pre-aborted signal**: If `opts.signal` is already aborted, navigation rejects immediately without starting a transition
 - **AbortError in guards**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is auto-converted to `CANCELLED`
 - **Promise in guard resolves after cancellation**: Ignored (Promise not resolved/rejected again)
-- **Non-cooperative / never-settling guard**: an async guard whose Promise *never settles* (and ignores its `signal`) does not wedge `navigate()` forever. The guard await is raced against the navigation's abort, so a superseding `navigate()`, `stop()`, `dispose()`, or an external `opts.signal` abort still reject the parked navigation with `CANCELLED` instead of hanging. Cooperative guards should still observe their `signal` (3rd argument) to abort their own work (e.g. `fetch(url, { signal })`)
-- **External `opts.signal` abort recovers the FSM**: aborting a supplied `opts.signal` cancels the in-flight navigation through the *same* path as `stop()` / `dispose()` / supersede — the FSM is the single owner of cancellation (FSM `CANCEL`), so the router settles back to a usable `READY` state. After the abort `router.isActive()` stays `true`, `router.isLeaveApproved()` is `false`, and route mutations (`getRoutesApi(router).replace()` / `clear()`) are not silently blocked
+- **Non-cooperative / never-settling guard**: an async guard whose Promise _never settles_ (and ignores its `signal`) does not wedge `navigate()` forever. The guard await is raced against the navigation's abort, so a superseding `navigate()`, `stop()`, `dispose()`, or an external `opts.signal` abort still reject the parked navigation with `CANCELLED` instead of hanging. Cooperative guards should still observe their `signal` (3rd argument) to abort their own work (e.g. `fetch(url, { signal })`)
+- **External `opts.signal` abort recovers the FSM**: aborting a supplied `opts.signal` cancels the in-flight navigation through the _same_ path as `stop()` / `dispose()` / supersede — the FSM is the single owner of cancellation (FSM `CANCEL`), so the router settles back to a usable `READY` state. After the abort `router.isActive()` stays `true`, `router.isLeaveApproved()` is `false`, and route mutations (`getRoutesApi(router).replace()` / `clear()`) are not silently blocked
 - **Dot notation edge cases** (`.users`, `users.`, `users..view`) — `ROUTE_NOT_FOUND`
 - **Case-sensitive**: Routes are case-sensitive (`Users` != `users`)
 
 ### Reentrant navigation from a transition listener (banned)
 
-Calling `navigate()` (or `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`) **synchronously from inside a transition-event listener** — a `subscribe` callback, a `subscribeLeave` listener, or a plugin `onTransition*` hook — *while a transition is being dispatched* throws `RouterError(REENTRANT_NAVIGATION)`. Thrown inside a listener, it is surfaced by the router's listener-error isolation (visible, non-fatal); it does not corrupt the in-flight transition or crash the dispatch.
+Calling `navigate()` (or `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`) **synchronously from inside a transition-event listener** — a `subscribe` callback, a `subscribeLeave` listener, or a plugin `onTransition*` hook — _while a transition is being dispatched_ throws `RouterError(REENTRANT_NAVIGATION)`. Thrown inside a listener, it is surfaced by the router's listener-error isolation (visible, non-fatal); it does not corrupt the in-flight transition or crash the dispatch.
 
 **Deferred navigation is allowed** — it runs after the current transition settles (FSM back in `READY`):
 
@@ -262,19 +277,23 @@ The same four methods also throw `REENTRANT_NAVIGATION` when called from the cod
 These all run while the router is still working out where it is going: a navigation started from them would commit underneath the outer one, and the outer transition would report departing from wherever the nested navigation had stopped. Defer, exactly as above:
 
 ```ts
-getPluginApi(router).addInterceptor("forwardState", (next, name, params, search) => {
-  // ❌ throws REENTRANT_NAVIGATION — a navigation is already being prepared
-  // if (needsLogin(name)) router.navigate("login");
+getPluginApi(router).addInterceptor(
+  "forwardState",
+  (next, name, params, search) => {
+    // ❌ throws REENTRANT_NAVIGATION — a navigation is already being prepared
+    // if (needsLogin(name)) router.navigate("login");
 
-  // ✅ defer past the preparing call
-  if (needsLogin(name)) queueMicrotask(() => void router.navigate("login").catch(() => {}));
+    // ✅ defer past the preparing call
+    if (needsLogin(name))
+      queueMicrotask(() => void router.navigate("login").catch(() => {}));
 
-  return next(name, params, search); // pass every argument through — a
-  // two-argument `next` would drop the query channel
-});
+    return next(name, params, search); // pass every argument through — a
+    // two-argument `next` would drop the query channel
+  },
+);
 ```
 
-**Guards are not affected.** A guard runs *after* the transition is announced, so the classic guard-redirect keeps working — it is an ordinary supersede, not a reentry:
+**Guards are not affected.** A guard runs _after_ the transition is announced, so the classic guard-redirect keeps working — it is an ordinary supersede, not a reentry:
 
 ```ts
 lifecycle.addActivateGuard("admin", (router) => () => {

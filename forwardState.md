@@ -24,12 +24,27 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 ): { name: string; params: P; search: S }
 ```
 
+> **An own `__proto__` key is DROPPED, not refused — but not by this method.**
+> What `forwardState` RETURNS is not copied: with no forward to resolve it hands
+> your own bag straight back, key and all. The drop happens downstream, in the
+> copy every producer makes before committing, so `state.params` and
+> `state.search` never carry the name — `__proto__` is the only accessor on
+> `Object.prototype`, so writing it would replace a prototype instead of adding
+> an entry. No error is raised; every other key is unaffected. Treat this
+> method's return value as the caller's data, not as a sanitised bag.
+>
+> ⚠ What the chain hands back is still CHECKED for channel correctness, and that
+> check reads the bag before the copy does. A bag backed by accessors that answer
+> differently on a second read can therefore pass the check and commit the other
+> value — that shape is outside the guarantee and belongs to whoever wrote the
+> interceptor.
+
 ### Parameters
 
-| Parameter     | Type     | Required | Description                                                      |
-| ------------- | -------- | -------- | ---------------------------------------------------------------- |
-| `routeName`   | `string` | Yes      | Source route name (e.g. `'old-route'`)                           |
-| `routeParams` | `P`      | Yes      | **Path** channel — route params                                  |
+| Parameter     | Type     | Required | Description                                                       |
+| ------------- | -------- | -------- | ----------------------------------------------------------------- |
+| `routeName`   | `string` | Yes      | Source route name (e.g. `'old-route'`)                            |
+| `routeParams` | `P`      | Yes      | **Path** channel — route params                                   |
 | `routeSearch` | `S`      | No       | **Query** channel; omitted becomes the frozen empty-search object |
 
 ### Return Value
@@ -37,8 +52,8 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 ```typescript
 {
   name: string; // Final route name (after forwarding chain resolution)
-  params: P;    // Path channel
-  search: S;    // Query channel
+  params: P; // Path channel
+  search: S; // Query channel
 }
 ```
 
@@ -59,11 +74,11 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ## 4. Related Methods
 
-| Method                                                   | Difference                                                                             |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [buildNavigationState](./buildNavigationState)           | Builds complete frozen `State` (calls `forwardState` internally)                       |
-| [navigate](./navigate)                                   | Full navigation with guards, events, state change (calls `forwardState` internally)    |
-| `getPluginApi().addInterceptor("forwardState", fn)`      | Wrap the resolution to inject or transform channels (see §5)                           |
+| Method                                              | Difference                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [buildNavigationState](./buildNavigationState)      | Builds complete frozen `State` (calls `forwardState` internally)                    |
+| [navigate](./navigate)                              | Full navigation with guards, events, state change (calls `forwardState` internally) |
+| `getPluginApi().addInterceptor("forwardState", fn)` | Wrap the resolution to inject or transform channels (see §5)                        |
 
 ## 5. Behavior
 
@@ -104,7 +119,12 @@ Nothing is moved between them.
 // src → dst,  the hop spells its query default in defaultSearch
 routes.add([
   { name: "dst", path: "/dst?lang" }, // declares `lang` as QUERY
-  { name: "src", path: "/src", forwardTo: "dst", defaultSearch: { lang: "fr" } },
+  {
+    name: "src",
+    path: "/src",
+    forwardTo: "dst",
+    defaultSearch: { lang: "fr" },
+  },
 ]);
 
 pluginApi.forwardState("src", {});
@@ -117,7 +137,12 @@ pluginApi.forwardState("src", {}, { lang: "de" });
 // A path slot is spelled in defaultParams, symmetrically:
 routes.add([
   { name: "pdst", path: "/pdst/:lang" },
-  { name: "psrc", path: "/psrc", forwardTo: "pdst", defaultParams: { lang: "es" } },
+  {
+    name: "psrc",
+    path: "/psrc",
+    forwardTo: "pdst",
+    defaultParams: { lang: "es" },
+  },
 ]);
 
 pluginApi.forwardState("psrc", {});

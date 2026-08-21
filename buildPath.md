@@ -15,6 +15,23 @@
 router.buildPath(route: string, params?: Params, search?: SearchParams): string
 ```
 
+> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
+> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
+> the inherited setter: no entry is created, the value vanishes with no error, and
+> an OBJECT value replaces the target's prototype instead. `buildPath` returns a
+> string and builds no state, so what you see here is the URL: the name is never
+> printed. It is skipped wherever the router copies your bag into its own, so no
+> state built from this path carries it either, and every other key is unaffected.
+>
+> It is dropped rather than rejected because bags routinely arrive from outside
+> your code — `JSON.parse` of a server response, `history.state`, a query string
+> you parsed yourself — and a router that threw on them would break links and the
+> Back button. Rename the field if you need to carry that name as data.
+>
+> ⚠ The guarantee covers an ORDINARY bag: plain data that does not change while
+> the router reads it. Nothing is promised about a bag backed by accessors that
+> rewrite it mid-read — that one is yours to control.
+
 > **Two channels.** `params` is the PATH channel, `search` the QUERY channel.
 > A `?`-declared query name riding in the `params` bag is **not printed**:
 > `buildPath` composes its URL through the same pipeline `navigate` uses, and the
@@ -61,28 +78,28 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 ### Type Coercion for Parameters
 
-| Value Type   | Result               | Example                                                   |
-| ------------ | -------------------- | --------------------------------------------------------- |
-| `string`     | As is                | `"42"` → `"42"`                                           |
-| `number`     | `String()`           | `42` → `"42"`, `NaN` → `"NaN"`, `Infinity` → `"Infinity"` |
-| `boolean`    | `"true"` / `"false"` | `true` → `"true"`                                         |
-| `array`      | JSON, then encoded   | `["a","b"]` → `"%5B%22a%22,%22b%22%5D"`                   |
-| `""` (empty) | URL path: Error. Query: `?key=` | Does not match default path pattern            |
-| `null`       | URL path: Error. Query: `?key` (key-only) | Serialized via `nullFormat`           |
-| `undefined`  | **Stripped** (both path and query) | Key absent from URL                          |
-| Symbol keys  | Ignored              | Only string keys are used                                 |
+| Value Type   | Result                                    | Example                                                   |
+| ------------ | ----------------------------------------- | --------------------------------------------------------- |
+| `string`     | As is                                     | `"42"` → `"42"`                                           |
+| `number`     | `String()`                                | `42` → `"42"`, `NaN` → `"NaN"`, `Infinity` → `"Infinity"` |
+| `boolean`    | `"true"` / `"false"`                      | `true` → `"true"`                                         |
+| `array`      | JSON, then encoded                        | `["a","b"]` → `"%5B%22a%22,%22b%22%5D"`                   |
+| `""` (empty) | URL path: Error. Query: `?key=`           | Does not match default path pattern                       |
+| `null`       | URL path: Error. Query: `?key` (key-only) | Serialized via `nullFormat`                               |
+| `undefined`  | **Stripped** (both path and query)        | Key absent from URL                                       |
+| Symbol keys  | Ignored                                   | Only string keys are used                                 |
 
 ### `undefined` Contract
 
 `router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after the `buildPath` interceptors run — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
 
-| Input                                    | URL output                  |
-| ---------------------------------------- | --------------------------- |
-| `{ q: "hello", page: undefined }`        | `/search?q=hello`           |
-| `{ q: "hello", page: null }`             | `/search?q=hello&page`      |
-| `{ q: "hello", page: "" }`               | `/search?q=hello&page=`     |
-| `{ q: "hello", page: 0 }`                | `/search?q=hello&page=0`    |
-| `{ q: "hello", page: false }`            | `/search?q=hello&page=false`|
+| Input                             | URL output                   |
+| --------------------------------- | ---------------------------- |
+| `{ q: "hello", page: undefined }` | `/search?q=hello`            |
+| `{ q: "hello", page: null }`      | `/search?q=hello&page`       |
+| `{ q: "hello", page: "" }`        | `/search?q=hello&page=`      |
+| `{ q: "hello", page: 0 }`         | `/search?q=hello&page=0`     |
+| `{ q: "hello", page: false }`     | `/search?q=hello&page=false` |
 
 `null`, `""`, `0`, `false` are preserved (falsy-but-defined). Only `undefined` is stripped.
 
@@ -122,7 +139,8 @@ const unsubscribe = api.addInterceptor(
   "buildPath",
   // Forward every argument: `search` is the query channel, and dropping it
   // strips the query string from the built URL.
-  (next, route, params, search) => next(route, { ...params, lang: "en" }, search),
+  (next, route, params, search) =>
+    next(route, { ...params, lang: "en" }, search),
 ); // inject lang into every buildPath call
 
 router.buildPath("home"); // "/home?lang=en"
@@ -132,15 +150,15 @@ When no interceptors are registered, params pass through unchanged (zero overhea
 
 ## 6. Possible Errors
 
-| Condition                      | Error Type  | Message                                                   |
-| ------------------------------ | ----------- | --------------------------------------------------------- |
-| `route` not a string — **with `@real-router/validation-plugin`** | `TypeError` | `[router.buildPath] route must be a non-empty string, got number` |
-| `route` empty string — **with the plugin** | `TypeError` | `[router.buildPath] route must be a non-empty string, got ""` |
-| Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error` | `[SegmentMatcher.buildPath] 'nope' is not defined` |
-| Missing required param         | `Error`     | `[SegmentMatcher.buildPath] Missing required param 'id'`  |
-| Param doesn't match constraint | `Error`     | `invalid format for {param}`                              |
-| Encoder threw error            | Propagated  | Custom error                                              |
-| Encoder mutates params         | `TypeError` | Cannot assign to read only property                       |
+| Condition                                                                                      | Error Type  | Message                                                           |
+| ---------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
+| `route` not a string — **with `@real-router/validation-plugin`**                               | `TypeError` | `[router.buildPath] route must be a non-empty string, got number` |
+| `route` empty string — **with the plugin**                                                     | `TypeError` | `[router.buildPath] route must be a non-empty string, got ""`     |
+| Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error`     | `[SegmentMatcher.buildPath] 'nope' is not defined`                |
+| Missing required param                                                                         | `Error`     | `[SegmentMatcher.buildPath] Missing required param 'id'`          |
+| Param doesn't match constraint                                                                 | `Error`     | `invalid format for {param}`                                      |
+| Encoder threw error                                                                            | Propagated  | Custom error                                                      |
+| Encoder mutates params                                                                         | `TypeError` | Cannot assign to read only property                               |
 
 ### Error Examples
 
@@ -161,13 +179,13 @@ router.buildPath("user", {}); // Error: [SegmentMatcher.buildPath] Missing requi
 
 ## 7. Related Methods
 
-| Method                                                                        | When to use                                       |
-| ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| `getPluginApi(router).matchPath()`                                            | Reverse operation — URL → state                   |
-| `navigate()`                                                                  | Navigation (uses buildPath internally)            |
-| `getPluginApi(router).setRootPath()`                                          | Set base path                                     |
-| `getPluginApi(router).getRootPath()`                                          | Get current base path                             |
-| [`getPluginApi(router).addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor) | Wrap the buildPath pipeline |
+| Method                                                                                        | When to use                            |
+| --------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `getPluginApi(router).matchPath()`                                                            | Reverse operation — URL → state        |
+| `navigate()`                                                                                  | Navigation (uses buildPath internally) |
+| `getPluginApi(router).setRootPath()`                                                          | Set base path                          |
+| `getPluginApi(router).getRootPath()`                                                          | Get current base path                  |
+| [`getPluginApi(router).addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor) | Wrap the buildPath pipeline            |
 
 ## 8. Behavior
 

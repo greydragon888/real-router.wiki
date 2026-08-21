@@ -28,14 +28,31 @@ api.makeState<
 ): State<P, S>
 ```
 
+> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
+> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
+> the inherited setter: no entry is created, the value vanishes with no error, and
+> an OBJECT value replaces the target's prototype instead. The router therefore
+> never carries that name into `state.params` or `state.search` — it is skipped
+> wherever the router copies your bag into its own, and every other key is
+> unaffected.
+>
+> It is dropped rather than rejected because bags routinely arrive from outside
+> your code — `JSON.parse` of a server response, `history.state`, a query string
+> you parsed yourself — and a router that threw on them would break links and the
+> Back button. Rename the field if you need to carry that name as data.
+>
+> ⚠ The guarantee covers an ORDINARY bag: plain data that does not change while
+> the router reads it. Nothing is promised about a bag backed by accessors that
+> rewrite it mid-read — that one is yours to control.
+
 ### Parameters
 
-| Parameter | Type             | Required | Description                                            |
-| --------- | ---------------- | -------- | ------------------------------------------------------ |
-| `name`    | `string`         | Yes      | Route name (e.g. `"users.view"`)                       |
-| `params`  | `P`              | No       | **Path** parameters, merged over the route's `defaultParams` |
-| `search`  | `S`              | No       | **Query** parameters, merged over the route's `defaultSearch` |
-| `path`    | `string`         | No       | URL path. Auto-built from both channels if omitted     |
+| Parameter | Type     | Required | Description                                                   |
+| --------- | -------- | -------- | ------------------------------------------------------------- |
+| `name`    | `string` | Yes      | Route name (e.g. `"users.view"`)                              |
+| `params`  | `P`      | No       | **Path** parameters, merged over the route's `defaultParams`  |
+| `search`  | `S`      | No       | **Query** parameters, merged over the route's `defaultSearch` |
+| `path`    | `string` | No       | URL path. Auto-built from both channels if omitted            |
 
 ⚠ **The third slot is `search`, not `path`.** Passing a path string there makes the router treat it as a query bag: `makeState("users.view", { id: "123" }, "/users/123")` produces `path: "/users/123?0=%2F&1=u&2=s&3=e…"` — the string is spread character by character into query keys. The path goes in the **fourth** slot.
 
@@ -67,10 +84,10 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ## 5. Related Methods
 
-| Method                                         | Difference                                                                                                                              |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                                                            |
-| [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined`                                  |
+| Method                                         | Difference                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                           |
+| [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined` |
 
 **Typical plugin workflow**: `buildNavigationState()` to resolve and validate the route, then `makeState()` to assemble a custom record (e.g. with a caller-supplied search channel).
 
@@ -146,9 +163,10 @@ already resolved them for you, use what it returned.
 | Scenario                                  | Use makeState?                                     |
 | ----------------------------------------- | -------------------------------------------------- |
 | Reconstructing State from `history.state` | Yes                                                |
-| Creating State for history replacement    | No -- `buildNavigationState` already returns it |
+| Creating State for history replacement    | No -- `buildNavigationState` already returns it    |
 | Building State for navigation             | No -- use `navigate()` or `buildNavigationState()` |
 | Checking route existence                  | No -- use `buildNavigationState()`                 |
+
 ## See Also
 
 - [State](./State) -- State object structure

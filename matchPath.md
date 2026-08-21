@@ -21,6 +21,16 @@ pluginApi.matchPath<P extends Params = Params>(
 ): State<P> | undefined
 ```
 
+> **An own `__proto__` key in the URL is DROPPED, never thrown.** A URL is not
+> your code, and `matchPath` must never throw on input — a link from anywhere
+> would otherwise crash a `popstate` handler. The key is removed from the query
+> bag and the rest of the URL matches normally. The same happens to a bag YOU
+> write: it is dropped there too, not refused.
+>
+> ⚠ Under `queryParamsMode: "strict"` that URL does not match at all — but for
+> the ordinary reason, not this one: strict rejects any key the route does not
+> declare, and `__proto__` is no exception to that rule.
+
 ### Parameters
 
 | Parameter | Type     | Required | Description                                        |
@@ -47,10 +57,10 @@ pluginApi.matchPath<P extends Params = Params>(
 
 ## 3. Possible Errors
 
-| Condition           | Error                                                                   |
-| ------------------- | ----------------------------------------------------------------------- |
-| `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}`       |
-| Decoder throws      | Error propagated (not suppressed)                                       |
+| Condition           | Error                                                             |
+| ------------------- | ----------------------------------------------------------------- |
+| `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}` |
+| Decoder throws      | Error propagated (not suppressed)                                 |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
 
@@ -58,11 +68,11 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 ## 4. Related Methods
 
-| Method                                         | Description                             |
-| ---------------------------------------------- | --------------------------------------- |
-| [`forwardState`](forwardState)                 | Resolve forwarding and merge params     |
-| [`buildPath`](buildPath)                       | Reverse operation — route name to URL   |
-| [`buildNavigationState`](buildNavigationState) | Build full State without navigation     |
+| Method                                         | Description                           |
+| ---------------------------------------------- | ------------------------------------- |
+| [`forwardState`](forwardState)                 | Resolve forwarding and merge params   |
+| [`buildPath`](buildPath)                       | Reverse operation — route name to URL |
+| [`buildNavigationState`](buildNavigationState) | Build full State without navigation   |
 
 ## 5. Behavior
 
@@ -129,9 +139,9 @@ The `"preserve"` case is honoured even though the matcher builds the canonical p
 
 ### Router Options That Affect Matching
 
-| Option               | Effect                                                   |
-| -------------------- | -------------------------------------------------------- |
-| `caseSensitive`      | Whether `/Users` matches route `/users`                  |
-| `trailingSlash`      | How trailing slashes are handled                         |
+| Option               | Effect                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `caseSensitive`      | Whether `/Users` matches route `/users`                                                                                                                                                                                                                                                                                                                                          |
+| `trailingSlash`      | How trailing slashes are handled                                                                                                                                                                                                                                                                                                                                                 |
 | `queryParamsMode`    | Governs both MATCHING and what becomes state. `"strict"` rejects a URL carrying an undeclared query key; `"default"` still matches it but **drops** the key from `state.search`; `"loose"` keeps it. A key the mode does not print never enters `state.search`, so `state.search` only ever holds what `state.path` shows — see [RouterOptions](./RouterOptions#queryparamsmode) |
-| `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route   |
+| `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route                                                                                                                                                                                                                                                                                                                           |

@@ -19,6 +19,11 @@ router.canNavigateTo(
 ): boolean
 ```
 
+> **An own `__proto__` key changes nothing here.** The predicate answers exactly
+> as `navigate` would: the key is DROPPED by the router's own copy on both paths,
+> so a bag carrying it is neither refused nor treated differently, and the answer
+> reflects the route's guards as usual.
+
 ### Types
 
 ```typescript
@@ -149,12 +154,12 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **No navigation**: Does not perform actual navigation
 - **No state change**: Current route remains unchanged
 - **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin
-- **Throwing-guard diagnostic**: A guard that *throws* resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
+- **Throwing-guard diagnostic**: A guard that _throws_ resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
 - **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because resolution walks them to split path from query, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render
 
 ## 6. Possible Errors
 
-Nothing the predicate *evaluates* can make it throw — every routing outcome, and
+Nothing the predicate _evaluates_ can make it throw — every routing outcome, and
 every crash in user code it runs while answering, comes back as `false`:
 
 - Non-existent route → `false`
@@ -167,10 +172,10 @@ every crash in user code it runs while answering, comes back as `false`:
 Two things outside that set **do** throw, and both matter because this predicate
 is called from renders:
 
-| Condition | Throws | When |
-| --------- | ------ | ---- |
-| Invalid `name` / `params` **shape** (not a string, malformed route name, non-plain-object params) | `TypeError` | **Only** with [`@real-router/validation-plugin`](./validation-plugin) registered. Bare core answers instead: a bad `name` → `false`, a non-object `params` is ignored outright (measured: `canNavigateTo("home", "bad")` → `true`) |
-| Called after `router.dispose()` | `RouterError(DISPOSED)` | Always, plugin or not — same guard the other post-dispose methods carry |
+| Condition                                                                                         | Throws                  | When                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid `name` / `params` **shape** (not a string, malformed route name, non-plain-object params) | `TypeError`             | **Only** with [`@real-router/validation-plugin`](./validation-plugin) registered. Bare core answers instead: a bad `name` → `false`, a non-object `params` is ignored outright (measured: `canNavigateTo("home", "bad")` → `true`) |
+| Called after `router.dispose()`                                                                   | `RouterError(DISPOSED)` | Always, plugin or not — same guard the other post-dispose methods carry                                                                                                                                                            |
 
 So "safe to call in render" holds for a live router and a well-typed call. A
 component still mounted against a disposed router throws on the next paint, and
@@ -351,7 +356,7 @@ expect(router.canNavigateTo("nonexistent")).toBe(false);
 
 #### Before `start()`
 
-Activation guards run even before `start()` (the target is being *activated*); only
+Activation guards run even before `start()` (the target is being _activated_); only
 deactivation is skipped, because there is no current route to leave. So a route's
 own activation guard is enforced, while a deactivation guard has nothing to act on.
 
@@ -366,7 +371,7 @@ await router.start("/home");
 expect(router.canNavigateTo("admin")).toBe(false); // still false (same activation guard)
 ```
 
-A blocking *deactivation* guard, by contrast, is not consulted before `start()` —
+A blocking _deactivation_ guard, by contrast, is not consulted before `start()` —
 there is no current route to deactivate:
 
 ```typescript
