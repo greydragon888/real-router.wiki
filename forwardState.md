@@ -28,10 +28,15 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 > What `forwardState` RETURNS is not copied: with no forward to resolve it hands
 > your own bag straight back, key and all. The drop happens downstream, in the
 > copy every producer makes before committing, so `state.params` and
-> `state.search` never carry the name — `__proto__` is the only accessor on
+> `state.search` never carry the name among their OWN KEYS — `__proto__` is the only accessor on
 > `Object.prototype`, so writing it would replace a prototype instead of adding
 > an entry. No error is raised; every other key is unaffected. Treat this
-> method's return value as the caller's data, not as a sanitised bag.
+> method's return value as the caller's data, not as a sanitised bag.>
+> ⚠ One level deep, deliberately. The copies are `copy[key] = value`, so an
+> object-valued entry is carried by REFERENCE: a bag nested inside your bag stays
+> yours, unfrozen and with the keys you gave it, and `Object.assign({}, …)` or
+> `JSON.stringify` still reach it there. Sanitise what you nest, or keep the
+> channels flat.
 >
 > ⚠ What the chain hands back is still CHECKED for channel correctness, and that
 > check reads the bag before the copy does. A bag backed by accessors that answer

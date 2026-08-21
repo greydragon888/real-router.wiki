@@ -21,7 +21,13 @@ router.buildPath(route: string, params?: Params, search?: SearchParams): string
 > an OBJECT value replaces the target's prototype instead. `buildPath` returns a
 > string and builds no state, so what you see here is the URL: the name is never
 > printed. It is skipped wherever the router copies your bag into its own, so no
-> state built from this path carries it either, and every other key is unaffected.
+> state built from this path carries it among its OWN KEYS either, and every
+> other key is unaffected.>
+> ⚠ One level deep, deliberately. The copies are `copy[key] = value`, so an
+> object-valued entry is carried by REFERENCE: a bag nested inside your bag stays
+> yours, unfrozen and with the keys you gave it, and `Object.assign({}, …)` or
+> `JSON.stringify` still reach it there. Sanitise what you nest, or keep the
+> channels flat.
 >
 > It is dropped rather than rejected because bags routinely arrive from outside
 > your code — `JSON.parse` of a server response, `history.state`, a query string
