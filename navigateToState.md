@@ -47,9 +47,10 @@ pluginApi.navigateToState(
 > and a later mutation of your own object no longer reaches the committed state.
 > `context` is copied too — it stays mutable, but it is the router's object now.
 >
-> The one bag that comes back identical is one that WAS the shared `EMPTY_PARAMS`
-> singleton going in. Reuse keys on that identity, not on emptiness: a `{}` you
-> minted yourself comes back as a fresh frozen `{}`.
+> A bag comes back identical only if it WAS one of the shared `EMPTY_PARAMS` /
+> `EMPTY_SEARCH` singletons going in — measured, both channels do this. Reuse
+> keys on that identity, not on emptiness: a `{}` you minted yourself comes back
+> as a fresh frozen `{}`.
 
 > The router derives the previous state internally from `router.getState()` —
 > there is **no** `fromState` parameter.
