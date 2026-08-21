@@ -282,14 +282,19 @@ literal typo at compile time, but a config assembled at runtime — read from JS
 an env var, or a generator — is not checked, so the router refuses to be built:
 
 ```
-TypeError: [search-params] Unknown numberFormat "…" — expected "auto" | "none"
+TypeError: [router.options] Invalid "queryParams.numberFormat": "…" — expected "auto" | "none"
 ```
+
+⚠ `null` counts as ABSENCE, not as a bad value — a config that spells an unset
+format as `null` (which is what `JSON.parse` and YAML produce; they never produce
+`undefined`) gets the default, exactly as omitting the key does.
 
 The four strategies are resolved once, when the matcher is constructed, so the
 error names the bad option at the line that supplied it. No later call can raise
 it — `buildPath()`, `matchPath()` and `start()` are past the check, which matters
 because URL plugins call `matchPath()` from popstate and hover handlers where
-nothing catches. This covers ordinary typos and names that happen to belong to
+nothing catches. `cloneRouter()` re-runs the check, so an SSR clone of a valid
+base is valid too. This covers ordinary typos and names that happen to belong to
 `Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
 used to be accepted and silently install a native method as the parser. A
 malformed URL is unaffected — an invalid percent sequence still resolves to
