@@ -293,8 +293,9 @@ The four strategies are resolved once, when the matcher is constructed, so the
 error names the bad option at the line that supplied it. No later call can raise
 it — `buildPath()`, `matchPath()` and `start()` are past the check, which matters
 because URL plugins call `matchPath()` from popstate and hover handlers where
-nothing catches. `cloneRouter()` re-runs the check, so an SSR clone of a valid
-base is valid too. This covers ordinary typos and names that happen to belong to
+nothing catches. `cloneRouter()` re-runs the check, so an SSR clone of a
+statically valid base is valid too — and if the config is accessor-backed and
+DRIFTS, the clone is what fails, while the long-lived base keeps working. This covers ordinary typos and names that happen to belong to
 `Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
 used to be accepted and silently install a native method as the parser. A
 malformed URL is unaffected — an invalid percent sequence still resolves to
