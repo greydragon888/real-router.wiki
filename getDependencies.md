@@ -2,7 +2,9 @@
 
 ## Overview
 
-- **What it does**: Returns a shallow copy of all registered dependencies. Each call creates a new object — modifying the returned object does not affect the router.
+- **What it does**: Returns a shallow copy of the registered dependencies. Each call creates a new object — modifying the returned object does not affect the router.
+
+> ⚠ **One name is withheld here.** A dependency called `"__proto__"` is stored like any other — `set`, `has` and `get` all work with it — but `getAll()` leaves it out, because it hands back a container that callers merge, and a `"__proto__"` key in a plain object swaps the prototype of whatever it is merged into. So `Object.keys(getAll())` under-counts by one against `has("__proto__")`. Reach that name through `get`, not through this door.
 - **When to use**:
   - For retrieving all dependencies in one call
   - For debugging and inspecting state
@@ -36,7 +38,7 @@ console.log("Registered dependencies:", Object.keys(depsApi.getAll()));
 // Destructuring
 const { apiClient, analytics } = depsApi.getAll();
 
-// Check count
+// Check count — counts every dependency except `"__proto__"`, if one is set
 const count = Object.keys(depsApi.getAll()).length;
 ```
 
@@ -47,7 +49,7 @@ Method takes no parameters.
 ## Return Value
 
 - **Type**: `Partial<Dependencies>`
-- **Description**: Shallow copy of dependencies object (`{ ...store.dependencies }`)
+- **Description**: Shallow copy of the dependencies object — a spread, with the `"__proto__"` key deleted from the copy (see the note above)
 - **Empty result**: `{}` if no dependencies are registered
 
 ### Shallow Copy Semantics
