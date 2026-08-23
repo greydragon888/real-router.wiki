@@ -93,7 +93,7 @@ Two constructor options behave differently and are **not** part of that ten:
 | Option   | In the returned object?                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `logger` | **Never** — measured, it is absent even when supplied to `createRouter`. The config is consumed at construction; read the effective behaviour through the logger itself |
-| `limits` | Only when you supplied it. Absent otherwise, so read it defensively: `getOptions().limits?.maxPlugins`        |
+| `limits` | Only when you supplied it, and only the keys you supplied — on a clone, those same keys with their resolved numeric values. Absent otherwise, so read it defensively: `getOptions().limits?.maxPlugins`        |
 
 ### `queryParams` Default Value
 
