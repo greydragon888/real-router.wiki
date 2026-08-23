@@ -37,7 +37,7 @@ type DefaultParamsCallback<Dependencies = object> = (
 
 | Property | Type | Default | Description |
 | -------------- | -------------------------------- | ------- | --------------------------------------------------------------------- |
-| `defaultRoute` | `string \| DefaultRouteCallback` | `""` | Route to navigate to when no initial path provided or route not found |
+| `defaultRoute` | `string \| DefaultRouteCallback` | `""` | Target of an explicit `router.navigateToDefault()` call |
 
 Accepts either a static string or a callback function that dynamically computes the route name using router dependencies.
 
@@ -47,8 +47,9 @@ const router = createRouter(routes, {
   defaultRoute: "home",
 });
 
-// On start with empty path, navigates to "home"
-await router.start("");
+// `navigateToDefault()` navigates to "home".
+await router.start("/some/path");
+await router.navigateToDefault();
 ```
 
 ```typescript
@@ -67,7 +68,9 @@ getDependenciesApi(router).set("userRole", "admin");
 await router.start(""); // navigates to "admin.dashboard"
 ```
 
-> **Note:** Callbacks are never cached — they are re-evaluated on every `start()` and `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value.
+> **Note:** `start()` does NOT consult `defaultRoute` — measured, it calls the option zero times, for an empty path, an unmatched path and `/` alike. An unmatched start raises `ROUTE_NOT_FOUND`, or commits `UNKNOWN_ROUTE` under `allowNotFound: true`. `navigateToDefault()` is the only reader.
+>
+> Callbacks are never cached — they are re-evaluated on every `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value. A callback returning a non-string is refused: `navigateToDefault()` rejects with `ROUTE_NOT_FOUND` and the reason `defaultRoute did not resolve to a route name`, without ever reading the value as a route name.
 
 ### defaultParams
 
@@ -567,7 +570,7 @@ When [@real-router/validation-plugin](./validation-plugin) is installed, several
 | ----------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
 | `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown | At `router.usePlugin(validationPlugin())` / `validateOptions()` call |
 | `defaultRoute: "<name>"` pointing to a route absent in the tree | Plain `Error` thrown | At `usePlugin()` retrospective pass |
-| `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown | At runtime inside `resolveDefault()` — first `navigateToDefault()` / `start()` fallback |
+| `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown | At runtime inside `resolveDefault()` — on `navigateToDefault()` |
 
 Without the plugin these cases produce no warning at construction.
 
