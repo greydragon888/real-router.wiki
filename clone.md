@@ -88,7 +88,7 @@ const clonedRouter = cloneRouter(router);
 | -------------------- | ------ | -------------------------------------------------------------- |
 | Route tree           | Yes    | Rebuilt from route definitions (not shared)                    |
 | Root path (`rootPath`) | Yes  | Carried over — a `setRootPath("/app")` on the base re-applies on the clone, so it builds/matches under the same sub-path (SSR sub-path deployments) |
-| Options              | Yes    | Shallow copy — options are deep-frozen, so sharing is safe     |
+| Options              | Yes    | Shallow copy, with two substitutions — options are deep-frozen, so sharing is otherwise safe. The clone builds its own logger config (row below), and it inherits the base's **resolved** `urlParamsEncoding` rather than re-reading the option, so a non-string value is not coerced a second time. A clone's `getOptions().urlParamsEncoding` therefore reports that resolved key where the base still reports the value you passed |
 | Logger **config**    | Yes    | The clone builds its OWN `RouterLogger` (per-router isolation) but inherits the base's **resolved** config, so a base configured with a `callback`/`level` keeps logging through it on every clone; `opts.logger` merges on top |
 | Dependencies         | Yes    | Shallow copy, merged with provided `dependencies`              |
 | decoders             | Yes    | Shallow copy (function references)                             |
