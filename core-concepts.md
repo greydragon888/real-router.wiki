@@ -275,7 +275,7 @@ For the complete `Route` interface reference, see [Route](./Route).
 
 When creating the router with [createRouter](./createRouter), you pass options that control global behavior:
 
-**`defaultRoute`** — The route to navigate to when `start()` is called without a matching path, or when `navigateToDefault()` is called. Accepts a string or a callback for dynamic resolution.
+**`defaultRoute`** — The target of an explicit `navigateToDefault()` call. `start()` does NOT consult it: measured, an unmatched or empty start path reads the option zero times and raises `ROUTE_NOT_FOUND` (or commits `UNKNOWN_ROUTE` under `allowNotFound: true`). Accepts a string or a callback for dynamic resolution.
 
 **`allowNotFound`** — When `true` (the default), navigating to an unknown route succeeds and produces a state with the unmatched name. When `false`, it rejects with `ROUTE_NOT_FOUND`. The special `UNKNOWN_ROUTE` state (`"@@router/UNKNOWN_ROUTE"`) is outside the route tree — it's set programmatically via `navigateToNotFound()` or automatically during `start()` and popstate events. See [navigateToNotFound](./navigateToNotFound).
 
