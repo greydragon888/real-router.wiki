@@ -234,10 +234,19 @@ const router = createRouter(routes, {
 
 ## 7. Possible Errors
 
-| Condition                       | Error Type | Message                    |
-| ------------------------------- | ---------- | -------------------------- |
-| Duplicate route names           | `Error`    | Route name already exists  |
-| Same paths for different routes | `Error`    | Routes share the same path |
+| Condition                       | Error Type  | Message                                                     |
+| ------------------------------- | ----------- | ----------------------------------------------------------- |
+| Duplicate route names           | `Error`     | Route name already exists                                   |
+| Same paths for different routes | `Error`     | Routes share the same path                                  |
+| Route `name` is not a string    | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` |
+| Reserved `@@` route name        | `Error`     | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
+
+> **All four run bare-core**, and for the constructor that is the only layer
+> there is: `@real-router/validation-plugin` installs through `router.usePlugin()`,
+> i.e. **after** the initial route array has already been built, so it never sees
+> it. The non-string message is the plugin's own wording, so a route table
+> assembled at runtime (a CMS, a filesystem walk, JSON) reports the same error
+> whether or not the plugin is registered.
 
 ## 8. Related Methods
 
