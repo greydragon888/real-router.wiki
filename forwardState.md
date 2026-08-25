@@ -28,15 +28,35 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 > What `forwardState` RETURNS is not copied: with no forward to resolve it hands
 > your own bag straight back, key and all. The drop happens downstream, in the
 > copy every producer makes before committing, so `state.params` and
-> `state.search` never carry the name among their OWN KEYS — `__proto__` is the only accessor on
-> `Object.prototype`, so writing it would replace a prototype instead of adding
-> an entry. No error is raised; every other key is unaffected. Treat this
-> method's return value as the caller's data, not as a sanitised bag.>
-> ⚠ One level deep, deliberately. The copies are `copy[key] = value`, so an
-> object-valued entry is carried by REFERENCE: a bag nested inside your bag stays
-> yours, unfrozen and with the keys you gave it, and `Object.assign({}, …)` or
-> `JSON.stringify` still reach it there. Sanitise what you nest, or keep the
-> channels flat.
+> `state.search` never carry the name among their own keys. No error is raised
+> at any point, and every other key is unaffected. Treat this method's return
+> value as the caller's data, not as a sanitised bag.
+>
+> ⚠ **An INTERCEPTOR on this method sees the key, and on the URL direction the
+> bag is the ROUTER's, not the caller's.** Measured: on
+> `matchPath("/p?a=1&__proto__=2")` the interceptor's `search` carries it on the
+> way in and the way out; on a `buildPath(name, params, bag)` it carries
+> whatever the caller's own bag carried. The first of those is a bag core parsed
+> out of the URL and built itself, so "the router hands your data straight
+> through" does not cover it — tracked as #1904, with the decision that core
+> must clean it first. The caller-bag case is a different question and stays as
+> it is. Either way, an interceptor that stores or merges what it was handed is
+> doing so unfiltered — copy it with a spread or `Object.fromEntries`, both of
+> which DEFINE. (`putField` / `copyFields` from `@real-router/core/utils` are
+> what core itself uses, but that subpath is **not yet released**.)
+>
+> ⚠ Why the name is singled out at all: `__proto__` is the only ACCESSOR on
+> `Object.prototype`, so folding a bag that carries it into another object —
+> `Object.assign(…)`, a `for…in` copy, `dst[key] = value` — replaces that
+> target's PROTOTYPE instead of adding an entry, silently. `state.params` /
+> `state.search` are the most-merged objects the router hands out, which is why
+> they withhold it while a route's custom fields and a plugin's `state.context`
+> namespace keep it.
+>
+> ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
+> is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
+> and with the keys you gave it, and `Object.assign({}, …)` or `JSON.stringify`
+> still reach it there. Sanitise what you nest, or keep the channels flat.
 >
 > ⚠ What the chain hands back is still CHECKED for channel correctness, and that
 > check reads the bag before the copy does. A bag backed by accessors that answer

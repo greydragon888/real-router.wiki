@@ -30,6 +30,29 @@ pluginApi.matchPath<P extends Params = Params>(
 > ⚠ Under `queryParamsMode: "strict"` that URL does not match at all — but for
 > the ordinary reason, not this one: strict rejects any key the route does not
 > declare, and `__proto__` is no exception to that rule.
+>
+> ⚠ **A route's own `decodeParams` runs BEFORE the drop, and sees the key.**
+> Measured on `/p?a=1&__proto__=2` with `queryParamsMode: "loose"`: the
+> decoder's `search` has own keys `["a", "__proto__"]`, the committed
+> `state.search` has `["a"]`. The bag is not yours in transit — the router
+> PARSED it out of the URL and built it, and the parser creates that own key
+> deliberately, because writing it any other way would swap the parsed object's
+> own prototype (#855 / #1293). The drop then happens further down, at the
+> channel entry.
+>
+> ⚠ **This is an open asymmetry, not a stated contract — tracked as #1904.** The
+> sibling codec on the same route config, `encodeParams`, never sees the key:
+> measured, it is already gone by the time the encoder runs, on every direction.
+> The decision recorded on #1904 is that core must hand the decoder an
+> already-clean bag; until that ships, treat what `decodeParams` receives as
+> unfiltered. A decoder that MERGES it into an object of its own with
+> `Object.assign` (or a `for…in` copy) has that object's prototype replaced,
+> silently — `?__proto__` alone parses to `null` and `?__proto__=1&__proto__=2`
+> to an array, and the inherited setter accepts both. A spread or
+> `Object.fromEntries` is safe — both DEFINE. (`putField` / `copyFields` from
+> `@real-router/core/utils` do the same job, but that subpath is **not yet
+> released**: it ships with the next `@real-router/core`, and `0.99.0` has four
+> subpaths — `.`, `./types`, `./api`, `./validation`.)
 
 ### Parameters
 
