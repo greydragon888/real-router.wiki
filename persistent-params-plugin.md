@@ -233,8 +233,8 @@ Prefer the recommended order so persistent params are validated together with ro
 - **Empty configuration**: `[]` or `{}` — plugin returns empty object, does nothing
 - **Invalid configuration**: `TypeError` thrown with error description
 - **Double initialization**: `Error` thrown — must unsubscribe first
-- **The prototype chain, both directions** (the WRITE half is **not yet
-  released** — it ships with the next `@real-router/core`): reads go through
+- **The prototype chain, both directions** (the WRITE half ships with
+  `@real-router/core` 0.100.0): reads go through
   `Object.hasOwn` / `extractOwnParams`, so an inherited key on your bag is never
   adopted; writes go through `putField` (`@real-router/core/utils`), so a param
   name your application also defines on `Object.prototype` cannot intercept the
@@ -243,6 +243,14 @@ Prefer the recommended order so persistent params are validated together with ro
   report success while the parameter simply disappeared from the URL, with no
   error anywhere
 - **Special characters in keys**: `= & ? # % / \` and whitespace forbidden
+- **`__proto__` as a param name**: refused at factory time (#1810). The router
+  never publishes that key into a state channel, so a persistent param named
+  it could never reach a URL — it used to be accepted and then silently do
+  nothing, while `state.context.persistentParams` carried it as `undefined`.
+  ⚠ Narrow on purpose: measured across all twelve own members of
+  `Object.prototype`, the other eleven — `toString`, `constructor`, the
+  `__define*__` / `__lookup*__` accessors and the rest — are accepted and
+  print `/page?<name>=V` exactly as any other name
 - **Null values**: Forbidden — `TypeError` thrown
 - **Arrays/objects as values**: Forbidden — `TypeError` thrown
 - **NaN/Infinity**: Forbidden — don't pass `isPrimitiveValue` validation

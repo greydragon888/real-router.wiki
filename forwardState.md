@@ -32,18 +32,16 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 > at any point, and every other key is unaffected. Treat this method's return
 > value as the caller's data, not as a sanitised bag.
 >
-> ⚠ **An INTERCEPTOR on this method sees the key, and on the URL direction the
-> bag is the ROUTER's, not the caller's.** Measured: on
-> `matchPath("/p?a=1&__proto__=2")` the interceptor's `search` carries it on the
-> way in and the way out; on a `buildPath(name, params, bag)` it carries
-> whatever the caller's own bag carried. The first of those is a bag core parsed
-> out of the URL and built itself, so "the router hands your data straight
-> through" does not cover it — tracked as #1904, with the decision that core
-> must clean it first. The caller-bag case is a different question and stays as
-> it is. Either way, an interceptor that stores or merges what it was handed is
-> doing so unfiltered — copy it with a spread or `Object.fromEntries`, both of
-> which DEFINE. (`putField` / `copyFields` from `@real-router/core/utils` are
-> what core itself uses, but that subpath is **not yet released**.)
+> ⚠ **An interceptor on the URL direction is handed the ROUTER's bag, and since
+> #1904 it is already clean.** That bag is one core parsed out of the URL and
+> built itself, not your data in transit, so it is cleaned at the door in
+> `matchPath` before either the route's `decodeParams` or this seam sees it —
+> shipped in `@real-router/core` 0.100.0. The `buildPath(name, params, bag)`
+> direction is a different question and unchanged: there the bag is the CALLER's
+> own object, handed to the caller's own plugin. An interceptor that stores or
+> merges what it was handed there is doing so unfiltered — `putField` /
+> `copyFields` from `@real-router/core/utils` are the primitives core itself
+> uses.
 >
 > ⚠ Why the name is singled out at all: `__proto__` is the only ACCESSOR on
 > `Object.prototype`, so folding a bag that carries it into another object —

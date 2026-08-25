@@ -605,14 +605,10 @@ Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@r
 
 ## Storing a Caller's Params in a Record of Your Own
 
-> **Not yet released.** `@real-router/core/utils` and the two primitives ship
-> with the next `@real-router/core`; the published `0.99.0` has four subpaths
-> (`.`, `./types`, `./api`, `./validation`) and importing this one fails today.
-> Until then, `{ ...bag }` and `Object.fromEntries` are the safe copy idioms —
-> both DEFINE, so neither dispatches into the prototype chain. Measured, on a
-> bag whose `__proto__` holds an array: each keeps the key as own data and
-> leaves the copy's prototype alone, while `Object.assign({}, bag)` both loses
-> the key AND swaps the copy's prototype.
+> **Available since `@real-router/core` 0.100.0.** Before that release the
+> subpath did not exist; `{ ...bag }` and `Object.fromEntries` remain the
+> dependency-free copy idioms, and both DEFINE, so neither dispatches into
+> the prototype chain.
 
 Most plugins keep a record keyed by something the application chose — a param
 name, a route name, a namespace. Writing into it with `mine[key] = value` is a
