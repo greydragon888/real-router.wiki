@@ -461,11 +461,17 @@ routesApi.update("dashboard", { onNavigate: null });
 - `null` removes a single field; removing the last one drops the route's custom-field record entirely (`getPluginApi(router).getRouteConfig(name)` returns `undefined`).
 - `undefined` (or an absent key) is a no-op.
 - A field whose NAME shadows an `Object.prototype` member is stored as ordinary
-  data, whatever the name — including `"__proto__"`, which the router writes with
-  `Object.defineProperty` for exactly that reason (#1788). Until then a
-  `"__proto__"` key hit the inherited setter instead: an object value swapped the
-  record's prototype (so plugins read the injected fields by key while
-  `Object.keys` showed nothing) and a scalar vanished silently.
+  data, whatever the name — including `"__proto__"`, whose write would otherwise
+  hit the inherited setter (an object value swapping the record's prototype, so
+  plugins read the injected fields by key while `Object.keys` showed nothing; a
+  scalar vanishing silently). ⚑ **The rule is not about that one name.** What
+  actually decides is what YOUR application put on `Object.prototype`: a library
+  extension defining `Object.prototype.zzHaz` intercepts a
+  `update("home", { zzHaz: 42 })` just as effectively, and worse — measured, a
+  getter+setter pair made `update()` report SUCCESS while the value went to the
+  foreign setter and the field vanished, emptying the record so
+  `getPluginApi(router).getRouteConfig("home")` answered `undefined`. Every
+  patch key is written by definition, not by assignment, so every name is safe.
 - Whether a patch even CARRIES such a key depends on how you built it, and the
   rule is "define vs assign" rather than a list of APIs. Anything that DEFINES the
   property produces the own entry — `JSON.parse`, a computed key

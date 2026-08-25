@@ -22,19 +22,32 @@ pluginApi.buildNavigationState(
 ): State | undefined
 ```
 
-> **An own `__proto__` key is DROPPED, not refused.** `__proto__` is the only
-> accessor on `Object.prototype`, so `bag[key] = value` for that one name reaches
-> the inherited setter: no entry is created, the value vanishes with no error, and
-> an OBJECT value replaces the target's prototype instead. The router therefore
-> never carries that name among the OWN KEYS of `state.params` or `state.search` —
-> it is skipped wherever the router copies your bag into its own, and every other
-> key is unaffected.
+> **An own `__proto__` key is DROPPED, not refused.** The router copies your bag
+> into one of its own before committing, and that copy skips this one name
+> deliberately. Every OTHER key is stored as ordinary data whatever it is called
+> — `constructor`, `toString` and the rest of `Object.prototype`'s members
+> included. So `state.params` and `state.search` never carry that name among
+> their own keys.
 >
-> ⚠ One level deep, deliberately. The copies are `copy[key] = value`, so an
-> object-valued entry is carried by REFERENCE: a bag nested inside your bag stays
-> yours, unfrozen and with the keys you gave it, and `Object.assign({}, …)` or
-> `JSON.stringify` still reach it there. Sanitise what you nest, or keep the
-> channels flat.
+> ⚠ **It is dropped because of what the NEXT hop does with the bag, not because
+> the router cannot store it.** The router's own copy would keep the name
+> happily. What it cannot make safe is your merge: `__proto__` is the only
+> ACCESSOR on `Object.prototype`, so the moment anyone folds the bag into
+> another object — `Object.assign(…)`, a `for…in` copy, `dst[key] = value` — an
+> OBJECT value replaces that target's PROTOTYPE instead of becoming an entry,
+> silently and with no error. `state.params` / `state.search` are the
+> most-merged objects the router hands out, so the name is withheld from them. A
+> route's own custom fields and a plugin's `state.context` namespace KEEP it,
+> for the mirror reason: nobody merges those.
+>
+> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
+> drops the key even for a harmless string value, so "your `?__proto__=1` is not
+> discarded" held for exactly one hop and then failed somewhere else.
+>
+> ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
+> is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
+> and with the keys you gave it, and `Object.assign({}, …)` or `JSON.stringify`
+> still reach it there. Sanitise what you nest, or keep the channels flat.
 >
 > It is dropped rather than rejected because bags routinely arrive from outside
 > your code — `JSON.parse` of a server response, `history.state`, a query string

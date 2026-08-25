@@ -435,7 +435,7 @@ return {
 };
 ```
 
-Worth knowing: `claim.write` handles the `"__proto__"` namespace specially, writing it with `Object.defineProperty` so it lands as a genuine own key instead of swapping `state.context`'s prototype — without that the data would vanish from `Object.keys` and from the SSR transport.
+Worth knowing: `claim.write` writes the namespace by DEFINING the property rather than assigning it, so it lands as a genuine own key whatever the prototype chain says about that name. Two things that closes: a `"__proto__"` namespace would otherwise swap `state.context`'s prototype, and a namespace whose name your application happens to have put on `Object.prototype` would silently go to that accessor instead — either way the data would vanish from `Object.keys` and from the SSR transport, with no error raised. A namespace is a plugin-chosen string, so the rule covers every name and not one reserved literal.
 
 See [plugin-architecture](./plugin-architecture) and [State](./State) for the full context-namespace contract.
 

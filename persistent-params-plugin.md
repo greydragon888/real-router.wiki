@@ -233,7 +233,15 @@ Prefer the recommended order so persistent params are validated together with ro
 - **Empty configuration**: `[]` or `{}` — plugin returns empty object, does nothing
 - **Invalid configuration**: `TypeError` thrown with error description
 - **Double initialization**: `Error` thrown — must unsubscribe first
-- **Prototype pollution**: Protection via `Object.hasOwn` and `extractOwnParams`
+- **The prototype chain, both directions** (the WRITE half is **not yet
+  released** — it ships with the next `@real-router/core`): reads go through
+  `Object.hasOwn` / `extractOwnParams`, so an inherited key on your bag is never
+  adopted; writes go through `putField` (`@real-router/core/utils`), so a param
+  name your application also defines on `Object.prototype` cannot intercept the
+  plugin's own store. The write half is the one that used to bite: measured
+  before it, a getter+setter under a routed name such as `lang` made the plugin
+  report success while the parameter simply disappeared from the URL, with no
+  error anywhere
 - **Special characters in keys**: `= & ? # % / \` and whitespace forbidden
 - **Null values**: Forbidden — `TypeError` thrown
 - **Arrays/objects as values**: Forbidden — `TypeError` thrown
@@ -243,7 +251,8 @@ Prefer the recommended order so persistent params are validated together with ro
 
 - **Immutability**: Internal state is always `Object.freeze()`
 - **Type safety**: Only primitive values (string, number, boolean)
-- **Security**: Prototype pollution protection
+- **Security**: neither an inherited key on a caller's bag nor an ambient
+  accessor on the destination's chain can change what the plugin stores
 - **Full teardown**: All interceptions (buildPath interceptor, forwardState, rootPath) are reversible
 - **Reinitialization**: After `teardown` plugin can be connected again
 
