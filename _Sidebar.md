@@ -111,6 +111,7 @@
 - [navigateToState](./navigateToState)
 - [addEventListener](./addEventListener)
 - [getRouteConfig](./plugin-architecture#getrouteconfig)
+- [putField / copyFields](./plugin-architecture#storing-a-callers-params-in-a-record-of-your-own)
 - [getOptions](./getOptions)
 - [extendRouter](./extendRouter)
 - [getTree](./getTree)

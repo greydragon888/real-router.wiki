@@ -603,6 +603,62 @@ The current `router.getState()` is used as `fromState`; `toState` is `undefined`
 
 Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` to surface strict-mode (`allowNotFound: false`) unmatched URLs — instead of silently falling back to `navigateToDefault()`, which hides errors from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
 
+## Storing a Caller's Params in a Record of Your Own
+
+> **Not yet released.** `@real-router/core/utils` and the two primitives ship
+> with the next `@real-router/core`; the published `0.99.0` has four subpaths
+> (`.`, `./types`, `./api`, `./validation`) and importing this one fails today.
+> Until then, `{ ...bag }` and `Object.fromEntries` are the safe copy idioms —
+> both DEFINE, so neither dispatches into the prototype chain. Measured, on a
+> bag whose `__proto__` holds an array: each keeps the key as own data and
+> leaves the copy's prototype alone, while `Object.assign({}, bag)` both loses
+> the key AND swaps the copy's prototype.
+
+Most plugins keep a record keyed by something the application chose — a param
+name, a route name, a namespace. Writing into it with `mine[key] = value` is a
+`[[Set]]`, and `[[Set]]` walks the DESTINATION's prototype chain before storing.
+So an application that also defines `Object.prototype.lang` — the very name your
+plugin routes under — intercepts your write. No attacker required: an ordinary
+library extension is enough.
+
+Three shapes, and only one of them is loud:
+
+| what is on the chain under that name | what happens to your write             |
+| ------------------------------------ | -------------------------------------- |
+| getter-only accessor                 | **throws** (`has only a getter`)       |
+| getter + setter                      | **silently** goes to the foreign setter |
+| non-writable data property           | **throws** (module code is strict)     |
+
+The middle one is why a throw-shaped test does not cover this. Measured on the
+shipped plugins before the fix: `persistent-params` reported success and the
+parameter was simply gone from the URL; `search-schema` threw out of a
+navigation.
+
+Core publishes the two primitives it uses for this, at
+`@real-router/core/utils`:
+
+```typescript
+import { copyFields, putField } from "@real-router/core/utils";
+
+// instead of `mine[key] = value`
+putField(mine, key, value);
+
+// instead of `Object.assign(mine, bag)` — that is the same [[Set]] per key,
+// in a form a `dst[key] = …` search will not find
+copyFields(mine, bag);
+```
+
+`putField` asks the chain once and pays `Object.defineProperty` only where it
+answers; in a pristine environment it never does. ⚠ Do not reach for
+`Object.create(null)` instead — semantically it works, but V8 keeps such an
+object in dictionary mode, so the price lands on every later READ, and a
+plugin's record is read on every navigation.
+
+⚠ This is about your DESTINATION. What you read OFF a caller's bag is the other
+half of the rule, and there the router's contract is **own enumerable properties
+only** — use `Object.entries` / `Object.keys`, and never `hasOwn` with a key the
+caller chose.
+
 ## Plugins vs Guards
 
 The distinction matters when you're deciding where to put logic.
