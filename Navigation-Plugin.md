@@ -422,7 +422,7 @@ All navigation methods return `Promise<State>`:
 ### Main Scenarios
 
 - **URL Building**: `buildUrl` correctly adds `base` path
-- **URL Matching**: `matchUrl` parses URL via URL API, supports IPv6, Unicode
+- **URL Matching**: `matchUrl` parses the URL with `safeParseUrl` — a manual, scheme-agnostic parser rather than the platform `URL` API (see #496) — and supports IPv6 and Unicode. Both absolute and relative URLs are accepted; a relative one whose query or fragment happens to contain `://` is still read as relative (#1921).
 - **Browser History**: `push` for new transitions, `replace` for replacement
 - **Navigate Event**: Handles back/forward buttons with full lifecycle transition
 

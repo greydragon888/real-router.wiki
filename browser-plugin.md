@@ -315,7 +315,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 ### Main Scenarios
 
 - **URL Building**: `buildUrl` correctly adds `base` path
-- **URL Matching**: `matchUrl` parses URL via URL API, supports IPv6, Unicode
+- **URL Matching**: `matchUrl` parses the URL with `safeParseUrl` — a manual, scheme-agnostic parser rather than the platform `URL` API (see #496) — and supports IPv6 and Unicode. Both absolute and relative URLs are accepted; a relative one whose query or fragment happens to contain `://` is still read as relative (#1921).
 - **Browser History**: `pushState` for new transitions, `replaceState` for replacement
 - **Popstate**: Handling back/forward buttons with full lifecycle transition
 
@@ -324,7 +324,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
-- **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
+- **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). A scheme is only read in first position and must have the RFC 3986 shape, so a `://` inside a query or fragment is part of the value, not a scheme (#1921); before that fix, `matchUrl("/login?returnTo=https://other.io/admin")` resolved the route from the query parameter's path. Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 
 ### Guarantees
