@@ -262,22 +262,25 @@ getRoutesApi(router).add({
 });
 router.buildPath("user", { id: "42" }); // "/user/encoded-42"
 
-// Params are passed frozen
+// The bag is LIVE — build a new object, do not write into this one
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: ({ params, search }) => {
-    // both channels arrive frozen — Object.isFrozen(params) === true
+    // Object.isFrozen(params) === false, on every arc — measured through
+    // buildPath and through navigate, on a route with defaults and without.
+    // The freeze happens LATER, at the publication boundary, so an encoder
+    // that writes here is writing into what the router is about to commit.
     return { params: { ...params }, search }; // build new objects
   },
 });
 
-// Mutation throws TypeError
+// A write does NOT throw — it lands in the state the router commits
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: ({ params, search }) => {
-    params.id = "mutated"; // TypeError!
+    params.id = "mutated"; // silently changes state.params; NOT a TypeError
     return { params, search };
   },
 });
