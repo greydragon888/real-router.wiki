@@ -167,7 +167,26 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 | Function | Signature | Description |
 | --------- | ------------------------------------ | ------------------------------------------------- |
-| `isState` | `(value: unknown) => value is State` | Returns `true` if value is a valid router `State` |
+| `isState` | `(value: unknown) => value is RestorableEntry` | Returns `true` if `value` is a `history.state` entry this plugin can restore |
+
+⚠ It narrows to `RestorableEntry`, **not** to `State`. The two are not the same:
+an entry carries the four channels a restore needs — `name`, `params`, `path`
+and an optional `search` — while `State` has six members. Reading `transition`
+or `context` off a guarded value is a compile error, and deliberately so: the
+guard never checked them.
+
+What it screens, and what it does not:
+
+- `params` **and** `search` are validated by value, with the same rules. A
+  function, a Symbol, a BigInt, a cycle or a class instance in either is
+  refused. A repeated query key (an array) and a bare `?flag` (`null`) are
+  accepted — that is what a real query string parses to.
+- `search` may be **absent**: entries written before the query channel existed
+  carry none, and requiring it would break every Back to one.
+- It **answers rather than throws**. If the entry carries accessors that throw,
+  or is a `get`-trapping Proxy, the verdict is `false`.
+- It is a SHAPE guard, not a membership check: it does not ask whether the route
+  name exists in your tree.
 
 ```typescript
 import { isState } from "@real-router/hash-plugin";
@@ -229,6 +248,13 @@ Plugins execute in registration order. If hash plugin is registered last:
 - **popstate + hashchange dedup**: A hash-changing back/forward fires **both** events in one browser task — with a microtask checkpoint between the two listeners. The plugin dedups the pair (order-independent, **macrotask-scoped**: a microtask-scoped reset fired on that checkpoint mid-pair and double-navigated → a phantom `SAME_STATES` on every hash back/forward) so exactly one navigation runs — never a double-navigate. An external fragment change fires `hashchange` alone and is always handled.
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via `onTransitionError`) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
+
+  ⚑ **A 404 restored from `history.state` obeys the same rule.** Under
+  `allowNotFound: true` this plugin persists an unmatched URL as a
+  `@@router/UNKNOWN_ROUTE` entry; Back to such an entry used to commit it
+  regardless of the option, because it took the "restored entry" branch and
+  skipped the gate. It now takes the branch a live unmatched URL takes, so
+  flipping the option off is enough — old entries stop committing too.
 - **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins. A scheme is read only in first position and must have the RFC 3986 shape, so a `://` carried inside the hash query is part of the value (#1921); before that fix it emptied the parsed fragment and `#/login?returnTo=https://app.io/x` landed on the index route. Route matching still rejects URLs whose hash does not start with the configured prefix.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 - **Empty hash**: Treated as `"/"` (root path)

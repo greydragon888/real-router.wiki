@@ -264,7 +264,26 @@ For the full surface (encoding, F5 priming, hash-aware sources, recovery paths) 
 
 | Function | Signature | Description |
 | --------- | ------------------------------------ | ------------------------------------------------- |
-| `isState` | `(value: unknown) => value is State` | Returns `true` if value is a valid router `State` |
+| `isState` | `(value: unknown) => value is RestorableEntry` | Returns `true` if `value` is a `history.state` entry this plugin can restore |
+
+⚠ It narrows to `RestorableEntry`, **not** to `State`. The two are not the same:
+an entry carries the four channels a restore needs — `name`, `params`, `path`
+and an optional `search` — while `State` has six members. Reading `transition`
+or `context` off a guarded value is a compile error, and deliberately so: the
+guard never checked them.
+
+What it screens, and what it does not:
+
+- `params` **and** `search` are validated by value, with the same rules. A
+  function, a Symbol, a BigInt, a cycle or a class instance in either is
+  refused. A repeated query key (an array) and a bare `?flag` (`null`) are
+  accepted — that is what a real query string parses to.
+- `search` may be **absent**: entries written before the query channel existed
+  carry none, and requiring it would break every Back to one.
+- It **answers rather than throws**. If the entry carries accessors that throw,
+  or is a `get`-trapping Proxy, the verdict is `false`.
+- It is a SHAPE guard, not a membership check: it does not ask whether the route
+  name exists in your tree.
 
 ```typescript
 import { isState } from "@real-router/browser-plugin";
@@ -324,6 +343,13 @@ Plugins execute in registration order. If browser plugin is registered last:
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
 - **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
+
+  ⚑ **A 404 restored from `history.state` obeys the same rule.** Under
+  `allowNotFound: true` this plugin persists an unmatched URL as a
+  `@@router/UNKNOWN_ROUTE` entry; Back to such an entry used to commit it
+  regardless of the option, because it took the "restored entry" branch and
+  skipped the gate. It now takes the branch a live unmatched URL takes, so
+  flipping the option off is enough — old entries stop committing too.
 - **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). A scheme is only read in first position and must have the RFC 3986 shape, so a `://` inside a query or fragment is part of the value, not a scheme (#1921); before that fix, `matchUrl("/login?returnTo=https://other.io/admin")` resolved the route from the query parameter's path. Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 
