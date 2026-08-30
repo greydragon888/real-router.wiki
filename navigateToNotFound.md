@@ -89,7 +89,7 @@ function App() {
   if (route.name === UNKNOWN_ROUTE) {
     return (
       <NotFoundPage
-        context={route.transition?.from} // "items.view" — which route was active
+        context={route.transition.from} // "items.view" — which route was active
         path={route.path} // "/items/10000" — which URL failed
       />
 );
@@ -179,7 +179,7 @@ import { UNKNOWN_ROUTE } from "@real-router/core";
 // Use in subscribe()
 router.subscribe(({ route }) => {
   if (route.name === UNKNOWN_ROUTE) {
-    analytics.track("404", { path: route.path, from: route.transition?.from });
+    analytics.track("404", { path: route.path, from: route.transition.from });
   }
 });
 

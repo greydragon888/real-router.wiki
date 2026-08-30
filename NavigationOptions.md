@@ -122,7 +122,7 @@ router.navigate("home", {}, undefined, { forceDeactivate: true });
 // Automatically set by router during redirects
 // Check if current navigation was redirected:
 const state = router.getState();
-if (state.transition?.redirected) {
+if (state?.transition.redirected) {
   console.log("This navigation was a redirect");
 }
 ```
