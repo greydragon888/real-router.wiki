@@ -14,8 +14,25 @@ interface NavigationOptions {
   forceDeactivate?: boolean | undefined;
   redirected?: boolean | undefined;
   signal?: AbortSignal | undefined;
+  // Set by core, never by you — it marks a `replace()` revalidation emit so a
+  // plugin's `onTransitionSuccess` can tell one from a real navigation.
+  revalidate?: boolean | undefined;
 }
 ```
+
+Plugins extend this interface through module augmentation. With a URL plugin installed you also get `hash` and `hashChange`; see [Hash](./Hash).
+
+## What the router does with the object you pass
+
+The router **copies your options bag once**, where it first receives them, and works from that copy. Three things follow, and they hold for every navigation method on this page.
+
+**Your object is never modified, and never handed to anyone.** A plugin's `onTransitionSuccess(toState, fromState, opts)` receives the router's frozen copy, so a plugin cannot write into the literal you passed — nor can it pass a flag to the next plugin by annotating it, since the copy is frozen and the write throws. Reusing one options constant across navigations is therefore safe.
+
+**Keys the router does not know are carried across.** That is how `hash` reaches a URL plugin and how [memory-plugin](./memory-plugin) recognises its own restore commit. You can attach your own key and read it back in a hook.
+
+**Only own enumerable keys are read.** An option supplied through the prototype chain (`Object.create(base)`), defined with `enumerable: false`, or answered by a `Proxy` whose target does not actually hold it, is **not** supported input and is ignored. Frameworks' reactive objects — Vue `reactive()`, Svelte `$state` — are ordinary pass-through proxies over real objects and work normally.
+
+> ⚠ A getter on your options bag is application code, and the router calls it exactly once, before the navigation starts. If it throws, the navigation rejects with your error and nothing is committed.
 
 ## Properties
 
