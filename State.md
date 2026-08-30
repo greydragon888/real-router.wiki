@@ -204,7 +204,7 @@ Values arriving **from a URL are parsed**: `/c?page=2&flag=true&tag=a&tag=b` giv
 
 ### TransitionMeta
 
-Metadata about the last transition, set after every successful navigation:
+Metadata about the last transition, written at the commit of every successful navigation:
 
 ```typescript
 interface TransitionMeta {
@@ -226,6 +226,8 @@ interface TransitionMeta {
 The `replace`, `reload`, and `redirected` flags are **portable across URL plugins**: every `router.subscribe(...)` listener can read them under `@real-router/browser-plugin`, `@real-router/hash-plugin`, `@real-router/navigation-plugin`, `@real-router/memory-plugin`, or no plugin at all. They reflect what the caller passed in `NavigationOptions` (or what core auto-forced — `forceReplaceFromUnknown`, `navigateToNotFound`). For browser-classified types like `traverse` (back/forward), read [`state.context.navigation.navigationType`](Navigation-Plugin) instead — that signal is `@real-router/navigation-plugin` specific and complements the core flags rather than replacing them. See [Core vs plugin signals](Navigation-Plugin#6b-state-context-statecontextnavigation).
 
 The `transition` field and its nested objects are **deeply frozen**. Transition timing is available via `@real-router/logger-plugin`.
+
+**`transition` is always present, including before the commit.** A state handed to a guard — the `toState` of `canActivate` / `canDeactivate`, and the one `canNavigateTo()` builds — carries a neutral default: `phase: "activating"`, `reason: "success"`, empty `segments`, and none of the optional flags. That is "no transition information yet", not a claim that anything succeeded, and the real metadata replaces it when the navigation commits. So a guard may read `toState.transition.reload` directly — it will be `undefined` there — and does not need optional chaining. What a guard cannot do is learn from this field whether the navigation it is being asked about is a reload or a redirect; read [`NavigationOptions`](./NavigationOptions) at the call site for that.
 
 ```typescript
 const state = await router.navigate("users.profile", { id: "123" });
