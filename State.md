@@ -227,14 +227,14 @@ The `replace`, `reload`, and `redirected` flags are **portable across URL plugin
 
 The `transition` field and its nested objects are **deeply frozen**. Transition timing is available via `@real-router/logger-plugin`.
 
-**`transition` is present before the commit too, so a guard's `toState.transition` is safe to read.** It used to be absent there, and reading it threw.
+**`transition` is present before the commit too, so a guard's `toState.transition` is safe to read.** It used to be absent there, so `toState.transition.reload` threw — the field itself read as `undefined`, and the nested access is what failed.
 
 What it holds depends on the arc, and a guard must not assume:
 
 - **Ordinary navigation.** The pending `toState` a `canActivate` / `canDeactivate` guard receives — and the one `canNavigateTo()` builds — carries a neutral default: `phase: "activating"`, `reason: "success"`, empty `segments`, no optional flags. That means "no transition information yet", not a claim that anything succeeded. The real metadata replaces it when the navigation commits.
 - **The 404 arc.** `navigateToNotFound` builds its state by hand with real metadata and hands it to `canDeactivate` before any commit, so there a guard sees `replace: true`, a `from`, and populated `segments`. This is the arc a URL plugin drives from a `popstate` handler, so it is not exotic.
 
-The practical rule: **do not use `transition` to decide whether you are pre-commit or post-commit, and do not read `segments` in a guard** — empty means "unknown here", not "nothing is being deactivated". Compare `route.name` and `nextRoute.name` for that, or read [`NavigationOptions`](./NavigationOptions) at the call site. Metadata is what it says it is only on a committed state — in `router.subscribe`, `onTransitionSuccess`, or `getState()`.
+The practical rule: **do not use `transition` to decide whether you are pre-commit or post-commit, and do not read `segments` in a guard** — empty means "unknown here", not "nothing is being deactivated". Compare `toState.name` against `fromState.name` for that (a `subscribeLeave` listener has the same pair as `route` / `nextRoute`), or read [`NavigationOptions`](./NavigationOptions) at the call site. Metadata is what it says it is only on a committed state — in `router.subscribe`, `onTransitionSuccess`, or `getState()`.
 
 ```typescript
 const state = await router.navigate("users.profile", { id: "123" });
