@@ -73,7 +73,13 @@ flowchart TD
 
 ### Exception: `navigateToNotFound()`
 
-`navigateToNotFound()` bypasses the entire transition pipeline shown above. It does NOT emit `TRANSITION_START`, does NOT execute guards, and does NOT perform FSM transition. Only `TRANSITION_SUCCESS` is emitted directly. This is intentional — when application logic determines a resource doesn't exist, deactivation guards (e.g., "unsaved changes?") are meaningless.
+`navigateToNotFound()` bypasses most of the transition pipeline shown above: it does NOT emit `TRANSITION_START` and does NOT run the FSM transition. Only `TRANSITION_SUCCESS` is emitted directly.
+
+**It does, however, consult deactivation guards.** A `canDeactivate` on the route you are leaving still runs, and a refusal aborts the 404 commit with `CANNOT_DEACTIVATE`, reported on the same channel a blocked `navigate()` uses — so a popstate handler's `catch` sees it the same way. "Unsaved changes?" is exactly the case this exists for: the resource being gone is not a reason to discard the user's edits without asking.
+
+Activation guards do not run — there is no route to activate.
+
+⚠ The internal revalidation door (used when a route-tree change invalidates the current URL) skips the deactivation consult, because a tree swap is not a departure the user chose. That is a separate entry point, not this one.
 
 See: [navigateToNotFound](./navigateToNotFound)
 
