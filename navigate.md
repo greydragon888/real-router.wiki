@@ -182,7 +182,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | `reload`          | `boolean`     | `false`     | Reload route even if states are equal (triggers lifecycle)                          |
 | `force`           | `boolean`     | `false`     | Force transition, ignoring state equality check                                     |
 | `forceDeactivate` | `boolean`     | `false`     | Skip `canDeactivate` guards (data loss risk!)                                       |
-| `redirected`      | `boolean`     | `false`     | **Internal**: redirect flag (set automatically)                                     |
+| `redirected`      | `boolean`     | `undefined` | Marks the navigation as a redirect. You set it — core never does, not even on a `forwardTo` or guard redirect |
 | `signal`          | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
 
 ## 4. Return Value

@@ -212,7 +212,7 @@ interface TransitionMeta {
   reason: TransitionReason; // "success" | "blocked" | "cancelled" | "error"
   reload?: boolean; // true after navigate(..., { reload: true })
   replace?: boolean; // true after navigate(..., { replace: true }) — also set on navigateToNotFound and auto-force from UNKNOWN_ROUTE
-  redirected?: boolean; // true if navigation was redirected via forwardTo
+  redirected?: boolean; // true ONLY if the caller passed { redirected: true } — core never sets it
   from?: string; // Previous route name (undefined on first navigation)
   blocker?: string; // Reserved — not yet populated by core
   segments: {
