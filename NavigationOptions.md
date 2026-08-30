@@ -88,7 +88,7 @@ router.navigate("users", { id: "123" }, undefined, { reload: true });
 | -------- | --------- | ------- | ---------------------------------------------------- |
 | `force`  | `boolean` | `false` | Force navigation even if target equals current state |
 
-Bypasses the equality check but still executes the full transition lifecycle. Similar to `reload` but more general-purpose.
+Bypasses the equality check but still executes the full transition lifecycle. More general-purpose than `reload` — and **not** the same thing: only `reload` reaches `state.transition.reload`, which `shouldUpdateNode` reads before it looks at the transition path. Under `reload` every node re-renders; under `force` only the ones the path touches. Reach for `reload` when mounted components must refresh.
 
 ```typescript
 // Force navigation even to same state
@@ -114,17 +114,22 @@ router.navigate("home", {}, undefined, { forceDeactivate: true });
 
 | Property     | Type      | Default | Description                                            |
 | ------------ | --------- | ------- | ------------------------------------------------------ |
-| `redirected` | `boolean` | `false` | Internal flag indicating navigation is from a redirect |
+| `redirected` | `boolean` | `undefined` | Marks the navigation as a redirect — carried to `state.transition.redirected` |
 
-> **Internal**: This flag is automatically set by the router when a redirect is triggered from lifecycle hooks. You should not set this manually.
+> ⚠ **The router never sets this.** It is not filled in for a `forwardTo` redirect, nor for a guard that navigates elsewhere and returns `false`. The option is the ONLY way in, so if you want the flag you have to pass it yourself — and reading it tells you what some caller passed, not what the router did.
 
 ```typescript
-// Automatically set by router during redirects
-// Check if current navigation was redirected:
+// YOU set it, on your own redirect:
+router.navigate("login", {}, undefined, { redirected: true });
+
+// …and only then does this read true:
 const state = router.getState();
 if (state?.transition.redirected) {
   console.log("This navigation was a redirect");
 }
+
+// For "where did I come from", which always works:
+console.log(state?.transition.from);
 ```
 
 ### signal
