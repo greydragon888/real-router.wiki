@@ -113,10 +113,9 @@ useRouteEnter(({ route }) => {
 ```tsx
 useRouteEnter(({ route }) => {
   // route.transition: TransitionMeta — populated by core for every state
-  // ⚠ NOT `transition.redirected` — the router never sets it. See NavigationOptions.
-  if (route.transition.from) {
-    showToast(`Arrived from ${route.transition.from}`);
-  }
+  // ⚠ NOT `transition.redirected` — the router never sets it (see NavigationOptions).
+  // `from` needs no check: this hook does not fire without one.
+  showToast(`Arrived from ${route.transition.from}`);
   if (route.transition.segments.activated.includes("products")) {
     // products subtree just became active (could be products or products.detail)
   }
