@@ -162,7 +162,7 @@ const router = createRouter<MyDependencies>(routes, {
 
 | Value | Behavior |
 | ------------ | ----------------------------------- |
-| `"strict"` | Route must match exactly as defined |
+| `"strict"` | Both directions honour the route's own form: `buildPath()` prints the trailing slash the route declares — and only that — and matching demands exactly it |
 | `"never"` | Always remove trailing slash |
 | `"always"` | Always add trailing slash |
 | `"preserve"` | Keep the source path's trailing-slash choice |
