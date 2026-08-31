@@ -298,7 +298,7 @@ it — `buildPath()`, `matchPath()` and `start()` are past the check, which matt
 because URL plugins call `matchPath()` from popstate and hover handlers where
 nothing catches. `cloneRouter()` re-runs the check, so an SSR clone of a
 statically valid base is valid too — and if the config is accessor-backed and
-DRIFTS, the clone is what fails, while the long-lived base keeps working. This covers ordinary typos and names that happen to belong to
+DRIFTS, the base is never poisoned — but only an INVALID drift makes the clone fail. A drift to another **valid** value passes the re-check and takes effect on that clone alone, so it prints different URLs from its base with no error and no warning; under `createRequestScope` that is one request's links differing from the rest. This covers ordinary typos and names that happen to belong to
 `Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
 used to be accepted and silently install a native method as the parser. A
 malformed URL is unaffected — an invalid percent sequence still resolves to
