@@ -109,7 +109,7 @@ printRoutes(tree);
 
 ### Immutability
 
-The returned tree is **deeply frozen** — every node, its `children` Map, `paramTypeMap`, `nonAbsoluteChildren`, and the nested `paramMeta` object with its `urlParams`/`queryParams`/`spatParams` arrays are read-only. Do not attempt to mutate the tree:
+The returned tree is **deeply frozen** — every node, its `children` Map, `paramTypeMap`, `nonAbsoluteChildren`, and the nested `paramMeta` object with its `urlParams`/`queryParams` arrays are read-only. Do not attempt to mutate the tree:
 
 ```typescript
 const tree = pluginApi.getTree();
