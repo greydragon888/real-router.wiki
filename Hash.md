@@ -102,6 +102,8 @@ Every framework adapter exposes a `hash?: string` prop on `<Link>` (or `[realLin
 
 The click handler in every adapter routes through `navigateWithHash` from `shared/dom-utils/link-utils.ts`. When `hash` differs from `state.context.url.hash` and the link points at the location you are already on, the helper auto-adds `force: true, hashChange: true` — bypasses core's `SAME_STATES` rejection. "The location you are already on" is decided by `router.isActiveRoute`, so it covers **both** channels (`routeParams` and `routeSearch`) and does not care how the values were written: a link with `routeSearch={{ page: "2" }}` matches a state parsed from `?page=2`, where the value is the number `2`. This is what makes tab-style UIs work: clicking `<Link hash="account">` while already on `/settings#profile` triggers a normal transition instead of a silent no-op.
 
+When the bypass fires, the navigation carries the **same query the helper asked about** — so a `<Link hash="…">` with no `routeSearch` keeps the query you are looking at instead of clearing it. `hashChange: true` announces "same location, different fragment", and the transition it wraps honours that. To move the fragment *and* clear the query, pass an explicit `routeSearch={{}}`.
+
 ## `<Link hash>` per Framework
 
 ### React / Preact
