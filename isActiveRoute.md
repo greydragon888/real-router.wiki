@@ -92,9 +92,33 @@ router.isActiveRoute("search", {}, { q: "test" }, false, false);
 - **Type**: `boolean`
 - **Default value**: `true`
 - **Purpose**: Ignore query parameters during comparison
-- **`true`**: Only URL parameters (path params) are compared
-- **`false`**: All parameters including query are compared
+- **`true`**: Only the route's declared path params are compared
+- **`false`**: The same path comparison, plus the query channel
 - **On error**: `TypeError` for non-boolean values
+
+`false` **adds the query channel and nothing else**: the path comparison is the
+same one `true` performs, never a wider one.
+
+The path comparison is over the keys the **committed state** carries, and both
+branches — the exact-name one and the ancestor one — make the same comparison.
+
+So a key you invented that no route put in `state.params` is inert: neither a
+committed state carrying one, nor a link whose own `params` bag carries one,
+answers differently for it.
+
+> ⚠ Two keys that LOOK like it and are not:
+>
+> - a name a route's `defaultParams` mentions reaches no URL, but the state
+>   carries it — so it decides, on both branches and under both values of this
+>   flag, including the default one your links render with;
+> - a name the route declares with `?` but you passed in `params` prints
+>   nothing of its own, yet it withholds a `defaultSearch` for that slot — where
+>   it does, the href really loses `?name=value` and the answer is `false`.
+
+> ⚠ Do not read this as `areStatesEqual(s1, s2, false)`. That one answers a
+> different question — state IDENTITY, over the whole `params` bag — and it is
+> the right tool when you are comparing two states rather than asking where the
+> user is.
 
 ## 4. Return Value
 
