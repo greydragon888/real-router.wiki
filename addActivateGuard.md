@@ -130,7 +130,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 | Name exceeds 10,000 chars       | `TypeError`   | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...`                            |
 | Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
 
-Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies).
+Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
 
 ## Related Methods
 
@@ -241,7 +241,7 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
 
 ### Validation
 
-Name and handler validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed (the disposed check still applies), and an invalid handler becomes a **deferred crash**: measured, `addActivateGuard("home", "nope")` in bare core registers silently and throws `TypeError: factory is not a function` later, when the guard is compiled. A non-string name is accepted and simply never matches a route.
+Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds). Measured on bare core: a non-string `name` throws `[router.addActivateGuard] Route name must be a string, got object`, and an invalid HANDLER throws `TypeError: factory is not a function` at the registration call — an external guard is compiled there, not on first navigation.
 
 ### Disposed Router
 

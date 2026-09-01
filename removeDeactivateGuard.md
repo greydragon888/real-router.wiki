@@ -159,7 +159,7 @@ lifecycle.removeDeactivateGuard("route🚀"); // TypeError: emoji
 
 ### Validation
 
-Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
+Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top.
 
 ### Atomicity and Consistency
 

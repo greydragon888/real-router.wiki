@@ -91,7 +91,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 - **Removing existing guard**: Guard is removed from storage, subsequent navigations proceed without check
 - **Removing non-existent guard**: Silent operation, no error thrown (safe to call even if no guard was registered)
 - **Re-adding after removal**: Can add a new guard with same route name after removal
-- **Validation**: Route name validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed
+- **Validation**: Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 
 ### Test Examples
 

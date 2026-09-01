@@ -259,9 +259,12 @@ try {
 ### Event Listeners
 
 ```typescript
+import { events } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
-getPluginApi(router).addEventListener("TRANSITION_ERROR", ({ error }) => {
+// `events.TRANSITION_ERROR` is `"$$error"` — the CONSTANT KEY is not the event
+// name, and since #1888 core refuses a name outside the seven.
+getPluginApi(router).addEventListener(events.TRANSITION_ERROR, ({ error }) => {
   // Log error for monitoring
   logError({
     code: error.code,
