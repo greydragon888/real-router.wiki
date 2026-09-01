@@ -140,7 +140,7 @@ routesApi.update("dashboard", {
 #### Semantics of `null`
 
 - Passing `null` for any field **removes** the corresponding configuration
-- Passing a type-invalid **falsy** value (`0`, `""`, `false`, `NaN` — all refused by TypeScript) is treated as if the field were not in the patch at all, which is what `createRouter` / `add` / `replace` already do with the same declaration. Any value already stored for that field stands, and no `TREE_CHANGED` is emitted. `@real-router/validation-plugin` reports such a value for `forwardTo`, `defaultParams`, `encodeParams` and `decodeParams`; measured, it is silent for `defaultSearch`, `canActivate` and `canDeactivate` (#1787)
+- Passing a type-invalid **falsy** value (`0`, `""`, `false`, `NaN` — all refused by TypeScript) is treated as if the field were not in the patch at all, which is what `createRouter` / `add` / `replace` already do with the same declaration. Any value already stored for that field stands, and no `TREE_CHANGED` is emitted. `@real-router/validation-plugin` reports such a value for all seven structural fields (#1787 closed the three it used to miss: `defaultSearch`, `canActivate` and `canDeactivate`)
 - Absent field (or `undefined`) -- **no-op**, existing value is preserved
 
 ## 4. Return Value
