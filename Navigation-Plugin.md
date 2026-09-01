@@ -242,6 +242,16 @@ await router.traverseToLast("users.list");
 
 The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params` — the committed state and the address bar describe the same location after a traverse.
 
+The returned promise rejects when the navigation it starts is refused, and the refusal leaves nothing behind: the staged traverse is dropped, so the next, unrelated `navigate()` goes where it was asked to and carries its own metadata. This matters for the natural spelling — calling `traverseToLast` from a `router.subscribe` listener, which the router refuses as a nested navigation:
+
+```typescript
+const off = router.subscribe(() => {
+  // Refused: a navigation cannot start from inside a router event listener.
+  // Defer it instead — queueMicrotask(() => router.traverseToLast("users.list")).
+  router.traverseToLast("users.list").catch(handleRefusal);
+});
+```
+
 #### `canGoBack` / `canGoForward` / `canGoBackTo`
 
 Drive UI state for navigation controls:

@@ -128,10 +128,21 @@ Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` na
 
 1. `#go(delta)` moves `#index` **synchronously** to the target before firing `router.navigate()`.
 2. While the navigation is in flight, `canGoBack()`/`canGoForward()` reflect the **intended target** (not the current router state).
-3. If a guard rejects, the `.catch()` handler reverts `#index` to its previous value.
-4. A `#goGeneration` counter protects against superseded reverts: if a second `#go()` runs before the first settles, the first `.catch()` finds a mismatch and skips the revert — the second call's optimistic target wins.
+3. If a guard rejects, the rejection handler reverts `#index` to its previous value.
+4. A `#goGeneration` counter protects against superseded reverts: if a second `#go()` runs before the first settles, the first handler finds a mismatch and skips the revert — the second call's optimistic target wins.
+5. The router also refuses a **nested** navigation on the spot, which is what `back()` from inside a `router.subscribe` listener meets. That refusal is synchronous and never reaches a rejection handler, so `#go` unwinds it through the same path.
 
 The end result: from the caller's perspective, a blocked navigation leaves the index unchanged and the next `back()`/`forward()` call retries the same target entry.
+
+Point 5 matters more than a misreported `canGoBack()`: `#index` is where the next push truncates the entry list, so an index left one slot behind **deletes the page the user is standing on**. Calling `back()` from a subscription is the obvious way to write "when we land here, go back" — defer it instead:
+
+```typescript
+router.subscribe(() => {
+  queueMicrotask(() => {
+    router.back();
+  });
+});
+```
 
 ```typescript
 // Route "admin" has a guard that rejects unauthorized users

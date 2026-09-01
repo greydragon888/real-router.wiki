@@ -529,6 +529,22 @@ const claim2 = api.claimContextNamespace("navigation"); // throws CONTEXT_NAMESP
 
 After `claim1.release()`, the namespace becomes available again.
 
+A released claim is **inert**: both `write()` and `release()` check that they are still the holder before acting, so a claim that has let go cannot overwrite the value of the plugin that re-claimed the namespace after it, nor free that plugin's hold. Both are silent no-ops -- `write()` runs from `onTransitionSuccess`, where the emitter's throw isolation would eat an error anyway.
+
+```typescript
+const a = api.claimContextNamespace("shared");
+
+a.release();
+
+const b = api.claimContextNamespace("shared"); // b is now the sole holder
+
+b.write(state, "owner");
+a.write(state, "stale"); // no-op -- state.context.shared stays "owner"
+a.release(); // no-op -- b keeps its hold
+```
+
+Writing a namespace you do not hold is still possible through the direct escape hatch (`state.context.ns = value`); the claim was never the only door, only the owned one.
+
 ### Timing: When Are Context Writes Visible?
 
 The timing of `claim.write()` depends on which hook or interceptor calls it:

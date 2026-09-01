@@ -455,7 +455,7 @@ When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
 internal scratchpad before `start()` runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.data`
-is already present for the same route name — skipping the redundant
+is already present for the state being committed — skipping the redundant
 client-side loader call on first paint:
 
 ```typescript
@@ -471,6 +471,22 @@ The skip is single-shot — only the first `start()` triggered by
 `hydrateRouter` consumes the scratchpad. Subsequent navigations run
 the loader normally. Composes with per-route mode: `"client-only"`
 skips the loader regardless of scratchpad contents (mode wins).
+
+### The payload must describe the state it hydrates
+
+`hydrateRouter` starts the router at `payload.path`, so the payload's own
+`name`, `params` and `search` must agree with what matching that path
+produced. A payload that names another state is not this state's answer, and
+the loader runs instead — silently, exactly as a missing `context` already
+does. The usual `serializeRouterState(state)` round trip satisfies this by
+construction; only a hand-assembled payload can fail it.
+
+> **Contract, because no check can enforce it.** The comparison catches a
+> payload that gives itself away. It cannot catch one whose envelope is
+> self-consistent while its `data` was built for a different state — a server
+> that caches payloads by route name, or an app that rewrites `path`/`params`
+> from the live URL and reuses cached data. **Build the payload for the state
+> you hydrate.**
 
 ## 11. Data Storage
 

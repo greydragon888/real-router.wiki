@@ -357,7 +357,7 @@ Plugins execute in registration order. If browser plugin is registered last:
 
 - **Race protection**: Popstate events are deferred during active transitions
 - **URL encoding**: Special characters are correctly encoded in URL
-- **Cleanup**: All listeners are correctly removed on stop/teardown
+- **Cleanup**: All listeners are correctly removed on stop/teardown — and so is the deferred **event**. A popstate queued behind an in-flight transition is dropped by `stop()` / `teardown()`; without that it replayed from the transition's own `finally`, navigating a router the plugin no longer serves and, on the unmatched-URL branch, writing to history after the listener was gone.
 - **Security**: prototype pollution protection via `isStateStrict` (rejects `history.state` with modified prototype chain)
 
 ## 9. Limitations and Known Issues
