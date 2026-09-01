@@ -109,6 +109,8 @@ if (mode === "full") {
 
 The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrDataMode`. Branch on `state.params`, `state.path`, or `state.name` instead.
 
+The marker is written on **every** navigation, not only on `start()` (#1915), so the client-side branch above answers the same for a route whether it was started or navigated to. Only a route with no plugin entry falls back to `"full"` — which is what that fallback means.
+
 ### Examples
 
 ```typescript
@@ -189,7 +191,7 @@ The plugin uses an interceptor instead of lifecycle hooks for data loading. This
 | Interception | What It Does |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `addInterceptor("start", fn)` | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`. |
-| `router.subscribeLeave(fn)` | CSR revalidation channel. Peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase. When stale + the destination has a loader entry, re-runs the loader and writes fresh payload **before** `TRANSITION_SUCCESS` fires. Cheap when not stale (`WeakMap.get → Set.has → return`). |
+| `router.subscribeLeave(fn)` | Two things, on **every** navigation. **(1)** Publishes the destination route's SSR mode to `state.context.ssrDataMode` (#1915) — a `Map.get`, a `claim.write`, and, for the function form, the resolver call. Without it `getSsrDataMode` answered `"full"` for an `ssr: false` route after any client navigation. **(2)** The CSR revalidation channel: peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase, and when stale + the destination has a loader entry, re-runs the loader and writes the fresh payload **before** `TRANSITION_SUCCESS` fires. That half stays `WeakMap.get → Set.has → return` when no flag is set. |
 
 ### State Context: `state.context.data`
 
