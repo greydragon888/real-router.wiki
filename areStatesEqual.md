@@ -109,7 +109,8 @@ router.usePlugin({
 2. **name**: Different names → `false`
 3. **params** (ignoreQueryParams=true): only the names the route declares as path slots are looked up in `params`; everything else — including the whole `search` channel — is skipped
 4. **both channels** (ignoreQueryParams=false): `params` and `search` are each compared by keys and values, and a key count mismatch on either side is enough to answer `false`
-5. **values**: compared by the form they print into the URL, not by `===`. The URL direction parses (`?page=2` → `2`, `?a=1&a=2` → `[1, 2]`, a path slot decodes to a string), an intent keeps the caller's values — so a state built from `{ page: "2" }` equals the state matched from its own `/x?page=2`. `string` / `number` / `boolean` compare by printed form, arrays element-wise, a singleton array against its scalar (`["1"]` ≡ `1`); `null`, `undefined` and objects stay strict, since they print differently (`?a` vs `?a=` vs nothing)
+5. **which keys count**: only a bag's **own enumerable** keys. A parameter reached through the prototype chain, or defined as non-enumerable, is not input and takes no part in the answer — on either arm. So two states whose own parameters are disjoint are never equal, however their bags are layered, and the answer does not depend on which side you pass first. Matters only for a hand-built `State`: everything the router produces already carries plain own keys
+6. **values**: compared by the form they print into the URL, not by `===`. The URL direction parses (`?page=2` → `2`, `?a=1&a=2` → `[1, 2]`, a path slot decodes to a string), an intent keeps the caller's values — so a state built from `{ page: "2" }` equals the state matched from its own `/x?page=2`. `string` / `number` / `boolean` compare by printed form, arrays element-wise, a singleton array against its scalar (`["1"]` ≡ `1`); `null`, `undefined` and objects stay strict, since they print differently (`?a` vs `?a=` vs nothing)
 
 ## 5. Side Effects
 
