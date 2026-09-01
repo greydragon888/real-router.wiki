@@ -292,12 +292,12 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 ## Important Notes
 
 - `RouterError` extends native `Error` class
-- `redirect` is an ordinary field — measured, it is writable, and the object it holds is not frozen
+- `redirect` is an ordinary field on an error **you** construct — writable, and the object it holds is not frozen. On an error you CAUGHT it is not writable, because the whole instance is frozen (see the read-only note below)
 - `code`, `segment` and `path` cannot be set through `setAdditionalFields` — it throws `TypeError` rather than ignoring them, and the instance is left untouched. All three are plain writable properties, so direct assignment still works, as does `setCode()`
 - `setCode(next)` updates the code, and the message follows **only when it is currently one of the standard code values** — i.e. when the message was derived from the code rather than written by hand. Measured: `new RouterError("ROUTE_NOT_FOUND")` carries `message === "ROUTE_NOT_FOUND"`, and `setCode("CANCELLED")` moves both to `"CANCELLED"`; a hand-written `{ message: "Custom text" }` survives the same call untouched; and a non-standard starting code (`new RouterError("MY_OWN_CODE")`) leaves the message alone as well, since it never looked like a code
 - The six method names — `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField`, `toJSON` — are silently skipped in `setAdditionalFields`
 - Error is compatible with JSON serialization via `toJSON()`
-- **Treat caught navigation errors as read-only.** The common rejections (`SAME_STATES`, `ROUTE_NOT_FOUND`, `NOT_STARTED`) are pre-allocated frozen singletons shared by every router in the process — an in-place write to one (`err.retried = true`, `err.setCode(...)`) throws a `TypeError` in strict mode. They also share one stack trace (pointing at their allocation site), so rely on `code` / `message`, not `stack`, for these three
+- **A caught navigation error is FROZEN, not merely to-be-treated-as read-only.** Every `RouterError` the router throws is frozen at the throw — the three pre-allocated rejections (`SAME_STATES`, `ROUTE_NOT_FOUND`, `NOT_STARTED`), every other error core raises, and since 0.113 the ones the URL and validation plugins raise as well. An in-place write (`err.retried = true`, `err.setCode(...)`, `err.redirect = …`) throws a `TypeError` in strict mode. Copy first if you need to annotate. ⚠ An error **you** build with `new RouterError(...)` is untouched and stays writable — the rule is about what the router hands you. The three cached ones additionally share one stack trace (pointing at their allocation site), so rely on `code` / `message`, not `stack`, for those
 
 ## Related
 
