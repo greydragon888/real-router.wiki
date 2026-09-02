@@ -94,6 +94,10 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 - **Purpose**: Parameters to substitute in path and query
 - **Allowed values**: Plain object or `Object.create(null)`
 - **Default**: `{}`
+- **An absent bag has three spellings and one meaning**: omitting the argument,
+  `undefined` and `null` all mean "no params". Do not read the `null` row of the
+  table below as covering this — that row is about a key's VALUE, which is a
+  different thing.
 
 ### Type Coercion for Parameters
 

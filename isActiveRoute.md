@@ -419,6 +419,11 @@ framework's reactive object whose read throws is answered, not propagated. A
 crashed read is an operational fault, so it is logged rather than swallowed
 silently; the same policy `canNavigateTo` follows.
 
+⚠ Totality is about FAULTS, not about absence. An absent params bag — omitted,
+`undefined` or `null` — is not a hostile read and does not take the `false`
+fallback: `isActiveRoute(name, null)` answers exactly what `isActiveRoute(name)`
+answers.
+
 > `buildPath` is deliberately **not** affected: `buildPath("s2")` still prints
 > `/s2`, not the destination. An `href` that is not the destination is a separate
 > decision — the URL `/s2` is legal and gets rewritten on navigation.
