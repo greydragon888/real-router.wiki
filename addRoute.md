@@ -197,8 +197,8 @@ routesApi.add({
 | Circular redirect                | `Error`       | `Circular forwardTo: {chain}`                                  | ✅ always  |
 | Chain depth exceeded             | `Error`       | `forwardTo chain exceeds maximum depth`                        | ✅ always  |
 | `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           | ✅ always  |
-| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             | plugin     |
-| Route is class instance          | `TypeError`   | `must be a plain object`                                       | plugin     |
+| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             | ✅ always  |
+| Route is class instance          | `TypeError`   | `must be a plain object`                                       | ✅ always  |
 
 ### Error Examples
 

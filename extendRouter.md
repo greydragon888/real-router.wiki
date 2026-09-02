@@ -57,7 +57,7 @@ api.extendRouter({ buildUrl: () => "/other" });
 
 ### Atomicity
 
-Validation uses a two-loop pattern: all keys are checked first, then all are assigned. If any key conflicts, the entire call fails — no partial assignment occurs.
+Validation and assignment run in three phases: every key is checked, then every VALUE is read, then everything is assigned. The middle phase matters because the object you pass is yours — a getter on it that throws leaves nothing installed, rather than the keys read before it. A partial install would have no unsubscribe, would survive `dispose()`, and would refuse its names to every later plugin. If any key conflicts, the entire call fails — no partial assignment occurs.
 
 ```typescript
 // If "a" exists but "b" doesn't, neither is assigned
