@@ -417,8 +417,8 @@ Three methods are interceptable:
 
 | Method         | Signature                                                 | What it affects                                                           |
 | -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names |
-| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                   |
+| `forwardState` | `(routeName: string, routeParams: Params, search?: SearchParams) => SimpleState` | Navigation, state building, matching — and `router.buildPath()`, whose door runs the same chain on the caller's intent |
+| `buildPath`    | `(route: string, params?: Params, search?: SearchParams) => string` | URL construction at the executor, BELOW the route-default merge |
 | `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
 
 Anything else is refused with a `TypeError` at registration, and so is a
@@ -429,7 +429,9 @@ refusal is part of core and needs no plugin.
 
 ### Intercepting forwardState
 
-Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath`.
+Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath` — **and `router.buildPath()`**, the door every adapter's `<Link>` renders its href through.
+
+That last one matters for where an injection lands. `forwardState` runs ABOVE the route-default merge, so what you inject there outranks a route's `defaultSearch`; the `buildPath` interceptor below runs after the merge, where an already-defaulted value beats it. Registering `forwardState` is what makes the href a link renders and the URL a click commits one string.
 
 ⚠ **Pass every argument through to `next`.** The interceptor receives `(next, routeName, routeParams, routeSearch)`, and an interceptor that calls `next(routeName, routeParams)` drops the query channel — `navigate("list", {}, { page: "2" })` then resolves to a state with no query and is rejected with `SAME_STATES` when the caller is already on that route.
 
@@ -452,7 +454,11 @@ unsubscribe();
 
 ### Intercepting buildPath
 
-Wrap `buildPath` to transform params before URL construction. Its signature is `(next, route, params?, search?)` — forward `search` too, or the built URL loses its query string:
+Wrap `buildPath` to transform the channels the URL is printed from. Its signature is `(next, route, params?, search?)` — forward `search` too, or the built URL loses its query string.
+
+⚠ This seam runs BELOW the route-default merge, so a value injected here loses to a route's `defaultSearch`. For an injection meant to win, use `forwardState` — it runs on this door as well.
+
+⚠ Inject a QUERY value into `search`, not into `params`: the two are separate channels, and the query string is printed from `search` alone.
 
 ```typescript
 const api = getPluginApi(router);
@@ -460,7 +466,7 @@ const api = getPluginApi(router);
 const unsubscribe = api.addInterceptor(
   "buildPath",
   (next, route, params, search) =>
-    next(route, { ...params, lang: getCurrentLang() }, search),
+    next(route, params, { ...search, lang: getCurrentLang() }),
 );
 
 // Remove on teardown
@@ -487,7 +493,7 @@ A short-circuiting interceptor must still return a value of the method's own typ
 
 The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
 
-The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, and state building (`buildNavigationState`) — it is the correct single interception point for search param validation in both URL→State and State→URL directions.
+The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, state building (`buildNavigationState`) and `router.buildPath()` — it is the correct single interception point for search param validation in both URL→State and State→URL directions. The `router.buildPath()` half arrived with core's href-door seam: the schema shapes a rendered href exactly as it shapes the URL a click commits.
 
 ## State Context and `claimContextNamespace`
 
