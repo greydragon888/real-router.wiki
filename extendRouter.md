@@ -157,7 +157,7 @@ const myPlugin: PluginFactory = (router) => {
 | Mechanism        | Purpose                                      | Multiplicity          | Can conflict? |
 | ---------------- | -------------------------------------------- | --------------------- | ------------- |
 | `extendRouter`   | Add new properties/methods to router         | Multiple (per-key)    | Yes (throws)  |
-| `addInterceptor` | Wrap existing router methods (FIFO pipeline) | Multiple (per-method) | No (chains)   |
+| `addInterceptor` | Wrap existing router methods (LIFO pipeline) | Multiple (per-method) | No (chains)   |
 
 Use `extendRouter` when your plugin needs to add **new** capabilities to the router. Use `addInterceptor` when your plugin needs to **modify the behavior** of existing router methods.
 

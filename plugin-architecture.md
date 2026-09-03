@@ -413,14 +413,19 @@ addInterceptor<M extends keyof InterceptableMethodMap>(
 ): Unsubscribe;
 ```
 
-Four methods are interceptable:
+Three methods are interceptable:
 
-| Method         | Signature                                                 | What it affects                                                               |
-| -------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names     |
-| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                       |
-| `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path            |
-| `add`          | `(routes: Route[], options?: AddOptions) => void`         | Dynamic route addition — lets plugins react to or validate newly added routes |
+| Method         | Signature                                                 | What it affects                                                           |
+| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `forwardState` | `(routeName: string, routeParams: Params) => SimpleState` | Navigation, state building, matching — all paths that resolve route names |
+| `buildPath`    | `(route: string, params?: Params) => string`              | URL construction — facade, wiring, `router.buildPath()`                   |
+| `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
+
+Anything else is refused with a `TypeError` at registration, and so is a
+non-function interceptor. Both are argument-shape mistakes the router cannot
+report later: a name no seam reads would register cleanly and never fire, and a
+non-function would throw from whichever navigation reached the seam first. The
+refusal is part of core and needs no plugin.
 
 ### Intercepting forwardState
 
