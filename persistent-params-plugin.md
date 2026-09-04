@@ -117,7 +117,7 @@ onTransitionSuccess(toState) {
 
 On plugin detachment:
 
-1. Calls unsubscribe functions returned by `addInterceptor("buildPath", fn)` and `addInterceptor("forwardState", fn)`
+1. Calls the unsubscribe function returned by `addInterceptor("forwardState", fn)`
 2. Releases the `persistentParams` context-namespace claim
 3. Restores original `rootPath` via `api.setRootPath()` (swallows the `DISPOSED` throw during `router.dispose()`)
 
@@ -125,18 +125,16 @@ On plugin detachment:
 
 ### Interception Mechanism
 
-The plugin uses two `PluginApi` interception points instead of monkey patching router methods:
+The plugin uses ONE `PluginApi` interception point instead of monkey patching router methods:
 
 | Interception | What It Does |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `addInterceptor("buildPath", fn)` | Injects persistent params into `buildPath` calls |
-| `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built (navigate, buildNavigationState) |
+| `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built — and `router.buildPath()` runs the same chain, so the href a `<Link>` renders carries them too |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
 | Method | Purpose |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `addInterceptor("buildPath", fn)` | Intercept buildPath to inject persistent params (returns unsubscribe) |
 | `addInterceptor("forwardState", fn)` | Intercept forwardState to inject persistent params into the query channel (returns unsubscribe) |
 | `getRootPath()` | Get current root path |
 | `setRootPath(path)` | Set new root path with query parameters |
@@ -191,7 +189,6 @@ router.subscribe((state) => {
 
 ### Router Modification
 
-- Registers a `buildPath` interceptor via `api.addInterceptor("buildPath", fn)`
 - Registers a `forwardState` interceptor via `api.addInterceptor("forwardState", fn)`
 - Modifies router's `rootPath`
 - Adds Symbol marker for double initialization protection
@@ -215,7 +212,7 @@ router.subscribe((state) => {
 
 Prefer the recommended order so persistent params are validated together with route-specific params (one consistent validation point). This is a pure ordering choice — no code change; LIFO is the documented `addInterceptor` contract. See the [search-schema-plugin page](search-schema-plugin#13-interaction-with-other-plugins) (§13) for the mirror explanation.
 
-> **Caveat.** `search-schema-plugin` validates the route's whole **query channel** in both directions, so the values this plugin injects are schema-checked whether the app navigates or parses a URL. What stays out of the schema's reach is `state.path`: this plugin also registers a `buildPath` interceptor, which `search-schema-plugin` does not wrap. Giving the key a route default is **not** a workaround either: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
+> **The order decides validation, everywhere.** `search-schema-plugin` validates the route's whole **query channel** in both directions, and this plugin injects on that same seam and nowhere else — so a stored value the schema rejects reaches neither `state.search` nor the printed URL. Giving the key a route default is **not** a substitute: every route default (`defaultSearch`/`defaultParams`) merges *under* the injected value.
 
 ## 8. Behavior
 
@@ -261,7 +258,7 @@ Prefer the recommended order so persistent params are validated together with ro
 - **Type safety**: Only primitive values (string, number, boolean)
 - **Security**: neither an inherited key on a caller's bag nor an ambient
   accessor on the destination's chain can change what the plugin stores
-- **Full teardown**: All interceptions (buildPath interceptor, forwardState, rootPath) are reversible
+- **Full teardown**: Every interception (the `forwardState` interceptor, rootPath) is reversible
 - **Reinitialization**: After `teardown` plugin can be connected again
 
 ### Development Mode
@@ -342,7 +339,7 @@ const unsubscribe = router.usePlugin(
 // When UTM tags are no longer needed:
 unsubscribe();
 // Router restored to original state
-// rootPath, buildPath, forwardState, navigate — original
+// rootPath, forwardState, navigate — original
 
 // Can connect new configuration
 router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));

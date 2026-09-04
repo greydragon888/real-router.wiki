@@ -22,12 +22,6 @@ See: [addActivateGuard](./addActivateGuard), [Guards](./guards)
 
 ## B
 
-### BuildPath Interceptor
-
-A function registered via `addInterceptor("buildPath", fn)` on the [Plugin API](./plugin-architecture) that transforms params in the `buildPath` pipeline. Multiple interceptors execute in LIFO order (last-registered wraps first). Used by plugins to inject or modify URL parameters without monkey patching.
-
-See: [Plugin Architecture — Plugin Interception](./plugin-architecture#plugin-interception)
-
 ### Browser Plugin
 
 The built-in plugin that synchronizes router state with the browser's History API. Reads the current URL on `start()`, updates the URL on every successful navigation, and listens for `popstate` events (back/forward buttons).

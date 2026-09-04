@@ -114,7 +114,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 ### `undefined` Contract
 
-`router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after the `buildPath` interceptors run — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
+`router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after the interceptor chain runs — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
 
 | Input                             | URL output                   |
 | --------------------------------- | ---------------------------- |
@@ -153,23 +153,28 @@ Method has no side effects — it's a pure function.
 
 ### Interceptor Pipeline
 
-Before params reach the route tree, they pass through any registered **buildPath interceptors**. Interceptors are registered via [`addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor). Each one receives `next` — the rest of the chain — followed by the method's own arguments, and calls it to continue. Several interceptors form an onion: the **last registered runs first** and wraps the ones before it.
+Before the URL is printed, the caller's intent passes through any registered **`forwardState` interceptors** — the same chain `navigate()` runs. Interceptors are registered via [`addInterceptor("forwardState", …)`](./plugin-architecture#addinterceptor). Each one receives `next` — the rest of the chain — followed by the method's own arguments, and calls it to continue. Several interceptors form an onion: the **last registered runs first** and wraps the ones before it.
 
 ```typescript
 // Plugin registers an interceptor
 const api = getPluginApi(router);
 const unsubscribe = api.addInterceptor(
-  "buildPath",
-  // Forward every argument: `search` is the query channel, and dropping it
-  // strips the query string from the built URL.
-  (next, route, params, search) =>
-    next(route, { ...params, lang: "en" }, search),
-); // inject lang into every buildPath call
+  "forwardState",
+  // Persistent params are QUERY params, so they go in the search channel — the
+  // one the query string is printed from.
+  (next, name, params, search) => {
+    const state = next(name, params, search);
+
+    return { ...state, search: { lang: "en", ...state.search } };
+  },
+); // inject lang into every navigation AND every href
 
 router.buildPath("home"); // "/home?lang=en"
 ```
 
-When no interceptors are registered, params pass through unchanged (zero overhead).
+⚠ **The seam runs ABOVE the route-default merge**, so what you inject there outranks a route's `defaultSearch` — and it is the same position the injection takes for `navigate()`. That is what makes the href a `<Link>` renders and the URL a click commits one string, rather than two answers about one intent.
+
+When no interceptors are registered, the intent passes through unchanged (zero overhead).
 
 ## 6. Possible Errors
 
@@ -208,7 +213,7 @@ router.buildPath("user", {}); // Error: [SegmentMatcher.buildPath] Missing requi
 | `navigate()`                                                                                  | Navigation (uses buildPath internally) |
 | `getPluginApi(router).setRootPath()`                                                          | Set base path                          |
 | `getPluginApi(router).getRootPath()`                                                          | Get current base path                  |
-| [`getPluginApi(router).addInterceptor("buildPath", …)`](./plugin-architecture#addinterceptor) | Wrap the buildPath pipeline            |
+| [`getPluginApi(router).addInterceptor("forwardState", …)`](./plugin-architecture#addinterceptor) | Wrap the chain this door runs          |
 
 ## 8. Behavior
 

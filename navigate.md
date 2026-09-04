@@ -286,7 +286,7 @@ An `async` listener that `await`s before navigating is likewise fine — the `aw
 
 The same four methods also throw `REENTRANT_NAVIGATION` when called from the code that runs **before** a transition is announced:
 
-- a `forwardState` or `buildPath` interceptor,
+- a `forwardState` interceptor,
 - a route's `encodeParams`,
 - a route's dynamic `forwardTo` callback,
 - a `defaultRoute` / `defaultParams` / `defaultSearch` callback (resolved by `navigateToDefault()`).
@@ -321,7 +321,7 @@ lifecycle.addActivateGuard("admin", (router) => () => {
 });
 ```
 
-`matchPath()` is not affected either: it runs the same `buildPath` interceptors, but it only answers a question — no navigation is being prepared.
+`matchPath()` is not affected either: it runs the same `forwardState` interceptors, but it only answers a question — no navigation is being prepared.
 
 ### Guarantees
 

@@ -196,7 +196,7 @@ router.navigate("users", {}, { page: 2, limit: 50 })
   → core builds state + URL
 ```
 
-> **Important**: `buildPath` is **NOT** affected by schema validation. The plugin only hooks `forwardState`, not the `buildPath` interceptor chain. Standalone `router.buildPath()` calls bypass schema entirely. During `navigate()`, core internally calls `buildPath()` with already-validated params from `forwardState`, so navigate-produced URLs are always clean.
+> **Important**: `router.buildPath()` **IS** governed by schema validation. The href door runs the same `forwardState` chain this plugin hooks, on the caller's intent, so a standalone call is validated exactly as `navigate()` is — and no other seam sits between the schema and the printed URL.
 
 Both URL→State (matching) and State→URL (navigation) pass through `forwardState`. Schema validation happens at application-data level, after `decodeParams` and before `encodeParams`. This means schemas see deserialized values — `z.number().positive()` validates the number `2`, not the string `"2"`.
 
@@ -437,7 +437,7 @@ Choose the order based on whether persistent params should be subject to schema 
 
 ### `@real-router/browser-plugin`
 
-No special interaction. Browser plugin syncs state with the browser URL; search-schema validates state params. Register order doesn't matter for correctness — browser-plugin uses `start` and `buildPath` interceptors, search-schema uses `forwardState` and `add`.
+No special interaction. Browser plugin syncs state with the browser URL; search-schema validates state params. Register order doesn't matter for correctness — browser-plugin uses the `start` interceptor, search-schema uses `forwardState`.
 
 ### `@real-router/validation-plugin`
 

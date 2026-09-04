@@ -367,7 +367,7 @@ When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` 
 The cached State was minted at hover time. **Activation guards** still run on commit — that is the right place for current-world checks. But:
 
 - If the route's `forwardFn` reads dynamic state (e.g. auth) and you want it re-evaluated **on click**, fall back to `router.navigate(...)`.
-- If a `buildPath` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already does not re-fire on browser back/forward, so for most apps this is consistent.)
+- If a `forwardState` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already does not re-fire on browser back/forward, so for most apps this is consistent.)
 
 In short: the optimization matches the snapshot semantics of `memory-plugin` and the URL plugins. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
 

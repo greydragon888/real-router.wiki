@@ -86,7 +86,7 @@ onTransitionError(toState, fromState, err) {
 
 The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are transition listeners too).
 
-**And from an INTERCEPTOR too.** The same ban covers the other side of the announce: a `forwardState` or `buildPath` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run _while a navigation is being prepared_, before any event is emitted. A navigation started from there throws `REENTRANT_NAVIGATION` synchronously — it would otherwise commit underneath the outer one and shift that transition's `fromState`. Defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation) — which is also why a route's **`decodeParams` is not covered**: it serves the URL→state direction and runs from `matchPath` alone, so a `navigate()` there is an ordinary navigation, not a reentrant one.
+**And from an INTERCEPTOR too.** The same ban covers the other side of the announce: a `forwardState` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, and the `defaultRoute` / `defaultParams` / `defaultSearch` callbacks all run _while a navigation is being prepared_, before any event is emitted. A navigation started from there throws `REENTRANT_NAVIGATION` synchronously — it would otherwise commit underneath the outer one and shift that transition's `fromState`. Defer with `queueMicrotask` exactly as above. A **guard** is not affected (it runs after the announce, so the guard-redirect stays an ordinary supersede), and neither is `matchPath()` (same interceptor chain, but it prepares no navigation) — which is also why a route's **`decodeParams` is not covered**: it serves the URL→state direction and runs from `matchPath` alone, so a `navigate()` there is an ordinary navigation, not a reentrant one.
 
 **And `onStart` cannot navigate either — by the SAME ban.** `onStart` runs after `start()` has reached `READY` but *before* the start navigation commits, so `getState()` is still `undefined` while the boot still owes a commit. A navigation started there would run to completion and announce `TRANSITION_SUCCESS`, which the boot then overwrites — handing every subscriber a state that stops being true one tick later. `$start` is a counted dispatch like every transition event, so all four doors — `navigate` / `navigateToDefault` / `navigateToState` / `navigateToNotFound` — **throw `REENTRANT_NAVIGATION` synchronously** there, and the same holds for a raw `addEventListener(events.ROUTER_START)` listener. Inside a hook the throw is isolated to `logger.error` (see below), so the router still starts and you get a stack pointing at the offending line. Register listeners in `onStart`, and do the navigating after `start()` resolves — or defer with `queueMicrotask`. A guard of the start navigation is unaffected: the classic redirect from `canActivate` still works. A **start interceptor** is the one part of the start window outside the ban (it runs before any emit); there the FSM table refuses instead, with `NOT_STARTED` and a message naming the boot window.
 
@@ -413,13 +413,14 @@ addInterceptor<M extends keyof InterceptableMethodMap>(
 ): Unsubscribe;
 ```
 
-Three methods are interceptable:
+Two methods are interceptable:
 
 | Method         | Signature                                                 | What it affects                                                           |
 | -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `forwardState` | `(routeName: string, routeParams: Params, search?: SearchParams) => SimpleState` | Navigation, state building, matching — and `router.buildPath()`, whose door runs the same chain on the caller's intent |
-| `buildPath`    | `(route: string, params?: Params, search?: SearchParams) => string` | URL construction at the executor, BELOW the route-default merge |
 | `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
+
+There is ONE injection seam, and its position is why. `forwardState` runs ABOVE the route-default merge, so what you write there reaches `state.search` and the printed URL together. A seam below the merge would reach the URL alone — a link whose href no click reproduces — which is the divergence core retired one for.
 
 Anything else is refused with a `TypeError` at registration, and so is a
 non-function interceptor. Both are argument-shape mistakes the router cannot
@@ -431,7 +432,7 @@ refusal is part of core and needs no plugin.
 
 Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath` — **and `router.buildPath()`**, the door every adapter's `<Link>` renders its href through.
 
-That last one matters for where an injection lands. `forwardState` runs ABOVE the route-default merge, so what you inject there outranks a route's `defaultSearch`; the `buildPath` interceptor below runs after the merge, where an already-defaulted value beats it. Registering `forwardState` is what makes the href a link renders and the URL a click commits one string.
+That last one matters for where an injection lands. `forwardState` runs ABOVE the route-default merge, so what you inject there outranks a route's `defaultSearch` — and it is the one seam both doors run, which is what makes the href a link renders and the URL a click commits one string.
 
 ⚠ **Pass every argument through to `next`.** The interceptor receives `(next, routeName, routeParams, routeSearch)`, and an interceptor that calls `next(routeName, routeParams)` drops the query channel — `navigate("list", {}, { page: "2" })` then resolves to a state with no query and is rejected with `SAME_STATES` when the caller is already on that route.
 
@@ -446,27 +447,6 @@ const unsubscribe = api.addInterceptor(
     const result = next(routeName, routeParams, routeSearch);
     return { ...result, params: { ...result.params, injected: true } };
   },
-);
-
-// Remove on teardown
-unsubscribe();
-```
-
-### Intercepting buildPath
-
-Wrap `buildPath` to transform the channels the URL is printed from. Its signature is `(next, route, params?, search?)` — forward `search` too, or the built URL loses its query string.
-
-⚠ This seam runs BELOW the route-default merge, so a value injected here loses to a route's `defaultSearch`. For an injection meant to win, use `forwardState` — it runs on this door as well.
-
-⚠ Inject a QUERY value into `search`, not into `params`: the two are separate channels, and the query string is printed from `search` alone.
-
-```typescript
-const api = getPluginApi(router);
-
-const unsubscribe = api.addInterceptor(
-  "buildPath",
-  (next, route, params, search) =>
-    next(route, params, { ...search, lang: getCurrentLang() }),
 );
 
 // Remove on teardown
@@ -491,9 +471,9 @@ When multiple interceptors are registered for the same method, they compose into
 
 A short-circuiting interceptor must still return a value of the method's own type. For the **async `start`** method that is a `Promise<State>` (its own, or the one `next(...)` returns): a `start` interceptor that returns without calling `next()` and without returning a thenable (e.g. `undefined`) is a misuse — `router.start()` rejects with an actionable `TypeError` rather than crashing.
 
-The [persistent-params-plugin](./persistent-params-plugin) uses both `forwardState` and `buildPath` interceptors: the first injects persistent params during navigation, the second injects them during URL building.
+The [persistent-params-plugin](./persistent-params-plugin) uses the `forwardState` interceptor to inject persistent params — one registration, and it covers navigation and URL building alike.
 
-The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also uses the `add` interceptor to validate `defaultParams` of dynamically added routes in development mode. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, state building (`buildNavigationState`) and `router.buildPath()` — it is the correct single interception point for search param validation in both URL→State and State→URL directions. The `router.buildPath()` half arrived with core's href-door seam: the schema shapes a rendered href exactly as it shapes the URL a click commits.
+The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also validates `defaultParams` of dynamically added routes in development mode, through the routes API rather than an interceptor. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, state building (`buildNavigationState`) and `router.buildPath()` — it is the correct single interception point for search param validation in both URL→State and State→URL directions. The `router.buildPath()` half arrived with core's href-door seam: the schema shapes a rendered href exactly as it shapes the URL a click commits.
 
 ## State Context and `claimContextNamespace`
 

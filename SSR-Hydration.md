@@ -490,7 +490,7 @@ const json = serializeRouterState(state, {
 `state.path` is the canonical URL produced by the server's full pipeline (`matchPath` → `forwardState` → `buildPath`). When the client calls `router.start(state.path)`:
 
 - The same URL is fed to the same route tree → `matchPath` produces the same name and the same two channels (`params` + `search`).
-- Client-side `forwardState` and `buildPath` interceptors run; if they're deterministic on URL (the only correct design), they produce identical results to the server's.
+- Client-side `forwardState` interceptors run; if they're deterministic on URL (the only correct design), they produce identical results to the server's.
 - Activation guards run normally — that's where current-world checks belong (live session, permissions).
 
 Bypassing those interceptors on the client (an alternative considered and rejected) would mask non-idempotent interceptor design rather than fix it. A `forwardFn` that depends on async client state is a bug; the fix is to make it synchronous on a shared input (cookie, header) — not to skip it on hydration.
