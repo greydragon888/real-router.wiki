@@ -75,7 +75,7 @@ The result: the core contains all routing logic, and each adapter is a thin tran
 
 **Plugins for any logic.** Write plugins that hook into the router lifecycle — logging, analytics, scroll restoration, data loading — and they work with every framework automatically. A plugin written for a React app works unchanged in a Vue app.
 
-**Interceptors and custom methods.** Plugins can wrap core methods via interceptors (`start`, `buildPath`, `forwardState`) and register new methods via `extendRouter()`. This is how `browser-plugin` makes the `path` argument in `start()` optional — it intercepts the method and injects `window.location`.
+**Interceptors and custom methods.** Plugins can wrap core methods via interceptors (`start`, `forwardState`) and register new methods via `extendRouter()`. This is how `browser-plugin` makes the `path` argument in `start()` optional — it intercepts the method and injects `window.location`.
 
 **Modular by design.** You assemble exactly the functionality you need, with no overhead for what you don't use. The core is the only required package. Everything else — adapters, browser integration, logging — is optional. Compare this with routers that have evolved into meta-frameworks, bundling concerns you may never need.
 

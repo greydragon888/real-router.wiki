@@ -418,7 +418,7 @@ The cache holds at most 32 entries (insertion-order eviction). This covers viewp
 | Memory               | Up to 32 × ~600 B = ~20 KB worst case (full State snapshots)        |
 | Snapshot staleness   | Single-use read prevents drift; re-hover re-resolves                |
 | Bypass guards?       | No — activation guards still run on `navigateToState`               |
-| Bypass interceptors? | Yes — `forwardState` and `buildPath` do not re-fire (by design)     |
+| Bypass interceptors? | Yes — the `forwardState` seam does not re-fire (by design)          |
 
 ## See Also
 
