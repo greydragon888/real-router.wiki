@@ -211,7 +211,18 @@ invalidate(router, "rsc");
 
 // Explicit await — pair with a same-route reload.
 invalidate(router, "rsc");
-await router.navigate(currentName, currentParams, { reload: true });
+
+// Options sit at slot 4 since RFC-4 M2 (#1548) — slot 3 is the query channel,
+// so the pre-M2 three-argument spelling puts `{ reload: true }` in `search`:
+// the reload never happens and the URL is rebuilt without the page's own query.
+const current = router.getState();
+
+await router.navigate(
+  current.name,
+  current.params,
+  current.search,
+  { reload: true },
+);
 ```
 
 The flag is **preserved** until a successful, non-cancelled loader write.
