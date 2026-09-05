@@ -8,7 +8,7 @@ Reactive Observable API for Real-Router. Zero-cost opt-in for reactive programmi
 
 - **State streams** — Reactive router state changes
 - **Event streams** — Typed router event streams
-- **TC39 Observable** — `Symbol.observable` interop wrapper (TC39-style)
+- **TC39 Observable** — `"@@observable"` interop wrapper, aliased onto `Symbol.observable` where a host has one (TC39-style)
 - **Operators** — Composable stream transformations
 - **Async iteration** — `for await...of` support
 - **AbortSignal** — Cancellation support
@@ -148,13 +148,37 @@ Creates a **TC39-style** Observable wrapper for RxJS interop. It is a semantic
 alias for `state$(router)` — same stream, same `SubscribeState` items; the name
 signals intent at the call site.
 
-Interop is exposed twice, and which one RxJS picks depends on the runtime:
-`RxObservable` defines both `[Symbol.observable]()` and the string-keyed
-`["@@observable"]()`, each returning the observable itself. `Symbol.observable`
-is not a standard well-known symbol — without a polyfill (RxJS ships one, plain
-Node does not) the string key is what `from()` finds. Measured in bare Node:
-`o["@@observable"]()` returns the observable, and `Symbol.observable` is
-`undefined`.
+A consumer takes the host's `Symbol.observable` when there is one and the
+`"@@observable"` string otherwise — the rule RxJS applies in `from()`, spelled
+`(typeof Symbol === 'function' && Symbol.observable) || '@@observable'` in
+`rxjs@7.8.2`. `Symbol.observable` is not a
+well-known symbol — a host has one only if something polyfilled it — so a bare
+host has none and the string key is what `from()` finds. RxJS does not supply one
+either: `rxjs@7.8.2` depends only on `tslib`, and its own
+`internal/symbol/observable` falls back to `'@@observable'` while pointing at
+the separate [`symbol-observable`](https://www.npmjs.com/package/symbol-observable)
+package for anyone who wants the symbol.
+
+`RxObservable` therefore declares `["@@observable"]()` unconditionally and
+aliases **the same function** onto `Symbol.observable` when the host defines
+one. Measured in bare Node: `Symbol.observable` is `undefined`,
+`o["@@observable"]()` returns the observable, and the prototype's own property
+names are `constructor`, `subscribe`, `pipe`, `@@observable`.
+
+> ⚠ The alias is resolved when `@real-router/rx` is evaluated. A polyfill
+> imported after that does not reach the prototype, so a consumer resolving to
+> the symbol later will not find the member (RxJS then falls through to the
+> async-iterable protocol, which `RxObservable` also implements). Import the
+> polyfill before this package if you need the symbol spelling.
+
+> Until [#1739](https://github.com/greydragon888/real-router/issues/1739) the
+> symbol member was declared as a computed key, so on a host without a polyfill
+> it was installed under the **string** `"undefined"` — and `o[Symbol.observable]()`
+> "worked" there only because both sides evaluated to `undefined`. On such a
+> host that lookup now finds nothing: use `from(observable(router))`, or the
+> `"@@observable"` key directly. On a polyfilled host `o[Symbol.observable]()`
+> still answers — but the published type no longer declares it, so TypeScript
+> needs a cast.
 
 **Signature:**
 
@@ -227,7 +251,7 @@ sub.unsubscribe(); // stop receiving; afterwards sub.closed === true
 - If the stream emits `error()` but the observer has **no** `error` handler, the error is logged via `console.error` — never re-thrown to a global handler.
 - **`error` is non-terminal** (deliberate divergence from TC39/RxJS — see `observable` above): the subscription stays open, values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal; either runs the teardown **exactly once** (calling `unsubscribe()` after `complete()` is a no-op).
 
-`RxObservable` also implements `pipe(...operators)` (see [Pipe Composition](#pipe-composition)) and `[Symbol.observable]()` / `[Symbol.asyncIterator]()` (see [Async Iteration](#async-iteration)).
+`RxObservable` also implements `pipe(...operators)` (see [Pipe Composition](#pipe-composition)), the TC39 interop member `["@@observable"]()` (see [`observable(router)`](#observablerouter)) and `[Symbol.asyncIterator]()` (see [Async Iteration](#async-iteration)).
 
 ---
 
@@ -450,6 +474,28 @@ from(observable(router))
     console.log("Route:", route.name);
   });
 ```
+## Migration Guide
+
+### The TC39 interop member moved off `Symbol.observable`
+
+`RxObservable` used to declare its interop method as a computed
+`[Symbol.observable]()` member. `Symbol.observable` is not a well-known symbol,
+so on a host without a polyfill that key evaluated to `undefined` and the method
+was installed under the **string** `"undefined"`. It now declares
+`["@@observable"]()` once and aliases the same function onto the host's
+`Symbol.observable` when there is one
+([#1739](https://github.com/greydragon888/real-router/issues/1739)).
+
+`from(observable(router))` needs no change. Three things do:
+
+| Before | Now |
+| --- | --- |
+| `obs[Symbol.observable]()` on a host **without** a polyfill | `obs["@@observable"]()`, or just `from(observable(router))` |
+| `obs[Symbol.observable]()` on a host **with** a polyfill | still answers at runtime; the published type no longer declares it, so TypeScript needs a cast |
+| `Symbol.observable` typed globally because this package was in the program | declare it yourself, or take it from `rxjs` — `rxjs@7.8.2` ships the same ambient `SymbolConstructor` declaration in `internal/types.ts` |
+
+---
+
 ## See Also
 
 - [subscribe](./subscribe) — Core router subscription
