@@ -32,9 +32,7 @@ The router **copies your options bag once**, where it first receives them, and w
 
 **Only own enumerable keys are read.** An option supplied through the prototype chain (`Object.create(base)`), defined with `enumerable: false`, or answered by a `Proxy` whose target does not actually hold it, is **not** supported input and is ignored. Frameworks' reactive objects — Vue `reactive()`, Svelte `$state` — are ordinary pass-through proxies over real objects and work normally.
 
-**The copy has no prototype**, and that is what makes the rule above hold whatever else is on the page. An option that reaches the chain — a library assigning to `Object.prototype`, an older polyfill — cannot answer a slot you did not write, because the object the router reads has no chain to answer from. It applies to the no-options case too: `navigate("users")` runs on a prototype-less singleton rather than on `{}`.
-
-> ⚠ Two consequences if you write a plugin. The `opts` handed to `onTransitionSuccess` has a `null` prototype, so `opts.hasOwnProperty("replace")` throws — use `Object.hasOwn(opts, "replace")` or `"replace" in opts`. And a test asserting `expect(opts).toStrictEqual({ replace: true })` fails on the prototype alone; spread it first (`{ ...opts }`) or compare the keys you care about.
+**The rule holds whatever else is on the page.** An option that reaches the prototype chain — a library assigning to `Object.prototype`, an older polyfill — cannot answer a slot you did not write: the router asks `Object.hasOwn` before reading each one. That covers the no-options case too, where there is no bag of yours in the picture at all.
 
 > ⚠ A getter on your options bag is application code, and the router calls it exactly once, before the navigation starts. If it throws, the navigation rejects with your error and nothing is committed.
 
