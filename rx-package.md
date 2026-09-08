@@ -211,7 +211,9 @@ from(observable(router)).subscribe(({ route }) => {
 });
 ```
 
-> **Divergence from TC39 / RxJS — `error` is non-terminal.** In the TC39 proposal and RxJS, `error` is a terminal event that completes the stream and triggers cleanup. In `@real-router/rx` the subscription stays open after `error()`: values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal. This is intentional — `state$`/`events$` are infinite router streams, so one throwing subscriber must not permanently kill the stream for everyone. When wrapping with RxJS `from()`, do not rely on `error` completing the chain.
+> **Divergence from TC39 / RxJS — `error` is non-terminal.** In the TC39 proposal and RxJS, `error` is a terminal event that completes the stream and triggers cleanup. In `@real-router/rx` the subscription stays open after `error()`: values keep flowing, multiple errors are each forwarded, and `closed` stays `false`. Only `complete()` and `unsubscribe()` are terminal. This is intentional — `state$`/`events$` are infinite router streams, so one throwing subscriber must not permanently kill the stream for everyone.
+>
+> ⚠ An RxJS chain over the same stream disagrees: `from(observable(router))` **does** end on `error`, because that is RxJS's own `Subscriber` contract and not something this library can change. The stream behind it keeps going, so an ended chain is no evidence that it stopped.
 
 ---
 
