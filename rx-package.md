@@ -165,11 +165,17 @@ one. Measured in bare Node: `Symbol.observable` is `undefined`,
 `o["@@observable"]()` returns the observable, and the prototype's own property
 names are `constructor`, `subscribe`, `pipe`, `@@observable`.
 
-> ⚠ The alias is resolved when `@real-router/rx` is evaluated. A polyfill
-> imported after that does not reach the prototype, so a consumer resolving to
-> the symbol later will not find the member (RxJS then falls through to the
-> async-iterable protocol, which `RxObservable` also implements). Import the
-> polyfill before this package if you need the symbol spelling.
+> ⚠ The alias is resolved when `@real-router/rx` is evaluated **and topped up on
+> every `RxObservable` construction**, so import order no longer decides which
+> spelling is live: a polyfill imported after this package reaches the prototype
+> at the next construction, retroactively for instances that already exist
+> ([#2119](https://github.com/greydragon888/real-router/issues/2119)).
+
+> ⚠ One window stays open — an instance constructed *before* the polyfill and
+> handed to a consumer without any further construction still lacks the symbol.
+> RxJS then falls through to the async-iterable protocol, which `RxObservable`
+> also implements, and which delivers the latest value rather than every value.
+> Constructing anything afterwards repairs it.
 
 > Until [#1739](https://github.com/greydragon888/real-router/issues/1739) the
 > symbol member was declared as a computed key, so on a host without a polyfill
