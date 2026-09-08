@@ -410,6 +410,13 @@ The fallback resolves the whole `forwardTo` chain and layers every hop's
 (`forwardTo: () => "…"`) chains too, and for a default the destination declares
 as a query param.
 
+⚑ On a dynamic chain the callback and the destination it is compared against
+come from **one read** of the params bag, taken before the callback runs. That
+matters for a reactive or accessor-backed bag: previously the callback picked
+the destination from one read and the comparison used another, so a `<Link>`
+pointing exactly where the user already stood could report itself inactive.
+Closed by #2143.
+
 **The predicate is total — it never throws from inside a render.** Anything that
 runs user code while it answers resolves to `false` plus a `logger.warn`: a
 dynamic `forwardTo` callback that throws, and the argument bags themselves. The

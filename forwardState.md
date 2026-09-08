@@ -61,6 +61,14 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 > differently on a second read can therefore pass the check and commit the other
 > value — that shape is outside the guarantee and belongs to whoever wrote the
 > interceptor.
+>
+> ⚑ **A dynamic `forwardTo` callback and the URL see the SAME read of
+> `routeParams`.** The callback picks a destination from the bag and the hop
+> defaults are then layered on to build that destination's params; both now come
+> from one read taken before the first callback runs. Previously they were two,
+> so a bag answering differently between them chose one route and shipped
+> another. Closed by #2143. A route that does NOT forward is unchanged —
+> nothing reads the bag, and you get your own object back.
 
 ### Parameters
 
