@@ -166,9 +166,9 @@ one. Measured in bare Node: `Symbol.observable` is `undefined`,
 names are `constructor`, `subscribe`, `pipe`, `@@observable`.
 
 > ⚠ The alias is resolved when `@real-router/rx` is evaluated **and topped up on
-> every `RxObservable` construction**, so import order no longer decides which
-> spelling is live: a polyfill imported after this package reaches the prototype
-> at the next construction, retroactively for instances that already exist
+> every `RxObservable` construction**: a polyfill imported after this package
+> reaches the prototype at the next construction, retroactively for instances
+> that already exist
 > ([#2119](https://github.com/greydragon888/real-router/issues/2119)).
 
 > ⚠ One window stays open — an instance constructed *before* the polyfill and
