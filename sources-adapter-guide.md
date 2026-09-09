@@ -591,6 +591,7 @@ The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every ad
 |---|---|
 | `shouldNavigate(evt)` | Returns `false` for middle-click, Ctrl/Cmd/Shift/Alt + click, non-left buttons. Prevents hijacking browser-native "open in new tab" behavior. |
 | `targetsAnotherContext(target)` | Returns `true` for any anchor `target` but unset / `""` / `_self` — `_blank`, `_parent`, `_top`, a named frame. Those name a browsing context the router cannot reach, so the click belongs to the browser. Ask it only about an `<a>`: the attribute is inert elsewhere. |
+| `anchorTargetsAnotherContext(element)` | The same question about an element, for a directive/action form that attaches to markup the consumer wrote and has no prop to read. Narrows with `tagName === "A"` rather than `instanceof HTMLAnchorElement`, so an anchor from an iframe `contentDocument` or a micro-frontend still answers; anything that is not an HTML anchor answers `false`. |
 | `buildHref(router, routeName, params)` | Tries `router.buildUrl` (if the browser-plugin added it) first, falls back to `router.buildPath`. Returns `undefined` for invalid route names, logs a console error. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
 
