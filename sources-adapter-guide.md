@@ -535,7 +535,7 @@ The `Link` component is the centerpiece of every adapter. It combines three conc
 
 1. **URL derivation** — `buildUrl` (with `@real-router/browser-plugin`) or `buildPath` fallback.
 2. **Active-route tracking** — `createActiveRouteSource` via the bridge from Step 2.
-3. **Click handling** — `router.navigate()` with modifier-key filtering (`shouldNavigate` from `shared/dom-utils`).
+3. **Click handling** — `router.navigate()` with modifier-key filtering (`shouldNavigate`) and anchor-`target` deferral (`targetsAnotherContext`), both from `shared/dom-utils`.
 
 ### How @real-router/react does it (abbreviated)
 
@@ -546,6 +546,7 @@ import { useRouter } from "../hooks/useRouter";
 import { useIsActiveRoute } from "../hooks/useIsActiveRoute";
 import {
   shouldNavigate,
+  targetsAnotherContext,
   buildHref,
   buildActiveClassName,
 } from "../dom-utils";
@@ -569,7 +570,7 @@ export const Link = memo<LinkProps>(function Link(props) {
   const onClick = (evt: MouseEvent) => {
     props.onClick?.(evt);
     if (!shouldNavigate(evt)) return;
-    if (props.target === "_blank") return;
+    if (targetsAnotherContext(props.target)) return;
     evt.preventDefault();
     void router.navigate(props.routeName, props.routeParams, props.routeOptions);
   };
@@ -584,11 +585,12 @@ export const Link = memo<LinkProps>(function Link(props) {
 
 ### Reusing `shared/dom-utils`
 
-The monorepo ships three helpers in `shared/dom-utils/` (symlinked into every adapter as `src/dom-utils/`):
+The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every adapter as `src/dom-utils/`):
 
 | Helper | Purpose |
 |---|---|
 | `shouldNavigate(evt)` | Returns `false` for middle-click, Ctrl/Cmd/Shift/Alt + click, non-left buttons. Prevents hijacking browser-native "open in new tab" behavior. |
+| `targetsAnotherContext(target)` | Returns `true` for any anchor `target` but unset / `""` / `_self` — `_blank`, `_parent`, `_top`, a named frame. Those name a browsing context the router cannot reach, so the click belongs to the browser. Ask it only about an `<a>`: the attribute is inert elsewhere. |
 | `buildHref(router, routeName, params)` | Tries `router.buildUrl` (if the browser-plugin added it) first, falls back to `router.buildPath`. Returns `undefined` for invalid route names, logs a console error. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
 
@@ -686,7 +688,7 @@ The fast path wins on `router.subscribe` handle count (1 vs M), which matters wh
 
 1. Let user's `onClick` handler run first — they may `preventDefault()` to cancel.
 2. Return early if `shouldNavigate(evt)` returns false — respect modifier keys.
-3. Return early if `target="_blank"` — let the browser open a new tab.
+3. Return early if `targetsAnotherContext(target)` — the markup named a browsing context the router cannot reach, so the browser owns the click.
 4. `evt.preventDefault()` only when you're actually navigating.
 5. Use fire-and-forget navigation (`void router.navigate(...)`) — don't block on the promise inside an event handler.
 

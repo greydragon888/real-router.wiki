@@ -389,7 +389,9 @@ function FastLink(props: LinkProps) {
       event.ctrlKey ||
       event.shiftKey ||
       event.altKey ||
-      props.target === "_blank"
+      // Any target but unset / "" / _self names a browsing context this
+      // handler cannot reach — leave that click to the browser.
+      (props.target && props.target !== "_self")
     ) {
       return;
     }

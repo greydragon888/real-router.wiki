@@ -52,7 +52,7 @@ function Navigation() {
 | `hash`              | `string`            | No       | `undefined`| URL fragment (decoded, no leading `#`). Tri-state: `undefined` preserves current hash, `""` clears, value sets. Active class is hash-aware when set. |
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
-| `target`            | `string`            | No       | —          | HTML target attribute                         |
+| `target`            | `string`            | No       | —          | HTML `target` attribute. Rendered on the `<a>`, and consulted before intercepting: see [Which clicks the router takes](#which-clicks-the-router-takes) |
 | `style`             | `CSSProperties`     | No       | —          | Inline styles. Inherited from `HTMLAttributes<HTMLAnchorElement>` and tracked by Link's memo comparator (`areLinkPropsEqual`) — passing a stable object reference avoids re-renders |
 | `children`          | `ReactNode`         | No       | —          | Link content                                  |
 
@@ -186,7 +186,42 @@ For applying navigation to any element without using `Link`, framework-specific 
 
 These provide low-level navigation control for custom elements.
 
-> **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeSearch`, `to`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `hash`. The separate `realLinkActive` directive is styling-only and deliberately takes neither `routeSearch` nor `hash`. The directive also checks `target="_blank"` and skips client-side navigation for external links.
+> **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeSearch`, `to`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `hash`. The separate `realLinkActive` directive is styling-only and deliberately takes neither `routeSearch` nor `hash`. The directive reads the `target` off your own `<a>` and applies the same rule as `<Link>` — see below.
+
+## Which clicks the router takes
+
+A link click is the router's only when the gesture and the markup both say so.
+
+**The gesture.** A middle- or right-click, or a click with <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> / <kbd>Shift</kbd> / <kbd>Alt</kbd> held, is a browser shortcut — open in a new tab, open in a new window, save the target. The router never intercepts those.
+
+**The destination.** An anchor's `target` names the browsing context the URL should load into, and exactly three values name the current one:
+
+| `target` | What happens |
+| --- | --- |
+| absent | SPA navigation |
+| `""` | SPA navigation |
+| `_self` | SPA navigation |
+| `_blank` | handed to the browser — new tab |
+| `_parent`, `_top`, `_unfencedTop` | handed to the browser — the named context |
+| any other name (`myframe`, …) | handed to the browser — that named frame or window |
+
+The router cannot open a tab or reach a parent frame, so anything it cannot honour it leaves alone. This is the same line React Router (`shouldProcessLinkClick`) and TanStack Router draw.
+
+⚠ The split is by **spelling**, not by where the value ends up. `_parent` and `_top` fall back to the current context when the document has no ancestor, and `_SELF` matches `_self` case-insensitively — so on an ordinary top-level page those three reach the right destination by a **full page load** instead of an SPA transition. Resolving them properly would mean reproducing frame ancestry and keyword folding inside the router; both reference routers decline, and so do we.
+
+```tsx
+// Opens a real new tab — the router stays out of the way
+<Link routeName="report" target="_blank">Report</Link>
+
+// Breaks out of an iframe — the browser loads it into the top context
+<Link routeName="home" target="_top">Home</Link>
+```
+
+⚠ The rule is **anchor-only**. `target` is anchor-specific HTML, so the `use:link` / `v-link` directive forms still navigate in-app on a `<button target="_blank">` or `<div target="_blank">` — the browser would do nothing with the attribute there, and deferring would leave the activation unhandled by anyone.
+
+⚠ Svelte's `use:link` and Vue's `v-link` also apply the rule to <kbd>Enter</kbd>, because both carry their own keydown handler for non-anchor elements. Solid's `use:link` registers a click listener only, so it has no keyboard path to gate. The `<Link>` components need none: the browser synthesises a click from <kbd>Enter</kbd> on an anchor, which goes through the same gate.
+
+⚠ `download` is **not** consulted. `<Link download="report.pdf">` performs a route transition rather than a download; use a plain `<a download>` for that.
 
 ## 12. Usage Examples
 
