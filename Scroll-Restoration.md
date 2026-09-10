@@ -116,11 +116,18 @@ For URL-fragment routing patterns that should NOT trigger scroll (tab UIs), use 
 
 ## Storage Key Strategy
 
-The utility keys saved positions by **route identity** — `${state.name}:${canonicalJson({ ...state.params, ...state.search })}` — not per history-entry UUID. Both channels take part, so paginated and filtered views keep their own positions: measured on `/list/:cat?page&sort`, `?page=1` and `?page=2` land in different buckets (`list:{"cat":"shoes","page":1}` vs `…"page":2`). `canonicalJson` sorts keys, so the bucket does not depend on the order you passed them in.
+The utility keys saved positions by **location** — `state.path`, the form the router prints the current URL in — not per history-entry UUID. Both channels take part, because both are in the path: paginated and filtered views keep their own positions, so on `/list/:cat?page&sort` the buckets are `/list/shoes?page=1` and `/list/shoes?page=2`. The router prints the query in a canonical order, so the bucket does not depend on the order you passed the params in.
 
-Two history entries with the identical route, params **and** search share one bucket; the latest save wins.
+Reading the printed path rather than rebuilding a key from the bags is what makes the bucket stable across the two ways of reaching a location (#1923). A `<Link routeSearch={{ page: "2" }}>` click hands the router the string `"2"`; the same URL typed into the address bar parses to the number `2` under the default `numberFormat: "auto"`. A key built from the bags would put those in different buckets and restore `0` on the way back — silently, because "nothing saved" and "saved at the top" are the same reading.
 
-This choice is deliberate: `history.state.key` (Navigation API) is plugin-internal and not part of the public router contract. Adding cross-entry UUIDs would require coordinated changes in `browser-plugin`. The route-identity key satisfies ~99% of real-world UX (list → item → back) with zero plugin coupling.
+Two history entries at the identical URL share one bucket; the latest save wins.
+
+This choice is deliberate: `history.state.key` (Navigation API) is plugin-internal and not part of the public router contract. Adding cross-entry UUIDs would require coordinated changes in `browser-plugin`. The location key satisfies ~99% of real-world UX (list → item → back) with zero plugin coupling.
+
+> **Upgrading?** The key format changed in this release, so positions saved by an
+> earlier version are orphaned once — the first back-navigation after the upgrade
+> lands at the top of the page. Nothing else is affected; the orphaned entries are
+> overwritten as the user browses.
 
 ## Virtual Scroll Recipe
 
