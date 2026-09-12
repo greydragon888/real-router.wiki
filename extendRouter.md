@@ -40,6 +40,26 @@ type Unsubscribe = () => void;
 
 ## 3. Behavior
 
+### Argument Shape
+
+`extensions` must be a **plain object** — an object literal, or one built with
+`Object.create(null)`. Anything else is refused with a `TypeError` naming the
+door, before a single key is read.
+
+```typescript
+api.extendRouter("ab"); // throws — "[router.extendRouter] extensions must be a plain object, got string"
+api.extendRouter(42); // throws — got number
+api.extendRouter(["a"]); // throws — got a non-plain object
+```
+
+The string case is the one this guard exists for: `Object.keys("ab")` is
+`["0", "1"]`, a router holds no numeric keys, so without the check those indices
+were assigned onto the live router and nothing reported it.
+
+Class instances and arrays are refused for the same reason — their own
+enumerable keys are not the caller's declared extension names. This is the same
+predicate `createRouter`'s dependency bag goes through.
+
 ### Conflict Detection
 
 Before assigning any property, `extendRouter` validates that **none** of the keys already exist on the router instance. If any key conflicts, a `RouterError(PLUGIN_CONFLICT)` is thrown and no properties are assigned.
@@ -98,10 +118,11 @@ api.extendRouter({ myMethod: fn }); // throws RouterError(DISPOSED)
 
 ## 4. Possible Errors
 
-| Condition          | Error         | Code              |
-| ------------------ | ------------- | ----------------- |
-| Key already exists | `RouterError` | `PLUGIN_CONFLICT` |
-| Router disposed    | `RouterError` | `DISPOSED`        |
+| Condition                        | Error         | Code              |
+| -------------------------------- | ------------- | ----------------- |
+| `extensions` is not a plain object | `TypeError`   | —                 |
+| Key already exists               | `RouterError` | `PLUGIN_CONFLICT` |
+| Router disposed                  | `RouterError` | `DISPOSED`        |
 
 ## 5. Type Safety with Module Augmentation
 
