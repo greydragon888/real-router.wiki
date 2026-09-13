@@ -430,9 +430,11 @@ refusal is part of core and needs no plugin.
 
 ### Intercepting forwardState
 
-Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath` — **and `router.buildPath()`**, the door every adapter's `<Link>` renders its href through.
+Wrap `forwardState` to inject or transform params during navigation. This affects all methods that resolve routes internally: `buildNavigationState`, `navigate`, and `matchPath` — **and `router.buildPath()`** — as well as the href every adapter's `<Link>` renders, which resolves through `forwardState` before it prints.
 
-That last one matters for where an injection lands. `forwardState` runs ABOVE the route-default merge, so what you inject there outranks a route's `defaultSearch` — and it is the one seam both doors run, which is what makes the href a link renders and the URL a click commits one string.
+That last one matters for where an injection lands. `forwardState` runs ABOVE the route-default merge, so what you inject there outranks a route's `defaultSearch` — and it is the one seam every one of those doors runs, which is what makes the href a link renders and the URL a click commits one string.
+
+**Your interceptor runs ONCE per operation.** Rendering one href invokes it once, and so does one navigation. That is worth stating because it was briefly untrue: a `<Link>` href resolved through `forwardState` and then printed through `router.buildPath()`, which runs the same chain again one door lower, so every interceptor fired twice for one href. An idempotent interceptor could not tell — a stateful one could. The href now prints through `PluginApi.buildPathResolved`, the printer that does not re-run the chain.
 
 ⚠ **Pass every argument through to `next`.** The interceptor receives `(next, routeName, routeParams, routeSearch)`, and an interceptor that calls `next(routeName, routeParams)` drops the query channel — `navigate("list", {}, { page: "2" })` then resolves to a state with no query and is rejected with `SAME_STATES` when the caller is already on that route.
 
@@ -473,7 +475,7 @@ A short-circuiting interceptor must still return a value of the method's own typ
 
 The [persistent-params-plugin](./persistent-params-plugin) uses the `forwardState` interceptor to inject persistent params — one registration, and it covers navigation and URL building alike.
 
-The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also validates `defaultParams` of dynamically added routes in development mode, through the routes API rather than an interceptor. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, state building (`buildNavigationState`) and `router.buildPath()` — it is the correct single interception point for search param validation in both URL→State and State→URL directions. The `router.buildPath()` half arrived with core's href-door seam: the schema shapes a rendered href exactly as it shapes the URL a click commits.
+The [search-schema-plugin](./search-schema-plugin) uses the `forwardState` interceptor to validate and sanitize search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared on the route config (`searchSchema` field). It also validates `defaultParams` of dynamically added routes in development mode, through the routes API rather than an interceptor. Because `forwardState` is the single internal function that resolves route names and params into a state object — called during every navigation, URL matching, state building (`buildNavigationState`), `router.buildPath()` and every `<Link>` href — it is the correct single interception point for search param validation in both URL→State and State→URL directions. The `router.buildPath()` half arrived with core's href-door seam: the schema shapes a rendered href exactly as it shapes the URL a click commits.
 
 ## State Context and `claimContextNamespace`
 
