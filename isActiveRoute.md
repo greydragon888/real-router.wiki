@@ -431,6 +431,16 @@ silently; the same policy `canNavigateTo` follows.
 fallback: `isActiveRoute(name, null)` answers exactly what `isActiveRoute(name)`
 answers.
 
+⚠ **And it is BARE CORE's property, not the door's (#2245).** With
+[`@real-router/validation-plugin`](./validation-plugin) registered, argument
+validation runs at the top of this door — outside the net described above — so a
+**non-object** params bag throws a `TypeError` where production answers `false`.
+That is the only input that diverges here: unlike `canNavigateTo`, this door is
+checked for shape only, so a symbol value or a control character still answers on
+both arms. The throw is deliberate — naming the offending argument is what the
+diagnostic is for — and both arms are pinned in
+`packages/validation-plugin/tests/functional/predicate-totality-2245.test.ts`.
+
 > `buildPath` is deliberately **not** affected: `buildPath("s2")` still prints
 > `/s2`, not the destination. An `href` that is not the destination is a separate
 > decision — the URL `/s2` is legal and gets rewritten on navigation.
