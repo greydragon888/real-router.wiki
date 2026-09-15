@@ -143,13 +143,13 @@ export async function render(req, res) {
 }
 ```
 
-`createRequestScope` returns `{ router, signal, dispose, [Symbol.asyncDispose] }`:
+`createRequestScope` returns `{ router, signal, dispose }`, plus an async-disposal member for `await using`:
 
 - `router` — cloned router with `abortSignal: request.signal` already injected as a dependency.
 - `signal` — the same `AbortSignal` (handy for piping into `renderToReadableStream({ signal })`).
 - `dispose()` — detaches the `req.on("close")` listener (Node path) and calls `router.dispose()`.
 
-On Node 24+, Bun 1.0.23+, Deno 1.37+, and Chrome 127+ / Firefox 141+, the `await using` form works:
+Where the `await using` syntax is available, the shorter form works:
 
 ```typescript
 async function render(request) {
@@ -159,7 +159,7 @@ async function render(request) {
 }
 ```
 
-On Node 22 LTS the `Symbol.asyncDispose` global is unavailable — stick with `try/finally + await scope.dispose()`.
+Availability depends on the build as well as the runtime, and one toolchain is out of reach whatever the scope carries — the `createRequestScope` JSDoc names which and why. When the deployment toolchain is not yours to pick, stick with `try/finally + await scope.dispose()`, which works everywhere.
 
 ## How `withTimeout` composes signals
 

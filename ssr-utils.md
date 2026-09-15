@@ -219,7 +219,7 @@ function getStaticPaths(
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `router` | `Router` | Router instance (need not be started) |
-| `entries` | `Record<string, () => Promise<Record<string, string>[]>>` | Optional per-route-name functions returning the param sets to build paths for. A leaf route without a matching entry is built once with empty params |
+| `entries` | `Record<string, () => Promise<StaticPathEntry[]>>` | Optional per-route-name functions returning the entry sets to build paths for. An entry names its CHANNELS — `{ params?, search? }`, both optional — and there is deliberately no single-bag form, because which channel a key belongs to is the caller's contract everywhere else in the router. A leaf route without a matching entry is built once with empty params |
 
 **Returns:** `Promise<string[]>` — one URL per leaf route (or per param set, for routes with an `entries` callback).
 
@@ -236,16 +236,41 @@ const paths = await getStaticPaths(router);
 
 ```typescript
 const paths = await getStaticPaths(router, {
-  "users.profile": async () => [{ id: "1" }, { id: "2" }, { id: "3" }],
+  // `params` for path slots, `search` for `?`-declared query names.
+  "users.profile": async () => [
+    { params: { id: "1" } },
+    { params: { id: "2" } },
+    { params: { id: "3" } },
+  ],
+  // `/list?sort&page` — the query channel varies the page
+  list: async () => [
+    { search: { sort: "asc", page: "1" } },
+    { search: { sort: "desc", page: "1" } },
+  ],
+  // `/doc/:id?rev` — both channels at once
+  doc: async () => [{ params: { id: "a" }, search: { rev: "1" } }],
 });
-// [..., "/users/1", "/users/2", "/users/3"]
+// [..., "/users/1", "/users/2", "/users/3", "/list?sort=asc&page=1", ...]
 ```
+
+**It throws rather than writing a short manifest.** Two conditions, both about a
+page that would silently go missing:
+
+- **A supplied key that cannot reach the URL** — a name the route declares with
+  `?` handed in `params`, or one it declares nowhere that the active
+  `queryParamsMode` will not print. Every entry differing only in that key would
+  generate the same file.
+- **An enumerated leaf that declares `forwardTo` whose target the manifest
+  lacks** — a `<Link>` renders where the click lands, so the href names the
+  target's URL. An entry supplied for the source alone writes a file nobody
+  visits and leaves the one they do visit missing. Enumerate the target, or drop
+  the source from `entries` and let the link resolve at runtime.
 
 ---
 
 ### `createRequestScope(request, base, deps?)`
 
-Builds a per-request router scope: clones `base` (via `cloneRouter`), attaches an `AbortSignal` tied to the request's lifetime, and exposes `dispose()` (plus `Symbol.asyncDispose` for `await using`). Replaces the four-step boilerplate every server entry otherwise repeats (new `AbortController`, listen for close, `cloneRouter` with the signal injected, `try/finally` disposal).
+Builds a per-request router scope: clones `base` (via `cloneRouter`), attaches an `AbortSignal` tied to the request's lifetime, and exposes `dispose()` plus an async-disposal member for `await using`. Replaces the four-step boilerplate every server entry otherwise repeats (new `AbortController`, listen for close, `cloneRouter` with the signal injected, `try/finally` disposal).
 
 **Signature:**
 
@@ -265,7 +290,10 @@ function createRequestScope<D extends DefaultDependencies = DefaultDependencies>
 | `base` | `Router<D>` | The base/template router to clone per request |
 | `deps` | `Partial<D>` | Per-request dependency overrides, merged over `base`'s dependencies. `abortSignal` is injected automatically and wins over any caller-supplied value |
 
-**Returns:** `RequestScope<D>` — `{ router, signal, dispose, [Symbol.asyncDispose] }`.
+**Returns:** `RequestScope<D>` — `{ router, signal, dispose }`, plus an
+async-disposal member holding the same function as `dispose`. Its key is a
+symbol on every runtime, never a stray string key; how it is chosen is in the
+`createRequestScope` JSDoc.
 
 **Example — explicit dispose (works on every runtime):**
 
@@ -283,7 +311,8 @@ export async function render(url: string, req: IncomingMessage) {
 }
 ```
 
-**Example — `await using` (Node 24+, Bun, Deno, modern browsers):**
+**Example — `await using` (where the build makes the syntax available; the
+JSDoc names the one toolchain it does not):**
 
 ```typescript
 export async function render(url: string, req: IncomingMessage) {
