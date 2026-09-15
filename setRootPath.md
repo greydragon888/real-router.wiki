@@ -116,6 +116,32 @@ api.setRootPath("/admin");
 console.log(router.buildPath("home")); // "/admin/home"
 ```
 
+### The committed state goes stale until the next navigation
+
+A root change moves every route's PATH while leaving every route NAME in place, and it does **not** rebuild the state the router is already on. On a started router a path-half change therefore leaves `getState()` holding a URL the router no longer routes anywhere:
+
+```typescript
+await router.start("/a");
+api.setRootPath("/app");
+
+router.getState().path;              // "/a"     — unchanged
+router.buildPath("a");               // "/app/a" — where "a" lives now
+api.matchPath(router.getState().path); // undefined — "/a" matches NOTHING
+router.isActiveRoute("a");           // true — still answers about the name
+```
+
+**It is a window, not corruption.** The next navigation rebuilds under the new root and the state is consistent again:
+
+```typescript
+await router.navigate("b");
+router.getState().path;              // "/app/b"
+api.matchPath(router.getState().path); // matches
+```
+
+**One thing does not heal: the address bar.** A URL plugin writes the committed `state.path` into history, so the entry written before the root moved stays in the browser's history pointing at a URL that now matches nothing — a 404 on reload, after the router itself has recovered. Navigate once after moving the root if that entry matters.
+
+⚠ **Only a PATH-half change does this.** Declaring query names (`setRootPath("?lang")`) moves no paths, so the committed state keeps round-tripping — which is why the restore-in-`teardown()` pattern below is unaffected, and why `@real-router/persistent-params-plugin` never meets this.
+
 ### Empty String Resets
 
 ```typescript
