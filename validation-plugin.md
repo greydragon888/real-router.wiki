@@ -199,6 +199,21 @@ The dependency map is a type parameter so the factory carries **your** `D` rathe
 
 Throws `RouterError("VALIDATION_PLUGIN_AFTER_START")` if the router is already active. Always register before `router.start()`.
 
+Throws `RouterError("VALIDATION_PLUGIN_ALREADY_INSTALLED")` if the router already carries a validator. A router holds exactly one: with two registrations the first `teardown` to run switches validation off while a plugin is still registered, so the second registration is refused instead of overwriting the first. Registering again **after** `teardown()` is fine — the slot is empty by then.
+
+```typescript
+const remove = router.usePlugin(validationPlugin());
+
+// Throws VALIDATION_PLUGIN_ALREADY_INSTALLED
+router.usePlugin(validationPlugin());
+
+// Fine — the slot is empty again
+remove();
+router.usePlugin(validationPlugin());
+```
+
+A clone needs no registration of its own. [`cloneRouter`](./clone) re-runs the base's plugin factories, so the per-request clone an SSR scope creates arrives validated, and calling `usePlugin(validationPlugin())` on it is refused for the same reason.
+
 ### `RouterValidator` type
 
 ```typescript
