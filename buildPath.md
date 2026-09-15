@@ -182,8 +182,8 @@ When no interceptors are registered, the intent passes through unchanged (zero o
 | ---------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
 | `route` not a string — **with `@real-router/validation-plugin`**                               | `TypeError` | `[router.buildPath] route must be a non-empty string, got number` |
 | `route` empty string — **with the plugin**                                                     | `TypeError` | `[router.buildPath] route must be a non-empty string, got ""`     |
-| Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error`     | `[SegmentMatcher.buildPath] 'nope' is not defined`                |
-| Missing required param                                                                         | `Error`     | `[SegmentMatcher.buildPath] Missing required param 'id'`          |
+| Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error`     | `[router.buildPath] 'nope' is not defined`                |
+| Missing required param                                                                         | `Error`     | `[router.buildPath] Missing required param 'id'`          |
 | Param doesn't match constraint                                                                 | `Error`     | `invalid format for {param}`                                      |
 | Encoder threw error                                                                            | Propagated  | Custom error                                                      |
 | Encoder mutates params                                                                         | `TypeError` | Cannot assign to read only property                               |
@@ -196,13 +196,13 @@ router.buildPath(123); // TypeError: [router.buildPath] route must be a non-empt
 router.buildPath(""); // TypeError: [router.buildPath] route must be a non-empty string, got ""
 
 // Bare core has no such check — a non-string name simply matches no route
-router.buildPath(123); // Error: [SegmentMatcher.buildPath] '123' is not defined
+router.buildPath(123); // Error: [router.buildPath] '123' is not defined
 
 // Route not found (both modes)
-router.buildPath("nonexistent"); // Error: [SegmentMatcher.buildPath] 'nonexistent' is not defined
+router.buildPath("nonexistent"); // Error: [router.buildPath] 'nonexistent' is not defined
 
 // Missing required param (both modes)
-router.buildPath("user", {}); // Error: [SegmentMatcher.buildPath] Missing required param 'id'
+router.buildPath("user", {}); // Error: [router.buildPath] Missing required param 'id'
 ```
 
 ## 7. Related Methods

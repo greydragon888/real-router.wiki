@@ -135,7 +135,7 @@ api.makeState("users.view", { id: "123" });
 
 Unlike `navigateToState`, `setRootPath`, and `addEventListener`, `makeState` does **not** throw `DISPOSED` on a disposed router — it is a pure state factory with no side effects.
 
-It can still fail there for a different reason: `dispose()` tears the route tree down, so **auto-building the path** finds nothing and throws `[SegmentMatcher.buildPath] '<name>' is not defined`. Pass `path` explicitly (fourth slot) and the call succeeds on a disposed router, because nothing needs the tree.
+It can still fail there for a different reason: `dispose()` tears the route tree down, so **auto-building the path** finds nothing and throws `[router.buildPath] '<name>' is not defined`. Pass `path` explicitly (fourth slot) and the call succeeds on a disposed router, because nothing needs the tree.
 
 ### Real-World Usage: browser-plugin
 
