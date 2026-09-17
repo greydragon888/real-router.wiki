@@ -339,6 +339,7 @@ type GuardFn = (
 - Child routes inherit parent path prefix automatically
 - `forwardTo` creates URL aliases, not redirect chains
 - `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
+- `forwardTo` must be a string or a function — any other truthy value throws `TypeError` at registration, with or without the validation plugin
 - Dynamic `forwardTo` callbacks must be synchronous (async throws `TypeError`)
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
 - A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))
