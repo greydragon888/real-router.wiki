@@ -35,6 +35,7 @@ import {
   serializeState,
   serializeRouterState,
   hydrateRouter,
+  getHydrationState,
   getStaticPaths,
   createRequestScope,
 } from "@real-router/ssr-utils";
@@ -197,7 +198,39 @@ await hydrateRouter(router, window.__SSR_STATE__, {
 });
 ```
 
-**Hydration scratchpad.** The full parsed state (including `state.context.<namespace>` payloads) is deposited into a one-shot scratchpad on the router's internals before `start()` runs, and cleared afterward. SSR loader plugins (`@real-router/ssr-data-plugin`, `@real-router/rsc-server-plugin`) read this scratchpad to skip their loader call when the server-resolved value for a namespace is already present — avoiding a redundant re-fetch on first paint. Single-shot: only the *first* `start()` triggered by `hydrateRouter` consumes it; subsequent `start()` calls run loaders normally.
+**Hydration scratchpad.** The full parsed state (including `state.context.<namespace>` payloads) is deposited into a one-shot scratchpad this package owns before `start()` runs, and the previous value is restored afterward. SSR loader plugins (`@real-router/ssr-data-plugin`, `@real-router/rsc-server-plugin`) read it through [`getHydrationState`](#gethydrationstaterouter) to skip their loader call when the server-resolved value for a namespace is already present — avoiding a redundant re-fetch on first paint. Single-shot: only the `start()` triggered by `hydrateRouter` reads a payload; subsequent `start()` calls run loaders normally.
+
+`hydrateRouter` throws for a value that is not a router, for a `Proxy` over one (Vue `reactive()` — store the router with `markRaw`) and for a router built by another copy of `@real-router/core`: the scratchpad is keyed by router identity, and a plugin reads it with the router it was installed on.
+
+---
+
+### `getHydrationState(router)`
+
+For plugin authors. Returns what the in-flight `hydrateRouter` call deposited for `router`, or `null` outside one.
+
+```typescript
+getHydrationState(router: Router): SerializedRouterState | null
+```
+
+Read it from a `start` interceptor: the value is restored when `hydrateRouter`'s `start()` settles, so a later `start()` reads `null`. There is no way to write it — only `hydrateRouter` does, so an application cannot pre-populate it to skip a loader outside hydration.
+
+```typescript
+import { getPluginApi } from "@real-router/core/api";
+import { getHydrationState } from "@real-router/ssr-utils";
+
+getPluginApi(router).addInterceptor("start", async (next, path) => {
+  const state = await next(path);
+  const hydrated = getHydrationState(router);
+
+  if (hydrated?.name === state.name) {
+    // reuse hydrated.context instead of loading again
+  }
+
+  return state;
+});
+```
+
+> ⚠ The plugin and `hydrateRouter` must resolve the **same copy** of `@real-router/ssr-utils`. Two copies hold two scratchpads, and the read returns `null` without an error — the loader simply runs again on first paint. `@real-router/ssr-data-plugin` and `@real-router/rsc-server-plugin` depend on this package directly so that one release line resolves to one copy.
 
 ---
 
