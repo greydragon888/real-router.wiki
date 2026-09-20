@@ -439,6 +439,8 @@ interface LoggerConfig {
 }
 ```
 
+> **Note — `context` names the call, so you can filter on it.** Every log the router itself emits opens with either `router`, where several calls reach one message, or `router.<call>` for one of them — `router.navigate`, `router.usePlugin`, `router.clearRoutes`. The console rendering is `[context] message`, and `callback` receives that same string verbatim as its second argument, so `if (context === "router.navigate")` is a usable filter. The set is **not** closed: a plugin logging through the router picks its own context.
+
 #### Logger Level Thresholds
 
 | Level | `log()` | `warn()` | `error()` |
