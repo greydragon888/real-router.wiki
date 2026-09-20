@@ -83,7 +83,16 @@ const shapeOf = (text) =>
     .replaceAll(/[`"'] \+ [`"']/gu, "")
     .replaceAll(/\$\{[^}]*\}/gu, HOLE)
     .replaceAll(/\{[^}]*\}/gu, HOLE)
-    .replaceAll(/"[^"]*"/gu, HOLE)
+    // ⚠ Only a VALUE, never a whole message. A page sometimes quotes the
+    // message inside double quotes inside the backticks
+    // (`` `NOT_STOPPED` — "[router.clear] Cannot clear routes…" ``), and
+    // collapsing that run erased the message: the span reduced to
+    // `NOT_STOPPED — {}`, carried no prefix and no anchor, and the checker
+    // skipped it. Measured — it missed a live `[router.clear]` rename that way.
+    // A value is short and holds no prefix; anything else stays.
+    .replaceAll(/"([^"]*)"/gu, (run, inner) =>
+      inner.length <= 40 && !inner.includes("[") ? HOLE : run,
+    )
     .replaceAll(/[`'"]/gu, "")
     .replace(/(?:…|\.\.\.)\s*$/u, "")
     .trim();
@@ -213,19 +222,37 @@ async function codeMessages() {
         ts.ScriptKind.TS,
       );
 
+      const isPlusChain = (n) =>
+        n !== undefined &&
+        ts.isBinaryExpression(n) &&
+        n.operatorToken.kind === ts.SyntaxKind.PlusToken;
+
+      // Sentence-like. `"react-server"` and `"./dist/esm"` are values.
+      const keep = (shape) =>
+        shape.length >= 12 && /\s/u.test(shape) && /[a-z]{3}/u.test(shape);
+
       const visit = (node) => {
         const isLiteral =
           ts.isStringLiteral(node) ||
           ts.isNoSubstitutionTemplateLiteral(node) ||
           ts.isTemplateExpression(node);
 
-        if (isLiteral) {
+        // ⚠ A CONCATENATED message is ONE message. Recording each operand on its
+        // own split every `+` chain into a prefixed head and a BARE tail, and the
+        // bare tail then answered for the whole message: it made the
+        // factory exemption fire on any quote sharing the tail's wording, which
+        // is how a live `[router.clear]` rename passed unnoticed. The outermost
+        // chain is taken whole and its operands are skipped.
+        if (isLiteral && !isPlusChain(node.parent)) {
           const shape = shapeOf(node.getText(source));
 
-          // Sentence-like. `"react-server"` and `"./dist/esm"` are values.
-          if (shape.length >= 12 && /\s/u.test(shape) && /[a-z]{3}/u.test(shape)) {
-            shapes.add(shape);
-          }
+          if (keep(shape)) shapes.add(shape);
+        }
+
+        if (isPlusChain(node) && !isPlusChain(node.parent)) {
+          const shape = shapeOf(node.getText(source));
+
+          if (keep(shape)) shapes.add(shape);
         }
 
         ts.forEachChild(node, visit);
@@ -260,8 +287,13 @@ function quotedSpans(text) {
     // always begins or ends mid-word, which is the only signature needed —
     // filtering on markup (`**`, `->`) as well was measured to add nothing.
     const proseSlice = /^\s|\s$/u.test(m[1]);
+    // ⚠ A CALL, not a quote. A page showing `TypeError("[router.x] …")` is
+    // quoting the constructor a reader will see in a stack, not the message the
+    // door prints, and reading it as one reported the page for dropping a prefix
+    // it never carried.
+    const callExpression = /^[A-Za-z][A-Za-z0-9_.]*\(/u.test(m[1]);
 
-    if (!proseSlice && (PREFIX.test(shape) || sentenceLike)) {
+    if (!proseSlice && !callExpression && (PREFIX.test(shape) || sentenceLike)) {
       spans.push({ raw: m[1], shape, line: lineOf(text, m.index) });
     }
   }
