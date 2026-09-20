@@ -176,11 +176,11 @@ Factory function must:
 | Condition                        | Error Type  | Message                                                  |
 | -------------------------------- | ----------- | -------------------------------------------------------- |
 | Factory not a function           | `TypeError` | `Expected plugin factory function, got {type}`           |
-| Factory returns non-object       | `TypeError` | `Plugin factory must return an object, got {type}`       |
-| Factory returns Promise          | `TypeError` | `Async plugin factories are not supported`               |
-| Plugin contains unknown property | `TypeError` | `Unknown property '{name}'. Plugin must only contain...` |
-| Duplicate factory                | `Error`     | `Plugin factory already registered. To re-register...`   |
-| Limit exceeded (50)              | `Error`     | `Plugin limit exceeded (50)`                             |
+| Factory returns non-object       | `TypeError` | `[router.usePlugin] Plugin factory must return an object, got {type}` |
+| Factory returns Promise          | `TypeError` | `[router.usePlugin] Async plugin factories are not supported…` |
+| Plugin contains unknown property | `TypeError` | `[router.usePlugin] Unknown property '{name}'. Plugin must only contain event handlers and optional teardown.` |
+| Duplicate factory                | `Error`     | `[router.usePlugin] Plugin factory already registered…` |
+| Limit exceeded (50)              | `Error`     | `[router.usePlugin] Plugin limit exceeded ({max})…` |
 | Factory throws error             | `Error`     | Original factory error                                   |
 
 ## 7. Related Methods

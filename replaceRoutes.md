@@ -93,7 +93,7 @@ Since this is not merely a preference: `clear()` refuses while a state is commit
 | Router disposed | `RouterError` | `DISPOSED` |
 | Route not object | `TypeError` | `[router.addRoute] Route must be an object, got {type}` |
 | Name not string | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` — **bare core too** |
-| Path not string | `TypeError` | `[router.addRoute] path must be a string` |
+| Path not string | `TypeError` | `[router.addRoute] Route path must be a string, got {type}` |
 | Whitespace in path | `Error` | `[router.addRoute] whitespace not allowed` |
 | Duplicate in batch | `Error` | `[router.addRoute] Duplicate route "{name}" in batch` |
 | Circular `forwardTo` in the batch | `Error` | `[router] Circular forwardTo: {chain}` — **bare core too** |

@@ -180,7 +180,7 @@ routesApi.add({
 | Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string, got {type}`    | ✅ always  |
 | Dotted route name                | `TypeError`   | `[router.addRoute] Route name "{name}" cannot contain dots. Use children array or { parent } option in addRoute() instead.` | ✅ always |
 | Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` | ✅ always |
-| Path not string                  | `TypeError`   | `[router.addRoute] path must be a string`                      | plugin     |
+| Path not string                  | `TypeError`   | `[router.addRoute] Route path must be a string, got {type}`    | plugin     |
 | Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     | plugin     |
 | Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              | ✅ always  |
 | Duplicate name in batch          | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`          | ✅ always  |

@@ -72,7 +72,7 @@ router.usePlugin({
 - **Allowed values**:
   - Valid `State` object with `name`, `params`, `path` fields
   - `null` or `undefined`
-- **On error**: `TypeError` — `[router.areStatesEqual] Invalid state: {type}. Expected State object with name, params, and path properties.`
+- **On error**: `TypeError` — `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` — the code numbers the argument, so state2 reports Invalid state2
 
 ### `state2` (required)
 
@@ -120,15 +120,15 @@ The method has no side effects — it's a pure function.
 
 | Condition                                    | Error Type  | Message                                                                   |
 | -------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| `state1` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state: {type}. Expected State object...` |
-| `state2` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state: {type}. Expected State object...` |
+| `state1` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` |
+| `state2` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state2: {type}. Expected State object.` |
 
 ### Error Examples
 
 ```typescript
 // Invalid object (not State)
 router.areStatesEqual({ foo: "bar" }, validState);
-// TypeError: [router.areStatesEqual] Invalid state: object. Expected State object...
+// TypeError: [router.areStatesEqual] Invalid state1: object. Expected State object.
 
 // String instead of State
 router.areStatesEqual(validState, "invalid");
