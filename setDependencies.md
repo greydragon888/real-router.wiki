@@ -97,9 +97,9 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 | Condition                 | Error Type    | Message                                  |
 | ------------------------- | ------------- | ---------------------------------------- |
 | Router disposed           | `RouterError` | `DISPOSED`                               |
-| `deps` not plain object   | `TypeError`   | `expected plain object, received {type}` |
-| Object with getters       | `TypeError`   | `Getters not allowed: "{key}"`           |
-| Dependency limit exceeded | `Error`       | `Dependency limit exceeded (100)...`     |
+| `deps` not plain object   | `TypeError`   | `[router.setDependencies] Invalid argument: expected plain object, received {type}` |
+| Object with getters       | `TypeError`   | `[router.setDependencies] Getters not allowed: "{key}"` |
+| Dependency limit exceeded | `Error`       | `[router.setDependencies] Dependency limit exceeded (100). Current: {n}, this batch adds {m}.` |
 
 > **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
 

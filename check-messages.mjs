@@ -59,8 +59,13 @@ const ROOT = findMonorepo();
 // (`[router.${methodName}]`), and leaving the sentinel out of the class made
 // `split` read such a message as having no prefix at all. Measured — that one
 // omission produced 31 of 45 findings, every one of them false.
+// ⚠ `[@real-router/<package>]` belongs here too. A plugin that is not the
+// validation one prefixes with its own package name (`ERROR_PREFIX` in
+// `ssr-data-plugin` and `persistent-params-plugin`), and leaving that family out
+// made a correctly-prefixed quote read as having no prefix at all — which then
+// matched a `[router.{}]` message and reported the page as dropping one.
 const PREFIX =
-  /^\[(router(\.[A-Za-z$.{}\u{1}]+)?|RouterError(\.[A-Za-z]+)?|validation-plugin)\]/u;
+  /^\[(router(\.[A-Za-z$.{}\u{1}]+)?|RouterError(\.[A-Za-z]+)?|validation-plugin|@real-router\/[a-z-]+)\]/u;
 
 /** Stands in for a substitution, on either side. Never appears in prose. */
 const HOLE = "\u{1}";
@@ -162,14 +167,31 @@ async function codeMessages() {
   const ts = (await import(`file://${tsPath}`)).default;
   const shapes = new Set();
 
+  // ⚠ A SYMLINKED directory answers `isDirectory()` with false, and this repo
+  // symlinks `shared/*` into each consumer's `src` — so a walk that trusts the
+  // dirent skips every shared source. Measured: the ssr loader's
+  // `factory for route "…" must return a function` was invisible, and the page
+  // quoting it read as naming the wrong door. `statSync` follows the link;
+  // `seen` keeps a link back into the tree from looping.
+  const seen = new Set();
   const walkDir = (dir, out = []) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
+    const real = fs.realpathSync(dir);
 
-      if (entry.isDirectory()) walkDir(full, out);
-      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
-        out.push(full);
+    if (seen.has(real)) return out;
+    seen.add(real);
+
+    for (const entry of fs.readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      let stat;
+
+      try {
+        stat = fs.statSync(full);
+      } catch {
+        continue;
       }
+
+      if (stat.isDirectory()) walkDir(full, out);
+      else if (/\.tsx?$/.test(entry) && !entry.endsWith(".d.ts")) out.push(full);
     }
 
     return out;
@@ -260,14 +282,16 @@ function quotedSpans(text) {
  * finding disappears in silence.
  */
 const KNOWN = new Set([
-  "addDeactivateGuard.md:124",
+  // ⚠ Not a prefix question. The page documents a 200-handler limit whose
+  // message the code raises as `[router.${methodName}] Lifecycle handler limit
+  // exceeded`, and 201 guards through `getLifecycleApi().addDeactivateGuard` do
+  // not reach it — measured. Whether the limit counts something else, or the row
+  // documents a refusal that no longer fires, is a question for the source.
   "addDeactivateGuard.md:127",
-  "makeState.md:76",
-  "setDependencies.md:100",
-  "setDependencies.md:101",
-  "setDependencies.md:102",
-  "setRootPath.md:9",
-  "ssr-data-plugin.md:165",
+  // ⚠ Prose, not a quote: the sentence names the error FAMILY in a
+  // parenthetical, and the same page's table carries both members with
+  // `[router]` three rows above. Prefixing a family name would read as a message
+  // that exists in that exact form.
   "updateRoute.md:194",
 ]);
 

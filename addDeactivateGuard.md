@@ -121,7 +121,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | Invalid route name           | `TypeError`   | `[router.addDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                                                               |
 | Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
-| Factory returns non-function | `TypeError`   | `Factory must return a function, got {type}`                                            |
+| Factory returns non-function | `TypeError`   | `[router.canDeactivate] Factory must return a function, got {type}` — the prefix names the guard KIND, not this door |
 | Factory throws error         | `Error`       | Original factory error                                                                  |
 | Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                              |
 | Limit exceeded (200)         | `Error`       | `Lifecycle handler limit exceeded (200)`                                                |

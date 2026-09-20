@@ -162,7 +162,7 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 
 | Input | Error |
 | ------------------------------------ | ------------------------------------------------ |
-| Factory returns non-function | `factory for route "X" must return a function` |
+| Factory returns non-function | `[@real-router/ssr-data-plugin] factory for route "X" must return a function` |
 
 **Runtime** (per-navigation, function-form `ssr` resolver):
 

@@ -6,7 +6,7 @@
 - **When to use**:
   - In plugins that need to modify the router's base URL at runtime
   - Adding global query parameter declarations (e.g. persistent-params-plugin)
-  - Adding a global **path** parameter — `setRootPath("/app/:tenant")` makes `tenant` a required path param of every route, so `buildPath("home", { tenant: "t1" })` yields `/app/t1/home` and omitting the value throws `Missing required param`
+  - Adding a global **path** parameter — `setRootPath("/app/:tenant")` makes `tenant` a required path param of every route, so `buildPath("home", { tenant: "t1" })` yields `/app/t1/home` and omitting the value throws `[router.buildPath] Missing required param '{name}'`
   - Dynamic base path per environment or microfrontend prefix
 
 ## 2. Signature
