@@ -63,7 +63,7 @@ Operation names above are the ones the **messages** print. The route-CRUD trio i
 
 ## 4. Error Message Format
 
-All error messages follow a consistent format:
+Errors this plugin raises itself follow a consistent format. Two spellings are not this — see the note below and §5:
 
 ```
 [router.METHOD] descriptive message, got ${typeDescription}
@@ -87,6 +87,8 @@ Examples:
 | `RangeError`     | Limit exceeded (maxPlugins, maxLifecycleHandlers, maxDependencies) |
 
 Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`.
+
+The forward-chain checks are a third spelling: they hand the map to core's `resolveForwardChain`, so a cycle or an over-deep chain is refused by CORE, with core's own `[router]` prefix ([#2456](https://github.com/greydragon888/real-router/issues/2456)) — on `add`, `replace` and `update` alike.
 
 ## 5. Retrospective Validation
 

@@ -157,7 +157,7 @@ routesApi.add({
 
 ## 6. Possible Errors
 
-> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `DISPOSED`, the reserved `@@`-prefix name, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design; a path duplicating an already-registered route is silently last-wins-**shadowed**), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), a truthy `forwardTo` that is neither a string nor a synchronous function, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The reserved-`@@`-name backstop also **type-checks the name** it is about to test, so a non-string `name` is refused with the same `[router.addRoute] Route name must be a string, got {type}` the plugin would give, at every one of the five population entry points including the constructor — which the plugin cannot reach at all, since it installs through `usePlugin` after construction. The remaining **type/shape** rows — path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a `forwardTo` target that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`. Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `DISPOSED`, the reserved `@@`-prefix name, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the path-duplicate guard is batch-only by design; a path duplicating an already-registered route is silently last-wins-**shadowed**), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), a truthy `forwardTo` that is neither a string nor a synchronous function, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The reserved-`@@`-name backstop also **type-checks the name** it is about to test, so a non-string `name` is refused with the same `[router.addRoute] Route name must be a string, got {type}` the plugin would give, at every one of the five population entry points including the constructor — which the plugin cannot reach at all, since it installs through `usePlugin` after construction. The remaining **type/shape** rows — path not a string, whitespace, `canActivate`/`decodeParams`/… not a function, `defaultParams` not an object, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a **string** `forwardTo` naming a route that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`. A **callback** `forwardTo` is different — it is resolved on the match path, and a name the table does not hold is refused there with `[router] Route "{name}" does not exist`, which carries no `code`. Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
 
 > **Default-channel guard — always on.** A route whose `defaultParams` names a key its own `path` declares with `?` is rejected at registration, with or without the plugin. The slot is the channel: put the value in `defaultSearch`.
 >
@@ -194,8 +194,8 @@ routesApi.add({
 | `decodeParams` not function      | `TypeError`   | `decodeParams must be a function`                              | plugin     |
 | `encodeParams` not function      | `TypeError`   | `encodeParams must be a function`                              | plugin     |
 | `forwardTo` target doesn't exist | `Error`       | `forwardTo target "{name}" does not exist`                     | plugin     |
-| Circular redirect                | `Error`       | `Circular forwardTo: {chain}`                                  | ✅ always  |
-| Chain depth exceeded             | `Error`       | `forwardTo chain exceeds maximum depth`                        | ✅ always  |
+| Circular redirect                | `Error`       | `[router] Circular forwardTo: {chain}`                                  | ✅ always  |
+| Chain depth exceeded             | `Error`       | `[router] forwardTo chain exceeds maximum depth`                        | ✅ always  |
 | truthy `forwardTo` not string or function | `TypeError` | `forwardTo must be a string or function for route "{name}", got {type}` | ✅ always |
 | `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           | ✅ always  |
 | Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             | ✅ always  |
@@ -230,7 +230,7 @@ routesApi.add([
   { name: "A", path: "/a", forwardTo: "B" },
   { name: "B", path: "/b", forwardTo: "A" },
 ]);
-// Error: Circular forwardTo: A -> B -> A
+// Error: [router] Circular forwardTo: A → B → A
 
 // Invalid canActivate
 routesApi.add({

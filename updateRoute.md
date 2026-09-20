@@ -187,8 +187,8 @@ routesApi.update("dashboard", {
 | `encodeParams` is async                        | `TypeError`      | `[router.updateRoute] encodeParams cannot be an async function`                               |
 | `forwardTo` callback is async                  | `TypeError`      | `[router.updateRoute] forwardTo callback cannot be an async function`                         |
 | `forwardTo` target doesn't exist               | `Error`          | `[router.updateRoute] forwardTo target "X" does not exist`                                    |
-| `forwardTo` creates cycle                      | `Error`          | `Circular forwardTo: A → B → A`                                                               |
-| `forwardTo` chain > 100                        | `Error`          | `forwardTo chain exceeds maximum depth (100): ...`                                            |
+| `forwardTo` creates cycle                      | `Error`          | `[router] Circular forwardTo: A → B → A`                                                               |
+| `forwardTo` chain > 100                        | `Error`          | `[router] forwardTo chain exceeds maximum depth (100): ...`                                            |
 | `forwardTo` target requires unavailable params | `Error`          | `[router.updateRoute] forwardTo target "X" requires params [Y] that are not available in source route "Z"` |
 
 > **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core trusts its input: `DISPOSED`, the core-resolved forward-chain errors (`Circular forwardTo`, `forwardTo chain exceeds maximum depth`), and a **truthy `forwardTo` that is neither a string nor a synchronous function** are always thrown. The `forwardTo` checks are core guards, with the same wording `add` / `replace` give — `forwardTo must be a string or function for route "X", got {type}` and `forwardTo callback cannot be async for route "X"`; with the plugin its own `[router.updateRoute]` messages fire first (rows above), without it core's do — either way `update` rejects the value at registration instead of deferring a `TypeError` to navigation. A **non-string `name`** is always rejected too, with the plugin's own wording (`[router.updateRoute] Route name must be a string, got {type}`) — the reserved-name backstop type-checks its input before testing it. A **reserved `@@` route name** is also always rejected (`[router.updateRoute] Route name "@@…" uses the reserved "@@" prefix` — internal routes cannot be updated, with or without the plugin). The other type-validation rows, `route does not exist` (for a non-`@@` name), and `forwardTo target does not exist` still require the validation-plugin — without it `update("nonexistent", …)` is a **genuine no-op**: it neither throws nor seeds any config/guard, and emits no `TREE_CHANGED` event. Register `validationPlugin()` (typically `__DEV__`-gated) for the throwing checks.
@@ -220,7 +220,7 @@ routesApi.update("route", [] as any); // TypeError: got array
 
 // forwardTo errors
 routesApi.update("a", { forwardTo: "nonexistent" }); // Error: target does not exist
-routesApi.update("a", { forwardTo: "a" }); // Error: Circular forwardTo
+routesApi.update("a", { forwardTo: "a" }); // Error: [router] Circular forwardTo: a → a
 
 // Transformer function errors
 routesApi.update("r", { decodeParams: "string" as any }); // TypeError: must be a function
