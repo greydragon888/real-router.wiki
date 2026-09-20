@@ -357,6 +357,7 @@ Auto-resets on the next successful transition. `resetError()` is also available 
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | React version                           | 19.2+ (Ink v7 requires it — there is no `/legacy/ink`)                                               |
 | Ink version                             | 7.0.0+ (optional peer — not installed unless you use `/ink`)                                         |
+| ESM-only subpath                        | `import` only — `require("@real-router/react/ink")` fails. From CommonJS, `await import("@real-router/react/ink")` resolves and type-checks |
 | No `<Link>`                             | DOM-only primitive; use `InkLink`                                                                    |
 | No `<RouteView>`                        | `<Activity>` in terminal UIs is untested; use `useRouteNode("")` + switch                            |
 | No `announceNavigation`                 | `createRouteAnnouncer` depends on `document.querySelector` and `requestAnimationFrame`               |
