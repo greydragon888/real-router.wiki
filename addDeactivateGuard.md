@@ -124,7 +124,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | Factory returns non-function | `TypeError`   | `[router.canDeactivate] Factory must return a function, got {type}` — the prefix names the guard KIND, not this door |
 | Factory throws error         | `Error`       | Original factory error                                                                  |
 | Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                              |
-| Limit exceeded (200)         | `Error`       | `Lifecycle handler limit exceeded (200)`                                                |
+| Limit exceeded (200)         | `RangeError`  | `[router.canDeactivate] Lifecycle handler limit exceeded (200). This indicates too many routes with individual handlers…` — the count is **routes that have a handler**, not handlers on one route: 201 guards on a single route do not reach it, one guard on each of 201 routes does |
 
 ## 7. Related Methods
 

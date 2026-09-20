@@ -282,12 +282,6 @@ function quotedSpans(text) {
  * finding disappears in silence.
  */
 const KNOWN = new Set([
-  // ⚠ Not a prefix question. The page documents a 200-handler limit whose
-  // message the code raises as `[router.${methodName}] Lifecycle handler limit
-  // exceeded`, and 201 guards through `getLifecycleApi().addDeactivateGuard` do
-  // not reach it — measured. Whether the limit counts something else, or the row
-  // documents a refusal that no longer fires, is a question for the source.
-  "addDeactivateGuard.md:127",
   // ⚠ Prose, not a quote: the sentence names the error FAMILY in a
   // parenthetical, and the same page's table carries both members with
   // `[router]` three rows above. Prefixing a family name would read as a message
