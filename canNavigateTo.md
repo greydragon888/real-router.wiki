@@ -168,6 +168,7 @@ every crash in user code it runs while answering, comes back as `false`:
 - Async guard encountered → `false` (warning logged only under `@real-router/validation-plugin`; core is silent)
 - Guard throws error → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
 - A dynamic `forwardTo`, a `forwardState` interceptor, or an argument bag that throws on read → `false` + `logger.warn`
+- A dynamic `forwardTo` that returns **cleanly** but names a route the table does not hold, closes a cycle, or hands back a non-string → `false` + `logger.warn` as well. Nothing in user code threw here: CORE refuses from inside the same `try`, and the swallowed message is one of the four in [forwardState](./forwardState)
 
 Two things outside that set **do** throw, and both matter because this predicate
 is called from renders:

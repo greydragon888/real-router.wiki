@@ -184,22 +184,25 @@ routesApi.add({
 | Whitespace in path               | `Error`       | `[router.addRoute] whitespace not allowed`                     | plugin     |
 | Route already exists             | `Error`       | `[router.addRoute] Route "{name}" already exists`              | ✅ always  |
 | Duplicate name in batch          | `Error`       | `[router.addRoute] Duplicate route "{name}" in batch`          | ✅ always  |
-| Duplicate path in batch          | `Error`       | `Path "{path}" is already defined`                             | ✅ batch   |
+| Duplicate path in batch          | `Error`       | `[router.addRoute] Path "{path}" is already defined`            | ✅ batch   |
 | Parent doesn't exist             | `Error`       | `[router.addRoute] Parent route "{parentName}" does not exist` | ✅ always  |
 | `parent` not string              | `TypeError`   | `[router.addRoute] parent option must be a non-empty string`   | plugin     |
 | `children` not array             | `TypeError`   | `[router.addRoute] Route "{name}" children must be an array`   | plugin     |
-| `canActivate` not function       | `TypeError`   | `canActivate must be a function`                               | plugin     |
-| `canDeactivate` not function     | `TypeError`   | `canDeactivate must be a function`                             | plugin     |
-| `defaultParams` not object       | `TypeError`   | `defaultParams must be an object`                              | plugin     |
-| `decodeParams` not function      | `TypeError`   | `decodeParams must be a function`                              | plugin     |
-| `encodeParams` not function      | `TypeError`   | `encodeParams must be a function`                              | plugin     |
-| `forwardTo` target doesn't exist | `Error`       | `forwardTo target "{name}" does not exist`                     | plugin     |
+| `canActivate` not function       | `TypeError`   | `[router.addRoute] canActivate must be a function, got {type}`  | plugin     |
+| `canDeactivate` not function     | `TypeError`   | `[router.addRoute] canDeactivate must be a function, got {type}` | plugin    |
+| `defaultParams` not object       | `TypeError`   | `[router.addRoute] defaultParams must be an object for route "{name}", got {type}` | plugin |
+| `decodeParams` not function      | `TypeError`   | `[router.addRoute] Route "{name}" decodeParams must be a function` | plugin  |
+| `encodeParams` not function      | `TypeError`   | `[router.addRoute] Route "{name}" encodeParams must be a function` | plugin  |
+| `forwardTo` target doesn't exist | `ReferenceError` | `[router.addRoute] forwardTo target "{name}" does not exist for route "{source}"` | plugin |
+| `forwardTo` target needs a param the source lacks | `Error` | `[router.addRoute] forwardTo target "{name}" requires params [{list}] that are not available in source route "{source}"` | plugin |
 | Circular redirect                | `Error`       | `[router] Circular forwardTo: {chain}`                                  | ✅ always  |
-| Chain depth exceeded             | `Error`       | `[router] forwardTo chain exceeds maximum depth`                        | ✅ always  |
+| Chain depth exceeded             | `Error`       | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}`       | ✅ always  |
 | truthy `forwardTo` not string or function | `TypeError` | `forwardTo must be a string or function for route "{name}", got {type}` | ✅ always |
-| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async`                           | ✅ always  |
-| Route with getter/setter         | `TypeError`   | `must not have getters or setters`                             | ✅ always  |
-| Route is class instance          | `TypeError`   | `must be a plain object`                                       | ✅ always  |
+| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async for route "{name}". Async functions break matchPath/buildPath.` | ✅ always |
+| Route with getter/setter         | `TypeError`   | `[router.addRoute] Route must not have getters or setters`     | ✅ always  |
+| Route is class instance          | `TypeError`   | `[router.addRoute] Route must be a plain object, got {type}`   | ✅ always  |
+
+> **The Message column quotes what the code prints, prefix included.** Two rows have no prefix because the message itself has none — the truthy-`forwardTo` type refusal and the async-callback one are raised by core with bare text, and they are registered as such in `message-prefix-authority-1845.test.ts` ([#2456](https://github.com/greydragon888/real-router/issues/2456)). Adding a prefix to those quotes would make the table wrong, not consistent.
 
 ### Error Examples
 

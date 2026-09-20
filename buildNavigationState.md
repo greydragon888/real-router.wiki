@@ -85,7 +85,7 @@ with `?` (see [Query Channel](#query-channel) below). Measured in bare core:
 `buildNavigationState("list", { cat: "a", page: "2" })` on `/list/:cat?page`
 throws rather than returning anything.
 
-Error messages include `"buildNavigationState"` for easy identification:
+Error messages for the argument checks include `"buildNavigationState"` for easy identification:
 
 ```
 [router.buildNavigationState] Invalid routeName: number. Expected string.

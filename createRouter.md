@@ -240,6 +240,8 @@ const router = createRouter(routes, {
 | Same paths for different routes | `Error`     | Routes share the same path                                  |
 | Route `name` is not a string    | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` |
 | Reserved `@@` route name        | `Error`     | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
+| Circular `forwardTo` in the initial routes | `Error` | `[router] Circular forwardTo: {chain}` |
+| `forwardTo` chain longer than the cap | `Error` | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}` |
 
 > **All four run bare-core**, and for the constructor that is the only layer
 > there is: `@real-router/validation-plugin` installs through `router.usePlugin()`,

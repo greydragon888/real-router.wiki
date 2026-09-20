@@ -77,6 +77,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 | Router already started | `ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
 | Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
 | Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
+| Matched route has a dynamic `forwardTo` that cannot resolve | native `Error`/`TypeError`, **no `code`** | The boot matches the path, which resolves the forward; the four refusals of [forwardState](./forwardState) **reject** the Promise. ⚠ `allowNotFound: true` does NOT rescue the ghost-route case — measured, the refusal is identical with the option on and off, because the throw is upstream of the not-found fallback |
 | Guard blocked transition | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | Guard returned `false`; Promise rejects |
 | Transition cancelled | `CANCELLED` | `stop()` called during async transition; Promise rejects |
 

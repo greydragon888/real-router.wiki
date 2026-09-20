@@ -419,7 +419,10 @@ Closed by #2143.
 
 **The predicate is total — it never throws from inside a render.** Anything that
 runs user code while it answers resolves to `false` plus a `logger.warn`: a
-dynamic `forwardTo` callback that throws, and the argument bags themselves. The
+dynamic `forwardTo` callback that throws, a dynamic `forwardTo` that returns
+cleanly but names a ghost route, closes a cycle or hands back a non-string — that
+one is CORE refusing from inside the same `try`, not user code throwing — and the
+argument bags themselves. The
 bags matter because both branches read them — the exact branch splits path from
 query, the ancestor branch recombines them — so a `Proxy`, a getter, or a
 framework's reactive object whose read throws is answered, not propagated. A

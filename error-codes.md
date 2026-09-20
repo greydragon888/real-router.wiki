@@ -118,6 +118,8 @@ await router.start("");
 
 **How to fix / observe**: Ensure the route exists, enable `allowNotFound`, or subscribe to `onTransitionError` for strict-mode entry-point failures.
 
+⚠ **`allowNotFound` does not reach a dynamic `forwardTo` naming a route that does not exist.** That case is refused upstream of the not-found fallback with `[router] Route "{name}" does not exist` — a plain `Error` with **no `code`**, so it is not this code at all. Measured: identical with the option on and off ([#2456](https://github.com/greydragon888/real-router/issues/2456)).
+
 ```typescript
 // ❌ This will throw ROUTE_NOT_FOUND
 router.navigate("nonexistent-route");

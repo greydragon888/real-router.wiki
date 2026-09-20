@@ -22,7 +22,7 @@ pluginApi.matchPath<P extends Params = Params>(
 ```
 
 > **An own `__proto__` key in the URL is DROPPED, never thrown.** A URL is not
-> your code, and `matchPath` must never throw on input — a link from anywhere
+> your code, and `matchPath` must never throw on INPUT — a link from anywhere
 > would otherwise crash a `popstate` handler. The key is removed from the query
 > bag and the rest of the URL matches normally. The same happens to a bag YOU
 > write: it is dropped there too, not refused.
@@ -71,6 +71,7 @@ pluginApi.matchPath<P extends Params = Params>(
 | ------------------- | ----------------------------------------------------------------- |
 | `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}` |
 | Decoder throws      | Error propagated (not suppressed)                                 |
+| A matched route has a dynamic `forwardTo` | the four refusals of [forwardState](./forwardState) propagate — `matchPath` resolves the forward, and they throw synchronously out of it |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
 

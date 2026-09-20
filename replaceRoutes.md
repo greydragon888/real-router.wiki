@@ -96,6 +96,8 @@ Since this is not merely a preference: `clear()` refuses while a state is commit
 | Path not string | `TypeError` | `[router.addRoute] path must be a string` |
 | Whitespace in path | `Error` | `[router.addRoute] whitespace not allowed` |
 | Duplicate in batch | `Error` | `[router.addRoute] Duplicate route "{name}" in batch` |
+| Circular `forwardTo` in the batch | `Error` | `[router] Circular forwardTo: {chain}` — **bare core too** |
+| `forwardTo` chain longer than the cap | `Error` | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}` — **bare core too** |
 
 > **Without `@real-router/validation-plugin`, most rows above are NOT thrown.** Core always throws `DISPOSED`, `route must be a non-array object`, **`Duplicate in batch`** (a core guard — `replace([{ name: "x" }, { name: "x" }])` throws `[router.addRoute] Duplicate route "x" in batch` instead of letting the later route silently shadow the earlier one), **reserved `@@` names** and **in-batch duplicate paths** (`[router.addRoute] Path "/x" is already defined`, the silent-shadow case where a later route's path hides an earlier one), and the core `forwardTo` errors (a truthy value that is neither a string nor a function, `Circular forwardTo`, async callback, chain-depth, invalid path constraint). The reserved-name + dup-path checks have bare-core parity with `add`, and so does the **name type** check — a non-string `name` is refused bare-core with the plugin's own message. Only the remaining path/shape **type**-validations still require the plugin. Register `validationPlugin()` (typically `__DEV__`-gated) for those checks.
 
