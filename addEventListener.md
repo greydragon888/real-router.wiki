@@ -123,8 +123,8 @@ unsub(); // Safe
 | Router is disposed | `RouterError` | `DISPOSED` |
 | Invalid event name | `TypeError` | `[router.addEventListener] Invalid event name: {eventName}. Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error` — **needs [`@real-router/validation-plugin`](./validation-plugin)**; bare core registers the listener under the unknown name, where nothing will ever emit it |
 | Callback is not a function | `TypeError` | `[router.addEventListener] callback must be a function, got {type}` — **needs the same plugin**; bare core accepts the value and never calls it |
-| Same callback reference registered twice for one event | `Error` | `Duplicate listener for "{eventName}"` |
-| Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
+| Same callback reference registered twice for one event | `Error` | `[router] Duplicate listener for "{eventName}"` |
+| Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `[router] Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
 
 Validation order: the disposed check runs first and is always on; the event-name and callback-type checks follow **only when the validation plugin is installed**; then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()` — those two are core's own, and fire with or without the plugin (measured).
 
@@ -139,7 +139,7 @@ const handler = () => {};
 
 pluginApi.addEventListener(events.TRANSITION_SUCCESS, handler);
 pluginApi.addEventListener(events.TRANSITION_SUCCESS, handler);
-// → throws: Duplicate listener for "$$success"
+// → throws: [router] Duplicate listener for "$$success"
 ```
 
 To re-register, unsubscribe first or wrap each registration in a fresh closure (rare; usually the underlying intent is "I want N independent listeners with the same body", which is exactly what `subscribe()` already supports).

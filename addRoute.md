@@ -197,8 +197,8 @@ routesApi.add({
 | `forwardTo` target needs a param the source lacks | `Error` | `[router.addRoute] forwardTo target "{name}" requires params [{list}] that are not available in source route "{source}"` | plugin |
 | Circular redirect                | `Error`       | `[router] Circular forwardTo: {chain}`                                  | ✅ always  |
 | Chain depth exceeded             | `Error`       | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}`       | ✅ always  |
-| truthy `forwardTo` not string or function | `TypeError` | `forwardTo must be a string or function for route "{name}", got {type}` | ✅ always |
-| `forwardTo` is async function    | `TypeError`   | `forwardTo callback cannot be async for route "{name}". Async functions break matchPath/buildPath.` | ✅ always |
+| truthy `forwardTo` not string or function | `TypeError` | `[router] forwardTo must be a string or function for route "{name}", got {type}` | ✅ always |
+| `forwardTo` is async function    | `TypeError`   | `[router] forwardTo callback cannot be async for route "{name}". Async functions break matchPath/buildPath.` | ✅ always |
 | Route with getter/setter         | `TypeError`   | `[router.addRoute] Route must not have getters or setters`     | ✅ always  |
 | Route is class instance          | `TypeError`   | `[router.addRoute] Route must be a plain object, got {type}`   | ✅ always  |
 
