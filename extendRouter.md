@@ -72,7 +72,8 @@ api.extendRouter({ buildUrl: () => "/url" });
 
 // Second plugin tries the same key — throws
 api.extendRouter({ buildUrl: () => "/other" });
-// RouterError: PLUGIN_CONFLICT — "Cannot extend router: property "buildUrl" already exists"
+// RouterError: PLUGIN_CONFLICT —
+// "[router.extendRouter] Cannot extend router: property "buildUrl" already exists"
 ```
 
 ### Atomicity

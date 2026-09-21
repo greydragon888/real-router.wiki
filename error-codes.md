@@ -409,7 +409,7 @@ See [extendRouter](./extendRouter) for full documentation.
 **When thrown**: `getPluginApi(router).claimContextNamespace(name)` for a `name` another plugin already claimed on this router. The message names it:
 
 ```
-Cannot claim context namespace: "data" is already claimed by another plugin
+[router.claimContextNamespace] Cannot claim context namespace: "data" is already claimed by another plugin
 ```
 
 This is the sibling of [PLUGIN_CONFLICT](#plugin_conflict) — same shape, different surface: that one guards the router INSTANCE against two plugins adding the same method, this one guards the STATE against two plugins writing the same namespace.
