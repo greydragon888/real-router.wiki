@@ -647,7 +647,8 @@ parameter was simply gone from the URL; `search-schema` threw out of a
 navigation.
 
 Core publishes the two primitives it uses for this, at
-`@real-router/core/utils`:
+`@real-router/core/utils` — a subpath that carries core's other discipline
+primitives as well, the refusal `raiser` among them:
 
 ```typescript
 import { copyFields, putField } from "@real-router/core/utils";
