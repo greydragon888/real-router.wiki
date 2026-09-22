@@ -118,7 +118,7 @@ expect(() => {
 router.dispose();
 expect(() => {
   lifecycle.removeActivateGuard("home");
-}).toThrowError("DISPOSED");
+}).toThrowError(expect.objectContaining({ code: "DISPOSED" }));
 ```
 
 ### Edge Cases

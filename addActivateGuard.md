@@ -253,5 +253,5 @@ const lifecycle = getLifecycleApi(router);
 
 router.dispose();
 
-lifecycle.addActivateGuard("home", true); // throws RouterError("DISPOSED")
+lifecycle.addActivateGuard("home", true); // throws RouterError, code "DISPOSED"
 ```

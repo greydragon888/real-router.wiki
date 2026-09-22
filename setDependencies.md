@@ -312,7 +312,7 @@ const depsApi = getDependenciesApi(router);
 
 expect(() => {
   depsApi.setAll({ foo: 2 });
-}).toThrowError("DISPOSED");
+}).toThrowError(expect.objectContaining({ code: "DISPOSED" }));
 ```
 
 ### Edge Cases

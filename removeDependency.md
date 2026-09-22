@@ -214,7 +214,7 @@ router.dispose();
 
 expect(() => {
   depsApi.remove("foo");
-}).toThrowError("DISPOSED");
+}).toThrowError(expect.objectContaining({ code: "DISPOSED" }));
 ```
 
 ### Safe Cleanup Pattern

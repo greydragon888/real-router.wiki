@@ -238,7 +238,7 @@ freshRouter.dispose();
 
 expect(() => {
   freshLifecycle.addDeactivateGuard("home", true);
-}).toThrowError(errorCodes.ROUTER_DISPOSED);
+}).toThrowError(expect.objectContaining({ code: errorCodes.ROUTER_DISPOSED }));
 ```
 
 ### Limits
