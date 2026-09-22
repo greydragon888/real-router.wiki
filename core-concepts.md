@@ -64,7 +64,7 @@ const routes = [
 ];
 ```
 
-> **A flat dotted `name` is REJECTED.** `{ name: "users.profile", path: "/:id" }` in the list throws `[router.constructor] Route name "users.profile" cannot contain dots` — with or without `@real-router/validation-plugin`. Nest with `children` (or add later with `{ parent }`); the full dotted name `users.profile` is what the tree derives, and it is what you pass everywhere a route is ADDRESSED — `navigate`, `isActiveRoute`, `get`, `update`, `remove`. If you needed the flat spelling's URL (`/:id` rather than `/users/:id`), keep it with the absolute marker: `children: [{ name: "profile", path: "~/:id" }]` gives the same `users.profile` at the same path.
+> **A flat dotted `name` is REJECTED.** `{ name: "users.profile", path: "/:id" }` in the list throws `[router] Route name "users.profile" cannot contain dots` — with or without `@real-router/validation-plugin`. Nest with `children` (or add later with `{ parent }`); the full dotted name `users.profile` is what the tree derives, and it is what you pass everywhere a route is ADDRESSED — `navigate`, `isActiveRoute`, `get`, `update`, `remove`. If you needed the flat spelling's URL (`/:id` rather than `/users/:id`), keep it with the absolute marker: `children: [{ name: "profile", path: "~/:id" }]` gives the same `users.profile` at the same path.
 
 ---
 
