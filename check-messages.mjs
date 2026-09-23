@@ -32,6 +32,10 @@
 // Needs the monorepo AND its `node_modules/typescript`. Looked up at
 // $REAL_ROUTER_ROOT, then at ../real-router next to this checkout; when either is
 // missing the run SAYS no checks ran rather than passing silently.
+//
+// Before reading a page the run checks its own extractor against the monorepo's
+// raiser-head fixture (#2537), and refuses the same way when the answer is wrong
+// or the fixture is gone — see `FIXTURE`.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -152,8 +156,20 @@ function shareAnchor(codeBody, quoteBody) {
 
 // ---- the code side ----------------------------------------------------------
 
+/** The monorepo's own `typescript`, or undefined when it cannot be loaded. */
+async function loadTypescript() {
+  if (!ROOT) return undefined;
+
+  const tsPath = path.join(ROOT, "node_modules", "typescript", "lib", "typescript.js");
+
+  if (!fs.existsSync(tsPath)) return undefined;
+
+  return (await import(`file://${tsPath}`)).default;
+}
+
 /**
- * Every message-like literal the packages hold, as a shape.
+ * Every message-like literal under `roots` — directories, or single files — as
+ * a shape.
  *
  * ⚠ EVERY literal, not only a `new`/call argument. A message reaches a caller
  * through more shapes than one: `new RouterError(code, { message })` hides it in
@@ -166,14 +182,7 @@ function shareAnchor(codeBody, quoteBody) {
  * it flags wrongly wastes a reader's time, and the second is what gets a checker
  * deleted.
  */
-async function codeMessages() {
-  if (!ROOT) return undefined;
-
-  const tsPath = path.join(ROOT, "node_modules", "typescript", "lib", "typescript.js");
-
-  if (!fs.existsSync(tsPath)) return undefined;
-
-  const ts = (await import(`file://${tsPath}`)).default;
+function messagesUnder(ts, roots) {
   const shapes = new Set();
 
   // ⚠ A SYMLINKED directory answers `isDirectory()` with false, and this repo
@@ -184,6 +193,13 @@ async function codeMessages() {
   // `seen` keeps a link back into the tree from looping.
   const seen = new Set();
   const walkDir = (dir, out = []) => {
+    // A single file is its own walk: the fixture check reads one at a time.
+    if (fs.statSync(dir).isFile()) {
+      out.push(dir);
+
+      return out;
+    }
+
     const real = fs.realpathSync(dir);
 
     if (seen.has(real)) return out;
@@ -206,13 +222,7 @@ async function codeMessages() {
     return out;
   };
 
-  const srcDirs = fs
-    .readdirSync(path.join(ROOT, "packages"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(ROOT, "packages", entry.name, "src"))
-    .filter((dir) => fs.existsSync(dir));
-
-  for (const dir of srcDirs) {
+  for (const dir of roots) {
     for (const file of walkDir(dir)) {
       const source = ts.createSourceFile(
         file,
@@ -346,6 +356,119 @@ async function codeMessages() {
   }
 
   return [...shapes];
+}
+
+/** Every message-like literal the packages hold, as a shape. */
+function codeMessages(ts) {
+  const srcDirs = fs
+    .readdirSync(path.join(ROOT, "packages"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(ROOT, "packages", entry.name, "src"))
+    .filter((dir) => fs.existsSync(dir));
+
+  return messagesUnder(ts, srcDirs);
+}
+
+// ---- the extractor's own control --------------------------------------------
+
+/**
+ * The monorepo's raiser-head fixture (#2537): one tree of the shapes a reader of
+ * a raiser binding must handle. Every reader answers for every site in it, each
+ * in its own terms, and this one answers with the shapes it would compare a quote
+ * against.
+ *
+ * ⚑ The run checks it BEFORE reading a page, because nothing else watches the
+ * extractor: the pages are judged against whatever it hands over, so a wrong head
+ * there reads as a page naming the wrong door, or as no finding at all.
+ * `two-bindings.ts` is the row that matters — an extractor resolving a binding's
+ * name file-wide gives the first site the second binding's head.
+ */
+const FIXTURE = "packages/core/tests/fixtures/raiser-heads";
+
+/**
+ * What the extractor must hand over for each file of the fixture, as a human
+ * reads it.
+ *
+ * ⚠ Keyed by FILE, so a new file needs its own answer here even when its shapes
+ * repeat another file's or none survive `keep` — a flat set of shapes absorbs
+ * such a file and stays green. The run refuses until the answer is written:
+ * the monorepo adds a shape, and this reader has to say what it makes of it.
+ */
+const FIXTURE_ANSWER = {
+  "bare-receiver.ts": ["[router] a bare receiver names no door at all"],
+  "binding-after-use.ts": [
+    "[router.matchPath] this site is written above the binding that serves it",
+  ],
+  // The tag of a code refusal is a call, and its binding sits under it.
+  "code-flavour.ts": [
+    "[router.navigateToState] a code refusal names its binding through a call",
+  ],
+  // A dynamic door is a substitution, so it reads as the hole `shapeOf` makes.
+  "dynamic-door.ts": ["[router.{}] a dynamic door arrives as an argument"],
+  "static-door.ts": [
+    "[router.buildPath] a static door is written into the binding",
+  ],
+  "two-bindings.ts": [
+    "[router.Segment Matcher] the first binding plants a door no reader may accept",
+    // `shapeOf` drops every quote character, the apostrophe included.
+    "[router.navigate] the second binding shares the first ones name",
+  ],
+};
+
+/**
+ * The extractor's answer for the fixture, file by file: how many files matched,
+ * or why the run cannot trust it.
+ *
+ * ⚠ The count feeds the scope line, so a green line can only print a number
+ * this check computed — never a claim that survives the check being removed.
+ */
+function fixtureVerdict(ts) {
+  const dir = path.join(ROOT, FIXTURE);
+
+  if (!fs.existsSync(dir)) {
+    return {
+      refusal: `the raiser-head fixture is missing at ${FIXTURE}, so the extractor is unchecked`,
+    };
+  }
+
+  const files = fs
+    .readdirSync(dir, { recursive: true })
+    .filter((file) => /\.tsx?$/u.test(file) && !file.endsWith(".d.ts"))
+    .sort();
+  const wrong = [];
+
+  for (const file of new Set([...files, ...Object.keys(FIXTURE_ANSWER)])) {
+    const expected = FIXTURE_ANSWER[file];
+
+    if (!files.includes(file)) {
+      wrong.push(`    ${file}  is answered here, and the fixture has no such file`);
+      continue;
+    }
+
+    if (expected === undefined) {
+      wrong.push(`    ${file}  has no answer written here`);
+      continue;
+    }
+
+    const got = messagesUnder(ts, [path.join(dir, file)]).map(readable);
+
+    for (const shape of expected.filter((shape) => !got.includes(shape))) {
+      wrong.push(`    ${file}  expected  ${shape}`);
+    }
+
+    for (const shape of got.filter((shape) => !expected.includes(shape))) {
+      wrong.push(`    ${file}  got       ${shape}`);
+    }
+  }
+
+  if (wrong.length === 0) return { matched: files.length };
+
+  return {
+    refusal: [
+      `the extractor answers the raiser-head fixture (${FIXTURE}) wrongly:`,
+      ...wrong,
+    ].join("\n"),
+  };
 }
 
 // ---- the wiki side ----------------------------------------------------------
@@ -540,7 +663,8 @@ const pagesText = pages.map((f) => [
   blankFences(fs.readFileSync(path.join(WIKI, f), "utf8")),
 ]);
 
-const shapes = await codeMessages();
+const ts = await loadTypescript();
+const shapes = ts === undefined ? undefined : codeMessages(ts);
 
 if (!shapes || shapes.length === 0) {
   // Three reasons, named apart. A checker that blames the wrong one sends the
@@ -556,6 +680,13 @@ if (!shapes || shapes.length === 0) {
   }
 
   console.log(`no checks run — ${pages.length} pages; ${why}`);
+  process.exit(1);
+}
+
+const fixture = fixtureVerdict(ts);
+
+if (fixture.refusal !== undefined) {
+  console.log(`no checks run — ${pages.length} pages; ${fixture.refusal}`);
   process.exit(1);
 }
 
@@ -594,10 +725,11 @@ if (!QUIET) {
 }
 
 // Both counts are in the scope line on purpose: a broken extractor on either side
-// would otherwise be invisible in a green run.
+// would otherwise be invisible in a green run. The fixture is there for the same
+// reason — a check that did not run reads exactly like one that passed.
 const scope =
   `${pages.length} pages, ${inspected} quoted spans, ${shapes.length} code messages, ` +
-  `${KNOWN.size} in the backlog`;
+  `${KNOWN.size} in the backlog, ${fixture.matched} fixture files as expected`;
 
 console.log(
   findings.length
