@@ -83,7 +83,7 @@ Method takes no parameters.
 | Condition | Error | Message |
 | ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Router disposed | `RouterError` | `DISPOSED` |
-| A state is committed | `RouterError` | `NOT_STOPPED` — `[router.clearRoutes] Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first.` |
+| A state is committed | `RouterError` | `NOT_STOPPED` — `[router.clear] Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first.` |
 
 The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the window where a navigation is in flight and **no** state is committed yet — a guard or `onTransitionStart` of the initial `start()`.
 
@@ -114,7 +114,7 @@ routesApi.add({
 
 router.navigate("asyncRoute"); // Started async navigation
 routesApi.clear();
-// Logged, not thrown — `logger.error` on the channel "router.clearRoutes":
+// Logged, not thrown — `logger.error` on the channel "router.clear":
 //   Cannot clear routes while navigation is in progress. Wait for navigation to complete.
 // `clear()` returns and the routes are NOT cleared
 

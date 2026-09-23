@@ -222,6 +222,55 @@ async function codeMessages() {
         ts.ScriptKind.TS,
       );
 
+      /** The head one `raiser(...)` call builds. */
+      const headOfRaiserCall = (call) => {
+        const receiver = call.arguments.at(0);
+
+        if (receiver === undefined || !ts.isStringLiteral(receiver)) {
+          return undefined;
+        }
+
+        const door = call.arguments.at(1);
+
+        if (door === undefined) {
+          return `[${receiver.text}] `;
+        }
+
+        return ts.isStringLiteral(door)
+          ? `[${receiver.text}.${door.text}] `
+          : `[${receiver.text}.${"$"}{door}] `;
+      };
+
+      /**
+       * The head the binding `name` builds AT `node`, by LEXICAL SCOPE.
+       *
+       * ⚠ Not a file-wide map keyed by name: `validation-plugin` calls every
+       * per-call binding `at`, and a flat map hands the last one to every site.
+       */
+      const raiserHeadAt = (node, name) => {
+        for (let scope = node.parent; scope !== undefined; scope = scope.parent) {
+          if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+
+          for (const statement of scope.statements) {
+            if (!ts.isVariableStatement(statement)) continue;
+
+            for (const d of statement.declarationList.declarations) {
+              if (
+                ts.isIdentifier(d.name) &&
+                d.name.text === name &&
+                d.initializer !== undefined &&
+                ts.isCallExpression(d.initializer) &&
+                d.initializer.expression.getText() === "raiser"
+              ) {
+                return headOfRaiserCall(d.initializer);
+              }
+            }
+          }
+        }
+
+        return undefined;
+      };
+
       const isPlusChain = (n) =>
         n !== undefined &&
         ts.isBinaryExpression(n) &&
@@ -243,7 +292,18 @@ async function codeMessages() {
         // factory exemption fire on any quote sharing the tail's wording, which
         // is how a live `[router.clear]` rename passed unnoticed. The outermost
         // chain is taken whole and its operands are skipped.
-        if (isLiteral && !isPlusChain(node.parent)) {
+        // ⛑ The TEMPLATE OF A RAISER TAG is not a bare message: its head is known,
+        // and the branch below records the two together. Recording it here as well
+        // put one body in BOTH sets, and the bare-body exemption in `check` then
+        // swallowed every wrong door a converted message could have — measured, a
+        // page naming `[router.clearRoutes]` for a body the code raises under
+        // `[router.clear]` passed green (#2487).
+        const isRaiserBody =
+          node.parent !== undefined &&
+          ts.isTaggedTemplateExpression(node.parent) &&
+          node.parent.template === node;
+
+        if (isLiteral && !isPlusChain(node.parent) && !isRaiserBody) {
           const shape = shapeOf(node.getText(source));
 
           if (keep(shape)) shapes.add(shape);
@@ -253,6 +313,29 @@ async function codeMessages() {
           const shape = shapeOf(node.getText(source));
 
           if (keep(shape)) shapes.add(shape);
+        }
+
+        // ⛑ The raiser keeps the head in its BINDING, so the literal carries only
+        // the body (#2487). Read as a literal alone, every converted refusal looked
+        // to this checker like a message the code raises bare — which silenced
+        // `wrong-door` and made `missing-prefix`'s exemption fire on all of them.
+        if (ts.isTaggedTemplateExpression(node)) {
+          const member = ts.isCallExpression(node.tag)
+            ? node.tag.expression
+            : node.tag;
+
+          if (
+            ts.isPropertyAccessExpression(member) &&
+            ts.isIdentifier(member.expression)
+          ) {
+            const head = raiserHeadAt(node, member.expression.text);
+
+            if (head !== undefined) {
+              const shape = shapeOf(head + node.template.getText(source));
+
+              if (keep(shape)) shapes.add(shape);
+            }
+          }
         }
 
         ts.forEachChild(node, visit);
@@ -393,9 +476,21 @@ if (SELFTEST) {
     "`[router.addRoute] ${slot} must be an object for route \"${fullName}\", got ${type}`",
     "`forwardTo must be a string or function for route \"${fullName}\", got ${type}`",
     "`[router.addRoute] forwardTo must be a string or function for route \"${name}\"`",
+    // ⚠ The RAISER form, spelled as `codeMessages` hands it over: the head from
+    // the binding, the body from the template. Without a case in this form the
+    // self-test stays frozen on the shapes the tree carried BEFORE #2487, and it
+    // would have gone on printing "all as expected" while both checks were blind.
+    "`[router.clear] Cannot clear routes while a state is committed`",
+    "`[router.subscribeLeave] Expected a function`",
   ].map(shapeOf);
 
   const cases = [
+    // 0 — the raiser form, both polarities.
+    [
+      "wrong-door",
+      '`[router.removeRoute] Cannot clear routes while a state is committed`',
+    ],
+    [undefined, '`[router.clear] Cannot clear routes while a state is committed`'],
     // 1 — the door is wrong (#2399).
     ["wrong-door", '`[router.addRoute] forwardTo target "{name}" requires params [{list}] that are not available`'],
     // 2 — the prefix was dropped (#2458).
