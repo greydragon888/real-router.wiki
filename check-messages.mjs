@@ -5,14 +5,18 @@
 //   node check-messages.mjs --quiet     # only print the summary
 //   node check-messages.mjs --selftest  # prove each check fires, then exit
 //
-// Compares a message QUOTED in the wiki against the head the code prints. Two
-// checks, one per drift that actually shipped:
+// Compares a message QUOTED in the wiki against the head the code prints, and a
+// logger channel it quotes against the channels the code passes. Three checks,
+// one per drift that actually shipped:
 //
-//   1. wrong-door     — a quote prefixed `[router.X]` whose body the code raises
-//                       under `[router.Y]`. This is #2399.
-//   2. missing-prefix — a quote with NO prefix whose body the code raises WITH
-//                       one, and which the code never raises bare. This is
-//                       #2458, twelve rows across two pages.
+//   1. wrong-door      — a quote prefixed `[router.X]` whose body the code raises
+//                        under `[router.Y]`. This is #2399.
+//   2. missing-prefix  — a quote with NO prefix whose body the code raises WITH
+//                        one, and which the code never raises bare. This is
+//                        #2458, twelve rows across two pages.
+//   3. unknown-channel — a quoted `"router.<name>"` channel no logger call
+//                        passes. This is #2536: `router.clearRoutes` on two
+//                        pages, where the code passes `router.clear`.
 //
 // ⚠ **The BODY is not compared, and that is a deliberate limit.** Three rounds
 // measured why. The code writes `` [router.${methodName}] Route "${name}" … ``
@@ -182,15 +186,17 @@ async function loadTypescript() {
  * it flags wrongly wastes a reader's time, and the second is what gets a checker
  * deleted.
  */
-function messagesUnder(ts, roots) {
-  const shapes = new Set();
-
-  // ⚠ A SYMLINKED directory answers `isDirectory()` with false, and this repo
-  // symlinks `shared/*` into each consumer's `src` — so a walk that trusts the
-  // dirent skips every shared source. Measured: the ssr loader's
-  // `factory for route "…" must return a function` was invisible, and the page
-  // quoting it read as naming the wrong door. `statSync` follows the link;
-  // `seen` keeps a link back into the tree from looping.
+/**
+ * Every source file under `roots` — directories, or single files.
+ *
+ * ⚠ A SYMLINKED directory answers `isDirectory()` with false, and this repo
+ * symlinks `shared/*` into each consumer's `src` — so a walk that trusts the
+ * dirent skips every shared source. Measured: the ssr loader's
+ * `factory for route "…" must return a function` was invisible, and the page
+ * quoting it read as naming the wrong door. `statSync` follows the link; `seen`
+ * keeps a link back into the tree from looping.
+ */
+function filesUnder(roots) {
   const seen = new Set();
   const walkDir = (dir, out = []) => {
     // A single file is its own walk: the fixture check reads one at a time.
@@ -222,151 +228,340 @@ function messagesUnder(ts, roots) {
     return out;
   };
 
-  for (const dir of roots) {
-    for (const file of walkDir(dir)) {
-      const source = ts.createSourceFile(
-        file,
-        fs.readFileSync(file, "utf8"),
-        ts.ScriptTarget.Latest,
-        /* setParentNodes */ true,
-        ts.ScriptKind.TS,
-      );
+  return roots.flatMap((dir) => walkDir(dir));
+}
 
-      /** The head one `raiser(...)` call builds. */
-      const headOfRaiserCall = (call) => {
-        const receiver = call.arguments.at(0);
+function messagesUnder(ts, roots) {
+  const shapes = new Set();
 
-        if (receiver === undefined || !ts.isStringLiteral(receiver)) {
-          return undefined;
-        }
+  for (const file of filesUnder(roots)) {
+    const source = ts.createSourceFile(
+      file,
+      fs.readFileSync(file, "utf8"),
+      ts.ScriptTarget.Latest,
+      /* setParentNodes */ true,
+      ts.ScriptKind.TS,
+    );
 
-        const door = call.arguments.at(1);
+    /** The head one `raiser(...)` call builds. */
+    const headOfRaiserCall = (call) => {
+      const receiver = call.arguments.at(0);
 
-        if (door === undefined) {
-          return `[${receiver.text}] `;
-        }
-
-        return ts.isStringLiteral(door)
-          ? `[${receiver.text}.${door.text}] `
-          : `[${receiver.text}.${"$"}{door}] `;
-      };
-
-      /**
-       * The head the binding `name` builds AT `node`, by LEXICAL SCOPE.
-       *
-       * ⚠ Not a file-wide map keyed by name: `validation-plugin` calls every
-       * per-call binding `at`, and a flat map hands the last one to every site.
-       */
-      const raiserHeadAt = (node, name) => {
-        for (let scope = node.parent; scope !== undefined; scope = scope.parent) {
-          if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
-
-          for (const statement of scope.statements) {
-            if (!ts.isVariableStatement(statement)) continue;
-
-            for (const d of statement.declarationList.declarations) {
-              if (
-                ts.isIdentifier(d.name) &&
-                d.name.text === name &&
-                d.initializer !== undefined &&
-                ts.isCallExpression(d.initializer) &&
-                d.initializer.expression.getText() === "raiser"
-              ) {
-                return headOfRaiserCall(d.initializer);
-              }
-            }
-          }
-        }
-
+      if (receiver === undefined || !ts.isStringLiteral(receiver)) {
         return undefined;
-      };
+      }
 
-      const isPlusChain = (n) =>
-        n !== undefined &&
-        ts.isBinaryExpression(n) &&
-        n.operatorToken.kind === ts.SyntaxKind.PlusToken;
+      const door = call.arguments.at(1);
 
-      // Sentence-like. `"react-server"` and `"./dist/esm"` are values.
-      const keep = (shape) =>
-        shape.length >= 12 && /\s/u.test(shape) && /[a-z]{3}/u.test(shape);
+      if (door === undefined) {
+        return `[${receiver.text}] `;
+      }
 
-      const visit = (node) => {
-        const isLiteral =
-          ts.isStringLiteral(node) ||
-          ts.isNoSubstitutionTemplateLiteral(node) ||
-          ts.isTemplateExpression(node);
+      return ts.isStringLiteral(door)
+        ? `[${receiver.text}.${door.text}] `
+        : `[${receiver.text}.${"$"}{door}] `;
+    };
 
-        // ⚠ A CONCATENATED message is ONE message. Recording each operand on its
-        // own split every `+` chain into a prefixed head and a BARE tail, and the
-        // bare tail then answered for the whole message: it made the
-        // factory exemption fire on any quote sharing the tail's wording, which
-        // is how a live `[router.clear]` rename passed unnoticed. The outermost
-        // chain is taken whole and its operands are skipped.
-        // ⛑ The TEMPLATE OF A RAISER TAG is not a bare message: its head is known,
-        // and the branch below records the two together. Recording it here as well
-        // put one body in BOTH sets, and the bare-body exemption in `check` then
-        // swallowed every wrong door a converted message could have — measured, a
-        // page naming `[router.clearRoutes]` for a body the code raises under
-        // `[router.clear]` passed green (#2487).
-        const isRaiserBody =
-          node.parent !== undefined &&
-          ts.isTaggedTemplateExpression(node.parent) &&
-          node.parent.template === node;
+    /**
+     * The head the binding `name` builds AT `node`, by LEXICAL SCOPE.
+     *
+     * ⚠ Not a file-wide map keyed by name: `validation-plugin` calls every
+     * per-call binding `at`, and a flat map hands the last one to every site.
+     */
+    const raiserHeadAt = (node, name) => {
+      for (let scope = node.parent; scope !== undefined; scope = scope.parent) {
+        if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
 
-        if (isLiteral && !isPlusChain(node.parent) && !isRaiserBody) {
-          const shape = shapeOf(node.getText(source));
+        for (const statement of scope.statements) {
+          if (!ts.isVariableStatement(statement)) continue;
 
-          if (keep(shape)) shapes.add(shape);
-        }
-
-        if (isPlusChain(node) && !isPlusChain(node.parent)) {
-          const shape = shapeOf(node.getText(source));
-
-          if (keep(shape)) shapes.add(shape);
-        }
-
-        // ⛑ The raiser keeps the head in its BINDING, so the literal carries only
-        // the body (#2487). Read as a literal alone, every converted refusal looked
-        // to this checker like a message the code raises bare — which silenced
-        // `wrong-door` and made `missing-prefix`'s exemption fire on all of them.
-        if (ts.isTaggedTemplateExpression(node)) {
-          const member = ts.isCallExpression(node.tag)
-            ? node.tag.expression
-            : node.tag;
-
-          if (
-            ts.isPropertyAccessExpression(member) &&
-            ts.isIdentifier(member.expression)
-          ) {
-            const head = raiserHeadAt(node, member.expression.text);
-
-            if (head !== undefined) {
-              const shape = shapeOf(head + node.template.getText(source));
-
-              if (keep(shape)) shapes.add(shape);
+          for (const d of statement.declarationList.declarations) {
+            if (
+              ts.isIdentifier(d.name) &&
+              d.name.text === name &&
+              d.initializer !== undefined &&
+              ts.isCallExpression(d.initializer) &&
+              d.initializer.expression.getText() === "raiser"
+            ) {
+              return headOfRaiserCall(d.initializer);
             }
           }
         }
+      }
 
-        ts.forEachChild(node, visit);
-      };
+      return undefined;
+    };
 
-      visit(source);
-    }
+    const isPlusChain = (n) =>
+      n !== undefined &&
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === ts.SyntaxKind.PlusToken;
+
+    // Sentence-like. `"react-server"` and `"./dist/esm"` are values.
+    const keep = (shape) =>
+      shape.length >= 12 && /\s/u.test(shape) && /[a-z]{3}/u.test(shape);
+
+    const visit = (node) => {
+      const isLiteral =
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateExpression(node);
+
+      // ⚠ A CONCATENATED message is ONE message. Recording each operand on its
+      // own split every `+` chain into a prefixed head and a BARE tail, and the
+      // bare tail then answered for the whole message: it made the
+      // factory exemption fire on any quote sharing the tail's wording, which
+      // is how a live `[router.clear]` rename passed unnoticed. The outermost
+      // chain is taken whole and its operands are skipped.
+      // ⛑ The TEMPLATE OF A RAISER TAG is not a bare message: its head is known,
+      // and the branch below records the two together. Recording it here as well
+      // put one body in BOTH sets, and the bare-body exemption in `check` then
+      // swallowed every wrong door a converted message could have — measured, a
+      // page naming `[router.clearRoutes]` for a body the code raises under
+      // `[router.clear]` passed green (#2487).
+      const isRaiserBody =
+        node.parent !== undefined &&
+        ts.isTaggedTemplateExpression(node.parent) &&
+        node.parent.template === node;
+
+      if (isLiteral && !isPlusChain(node.parent) && !isRaiserBody) {
+        const shape = shapeOf(node.getText(source));
+
+        if (keep(shape)) shapes.add(shape);
+      }
+
+      if (isPlusChain(node) && !isPlusChain(node.parent)) {
+        const shape = shapeOf(node.getText(source));
+
+        if (keep(shape)) shapes.add(shape);
+      }
+
+      // ⛑ The raiser keeps the head in its BINDING, so the literal carries only
+      // the body (#2487). Read as a literal alone, every converted refusal looked
+      // to this checker like a message the code raises bare — which silenced
+      // `wrong-door` and made `missing-prefix`'s exemption fire on all of them.
+      if (ts.isTaggedTemplateExpression(node)) {
+        const member = ts.isCallExpression(node.tag)
+          ? node.tag.expression
+          : node.tag;
+
+        if (
+          ts.isPropertyAccessExpression(member) &&
+          ts.isIdentifier(member.expression)
+        ) {
+          const head = raiserHeadAt(node, member.expression.text);
+
+          if (head !== undefined) {
+            const shape = shapeOf(head + node.template.getText(source));
+
+            if (keep(shape)) shapes.add(shape);
+          }
+        }
+      }
+
+      ts.forEachChild(node, visit);
+    };
+
+    visit(source);
   }
 
   return [...shapes];
 }
 
-/** Every message-like literal the packages hold, as a shape. */
-function codeMessages(ts) {
-  const srcDirs = fs
+/** Every package's `src`, the roots both code-side walks read. */
+const srcDirs = () =>
+  fs
     .readdirSync(path.join(ROOT, "packages"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => path.join(ROOT, "packages", entry.name, "src"))
     .filter((dir) => fs.existsSync(dir));
 
-  return messagesUnder(ts, srcDirs);
+/** Every message-like literal the packages hold, as a shape. */
+function codeMessages(ts) {
+  return messagesUnder(ts, srcDirs());
+}
+
+// ---- logger channels (#2536) --------------------------------------------------
+
+/**
+ * The levels `RouterLogger` publishes, read off the class: a method whose first
+ * two parameters are `(context: string, message: string)`.
+ *
+ * ⚠ Read, not written down. The class has `log` and no `info`/`debug`, and a set
+ * written from habit gets both wrong: #2536's own inventory counted 43 logger
+ * calls, and there are 44.
+ */
+function routerLoggerLevels(ts) {
+  const file = path.join(ROOT, "packages/core/src/utils/logger/RouterLogger.ts");
+  const levels = new Set();
+
+  if (!fs.existsSync(file)) return levels;
+
+  const source = ts.createSourceFile(
+    file,
+    fs.readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    /* setParentNodes */ true,
+    ts.ScriptKind.TS,
+  );
+
+  const visit = (node) => {
+    if (
+      ts.isMethodDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.parameters.length >= 2 &&
+      node.parameters
+        .slice(0, 2)
+        .every((p) => p.type?.kind === ts.SyntaxKind.StringKeyword) &&
+      ts.isIdentifier(node.parameters[0].name) &&
+      node.parameters[0].name.text === "context"
+    ) {
+      levels.add(node.name.text);
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  visit(source);
+
+  return levels;
+}
+
+/**
+ * The channels the code hands a logger, read from `[fileName, text]` pairs.
+ *
+ * Three spellings reach a logger's first argument — the three
+ * `logger-channel-authority-2461` judges in the monorepo: a literal, a template
+ * built from the door a caller handed in (`` `router.${methodName}` ``), and a
+ * `…CONTEXT` / `…CTX` constant.
+ *
+ * ⚠ A constant is read at its DECLARATION. An imported one holds only its name
+ * at the call site, and resolving that name across files is the keyed-by-name
+ * mistake #2537 removed: eight files declare a `LOGGER_CONTEXT`.
+ *
+ * `doors` is every door-shaped string the code passes as a call argument — what
+ * a template's hole can be filled with.
+ */
+function channelsUnder(ts, sources, levels) {
+  const labels = new Set();
+  const skeletons = new Set();
+  const doors = new Set();
+  const counts = { literal: 0, template: 0, constant: 0, other: 0 };
+
+  for (const [name, text] of sources) {
+    const source = ts.createSourceFile(
+      name,
+      text,
+      ts.ScriptTarget.Latest,
+      /* setParentNodes */ true,
+      ts.ScriptKind.TS,
+    );
+
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+
+      for (const d of statement.declarationList.declarations) {
+        if (
+          ts.isIdentifier(d.name) &&
+          /(CONTEXT|CTX)$/u.test(d.name.text) &&
+          d.initializer !== undefined &&
+          ts.isStringLiteral(d.initializer)
+        ) {
+          labels.add(d.initializer.text);
+          counts.constant++;
+        }
+      }
+    }
+
+    const visit = (node) => {
+      if (ts.isCallExpression(node)) {
+        for (const argument of node.arguments) {
+          if (ts.isStringLiteral(argument) && /^[a-z][A-Za-z]+$/u.test(argument.text)) {
+            doors.add(argument.text);
+          }
+        }
+
+        if (
+          ts.isPropertyAccessExpression(node.expression) &&
+          levels.has(node.expression.name.text) &&
+          /logger$/iu.test(node.expression.expression.getText(source))
+        ) {
+          const [first] = node.arguments;
+
+          if (
+            first !== undefined &&
+            (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))
+          ) {
+            labels.add(first.text);
+            counts.literal++;
+          } else if (first !== undefined && ts.isTemplateExpression(first)) {
+            skeletons.add(
+              first.head.text +
+                first.templateSpans.map((span) => HOLE + span.literal.text).join(""),
+            );
+            counts.template++;
+          } else {
+            // An identifier the call site cannot resolve — a plugin's own context
+            // handed through, or a constant counted at its declaration above.
+            counts.other++;
+          }
+        }
+      }
+
+      ts.forEachChild(node, visit);
+    };
+
+    visit(source);
+  }
+
+  return { labels, skeletons, doors, counts };
+}
+
+/**
+ * The channel extractor's own control, run before any page is read: one planted
+ * source holding each spelling once, and one planted line holding a quote beside
+ * an attribute. A wrong answer refuses the run.
+ */
+function channelVerdict(ts, levels) {
+  const planted = [
+    'const LOGGER_CONTEXT = "router.fromConstant";',
+    "function door(methodName) {",
+    '  ctx.logger.warn(`router.${methodName}`, "planted");',
+    "}",
+    'ctx.logger.error("router.literal", "planted");',
+    'api.logger.log(context, "planted");',
+    "ctx.logger.getConfig();",
+    'console.warn("router.notALogger", "planted");',
+    'door("fromCall");',
+  ].join("\n");
+  const got = channelsUnder(ts, [["control.ts", planted]], levels);
+  const expected = {
+    labels: ["router.fromConstant", "router.literal"],
+    skeletons: [`router.${HOLE}`],
+    counts: { literal: 1, template: 1, constant: 1, other: 1 },
+  };
+  const answer = {
+    labels: [...got.labels].sort(),
+    skeletons: [...got.skeletons],
+    counts: got.counts,
+  };
+  const quotes = channelQuotes('<X :router="router"> on "router.literal"').map(
+    (quote) => quote.label,
+  );
+
+  if (JSON.stringify(answer) !== JSON.stringify(expected) || !got.doors.has("fromCall")) {
+    return {
+      refusal: `the channel extractor answers its control wrongly — ${JSON.stringify(answer)}`,
+    };
+  }
+
+  if (JSON.stringify(quotes) !== JSON.stringify(["router.literal"])) {
+    return {
+      refusal: `the channel quote reader answers its control wrongly — ${JSON.stringify(quotes)}`,
+    };
+  }
+
+  return { refusal: undefined };
 }
 
 // ---- the extractor's own control --------------------------------------------
@@ -508,6 +703,25 @@ function quotedSpans(text) {
 }
 
 /**
+ * The logger channels a page quotes: a double-quoted `"router"` or
+ * `"router.<name>"`, in prose or inside a fence — a channel is a string VALUE, and
+ * pages write it as one (`if (context === "router.navigate")`).
+ *
+ * ⚠ An attribute value is markup, not a quote: the Vue examples on these pages
+ * write `:router="router"` thirteen times.
+ *
+ * ⚠ A BACKTICKED `router.x` is not read. On these pages it is almost always a
+ * method (`router.subscribe`, 31 times), and even beside the word "context" it
+ * is one — `Hash.md` and `useRouteEnter.md` name `router.subscribe` there.
+ */
+function channelQuotes(text) {
+  return [...text.matchAll(/(?<!=)"(router(?:\.[A-Za-z]+)?)"/gu)].map((m) => ({
+    label: m[1],
+    line: lineOf(text, m.index),
+  }));
+}
+
+/**
  * Rows the checker found and nobody has resolved yet — a BACKLOG, not an approval.
  *
  * Each needs the source read to learn which head the message ends up with, and
@@ -587,6 +801,45 @@ function check(pagesText, shapes) {
   return { findings, inspected };
 }
 
+/**
+ * A quoted channel must be one a logger call passes.
+ *
+ * ⚠ A template channel (`` `router.${methodName}` ``) names whichever door its
+ * caller handed in, so a quote it could produce is accepted when its door is a
+ * string the code passes as an argument somewhere. That is an over-approximation,
+ * and deliberately: leaving the dynamic half unjudged would accept every quote,
+ * because the code holds such templates — including the drift this check exists
+ * for, whose door no code spells any more.
+ */
+function checkChannels(pagesRaw, channels) {
+  const findings = [];
+  const dynamic = channels.skeletons.has(`router.${HOLE}`);
+  let inspected = 0;
+
+  for (const [file, text] of pagesRaw) {
+    for (const quote of channelQuotes(text)) {
+      inspected++;
+
+      if (channels.labels.has(quote.label)) continue;
+
+      const door = quote.label.startsWith("router.")
+        ? quote.label.slice("router.".length)
+        : undefined;
+
+      if (dynamic && door !== undefined && channels.doors.has(door)) continue;
+
+      findings.push({
+        kind: "unknown-channel",
+        file,
+        line: quote.line,
+        message: `quotes the channel "${quote.label}", which no logger call passes`,
+      });
+    }
+  }
+
+  return { findings, inspected };
+}
+
 // ---- self-test --------------------------------------------------------------
 
 if (SELFTEST) {
@@ -644,10 +897,42 @@ if (SELFTEST) {
     }
   }
 
+  // The channel check (#2536), through `checkChannels` exactly as the run goes.
+  const channels = {
+    labels: new Set(["router", "router.clear", "router.navigate"]),
+    skeletons: new Set([`router.${HOLE}`]),
+    doors: new Set(["setDependencies"]),
+  };
+  const channelCases = [
+    // The drift that shipped: a door renamed away everywhere.
+    ["unknown-channel", '// on the channel "router.clearRoutes":'],
+    [undefined, '// on the channel "router.clear":'],
+    // A template channel, whose door the code passes as a string.
+    [undefined, '// console.warn: "router.setDependencies" "Overwritten:"'],
+    // Markup, not a quote.
+    [undefined, '<RouterProvider :router="router">'],
+  ];
+
+  for (const [expected, line] of channelCases) {
+    const { findings } = checkChannels([["selftest.md", line]], channels);
+    const got = findings[0]?.kind;
+
+    if (got === expected) {
+      console.log(`  ok   ${expected ?? "clean"} :: ${line.slice(0, 64)}`);
+    } else {
+      failed++;
+      console.log(
+        `  FAIL expected ${expected ?? "no finding"}, got ${got ?? "no finding"} :: ${line.slice(0, 64)}`,
+      );
+    }
+  }
+
+  const total = cases.length + channelCases.length;
+
   console.log(
     failed
-      ? `\nself-test: ${failed} of ${cases.length} FAILED`
-      : `\nself-test: ${cases.length} cases, all as expected`,
+      ? `\nself-test: ${failed} of ${total} FAILED`
+      : `\nself-test: ${total} cases, all as expected`,
   );
   process.exit(failed ? 1 : 0);
 }
@@ -690,7 +975,28 @@ if (fixture.refusal !== undefined) {
   process.exit(1);
 }
 
-const { findings: all, inspected } = check(pagesText, shapes);
+const levels = routerLoggerLevels(ts);
+const control = channelVerdict(ts, levels);
+
+if (control.refusal !== undefined) {
+  console.log(`no checks run — ${pages.length} pages; ${control.refusal}`);
+  process.exit(1);
+}
+
+const channels = channelsUnder(
+  ts,
+  filesUnder(srcDirs()).map((file) => [file, fs.readFileSync(file, "utf8")]),
+  levels,
+);
+// Fences are NOT blanked here: a channel is quoted in a code comment as often as
+// in prose — the drift #2536 records sat in one.
+const channelRun = checkChannels(
+  pages.map((f) => [f, fs.readFileSync(path.join(WIKI, f), "utf8")]),
+  channels,
+);
+const messageRun = check(pagesText, shapes);
+const all = [...messageRun.findings, ...channelRun.findings];
+const inspected = messageRun.inspected;
 
 const at = (f) => `${f.file}:${f.line}`;
 const findings = all.filter((f) => !KNOWN.has(at(f)));
@@ -710,6 +1016,7 @@ for (const key of stale) {
 const KINDS = {
   "wrong-door": "quotes that name the wrong door",
   "missing-prefix": "quotes that dropped the prefix the code prints",
+  "unknown-channel": "quoted logger channels no call passes",
   "stale-backlog": "backlog rows the checker no longer finds",
 };
 
@@ -729,6 +1036,7 @@ if (!QUIET) {
 // reason — a check that did not run reads exactly like one that passed.
 const scope =
   `${pages.length} pages, ${inspected} quoted spans, ${shapes.length} code messages, ` +
+  `${channelRun.inspected} channel quotes against ${channels.labels.size} logger channels, ` +
   `${KNOWN.size} in the backlog, ${fixture.matched} fixture files as expected`;
 
 console.log(
