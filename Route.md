@@ -346,6 +346,7 @@ type GuardFn = (
 - Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
 - `encodeParams` is called when building URLs
 - `decodeParams` is called when matching URLs
+- `encodeParams` / `decodeParams` must be functions — any other truthy value throws `TypeError` at registration, with or without the validation plugin
 
 ## Related Methods
 
