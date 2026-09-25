@@ -355,7 +355,18 @@ routesApi.add({
 routesApi.add({ name: "home", path: "/home" });
 routesApi.add({ name: "child", path: "/child" }, { parent: "home" });
 routesApi.has("home.child"); // true
+
+// A forwardTo inside such a batch names its target in full
+routesApi.add(
+  [
+    { name: "list", path: "/list", forwardTo: "home.item" },
+    { name: "item", path: "/item" },
+  ],
+  { parent: "home" },
+);
 ```
+
+Under `{ parent }`, a batch route `item` is the table's `home.item`, and `forwardTo` names it that way, as it names every route. `@real-router/validation-plugin` checks the batch's forwards by those full names ([#2566](https://github.com/greydragon888/real-router/issues/2566)): a short `forwardTo: "item"` is refused as `[router.addRoute] forwardTo target "item" does not exist for route "home.list"`.
 
 ### Atomicity
 
