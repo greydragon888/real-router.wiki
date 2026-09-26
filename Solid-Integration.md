@@ -227,25 +227,20 @@ This is an internal implementation detail — the JSX API is identical across al
 
 ---
 
-## Build: rollup + babel-preset-solid
+## Build: rollup + babel
 
-Unlike the React and Preact adapters (which use tsdown), the Solid adapter uses **rollup** with **babel-preset-solid** for JSX compilation. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass.
+Unlike the React and Preact adapters (which use tsdown), the Solid adapter is built by **rollup** with babel. Solid's JSX transforms into fine-grained DOM operations, not virtual DOM — this requires a dedicated compiler pass, and the right pass depends on where the code runs: the DOM, a hydrating client, or the server.
 
-Output structure is dual-entry (main + `/ssr` subpath), each emitted as ESM + CJS:
+Both entries (main + `/ssr` subpath) are built from one rollup input, so they share one copy of every module, the router contexts included. Three outputs:
 
 ```
 dist/
-├── esm/
-│ ├── index.mjs
-│ ├── index.d.mts
-│ ├── ssr.mjs
-│ └── ssr.d.mts
-└── cjs/
-    ├── index.js
-    ├── index.d.ts
-    ├── ssr.js
-    └── ssr.d.ts
+├── esm/      index.mjs · ssr.mjs · <shared>-[hash].mjs   ← "import"   (compiled for the DOM)
+├── cjs/      index.js  · ssr.js  · <shared>-[hash].js    ← "require"  (compiled for the DOM)
+└── source/   index.jsx · ssr.jsx · <shared>-[hash].jsx   ← "solid"    (types stripped, JSX kept)
 ```
+
+The `solid` export condition is the Solid ecosystem's convention for shipping source (`@solidjs/router` ships one too). `vite-plugin-solid` resolves it and compiles the adapter with your app's settings, so the same package serves client-only apps, hydrating clients and SSR builds. A bundler without a Solid compiler gets the precompiled DOM build.
 
 The `/ssr` subpath (`@real-router/solid/ssr`) ships the SSR-aware boundary
 components (`ClientOnly`, `ServerOnly`, `Streamed`, `Await`), the
@@ -753,7 +748,7 @@ hydrate(
 - **`vite-plugin-solid({ ssr: true })` is mandatory.** Flips `hydratable: true` for both client and server bundles and `generate: 'ssr'` for the server. Without it, the client bundle has no hydration markers and the first render mismatches.
 - **`hydrate` and `render` are different functions.** Both live in `solid-js/web`; `render(fn, node)` mounts fresh, `hydrate(fn, node)` claims existing DOM. Mixing them silently produces flicker. SSG dual-mode mount: `const factory = rootElement.firstElementChild ? hydrate: render; factory(() => <RouterProvider>…</RouterProvider>, root)`.
 - **Top-level `<Show>` for UNKNOWN_ROUTE**, not `<RouteView.NotFound>`. Adding `<RouteView.NotFound>` as a sibling to multiple `<RouteView.Match>` blocks triggers a hydration mismatch in vite-plugin-solid 2.11.x ("Hydration Mismatch. Unable to find DOM nodes for hydration key"). The example apps use an app-level `<Show when={routeState().route.name !== UNKNOWN_ROUTE} fallback={<NotFound />}>` to keep RouteView free of conditional siblings.
-- **Resolve adapter sources via `ssr.resolve.conditions`.** `@real-router/solid` ships compiled DOM output in `dist/` (uses `solid-js/web.template()` at module init). Set both `resolve.conditions` and `ssr.resolve.conditions` to `["@real-router/internal-source", "development"]` plus `ssr.noExternal: ["@real-router/solid"]` so Vite recompiles the source `.tsx` for the SSR codegen.
+- **No adapter-specific Vite resolution.** `vite-plugin-solid` resolves `@real-router/solid` through its `solid` export condition, bundles it into the SSR build, and compiles it for the server and the hydrating client — no `resolve.conditions` or `ssr.noExternal` for the adapter. The precompiled `import` / `require` builds target the DOM: an SSR bundle that loads them throws "Client-only API called on the server side" at module load. ⚠ `@real-router/solid` 0.24.0 and earlier publish no `solid` condition, so an SSR build cannot load them from npm, and their `/ssr` entry carries its own copy of the router contexts — `useDeferred` / `<Await>` throw inside a `RouterProvider` ([#2583](https://github.com/greydragon888/real-router/issues/2583)).
 - **`onMount` is SSR-safe.** Solid guarantees that `onMount` callbacks never fire during `renderToString`/`renderToStream`. The adapter's `RouterProvider` uses `onMount` for `announceNavigation` / `scrollRestoration` / `scrollSpy` / `viewTransitions` setup; all are correctly client-only by Solid runtime contract.
 - **No `browser-plugin` on the server.** Register it only in `entry-client.tsx`. The server uses bare `cloneRouter(...).start(url)` with the explicit URL; `browser-plugin` exists for client-side `popstate` + `pushState` and would touch `globalThis.history`/`window.location` during SSR.
 - **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(...)` — otherwise the first render reads an unstarted router and Solid emits mismatches.
