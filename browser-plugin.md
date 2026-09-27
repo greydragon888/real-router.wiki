@@ -227,7 +227,7 @@ useRouteEnter(({ route }) => {
 });
 ```
 
-For a ready-made `data-nav-direction="forward" | "back"` attribute on `<html>`, see the `createDirectionTracker(router)` companion utility in `shared/dom-utils/`. It must be installed **before** `router.usePlugin(browserPluginFactory())` so its popstate listener registers first.
+For a ready-made `data-nav-direction="forward" | "back"` attribute on `<html>`, use `createDirectionTracker(router)` from your adapter (`@real-router/react`, `preact`, `solid`, `vue`, `svelte` or `angular`). It writes the attribute in the **leave** phase, before the next state carries `context.browser`, so exit animations can read it. Install it **before** `router.usePlugin(browserPluginFactory())` so its popstate listener registers first. Recipes: [Routing Animations → Direction tracker](./Routing-Animations#direction-tracker).
 
 ## 5b. State Context: `state.context.url`
 

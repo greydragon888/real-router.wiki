@@ -115,7 +115,7 @@ The browser FLIP-morphs them automatically.
 
 ### Direction-aware slides
 
-Combine with `state.context.browser.direction` (from `@real-router/browser-plugin`) or the `data-nav-direction` attribute set by `createDirectionTracker` (a companion utility — see [Browser Plugin](./browser-plugin)).
+Combine with `state.context.browser.direction` (from `@real-router/browser-plugin`) or the `data-nav-direction` attribute set by `createDirectionTracker`, which every adapter exports — see [Routing Animations → Direction tracker](./Routing-Animations#direction-tracker).
 
 ```css
 html[data-nav-direction="forward"] ::view-transition-old(root) {

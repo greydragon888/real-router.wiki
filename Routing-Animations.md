@@ -148,7 +148,51 @@ For full implementation details — including reduced-motion handling, abort saf
 - **Same-route navigations.** Sort/filter/query-only changes (`route.name === nextRoute.name`) skip the page-level animation by default. Opt out with `{ skipSameRoute: false }` when the same-route window is exactly what you want to animate (e.g. list FLIP on sort change).
 - **Abort safety.** Rapid clicks fire `signal.abort` on the in-flight `LeaveState`. The handler's `signal.aborted` pre-check is built into `useRouteExit`; pass the same `signal` to fetch / element.animate / library APIs that accept it for full cancellation propagation.
 - **Reduced motion.** Honour `@media (prefers-reduced-motion: reduce)` in CSS. The recipe-side fallbacks (`Promise.allSettled([])` resolving synchronously when `getAnimations()` returns `[]`) keep the router unblocked when keyframes collapse to `animation: none`.
-- **Direction-aware UI.** `state.context.browser.direction` (`"forward" | "back"`) is published by `@real-router/browser-plugin`; `createDirectionTracker(router)` from `shared/dom-utils/` mirrors it onto `<html data-nav-direction>` for CSS-keyed slide variants. See [browser-plugin](./browser-plugin#direction-aware-ui).
+- **Direction-aware UI.** `state.context.browser.direction` (`"forward" | "back"`) is published by `@real-router/browser-plugin` when a transition succeeds — too late for an exit animation. For the leave phase, `createDirectionTracker(router)` writes `<html data-nav-direction>`; see [Direction tracker](#direction-tracker) below.
+
+## Direction tracker
+
+`createDirectionTracker(router)` — exported by every adapter: `@real-router/react`, `@real-router/preact`, `@real-router/solid`, `@real-router/vue`, `@real-router/svelte`, `@real-router/angular` — writes `data-nav-direction` on `<html>` on every leave: `"back"` when the leave was caused by `popstate` (the browser's back/forward), `"forward"` otherwise. The API is unstable — it may change in a minor release.
+
+**Install it before the URL plugin.** Both listen to `popstate`, and listeners run in registration order:
+
+```ts
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { createRouter } from "@real-router/core";
+import { createDirectionTracker } from "@real-router/react"; // or your adapter
+
+const router = createRouter(routes);
+
+const tracker = createDirectionTracker(router);
+router.usePlugin(browserPluginFactory());
+```
+
+**Key CSS off the attribute:**
+
+```css
+html[data-nav-direction="forward"] .page-exit {
+  animation-name: slide-out-left;
+}
+html[data-nav-direction="back"] .page-exit {
+  animation-name: slide-out-right;
+}
+```
+
+**Read it in JavaScript** — for example in a `useRouteExit` handler that drives a library animation:
+
+```ts
+useRouteExit(async ({ signal }) => {
+  const back = document.documentElement.dataset.navDirection === "back";
+
+  await animateOut(back ? "right" : "left", signal); // your animation
+});
+```
+
+- **Teardown.** `tracker.destroy()` removes the `popstate` listener and the attribute.
+- **SSR.** Without a `document` it returns a no-op instance, so the same bootstrap code runs on the server.
+- **A live router only.** The tracker follows the router's transitions through `getPluginApi`. A plain object, or a router built by another copy of `@real-router/core`, is refused.
+
+Live demos: `examples/web/<framework>/animation-examples/route-animations/`.
 
 ## See Also
 
