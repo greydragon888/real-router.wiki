@@ -268,24 +268,9 @@ Angular has no built-in equivalent of React 19's `<Activity>` API or Vue's `<Kee
 
 ---
 
-## `sourceToSignal` -- Public Primitive
+## How the inject functions subscribe — `sourceToSignal` (internal)
 
-Bridges `@real-router/sources` `RouterSource<T>` to Angular `Signal<T>`:
-
-```typescript
-import { sourceToSignal } from "@real-router/angular";
-import { getTransitionSource } from "@real-router/sources";
-
-// Inside a component or injection context
-const source = getTransitionSource(router); // cached, shared per router
-const transitionSignal = sourceToSignal(source);
-```
-
-This is the building block used internally by `injectRoute`, `injectRouteNode`, `injectRouterTransition`, and the directives. Exported for advanced use cases -- building custom inject functions or integrating with other Angular patterns.
-
-**Important:** Must be called inside an injection context (constructor, field initializer, or `runInInjectionContext`). Uses `inject(DestroyRef)` for automatic subscription cleanup.
-
-**Safety with cached sources:** `sourceToSignal` calls `source.destroy()` in `DestroyRef.onDestroy`. For cached sources from `@real-router/sources` (`getTransitionSource`, `createDismissableError`, cached `createRouteNodeSource`, cached `createActiveRouteSource`), `destroy()` is a **no-op** — the shared source survives consumer teardowns and lives as long as the router. Safe to use in `N` components sharing the same router. Non-cached sources (`createRouteSource`, `createTransitionSource`, `createErrorSource`) still get real teardown.
+The providers, `injectRouteNode`, `injectIsActiveRoute`, `injectRouterTransition` and `RouterErrorBoundary` subscribe through an internal bridge from a `RouterSource<T>` to an Angular `Signal<T>`. It registers the teardown with `inject(DestroyRef)`, so these functions must run inside an injection context — a constructor, a field initializer or `runInInjectionContext`.
 
 ---
 
@@ -674,7 +659,7 @@ export class MyComponent {
 
 ### DestroyRef for Cleanup
 
-Subscriptions created by `sourceToSignal` and the directives clean up automatically via `DestroyRef.onDestroy`. No manual unsubscribe needed.
+Router subscriptions the adapter creates — in its providers, `inject*` functions and directives — clean up automatically via `DestroyRef.onDestroy`. No manual unsubscribe needed.
 
 ### Zoneless Compatibility
 

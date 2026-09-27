@@ -197,7 +197,7 @@ Snippet name = segment name. `notFound` is reserved for the fallback.
 
 ---
 
-## `createReactiveSource` — Subscription Primitive
+## How the composables subscribe — `createReactiveSource` (internal)
 
 Bridges `@real-router/sources` `RouterSource<T>` → reactive `{ current: T }` getter using `createSubscriber` from `svelte/reactivity`:
 
@@ -535,30 +535,6 @@ consequences to be aware of: a descendant that calls `event.stopPropagation()`
 before the click reaches `document` blocks navigation, and an element removed
 from the DOM _without_ Svelte unmount (`element.remove()`) stops navigating.
 Under the normal `use:` lifecycle neither applies.
-
----
-
-## `createReactiveSource` — Public Reactive Primitive
-
-The central subscription bridge is now a public export. It converts any `RouterSource<T>` into a reactive `{ current: T }` getter using `createSubscriber`:
-
-```svelte
-<script>
-  import { createReactiveSource, useRouter } from '@real-router/svelte';
-  import { createActiveRouteSource } from '@real-router/sources';
-
-  const router = useRouter();
-  const isActive = createReactiveSource(
-    createActiveRouteSource(router, 'users.profile', {})
-  );
-</script>
-
-{#if isActive.current}
-  <span class="badge">Active</span>
-{/if}
-```
-
-Use cases: custom active route indicators, domain-specific composables, integration with other Svelte reactive primitives.
 
 ---
 

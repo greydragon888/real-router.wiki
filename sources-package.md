@@ -2,6 +2,8 @@
 
 Framework-agnostic subscription layer for Real-Router. Provides minimal reactive primitives for subscribing to router state slices with automatic filtering and deduplication — the foundation for building UI bindings for any framework.
 
+> **This package is for adapter authors.** Every Real-Router framework adapter — React, Preact, Solid, Vue, Svelte and Angular — is built on it. An application reaches the router through its framework's adapter, not through this package; the samples below show what an adapter does with it. To write an adapter, start with [Building a Framework Adapter](./sources-adapter-guide).
+
 ## Overview
 
 `@real-router/sources` sits between the core router and UI framework integrations. It solves three problems:

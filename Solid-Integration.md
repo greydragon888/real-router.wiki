@@ -169,26 +169,9 @@ Solid has no equivalent of React 19's `<Activity>` API. RouteView renders only t
 
 ---
 
-## `createSignalFromSource` — Public Primitive
+## How the hooks subscribe — `createSignalFromSource` (internal)
 
-Unique to the Solid adapter. Bridges `@real-router/sources` `RouterSource<T>` → Solid `Accessor<T>`:
-
-```tsx
-import { createSignalFromSource } from "@real-router/solid";
-import { createRouteSource } from "@real-router/sources";
-
-import type { Router } from "@real-router/core";
-
-// Create a custom signal from any RouterSource
-function useCustomRouteSignal(router: Router) {
-  const source = createRouteSource(router);
-  return createSignalFromSource(source);
-}
-```
-
-This is the building block used internally by `useRoute`, `useRouteNode`, `useRouterTransition`, and `Link`. Exported for advanced use cases — building custom hooks, integrating with other Solid primitives, or creating framework adapters on top.
-
-**Important:** Must be called inside a reactive owner (component body, `createRoot`, `createEffect`). Uses `onCleanup` for subscription teardown.
+`RouterProvider`, `useRouteNode`, `useRouterTransition` and `Link` subscribe through an internal bridge from a `RouterSource<T>` to a Solid `Accessor<T>`, and `useRouteStore` / `useRouteNodeStore` through its store twin, `createStoreFromSource`. Both tear the subscription down with `onCleanup`, so the hooks must run inside a reactive owner — a component body, `createRoot` or `createEffect`.
 
 ---
 
@@ -330,13 +313,6 @@ below.
 | Export | Description |
 | ------ | ---------------------------------------------- |
 | `link` | Directive to add navigation to any DOM element |
-
-### Primitives
-
-| Export | Description |
-| ------------------------ | ------------------------------------------------ |
-| `createSignalFromSource` | `RouterSource<T>` → `Accessor<T>` bridge |
-| `createStoreFromSource` | `RouterSource<T>` → Solid store with `reconcile` |
 
 ### Contexts
 
@@ -485,31 +461,6 @@ function GlobalProgress() {
 );
 }
 ```
-
-### Using `createSignalFromSource` Directly
-
-```tsx
-import { createSignalFromSource, useRouter } from "@real-router/solid";
-import { createActiveRouteSource } from "@real-router/sources";
-import type { JSX } from "solid-js";
-
-function CustomActiveIndicator(props: {
-  routeName: string;
-  children: JSX.Element;
-}) {
-  const router = useRouter();
-  const isActive = createSignalFromSource(
-    createActiveRouteSource(router, props.routeName, {}, {
-      strict: false,
-      ignoreQueryParams: true,
-    }),
-);
-
-  return <span classList={{ active: isActive() }}>{props.children}</span>;
-}
-```
-
-`createActiveRouteSource` signature: `(router, routeName, routeParams, options)`. Pass `undefined` (or omit) as `routeParams` when no params are needed — it keys the cache `""` and shares one source with `<Link>` / `useIsActiveRoute(name)`; passing `{}` keys `"{}"` and creates a **separate** cached source / router subscription for the same question. Pass the options object with `strict` and `ignoreQueryParams` to control matching semantics.
 
 ---
 
