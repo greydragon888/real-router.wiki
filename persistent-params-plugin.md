@@ -171,8 +171,8 @@ import "@real-router/persistent-params-plugin";
 ### Usage
 
 ```typescript
-router.subscribe((state) => {
-  const persisted = state.context.persistentParams;
+router.subscribe(({ route }) => {
+  const persisted = route.context.persistentParams;
   if (persisted) {
     console.log("Active persistent params:", persisted);
     // e.g., { lang: "en", theme: "dark" }
@@ -292,7 +292,7 @@ const router = createRouter([
 // Language will be added to all URLs
 router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
-await router.start();
+await router.start("/");
 
 // URL: /?lang=en
 await router.navigate("users");

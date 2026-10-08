@@ -301,8 +301,8 @@ import "@real-router/memory-plugin";
 ### Usage
 
 ```typescript
-router.subscribe((state) => {
-  const mem = state.context.memory;
+router.subscribe(({ route }) => {
+  const mem = route.context.memory;
   if (mem) {
     console.log(`Direction: ${mem.direction}, index: ${mem.historyIndex}`);
   }

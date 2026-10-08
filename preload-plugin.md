@@ -135,7 +135,8 @@ interface Router {
 1. mouseover / touchstart on document (capture phase)
 2. event.target → closest <a href="...">
 3. router.matchUrl(anchor.href) → State | undefined
-4. api.getRouteConfig(state.name)?.preload → function | undefined
+4. api.getRouteConfig(state.name)?.preload → factory | undefined
+   → fn = factory(router, getDependency), compiled once per route and cached
 5. setTimeout(delay) → fn({ params: state.params, search: state.search })
 ```
 

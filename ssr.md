@@ -181,7 +181,7 @@ const script = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</scr
 `serializeRouterState`:
 
 - Strips `state.transition` (per-navigation `TransitionMeta` — regenerated on commit, meaningless after hydration).
-- Keeps `state.name`, `state.params`, `state.path`, and `state.context` (so plugin context namespaces — including `state.context.data` written by `ssr-data-plugin` — travel to the client).
+- Keeps `state.name`, `state.params`, `state.search`, `state.path`, and `state.context` (so plugin context namespaces — including `state.context.data` written by `ssr-data-plugin` — travel to the client).
 - Inherits XSS escaping (`<`, `>`, `&` → unicode) from `serializeState`. Safe to embed inside `<script>`.
 
 The lower-level `serializeState(value)` is also available for arbitrary data (e.g. a separate Redux/Zustand store snapshot) — use it when you transport something that isn't a router State.
@@ -330,7 +330,7 @@ const paths = await getStaticPaths(router, {
     { params: { id: "3" } },
   ],
 });
-// → ["/", "/users", "/users/1", "/users/2", "/users/3"]
+// → ["/", "/users/1", "/users/2", "/users/3"] (leaf routes only — "users" has a child)
 ```
 
 `getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it.

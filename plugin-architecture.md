@@ -32,7 +32,7 @@ Falsy values (`undefined`, `null`, `false`) are silently skipped, so conditional
 router.usePlugin(
   browserPluginFactory(),
   __DEV__ && validationPlugin(),
-  hasConsent && analyticsPlugin(),
+  hasConsent && analyticsPlugin,
 );
 ```
 
@@ -145,7 +145,9 @@ The router calls `onTransitionStart` before guards run, so the plugin sees the _
 The factory signature is:
 
 ```typescript
-type PluginFactory<Dependencies = object> = (
+type PluginFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => Plugin;
@@ -227,6 +229,10 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 This separation keeps decision (guards) and side-effect (leave/enter hooks) apart — no more mixing the two in a single guard function.
 
 ```typescript
+// Segments of a route name, outermost first: "users.profile" → ["users", "users.profile"]
+const segmentsOf = (name: string): string[] =>
+  name.split(".").map((_, i, parts) => parts.slice(0, i + 1).join("."));
+
 const routeReactionsPlugin: PluginFactory = (router) => {
   const leaveHandlers = new Map<
     string,
@@ -248,9 +254,16 @@ const routeReactionsPlugin: PluginFactory = (router) => {
 
   return {
     onTransitionLeaveApprove(toState, fromState) {
-      // Departure confirmed — safe to run leave side-effects
+      // Departure confirmed — safe to run leave side-effects.
+      // toState.transition.segments is filled in only at commit, so the
+      // segments being left are derived from the names here (a param change
+      // on a segment that stays is not a departure in this sketch), innermost
+      // first like transition.segments.deactivated.
+      const staying = new Set(segmentsOf(toState.name));
       const deactivated = fromState
-        ? getDeactivatedSegments(fromState, toState)
+        ? segmentsOf(fromState.name)
+            .filter((segment) => !staying.has(segment))
+            .reverse()
         : [];
       for (const segment of deactivated) {
         leaveHandlers.get(segment)?.(toState, fromState);
@@ -271,7 +284,7 @@ const routeReactionsPlugin: PluginFactory = (router) => {
 A minimal but complete example:
 
 ```typescript
-const pageTrackingPlugin: PluginFactory<AppDependencies> = (
+const pageTrackingPlugin: PluginFactory<{ tracker: Tracker }> = (
   router,
   getDependency,
 ) => {
@@ -338,32 +351,56 @@ Returns `undefined` if the route does not exist or has no custom fields.
 ### Example: Route Config as Application Blueprint
 
 ```typescript
-const routes = [
+import { createRouter } from "@real-router/core";
+import { getLifecycleApi, getPluginApi } from "@real-router/core/api";
+import type { PluginFactory, Route, State } from "@real-router/core";
+
+type LoadData = (state: State, api: Api) => Promise<unknown>;
+type Cleanup = (store: Store) => void;
+
+interface Dependencies {
+  api: Api;
+  store: Store;
+  auth: Auth;
+}
+
+const routes: Route<Dependencies>[] = [
   {
     name: "dashboard",
     path: "/dashboard",
     title: "Dashboard",
-    loadData: (params, api) => api.getDashboardStats(),
-    cleanup: (store) => store.dashboard.reset(),
+    loadData: (state: State, api: Api) => api.getDashboardStats(),
+    cleanup: (store: Store) => store.dashboard.reset(),
     requiredRole: "user",
   },
   {
     name: "admin",
     path: "/admin",
     title: "Admin Panel",
-    loadData: (params, api) => api.getAdminData(),
+    loadData: (state: State, api: Api) => api.getAdminData(),
     requiredRole: "admin",
   },
 ];
 
 // Generic data loading plugin — no hardcoded route names
-const dataPlugin: PluginFactory = (router, getDep) => {
+const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
   const { getRouteConfig } = getPluginApi(router);
 
   return {
     onTransitionSuccess(toState, fromState) {
-      if (fromState) getRouteConfig(fromState.name)?.cleanup?.(getDep("store"));
-      getRouteConfig(toState.name)?.loadData?.(toState.params, getDep("api"));
+      // A custom field reads back as `unknown` — the plugin names the type it expects.
+      if (fromState) {
+        const cleanup = getRouteConfig(fromState.name)?.cleanup as
+          Cleanup | undefined;
+
+        cleanup?.(getDep("store"));
+      }
+
+      // The whole state — both the path params and the query reach the loader
+      const loadData = getRouteConfig(toState.name)?.loadData as
+        LoadData | undefined;
+
+      loadData?.(toState, getDep("api"));
     },
   };
 };
@@ -379,7 +416,10 @@ const titlePlugin: PluginFactory = (router) => {
   };
 };
 
-// Generic auth guard
+const router = createRouter(routes, {}, { api, store, auth });
+router.usePlugin(dataPlugin, titlePlugin);
+
+// Generic auth guard — getDep is typed by the router's dependency map
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   const { getRouteConfig } = getPluginApi(router);
@@ -584,11 +624,15 @@ Six plugins ship with context support:
 Beyond observing events and intercepting methods, plugins can add new properties and methods to the router instance via [`extendRouter()`](./extendRouter):
 
 ```typescript
+import type { Params } from "@real-router/core";
+
 const api = getPluginApi(router);
 
+// extendRouter takes Record<string, unknown>, so the parameters carry their own types
 const removeExtensions = api.extendRouter({
-  buildUrl: (name, params) => origin + router.buildPath(name, params),
-  matchUrl: (url) => api.matchPath(new URL(url).pathname),
+  buildUrl: (name: string, params?: Params) =>
+    origin + router.buildPath(name, params),
+  matchUrl: (url: string) => api.matchPath(new URL(url).pathname),
 });
 ```
 

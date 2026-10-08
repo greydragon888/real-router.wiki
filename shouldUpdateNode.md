@@ -28,8 +28,8 @@ const RouteComponent = ({ routeName }) => {
   const shouldUpdate = router.shouldUpdateNode(routeName);
 
   useEffect(() => {
-    return router.subscribe((state, prevState) => {
-      if (shouldUpdate(state, prevState)) {
+    return router.subscribe(({ route, previousRoute }) => {
+      if (shouldUpdate(route, previousRoute)) {
         // Update component
       }
     });

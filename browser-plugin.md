@@ -198,8 +198,8 @@ import "@real-router/browser-plugin";
 ### Usage
 
 ```typescript
-router.subscribe((state) => {
-  if (state.context.browser?.source === "popstate") {
+router.subscribe(({ route }) => {
+  if (route.context.browser?.source === "popstate") {
     console.log("User pressed back/forward");
   }
 });
@@ -210,8 +210,8 @@ router.subscribe((state) => {
 Read `direction` synchronously inside any router subscriber to drive slide-aware animations or breadcrumb logic:
 
 ```typescript
-router.subscribe((state) => {
-  const dir = state.context.browser?.direction;
+router.subscribe(({ route }) => {
+  const dir = route.context.browser?.direction;
   document.documentElement.dataset.navDirection = dir ?? "forward";
 });
 ```

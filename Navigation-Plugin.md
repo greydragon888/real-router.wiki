@@ -338,9 +338,9 @@ import "@real-router/navigation-plugin";
 ### Usage Examples
 
 ```typescript
-// In subscribe callback
-router.subscribe((state) => {
-  const nav = state.context.navigation;
+// In subscribe callback — the payload is { route, previousRoute }
+router.subscribe(({ route }) => {
+  const nav = route.context.navigation;
   if (nav) {
     console.log(nav.navigationType); // "push" | "replace" | "traverse" | "reload"
     console.log(nav.userInitiated);  // true if user clicked back/forward/link

@@ -20,24 +20,31 @@ router.usePlugin(
 ### Types
 
 ```typescript
-type PluginFactory<Dependencies> = (
+type PluginFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => Plugin;
 
-type Plugin = {
+interface Plugin {
   onStart?: () => void;
   onStop?: () => void;
-  onTransitionStart?: (toState: State, fromState: State | undefined) => void;
-  onTransitionSuccess?: (toState: State, fromState: State | undefined) => void;
+  onTransitionStart?: (toState: State, fromState?: State) => void;
+  onTransitionLeaveApprove?: (toState: State, fromState?: State) => void;
+  onTransitionCancel?: (toState: State, fromState?: State) => void;
   onTransitionError?: (
+    toState: State | undefined,
+    fromState: State | undefined,
+    err: RouterError,
+  ) => void;
+  onTransitionSuccess?: (
     toState: State,
     fromState: State | undefined,
-    err: Error,
+    opts: NavigationOptions,
   ) => void;
-  onTransitionCancel?: (toState: State, fromState: State | undefined) => void;
   teardown?: () => void;
-};
+}
 
 type Unsubscribe = () => void;
 ```
@@ -59,7 +66,7 @@ const unsubscribe = router.usePlugin(
 router.usePlugin(
   browserPluginFactory(),
   __DEV__ && validationPlugin(),
-  hasConsent && analyticsPlugin(),
+  hasConsent && analyticsPlugin,
 );
 
 // Plugin factory with dependency access

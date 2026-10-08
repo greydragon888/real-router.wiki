@@ -103,7 +103,7 @@ const json = serializeState(
 
 ### `serializeRouterState(state, options?)`
 
-XSS-safe `State` serializer for SSR → client transport. Strips `state.transition` (per-navigation `TransitionMeta` is meaningless after hydration — the client's hydration commit produces its own). Keeps `name`, `params`, `path`, and `context` (plugin-written namespaces travel to the client untouched, unless excluded).
+XSS-safe `State` serializer for SSR → client transport. Strips `state.transition` (per-navigation `TransitionMeta` is meaningless after hydration — the client's hydration commit produces its own). Keeps `name`, `params`, `search`, `path`, and `context` (plugin-written namespaces travel to the client untouched, unless excluded).
 
 **Signature:**
 
@@ -449,7 +449,8 @@ import { getStaticPaths } from "@real-router/ssr-utils";
 
 const router = createAppRouter();
 const paths = await getStaticPaths(router, {
-  "blog.post": async () => (await fetchAllPostSlugs()).map((slug) => ({ slug })),
+  "blog.post": async () =>
+    (await fetchAllPostSlugs()).map((slug) => ({ params: { slug } })),
 });
 
 for (const path of paths) {
