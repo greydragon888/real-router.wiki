@@ -137,13 +137,16 @@ return <div>{routeState().route.name}</div>;
 Solid props are reactive getters. Destructuring kills reactivity:
 
 ```tsx
+// The component's own props — LinkProps itself is a union (routeName or `to`)
+type UserCardProps = { routeName: string; routeParams?: Params };
+
 // WRONG — loses reactivity
-function UserCard({ routeName, routeParams }: LinkProps) {
+function UserCard({ routeName, routeParams }: UserCardProps) {
   return <Link routeName={routeName} routeParams={routeParams} />;
 }
 
 // CORRECT — access via props
-function UserCard(props: LinkProps) {
+function UserCard(props: UserCardProps) {
   return <Link routeName={props.routeName} routeParams={props.routeParams} />;
 }
 ```
@@ -355,7 +358,8 @@ function UserProfile() {
   const routeState = useRouteNode("users.profile");
 
   // Access inside JSX — auto-tracked by Solid
-  return <h1>User: {routeState().route?.params.id}</h1>;
+  // params values are typed as every shape a param can hold; name the one this route uses
+  return <h1>User: {routeState().route?.params.id as string | undefined}</h1>;
 }
 ```
 

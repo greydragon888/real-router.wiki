@@ -403,7 +403,10 @@ When `false`, every entry point treats an unmatched URL as an error — consiste
 router.usePlugin(() => ({
   onTransitionError(_toState, _fromState, err) {
     if (err.code === "ROUTE_NOT_FOUND") {
-      void router.navigateToDefault({ replace: true });
+      // deferred: a navigation started inside a router event throws REENTRANT_NAVIGATION
+      queueMicrotask(() => {
+        void router.navigateToDefault({ replace: true }).catch(() => {});
+      });
     }
   },
 }));

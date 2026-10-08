@@ -56,15 +56,16 @@ Hook accepts no parameters.
 
 | Method                              | Description                       |
 | ----------------------------------- | --------------------------------- |
-| `navigate(name, params?, options?)` | Navigate to route                 |
+| `navigate(name, params?, search?, options?)` | Navigate to route        |
 | `start()`                           | Start router                      |
 | `stop()`                            | Stop router                       |
 | `subscribe(listener)`               | Subscribe to changes (low-level)  |
 | `subscribeLeave(listener)`          | Subscribe to confirmed departures |
 | `isLeaveApproved()`                 | True in LEAVE_APPROVED phase      |
 | `getState()`                        | Get current state                 |
-| `buildPath(name, params?)`          | Build URL for route               |
-| `isActive(name, params?, options?)` | Check if route is active          |
+| `buildPath(name, params?, search?)`          | Build URL for route               |
+| `isActiveRoute(name, params?, search?, strict?, ignoreQueryParams?)` | Check if route is active |
+| `isActive()`                        | Check if the router is starting or started |
 
 ## 5. Dependencies and Context
 

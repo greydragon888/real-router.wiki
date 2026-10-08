@@ -70,8 +70,8 @@ const router = createRouter([
   },
 ]);
 
-// Optional: start the router
-void router.start();
+// Optional: start the router (no URL plugin here, so start() takes the path)
+void router.start("/");
 
 <RouterProvider router={router}>{/*... */}</RouterProvider>;
 ```
@@ -154,7 +154,7 @@ Options:
 
 ```vue
 <!-- Vue template -->
-<RouterProvider:router="router":scroll-restoration="{ mode: 'restore' }">
+<RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
   <App />
 </RouterProvider>
 ```
@@ -197,7 +197,7 @@ Emits a forced same-route transition with `{ hash, replace: true, force: true, h
 
 ```vue
 <!-- Vue template -->
-<RouterProvider:router="router":scroll-spy="{ selector: '[id]:is(h2,h3)' }">
+<RouterProvider :router="router" :scroll-spy="{ selector: '[id]:is(h2,h3)' }">
   <App />
 </RouterProvider>
 ```
@@ -236,7 +236,7 @@ No-op on SSR and browsers without `document.startViewTransition` (Firefox before
 
 ```vue
 <!-- Vue template -->
-<RouterProvider:router="router":view-transitions="true">
+<RouterProvider :router="router" :view-transitions="true">
   <App />
 </RouterProvider>
 ```
@@ -368,7 +368,7 @@ const router = createRouter([
   { name: "about", path: "/about" },
 ]);
 
-void router.start();
+void router.start("/"); // without a URL plugin, start() needs the initial path
 
 function App() {
   return (
@@ -412,8 +412,12 @@ function App() {
   const router = useMemo(() => createRouter(routes), []);
 
   useEffect(() => {
-    void router.start();
-    return () => router.stop();
+    // No URL plugin here, so start() takes the path. With browser-plugin,
+    // call start() instead — a path passed here overrides the address bar.
+    void router.start("/");
+    return () => {
+      router.stop();
+    };
   }, [router]);
 
   return (
@@ -497,8 +501,12 @@ function Good() {
   const router = useMemo(() => createRouter(routes), []);
 
   useEffect(() => {
-    void router.start();
-    return () => router.stop();
+    // No URL plugin here, so start() takes the path. With browser-plugin,
+    // call start() instead — a path passed here overrides the address bar.
+    void router.start("/");
+    return () => {
+      router.stop();
+    };
   }, [router]);
 
   return <RouterProvider router={router}>...</RouterProvider>;

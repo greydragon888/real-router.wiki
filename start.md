@@ -16,6 +16,8 @@ router.start(path: string): Promise<State>;
 ### Usage Examples
 
 ```typescript
+import { RouterError } from "@real-router/core";
+
 // Start with initial path
 const state = await router.start("/users/list");
 
@@ -24,7 +26,7 @@ try {
   const state = await router.start("/users/view/123");
   console.log("Started at:", state.name);
 } catch (err) {
-  console.error("Start failed:", err.code);
+  console.error("Start failed:", err instanceof RouterError ? err.code : err);
 }
 ```
 

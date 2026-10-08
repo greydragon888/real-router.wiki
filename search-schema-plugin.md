@@ -7,7 +7,7 @@
 - **Purpose**: Runtime validation of search (query) parameters against a [Standard Schema V1](https://github.com/standard-schema/standard-schema) object declared directly on the route config. Works with any schema library that implements Standard Schema V1 — Zod 3.24+, Valibot 1.0+, ArkType, and others.
 - **Typical scenarios**:
   - Ensuring `page` and `limit` are positive integers, never arbitrary strings
-  - Stripping unknown query params that shouldn't reach your application code
+  - Stripping unknown query params (`strict: true`) that shouldn't reach your application code
   - Logging malformed URLs in development while silently recovering in production
   - Validating feature-flag params against an allowed enum
 
@@ -57,8 +57,9 @@ await router.start();
 
 // /users?page=abc&limit=-5&unknown=x
 // → validation strips invalid params (page, limit), merges the route defaults
-// → state.search = { page: 1, limit: 20 }  (defaults restored as numbers — query
-//   values live in the search channel)
+// → state.search = { page: 1, limit: 20, unknown: "x" }  (defaults restored as
+//   numbers; a failed validation strips only the keys its issues name, so the
+//   unknown key stays — with `strict: true` too)
 // → console.error in development mode
 ```
 
@@ -99,7 +100,7 @@ router.usePlugin(
 | Option    | Type                                    | Default         | Description                                                                                             |
 | --------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips. `"production"` silently strips.    |
-| `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed. |
+| `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed when validation passes (a failed validation strips only the keys its issues name). |
 | `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Must return clean params. No re-validation is done.    |
 
 **Validation:** Options are validated at factory call time. Invalid values throw `TypeError`:

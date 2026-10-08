@@ -23,8 +23,8 @@ createRouter<Dependencies extends DefaultDependencies = DefaultDependencies>(
 ```typescript
 type DefaultDependencies = object;
 
-interface Route<Dependencies> {
-  name: string; // Route name (dot-separated for nested routes)
+interface Route<Dependencies extends DefaultDependencies = DefaultDependencies> {
+  name: string; // Route name — no dots; nesting via children builds "users.profile"
   path: string; // URL path pattern
   children?: Route<Dependencies>[]; // Nested routes
   canActivate?: GuardFnFactory<Dependencies>; // Activation guard
@@ -37,7 +37,7 @@ interface Route<Dependencies> {
   [key: string]: unknown; // custom fields are preserved on the route
 }
 
-interface Options<Dependencies> {
+interface Options<Dependencies extends DefaultDependencies = DefaultDependencies> {
   defaultRoute: string | ((getDependency) => string); // Default: ""
   defaultParams: Params | ((getDependency) => Params); // Default: {}
   defaultSearch: SearchParams | ((getDependency) => SearchParams); // Default: {}
@@ -47,7 +47,7 @@ interface Options<Dependencies> {
   queryParamsMode: QueryParamsMode; // Default: "loose"
   queryParams?: QueryParamsOptions;
   allowNotFound: boolean; // Default: true
-  rewritePathOnMatch: boolean; // Default: false
+  rewritePathOnMatch: boolean; // Default: true
   logger?: Partial<LoggerConfig>; // Logger configuration
   limits?: Partial<LimitsConfig>; // Resource limits
 }
@@ -117,9 +117,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 - **Type**: `Route<Dependencies>[]`
 - **Default**: `[]`
 - **Purpose**: Array of route configurations
-- **Formats**:
-  - Flat list with dot-separated names (`home.dashboard`)
-  - Hierarchical with `children`
+- **Format**: hierarchical with `children` — a route name cannot contain a dot, and nesting builds the full name (`home.dashboard`)
 - **Error behavior**:
   - Duplicate route names — `Error`
   - Same paths for different routes — `Error`
@@ -141,7 +139,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 | `queryParamsMode`    | `QueryParamsMode`                                | `"loose"`    | Query parameters mode       |
 | `queryParams`        | `QueryParamsOptions`                             | `undefined`  | Query parsing settings      |
 | `allowNotFound`      | `boolean`                                        | `true`       | Allow unknown routes        |
-| `rewritePathOnMatch` | `boolean`                                        | `false`      | Rewrite path on match       |
+| `rewritePathOnMatch` | `boolean`                                        | `true`       | Rewrite path on match       |
 | `logger`             | `Partial<LoggerConfig>`                          | `undefined`  | Logger configuration — **per router**, see below |
 | `limits`             | `Partial<LimitsConfig>`                          | `undefined`  | Resource limits             |
 
@@ -264,8 +262,7 @@ const router = createRouter(routes, {
 ### Main Scenarios
 
 - **Empty call**: `createRouter()` without arguments creates a valid router
-- **Flat routes**: Dot-separated names correctly build paths (`home.dashboard` → `/home/dashboard`)
-- **Nested routes**: `children` are correctly converted to flat structure
+- **Nested routes**: `children` are converted to a flat structure with full names (`home.dashboard` → `/home/dashboard`)
 - **Options merge**: Provided options are merged with defaults
 
 ### Test Examples

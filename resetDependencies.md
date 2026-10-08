@@ -74,7 +74,7 @@ Method takes no parameters.
 - **Effect on other methods**:
   - `depsApi.getAll()` returns `{}`
   - `depsApi.has(key)` returns `false` for all keys
-  - `depsApi.get(key)` throws `ReferenceError` for all keys
+  - `depsApi.get(key)` throws `ReferenceError` for all keys with [`@real-router/validation-plugin`](./validation-plugin), and returns `undefined` without it
 
 ## 6. Possible Errors
 
@@ -161,13 +161,14 @@ expect(depsApi.has("foo")).toBe(false);
 expect(depsApi.has("bar")).toBe(false);
 ```
 
-### get Throws After Reset
+### get Throws After Reset (with the validation plugin)
 
 ```typescript
 depsApi.setAll({ foo: 1, bar: "test" });
 depsApi.reset();
 
-// All previous dependencies throw ReferenceError
+// With @real-router/validation-plugin, every previous dependency throws ReferenceError;
+// bare core returns undefined for them
 expect(() => depsApi.get("foo")).toThrowError(ReferenceError);
 expect(() => depsApi.get("bar")).toThrowError(ReferenceError);
 ```

@@ -73,27 +73,23 @@ if (!router.isActive()) {
 | ------------------------ | -------------------------- |
 | `NO_START_PATH_OR_STATE` | `"NO_START_PATH_OR_STATE"` |
 
-**Description**: No initial route or path provided to start the router.
+**Description**: Reserved code.
 
-**When thrown**: When `router.start("")` is called with an empty path and no `defaultRoute` is configured.
+**When thrown**: Core does **not** currently raise `NO_START_PATH_OR_STATE`. `start()` needs a path string: called without one, and with no URL plugin to supply it, it rejects with `TypeError: [router.start] path must be a string, got undefined`. An empty string is an ordinary path — it matches a route at `/` if there is one, and otherwise resolves to `@@router/UNKNOWN_ROUTE` (or rejects with `ROUTE_NOT_FOUND` under `allowNotFound: false`). `defaultRoute` does not stand in for an empty start path.
 
-> **Note:** In core, `path` is a required parameter (`start(path: string)`). This error occurs when an empty string is passed. When using `@real-router/browser-plugin`, `start()` without arguments injects the browser URL, so this error typically doesn't occur.
-
-**How to fix**: Provide a non-empty path to `start()` or configure `defaultRoute` option.
+**How to fix**: Pass the initial path, or register a URL plugin (`@real-router/browser-plugin`, `hash-plugin`, `navigation-plugin`), whose `start()` reads it from the location.
 
 ```typescript
-// ❌ This will throw NO_START_PATH_OR_STATE
+// ❌ Rejects with a TypeError: no path, and no URL plugin to supply one
 const router = createRouter(routes);
-await router.start("");
+await router.start();
 
-// ✅ Option 1: Provide path
+// ✅ Option 1: Provide the path
 await router.start("/home");
 
-// ✅ Option 2: Configure defaultRoute (for empty path fallback)
-const router = createRouter(routes, {
-  defaultRoute: "home",
-});
-await router.start("");
+// ✅ Option 2: Let a URL plugin supply it
+router.usePlugin(browserPluginFactory());
+await router.start();
 ```
 
 ---
@@ -121,24 +117,27 @@ await router.start("");
 ⚠ **`allowNotFound` does not reach a dynamic `forwardTo` naming a route that does not exist.** That case is refused upstream of the not-found fallback with `[router] Route "{name}" does not exist` — a plain `Error` with **no `code`**, so it is not this code at all. Measured: identical with the option on and off ([#2456](https://github.com/greydragon888/real-router/issues/2456)).
 
 ```typescript
-// ❌ This will throw ROUTE_NOT_FOUND
+// ❌ Rejects with ROUTE_NOT_FOUND — no route by that name
 router.navigate("nonexistent-route");
 
 // ✅ Option 1: Use existing route
 router.navigate("home");
 
-// ✅ Option 2: Enable allowNotFound
-const router = createRouter(routes, {
-  allowNotFound: true,
-});
-// Now creates @@router/UNKNOWN_ROUTE state instead of throwing
+// ✅ Option 2: For unmatched PATHS, keep allowNotFound (the default, true) —
+// start() and URL changes land on @@router/UNKNOWN_ROUTE instead of rejecting.
+// A navigation by an unknown NAME rejects either way.
+const lenientRouter = createRouter(routes, { allowNotFound: true });
+await lenientRouter.start("/no-such-page"); // state.name: "@@router/UNKNOWN_ROUTE"
 
 // ✅ Option 3: Observe via onTransitionError in strict mode
 router.usePlugin(() => ({
   onTransitionError(_toState, _fromState, err) {
     if (err.code === "ROUTE_NOT_FOUND") {
-      // e.g., report to analytics, or redirect:
-      void router.navigateToDefault({ replace: true });
+      // e.g., report to analytics, or redirect — deferred, because a navigation
+      // started inside a router event throws REENTRANT_NAVIGATION
+      queueMicrotask(() => {
+        void router.navigateToDefault({ replace: true }).catch(() => {});
+      });
     }
   },
 }));
@@ -302,7 +301,7 @@ router.navigate("users").catch((error) => {
 
 **Description**: Router has been permanently terminated via `dispose()`.
 
-**When thrown**: When any mutating method is called after `router.dispose()`. Read-only methods (`getState`, `isActive`, `getOptions`, `buildPath`) remain functional.
+**When thrown**: When any mutating method is called after `router.dispose()`. `getState()` and `isActive()` still answer (`undefined` and `false`), and so does `getPluginApi(router).getOptions()`; `buildPath()` throws `[router.buildPath] '<name>' is not defined`, because `dispose()` clears the route tree.
 
 **How to fix**: Create a new router instance or avoid calling methods after disposal.
 
@@ -314,10 +313,12 @@ router.navigate("home");
 router.start("/");
 router.usePlugin(myPlugin);
 
-// ✅ These still work after dispose
-const state = router.getState();
-const path = router.buildPath("users", { id: "123" });
+// ✅ These still answer after dispose
+const state = router.getState(); // undefined
 const active = router.isActive(); // false
+
+// ❌ The route tree is gone, so building a path throws
+router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not defined
 ```
 
 ---
@@ -354,7 +355,7 @@ router.navigate("slow-route").catch((error) => {
 // Cancel via AbortController
 const controller = new AbortController();
 router.navigate("route", {}, undefined, { signal: controller.signal });
-controller.abort(); // rejects with CANCELLED
+controller.abort(); // rejects with CANCELLED — while the navigation is in flight (e.g. awaiting an async guard); one with nothing to wait for has already committed
 
 // Timeout via AbortSignal.timeout()
 router.navigate("route", {}, undefined, { signal: AbortSignal.timeout(5000) });
@@ -565,17 +566,20 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 ### Global Error Handler
 
 ```typescript
+import { events } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
+// The listener takes positional arguments, and a navigation started inside a
+// router event throws REENTRANT_NAVIGATION — so the redirects are deferred.
 getPluginApi(router).addEventListener(
-  "TRANSITION_ERROR",
-  ({ error, toState, fromState }) => {
+  events.TRANSITION_ERROR,
+  (toState, fromState, error) => {
     switch (error.code) {
       case "CANNOT_ACTIVATE":
-        router.navigate("login");
+        queueMicrotask(() => void router.navigate("login").catch(() => {}));
         break;
       case "ROUTE_NOT_FOUND":
-        router.navigate("not-found");
+        queueMicrotask(() => void router.navigate("not-found").catch(() => {}));
         break;
       case "CANCELLED":
         // Ignore - user initiated new navigation

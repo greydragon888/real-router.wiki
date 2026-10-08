@@ -113,8 +113,8 @@ const config = pluginApi.getRouteConfig("dashboard");
 | `forwardTo?`     | `string \| ForwardToCallback<Dependencies>` | Route name or callback for redirect      |
 | `defaultParams?` | `Params`                                    | Path-channel defaults                    |
 | `defaultSearch?` | `SearchParams`                              | Query-channel defaults                   |
-| `decodeParams?`  | `(params: Params) => Params`                | Parameter decoder                        |
-| `encodeParams?`  | `(params: Params) => Params`                | Parameter encoder                        |
+| `decodeParams?`  | `(channels: ParamsSearch) => ParamsSearch`  | Decoder — receives and returns `{ params, search }` |
+| `encodeParams?`  | `(channels: ParamsSearch) => ParamsSearch`  | Encoder — receives and returns `{ params, search }` |
 | `canActivate?`   | `GuardFnFactory<Dependencies>`              | Activation guard factory                 |
 | `canDeactivate?` | `GuardFnFactory<Dependencies>`              | Deactivation guard factory               |
 
@@ -304,6 +304,7 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ```typescript
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
+import type { ParamsSearch } from "@real-router/core";
 
 const router = createRouter([]);
 const routesApi = getRoutesApi(router);
@@ -338,23 +339,29 @@ routesApi.add({
 });
 expect(routesApi.get("catalog")?.defaultSearch).toStrictEqual({ sort: "asc" });
 
-// decodeParams
-const decoder = (p) => ({ ...p, id: Number(p.id) });
-routesApi.add({ name: "items", path: "/items/:id", decodeParams: decoder });
-expect(routesApi.get("items")?.decodeParams?.({ id: "42" })).toStrictEqual({
-  id: 42,
+// decodeParams — receives and returns both channels
+const decoder = ({ params, search }: ParamsSearch) => ({
+  params: { ...params, id: Number(params.id) },
+  search,
 });
+routesApi.add({ name: "items", path: "/items/:id", decodeParams: decoder });
+expect(
+  routesApi.get("items")?.decodeParams?.({ params: { id: "42" }, search: {} }),
+).toStrictEqual({ params: { id: 42 }, search: {} });
 
-// encodeParams
-const encoder = (p) => ({ ...p, id: `encoded-${p.id}` });
+// encodeParams — the same shape in the other direction
+const encoder = ({ params, search }: ParamsSearch) => ({
+  params: { ...params, id: `encoded-${params.id}` },
+  search,
+});
 routesApi.add({
   name: "products",
   path: "/products/:id",
   encodeParams: encoder,
 });
-expect(routesApi.get("products")?.encodeParams?.({ id: "123" })).toStrictEqual({
-  id: "encoded-123",
-});
+expect(
+  routesApi.get("products")?.encodeParams?.({ params: { id: "123" }, search: {} }),
+).toStrictEqual({ params: { id: "encoded-123" }, search: {} });
 
 // canActivate
 const guardFactory = () => () => true;

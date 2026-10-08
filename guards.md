@@ -116,7 +116,10 @@ For full API details, see [addActivateGuard](./addActivateGuard) and [addDeactiv
 The simplest way is to put the guard directly on the route definition:
 
 ```typescript
-const routes = [
+import type { Route } from "@real-router/core";
+
+// The type argument is the router's dependency map — it types getDependency
+const routes: Route<{ auth: AuthService; formState: FormState }>[] = [
   {
     name: "dashboard",
     path: "/dashboard",
@@ -325,7 +328,7 @@ Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would 
 **For redirect behavior, use `forwardTo` on the route definition.** It runs before guards, transparently redirecting the navigation:
 
 ```typescript
-const routes = [
+const routes: Route<{ auth: AuthService }>[] = [
   { name: "login", path: "/login" },
   {
     name: "admin",
@@ -345,10 +348,12 @@ Note: `forwardTo` callbacks must be synchronous. They can't await async operatio
 **For post-guard redirects** (when you want to redirect after a guard blocks), catch the navigation error and navigate programmatically:
 
 ```typescript
+import { RouterError } from "@real-router/core";
+
 try {
   await router.navigate("admin");
 } catch (err) {
-  if (err.code === "CANNOT_ACTIVATE") {
+  if (err instanceof RouterError && err.code === "CANNOT_ACTIVATE") {
     await router.navigate("login");
   }
 }

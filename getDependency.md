@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Returns a dependency by name. Throws `ReferenceError` if the dependency is not found.
+- **What it does**: Returns a dependency by name. A missing dependency throws `ReferenceError` with [`@real-router/validation-plugin`](./validation-plugin) registered, and returns `undefined` without it.
 - **When to use**:
   - For retrieving services, API clients, analytics and other dependencies
   - When the dependency is required and an error on absence is desirable
@@ -60,7 +60,7 @@ const analytics = depsApi.get("analytics"); // Type: Analytics
 
 - **Type**: `Dependencies[K]` -- exact dependency type inferred from the key
 - **Success**: The dependency value (live reference, not a copy)
-- **Failure**: Never returns -- throws `ReferenceError`
+- **Failure**: throws `ReferenceError` with the validation plugin; returns `undefined` without it
 
 ## 5. Possible Errors
 
@@ -100,7 +100,7 @@ depsApi.get("nonexistent");
 ```typescript
 const depsApi = getDependenciesApi(router);
 
-// get — throws error if missing
+// get — throws if missing (with the validation plugin; bare core returns undefined)
 try {
   const service = depsApi.get("maybeNotExist");
 } catch (e) {
@@ -120,6 +120,7 @@ if (depsApi.has("maybeNotExist")) {
 ```typescript
 import { createRouter } from "@real-router/core";
 import { getDependenciesApi } from "@real-router/core/api";
+import { validationPlugin } from "@real-router/validation-plugin";
 
 interface Deps {
   foo?: number;
@@ -127,6 +128,7 @@ interface Deps {
 }
 
 const router = createRouter<Deps>([], {}, { foo: 1 });
+router.usePlugin(validationPlugin()); // the ReferenceError below is the plugin's
 const depsApi = getDependenciesApi(router);
 
 // Returns existing dependency value
@@ -149,4 +151,4 @@ depsApi.has("foo");
 depsApi.getAll();
 ```
 
-Note: after `dispose()`, all dependencies are cleared by the cleanup sequence, so `get` will throw `ReferenceError` for any key.
+Note: after `dispose()`, all dependencies are cleared by the cleanup sequence, so `get` returns `undefined` for any key — with or without the validation plugin.

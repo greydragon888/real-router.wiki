@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Removes a dependency by name. When attempting to remove a non-existent dependency, logs a warning but does not throw (idempotent behavior).
+- **What it does**: Removes a dependency by name. Removing a non-existent dependency does not throw (idempotent behavior); with [`@real-router/validation-plugin`](./validation-plugin) registered it also logs a warning.
 - **When to use**:
   - For removing unnecessary dependencies
   - During resource cleanup
@@ -53,7 +53,7 @@ cleanupDeps.forEach((dep) => depsApi.remove(dep));
 
 // After removal
 depsApi.has("tempService"); // false
-depsApi.get("tempService"); // ReferenceError
+depsApi.get("tempService"); // ReferenceError with the validation plugin; undefined without it
 ```
 
 ## 3. Parameters
@@ -62,15 +62,15 @@ depsApi.get("tempService"); // ReferenceError
 
 - **Type**: `keyof Dependencies`
 - **Purpose**: Name of dependency to remove
-- **Constraint**: Must be a string -- `TypeError` if not
+- **Constraint**: Must be a string -- `TypeError` if not (with the validation plugin)
 
 ### Behavior for Different Values
 
 | Value            | Behavior                 |
 | ---------------- | ------------------------ |
 | Existing key     | Removed via `delete`     |
-| Non-existing key | `console.warn`, no error |
-| Non-string       | `TypeError` thrown       |
+| Non-existing key | No error; `console.warn` with the validation plugin |
+| Non-string       | `TypeError` with the validation plugin |
 
 ## 4. Return Value
 
@@ -79,8 +79,8 @@ depsApi.get("tempService"); // ReferenceError
 ## 5. Side Effects
 
 - **Dependency removal**: Dependency is removed from the router's dependency store
-- **Warning**: `console.warn` when attempting to remove non-existent dependency
-  - Format: `[router.removeDependency] Attempted to remove non-existent dependency: "{type}"`
+- **Warning** (with the validation plugin): `console.warn` when attempting to remove non-existent dependency
+  - Format: `[router.removeDependency] Attempted to remove non-existent dependency: "{name}"`
 
 ## 6. Possible Errors
 
@@ -92,7 +92,7 @@ depsApi.get("tempService"); // ReferenceError
 > **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
 
 
-Non-existent dependency does **not** throw -- it logs a warning instead. This is intentional for idempotent cleanup.
+Non-existent dependency does **not** throw -- with the validation plugin it logs a warning instead; bare core removes nothing and says nothing. This is intentional for idempotent cleanup.
 
 ### Error Examples
 
@@ -140,7 +140,7 @@ depsApi.reset();
 const depsApi = getDependenciesApi(router);
 
 // Option 1: Safe removal (idempotent)
-// Warning if doesn't exist, but no error
+// No error if it doesn't exist (a warning with the validation plugin)
 depsApi.remove("maybeNotExist");
 
 // Option 2: Check before removal (no warning)
@@ -154,7 +154,7 @@ if (depsApi.has("maybeNotExist")) {
 ### Main Scenarios
 
 - **Removes existing dependency**: `has()` returns `false` after removal
-- **Idempotent**: Safe to call multiple times; subsequent calls log a warning
+- **Idempotent**: Safe to call multiple times; with the validation plugin, subsequent calls log a warning
 - **Disposed router**: Throws `RouterError(DISPOSED)` on any mutating call
 
 ### From Tests
@@ -177,16 +177,15 @@ expect(depsApi.has("foo")).toBe(false);
 
 ### Warning for Non-Existent
 
+The warnings below need `@real-router/validation-plugin` registered on `router`; bare core removes silently.
+
 ```typescript
 const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
 
 depsApi.remove("nonexistent");
 expect(warnSpy).toHaveBeenCalledWith(
-  expect.stringContaining("[router.removeDependency]"),
-  expect.stringContaining(
-    'Attempted to remove non-existent dependency: "string"',
-  ),
+  '[router.removeDependency] Attempted to remove non-existent dependency: "nonexistent"',
 );
 ```
 
@@ -240,15 +239,15 @@ expect(warnSpy).toHaveBeenCalledTimes(2);
 
 ### Edge Cases
 
-- **Repeated removal**: Idempotent (warning, not error)
+- **Repeated removal**: Idempotent (no error; a warning with the validation plugin)
 - **Integration with getAll**: Removed keys do not appear in result
-- **After removal**: `get()` throws `ReferenceError` for the removed key
+- **After removal**: `get()` throws `ReferenceError` for the removed key with the validation plugin, and returns `undefined` without it
 
 ### Guarantees
 
 - Returns `void` (no chaining)
 - Throws `RouterError(DISPOSED)` if router is disposed
-- Throws `TypeError` if name is not a string
+- Throws `TypeError` if name is not a string (with the validation plugin)
 - Idempotent -- safe to call multiple times
-- Warning for non-existent (informative without breaking)
+- Warning for non-existent (with the validation plugin; informative without breaking)
 - Uses `Object.hasOwn()` for prototype pollution protection

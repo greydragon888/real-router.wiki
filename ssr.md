@@ -110,7 +110,9 @@ Always use `finally` — you want cleanup even if rendering throws.
 ### Route Config
 
 ```typescript
-const routes = [
+import type { Route } from "@real-router/core";
+
+const routes: Route<{ isAuthenticated: boolean }>[] = [
   {
     name: "dashboard",
     path: "/dashboard",
@@ -147,10 +149,12 @@ Routes often need data before rendering — a user profile, a list of items, pag
 
 ```typescript
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import type { DataLoaderFactoryMap } from "@real-router/ssr-data-plugin";
 
-const loaders = {
-  "users.profile": async (params) => fetchUser(params.id),
-  "users.list": async () => fetchUsers(),
+// Each entry is a factory; the loader it returns receives { params, search }
+const loaders: DataLoaderFactoryMap = {
+  "users.profile": () => async ({ params }) => fetchUser(params.id),
+  "users.list": () => async () => fetchUsers(),
 };
 
 router.usePlugin(ssrDataPluginFactory(loaders));

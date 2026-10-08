@@ -265,13 +265,13 @@ expect(router.canNavigateTo("users.profile", { id: "456" })).toBe(false);
 // Non-existent route
 expect(router.canNavigateTo("nonexistent")).toBe(false);
 
-// Before start() — admin has no activation guard, so it passes
-const router = createRouter(routes);
-expect(router.canNavigateTo("admin")).toBe(true); // no guard → true (a blocking activate guard would return false)
+// Before start() — on a fresh router admin has no activation guard, so it passes
+const freshRouter = createRouter(routes);
+expect(freshRouter.canNavigateTo("admin")).toBe(true); // no guard → true (a blocking activate guard would return false)
 
 // Same route (current)
-await router.start("/admin");
-expect(router.canNavigateTo("admin")).toBe(true);
+await freshRouter.start("/admin");
+expect(freshRouter.canNavigateTo("admin")).toBe(true);
 ```
 
 ### Edge Cases
@@ -281,7 +281,8 @@ expect(router.canNavigateTo("admin")).toBe(true);
 ```typescript
 const lifecycle = getLifecycleApi(router);
 
-lifecycle.addActivateGuard("premium", async () => {
+// The factory returns an async guard — the factory itself stays synchronous
+lifecycle.addActivateGuard("premium", () => async () => {
   const hasAccess = await checkPremiumAccess();
   return hasAccess;
 });
@@ -297,7 +298,7 @@ expect(router.canNavigateTo("premium")).toBe(false);
 
 ```typescript
 // Before - async guard
-lifecycle.addActivateGuard("premium", async () => {
+lifecycle.addActivateGuard("premium", () => async () => {
   const user = await fetchUser();
   return user.isPremium;
 });

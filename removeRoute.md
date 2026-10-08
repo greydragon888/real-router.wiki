@@ -87,7 +87,7 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 - **Lifecycle cleanup**:
   - `canActivate[name]` -- removed
   - `canDeactivate[name]` -- removed
-- **Children cascade**: real `children` are cleaned up with the same rules. ⚠ "Descendant" means a node nested under this one, **not** a name that starts with `name.` — a route declared as a flat dotted leaf (`{ name: "users.view" }` written beside `{ name: "users" }` rather than as its child) is a standalone route and is left completely alone by `remove("users")`
+- **Children cascade**: the route's `children` are cleaned up with the same rules. A route name cannot contain a dot, so every route named `users.…` is nested under `users` and leaves with it
 - **Logging**: Warning if route not found or route is currently active
 
 ## 6. Possible Errors
@@ -265,7 +265,10 @@ All configuration entries associated with the removed route are cleaned up, incl
 routesApi.add({
   name: "encoded",
   path: "/encoded/:id",
-  decodeParams: (p) => ({ ...p, id: Number(p.id) }),
+  decodeParams: ({ params, search }) => ({
+    params: { ...params, id: Number(params.id) },
+    search,
+  }),
 });
 routesApi.remove("encoded");
 // decoder for "encoded" no longer exists
@@ -296,9 +299,7 @@ routesApi.remove("newDashboard");
 
 ### Active Route Protection
 
-The router prevents removal of the currently active route (or any real ancestor of it) to avoid inconsistent state. A warning is logged and the removal is silently skipped.
-
-⚠ "Ancestor" is a question about the **tree**, not about the name: with a flat dotted leaf (`{ name: "users.view" }` declared beside `{ name: "users" }`) standing on `users.view` does **not** block `remove("users")` — they are unrelated routes that merely share a prefix.
+The router prevents removal of the currently active route (or any ancestor of it) to avoid inconsistent state. A warning is logged and the removal is silently skipped.
 
 ```typescript
 await router.start("/dashboard");

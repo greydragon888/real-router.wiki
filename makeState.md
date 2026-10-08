@@ -142,14 +142,19 @@ It can still fail there for a different reason: `dispose()` tears the route tree
 **Reconstructing state from `popstate` event**:
 
 ```typescript
-// shared/browser-env/popstate-utils.ts
-function stateFromPopstate(evt, api, location) {
-  const state = "state" in evt ? evt.state : undefined;
+// shared/browser-env/popstate-utils.ts — getRouteFromEvent, simplified: the real
+// one reads each field of the entry once into a snapshot before validating it
+function getRouteFromEvent(
+  evt: PopStateEvent | HashChangeEvent,
+  api: PluginApi,
+  location: string,
+): State | undefined {
+  const entry = "state" in evt ? evt.state : undefined;
 
-  if (isState(state)) {
+  if (isState(entry)) {
     // Both channels are restored; an entry written before the split has no
     // `search`, and makeState reuses the frozen empty bag for it.
-    return api.makeState(state.name, state.params, state.search, state.path);
+    return api.makeState(entry.name, entry.params, entry.search, entry.path);
   }
 
   return api.matchPath(location);
@@ -161,16 +166,17 @@ function stateFromPopstate(evt, api, location) {
 re-making it would only produce a byte-identical copy.
 
 ```typescript
-// shared/browser-env/plugin-utils.ts
+// shared/browser-env/plugin-utils.ts — createReplaceHistoryState
 const state = api.buildNavigationState(name, params, search);
 
 if (!state) {
-  throw new Error(`Route "${name}" is not found`);
+  throw new Error(`[real-router] Cannot replace state: route "${name}" is not found`);
 }
 
-// `state` IS the record — and the URL is built from the SAME resolved triple,
-// so the two halves of one replaceState call cannot disagree.
-const url = buildUrlFn(state.name, state.params, state.search) + hashSegment;
+// `state` IS the record — and the URL is its own resolved path (prefixed by the
+// plugin's `pathToUrl`), never a second derivation from the channels, so the
+// two halves of one replaceState call cannot disagree.
+const url = pathToUrl(state.path) + hashSegment;
 ```
 
 Reach for `makeState` when you have channels and no producer to resolve them —

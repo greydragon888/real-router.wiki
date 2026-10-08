@@ -36,7 +36,7 @@ console.log(deps); // { apiClient: ApiClient, analytics: Analytics, store: Store
 console.log("Registered dependencies:", Object.keys(depsApi.getAll()));
 
 // Destructuring
-const { apiClient, analytics } = depsApi.getAll();
+const { apiClient: client, analytics: tracker } = depsApi.getAll();
 
 // Check count — counts every dependency except `"__proto__"`, if one is set
 const count = Object.keys(depsApi.getAll()).length;

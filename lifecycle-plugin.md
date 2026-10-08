@@ -25,8 +25,9 @@ pnpm add @real-router/lifecycle-plugin
 ```typescript
 import { createRouter } from "@real-router/core";
 import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+import type { Route } from "@real-router/core";
 
-const routes = [
+const routes: Route[] = [
   {
     // Recommended default — same logic on entry and param-change
     name: "catalog",
@@ -45,7 +46,7 @@ const routes = [
     name: "userView",
     path: "/users/:id",
     onStay: () => (toState, fromState) => {
-      console.log("User changed:", fromState.params.id, "→", toState.params.id);
+      console.log("User changed:", fromState?.params.id, "→", toState.params.id);
     },
   },
 ];
@@ -64,7 +65,10 @@ The plugin takes **no configuration**. The hooks themselves — defined on route
 
 ```typescript
 type LifecycleHook = (toState: State, fromState: State | undefined) => void;
-type LifecycleHookFactory<Dependencies> = (router: Router<Dependencies>, getDependency: GetDependency<Dependencies>) => LifecycleHook;
+type LifecycleHookFactory<Dependencies extends DefaultDependencies = DefaultDependencies> = (
+  router: Router<Dependencies>,
+  getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
+) => LifecycleHook;
 ```
 
 Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. Return values are ignored.
@@ -75,7 +79,7 @@ Importing the plugin package extends the `Route` interface with typed fields:
 
 ```typescript
 // Automatically available after importing the plugin
-interface Route<Dependencies> {
+interface Route<Dependencies extends DefaultDependencies> {
   onNavigate?: LifecycleHookFactory<Dependencies>;
   onEnter?: LifecycleHookFactory<Dependencies>;
   onStay?: LifecycleHookFactory<Dependencies>;
@@ -238,7 +242,7 @@ router.usePlugin(loggerPluginFactory());
 Most routes need the same side-effect on entry and on param-change — use `onNavigate`:
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "catalog",
     path: "/catalog?q&sort&dir",
@@ -255,7 +259,7 @@ const routes = [
 ### Analytics Tracking
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "product",
     path: "/products/:id",
@@ -269,7 +273,7 @@ const routes = [
 ### Cleanup on Leave
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "editor",
     path: "/editor/:docId",
@@ -284,7 +288,7 @@ const routes = [
 ### React to Param Changes
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "userView",
     path: "/users/:id",
@@ -298,7 +302,7 @@ const routes = [
 ### Combined Hooks
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "chat",
     path: "/chat/:roomId",
@@ -306,7 +310,7 @@ const routes = [
       chatSocket.connect(toState.params.roomId);
     },
     onStay: () => (toState, fromState) => {
-      chatSocket.switchRoom(fromState.params.roomId, toState.params.roomId);
+      chatSocket.switchRoom(fromState?.params.roomId, toState.params.roomId);
     },
     onLeave: () => () => {
       chatSocket.disconnect();
@@ -320,7 +324,7 @@ const routes = [
 Share common logic via `onNavigate`, add entry-only setup via `onEnter`. Both fire on entry (orthogonal dispatch); on param-change, only `onNavigate` fires because `onStay` is not defined.
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "chat",
     path: "/chat/:roomId",

@@ -134,6 +134,50 @@ predicate({ path: "/home" }); // TypeError: toState must be valid State object (
 
 ### Test Examples
 
+The examples below run against this router. `p1`…`p4` are path slots — a change in a query param does not move the intersection.
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
+import type { State } from "@real-router/core";
+
+const router = createRouter([
+  { name: "home", path: "/home" },
+  { name: "sign-in", path: "/sign-in" },
+  { name: "admin", path: "/admin" },
+  {
+    name: "a",
+    path: "/a/:p1",
+    children: [
+      {
+        name: "b",
+        path: "/b/:p2",
+        children: [
+          {
+            name: "c",
+            path: "/c/:p3",
+            children: [
+              { name: "d", path: "/d" },
+              { name: "e", path: "/e/:p4" },
+            ],
+          },
+          { name: "d", path: "/d" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "app",
+    path: "/app",
+    children: [
+      { name: "users", path: "/users", children: [{ name: "list", path: "/list" }] },
+      { name: "settings", path: "/settings", children: [{ name: "profile", path: "/profile" }] },
+    ],
+  },
+]);
+const api = getPluginApi(router);
+```
+
 ```typescript
 // Factory pattern — each call creates new function
 const predicate1 = router.shouldUpdateNode("home");
@@ -144,7 +188,7 @@ expect(predicate1).not.toBe(predicate2);
 const predicateHome = router.shouldUpdateNode("home");
 const predicateSignIn = router.shouldUpdateNode("sign-in");
 
-const homeState = { name: "home", params: {}, path: "/home" };
+const homeState = { name: "home", params: {}, path: "/home" } as State;
 expect(predicateHome(homeState, homeState)).toBe(true); // intersection
 expect(predicateSignIn(homeState, homeState)).toBe(false); // not affected
 ```
@@ -153,21 +197,21 @@ expect(predicateSignIn(homeState, homeState)).toBe(false); // not affected
 
 ```typescript
 // Node at change boundary (intersection) always updates
-const fromState = makeState("a.b.c.d", { p1: 0, p2: 2, p3: 3 });
-const toState = makeState("a.b.c.d", { p1: 1, p2: 2, p3: 3 });
+const fromState = api.makeState("a.b.c.d", { p1: 0, p2: 2, p3: 3 });
+const toState = api.makeState("a.b.c.d", { p1: 1, p2: 2, p3: 3 });
 
-// "a" — intersection (p1 changed)
+// "a" — p1 changed, so "a" and everything below it is re-activated
 expect(router.shouldUpdateNode("a")(toState, fromState)).toBe(true);
 
-// "" — above intersection, doesn't update
-expect(router.shouldUpdateNode("")(toState, fromState)).toBe(false);
+// "" — the root node updates on every transition
+expect(router.shouldUpdateNode("")(toState, fromState)).toBe(true);
 ```
 
 ### Activation / Deactivation
 
 ```typescript
-const fromState = makeState("a.b.c.d", { p1: 0, p2: 2, p3: 3 });
-const toState = makeState("a.b.c.e", { p1: 1, p2: 2, p4: 3 });
+const fromState = api.makeState("a.b.c.d", { p1: 0, p2: 2, p3: 3 });
+const toState = api.makeState("a.b.c.e", { p1: 1, p2: 2, p3: 3, p4: 3 });
 
 // Reactivate (were active, parameters changed)
 expect(router.shouldUpdateNode("a.b")(toState, fromState)).toBe(true);
@@ -184,7 +228,7 @@ expect(router.shouldUpdateNode("a.b.c.d")(toState, fromState)).toBe(true);
 
 ```typescript
 // With reload: true all nodes update
-const state = api.makeState("a.b.c", { p1: 1, p2: 2 });
+const state = api.makeState("a.b.c", { p1: 1, p2: 2, p3: 3 });
 const toState = {
   ...state,
   transition: {
@@ -203,7 +247,7 @@ expect(router.shouldUpdateNode("unrelated")(toState)).toBe(true); // even unrela
 ### Initial Navigation (without fromState)
 
 ```typescript
-const toState = makeState("a.b.c", { p1: 1, p2: 2 });
+const toState = api.makeState("a.b.c", { p1: 1, p2: 2, p3: 3 });
 
 // All activating nodes update
 expect(router.shouldUpdateNode("a")(toState)).toBe(true);
@@ -222,31 +266,25 @@ expect(router.shouldUpdateNode("unrelated")(toState)).toBe(false);
 ```typescript
 // Root node ("") short-circuits to true — it has no route-level identity,
 // so it represents "any route" and updates on EVERY transition.
+const atC = api.makeState("a.b.c", { p1: 1, p2: 2, p3: 3 });
+const atD = api.makeState("a.b.d", { p1: 1, p2: 2 });
 
 // On initial navigation
-expect(router.shouldUpdateNode("")(makeState("a.b.c", {}), undefined)).toBe(
-  true,
-);
+expect(router.shouldUpdateNode("")(atC, undefined)).toBe(true);
 
-// On transition to root
+// On transition between top-level routes
 expect(
-  router.shouldUpdateNode("")(makeState("", {}), makeState("app", {})),
+  router.shouldUpdateNode("")(api.makeState("home", {}), api.makeState("app", {})),
 ).toBe(true);
 
 // On transition between nested routes — also true; the root is not subject
 // to the intersection test that decides the other nodes
-expect(
-  router.shouldUpdateNode("")(makeState("a.b.d", {}), makeState("a.b.c", {})),
-).toBe(true);
+expect(router.shouldUpdateNode("")(atD, atC)).toBe(true);
 
 // Contrast, same transition: an ancestor above the change stays put,
 // the node at the boundary updates
-expect(
-  router.shouldUpdateNode("a")(makeState("a.b.d", {}), makeState("a.b.c", {})),
-).toBe(false);
-expect(
-  router.shouldUpdateNode("a.b")(makeState("a.b.d", {}), makeState("a.b.c", {})),
-).toBe(true);
+expect(router.shouldUpdateNode("a")(atD, atC)).toBe(false);
+expect(router.shouldUpdateNode("a.b")(atD, atC)).toBe(true);
 ```
 
 This is what makes `useRouteNode("")` (and a `RouteView` at the top of the tree)
@@ -255,8 +293,8 @@ see every change.
 ### Complex Transitions
 
 ```typescript
-const fromState = makeState("app.users.list", {});
-const toState = makeState("app.settings.profile", {});
+const fromState = api.makeState("app.users.list", {});
+const toState = api.makeState("app.settings.profile", {});
 
 // "app" — intersection
 expect(router.shouldUpdateNode("app")(toState, fromState)).toBe(true);

@@ -100,7 +100,11 @@ const routesApi = getRoutesApi(router);
 routesApi.add({
   name: "user",
   path: "/user/:id",
-  decodeParams: (p) => ({ id: Number.parseInt(p.id, 10) }),
+  // Receives and returns both channels: { params, search }
+  decodeParams: ({ params, search }) => ({
+    params: { ...params, id: Number.parseInt(params.id as string, 10) },
+    search,
+  }),
 });
 
 const state = api.matchPath("/user/123");

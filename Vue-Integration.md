@@ -251,7 +251,8 @@ Vue uses the same approach as React/Preact — `Match`, `Self`, and `NotFound` a
     {/* renders only when route.name === "users" (the node itself) */}
     <UsersIndex />
   </RouteView.Self>
-  <RouteView.Match segment="users.list">
+  <RouteView.Match segment="list">
+    {/* relative to nodeName: matches users.list */}
     <UsersList />
   </RouteView.Match>
   <RouteView.NotFound>

@@ -212,7 +212,7 @@ import {
   getRoutesApi,
   getDependenciesApi,
   getLifecycleApi,
-} from "@real-router/core";
+} from "@real-router/core/api";
 
 const routes = getRoutesApi(router);
 const deps = getDependenciesApi(router);

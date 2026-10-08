@@ -312,6 +312,8 @@ export default {
 
 ```typescript
 import { getNavigator } from "@real-router/core";
+// Import the type: without it, `Navigator` is the DOM's window.navigator type
+import type { Navigator } from "@real-router/core";
 
 @Injectable({ providedIn: "root" })
 export class NavigatorService {

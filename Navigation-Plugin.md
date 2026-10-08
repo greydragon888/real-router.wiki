@@ -452,11 +452,8 @@ All navigation methods return `Promise<State>`:
 ### State in NavigationHistoryEntry
 
 ```typescript
-entry.getState() = {
-  name: "users.view",
-  params: { id: "123" },
-  path: "/users/123",
-};
+entry.getState();
+// { name: "users.view", params: { id: "123" }, search: {}, path: "/users/123" }
 ```
 
 Navigation metadata is available on `state.context.navigation` after each transition -- not stored in the history entry itself.

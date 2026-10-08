@@ -333,7 +333,7 @@ const routes = [
 const router = createRouter(routes);
 
 router.usePlugin(loggerPluginFactory());
-await router.start();
+await router.start("/");
 
 router.navigate("users");
 // Console output:
@@ -370,7 +370,7 @@ router.usePlugin(
   }),
 );
 
-await router.start();
+await router.start("/");
 router.navigate("users");
 router.stop();
 

@@ -33,14 +33,14 @@ Threading a single `AbortSignal` from the request all the way down to the loader
 | Source                                     | Where it lives                          | When it aborts                                    |
 | ------------------------------------------ | --------------------------------------- | ------------------------------------------------- |
 | **Request-scoped** (`abortSignal` dep)     | `cloneRouter(base, { abortSignal })`    | Client disconnect / explicit cancel               |
-| **Per-navigation** (router internal)       | `state.transition.signal` (sync guards) | A newer `router.navigate()` supersedes the older  |
+| **Per-navigation** (router internal)       | a guard's `signal` argument; a loader's `ctx.signal` on revalidation | A newer `router.navigate()` supersedes the older  |
 | **Per-loader deadline** (`withTimeout`)    | `ctx.signal` inside the loader          | Deadline elapsed OR composed upstream aborted     |
 
 Use them together. The recommended pattern is:
 
 1. Wire the **request signal** as a router dependency via `cloneRouter`.
 2. Read it inside the loader factory via `getDep("abortSignal")`.
-3. Compose with **`withTimeout`** so the loader gets a `signal` that aborts on the first of: deadline elapsed, request disconnect, or navigation cancellation.
+3. Compose with **`withTimeout`** so the loader gets a `signal` that aborts on the first of: deadline elapsed or request disconnect.
 
 ## Manual wiring with `cloneRouter`
 
@@ -59,7 +59,7 @@ import { withTimeout } from "@real-router/ssr-data-plugin/errors";
 const baseRouter = createRouter(routes, { defaultRoute: "home" });
 
 const loaders: DataLoaderFactoryMap = {
-  "users.profile": (_router, getDep) => async (params) => {
+  "users.profile": (_router, getDep) => async ({ params }) => {
     // Pull the request-scoped signal off the dependency map.
     const upstreamSignal = (
       getDep as unknown as (k: string) => AbortSignal | undefined
@@ -71,8 +71,7 @@ const loaders: DataLoaderFactoryMap = {
       async ({ signal }) => {
         // `signal` aborts on the first of:
         //   1. the 250 ms deadline,
-        //   2. `upstreamSignal` (client disconnect),
-        //   3. router-internal navigation cancellation.
+        //   2. `upstreamSignal` (client disconnect).
         const response = await fetch(`/api/user/${params.id}`, { signal });
 
         return response.json();
@@ -178,7 +177,7 @@ Availability depends on the build as well as the runtime, and one toolchain is o
 A signal aborted *before* `addEventListener("abort", ...)` does NOT auto-fire the listener — the event has already passed. Bake the precheck into every cancellation-aware loader:
 
 ```typescript
-return async (params, ctx) => {
+return async (target, ctx) => {
   await new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, 25);
 
@@ -205,13 +204,22 @@ The same shape works for the RSC loader — see [ssr-data-plugin](./ssr-data-plu
 ## Mapping `LoaderTimeout` to HTTP 504
 
 ```typescript
+import type {
+  LoaderNotFound,
+  LoaderRedirect,
+  LoaderTimeout,
+} from "@real-router/ssr-data-plugin/errors";
+
 try {
   const state = await router.start(url);
   return renderHtml(state);
 } catch (error) {
-  if (error?.code === "LOADER_TIMEOUT") return res.status(504).send("Gateway Timeout");
-  if (error?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
-  if (error?.code === "LOADER_REDIRECT") return res.redirect(error.status, error.target);
+  // `error` is `unknown`; each class's literal `code` narrows the union
+  const failure = error as LoaderTimeout | LoaderNotFound | LoaderRedirect;
+
+  if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Gateway Timeout");
+  if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
+  if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
   throw error;
 }
 ```

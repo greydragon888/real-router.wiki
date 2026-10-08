@@ -36,7 +36,7 @@ interface ParamsSearch {
 
 | Property        | Type                          | Required | Description                                                                                                      |
 | --------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `name`          | `string`                      | Yes      | Route name (dot-separated for nested routes)                                                                     |
+| `name`          | `string`                      | Yes      | Route name — no dots; nesting through `children` builds the full name (`users.profile`)                          |
 | `path`          | `string`                      | Yes      | URL path pattern for this route                                                                                  |
 | `canActivate`   | `GuardFnFactory`              | No       | Factory function returning activation guard                                                                      |
 | `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard                                                                    |
@@ -94,7 +94,11 @@ app-level data, but it has a consequence worth knowing: the state cannot be
 rebuilt from its own address. Reopen `state.path` and the key is gone.
 
 ```ts
-const router = createRouter([{ name: "t", path: "/t" }]);
+const router = createRouter([
+  { name: "home", path: "/" },
+  { name: "t", path: "/t" },
+]);
+await router.start("/");
 
 const state = await router.navigate("t", { foo: "1" });
 state.params; // { foo: "1" }
@@ -149,10 +153,8 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 ```typescript
 // Declared query params
 { name: "users", path: "/users?page&sort" }
-// Matches: /users?page=1&sort=name → { page: "1", sort: "name" }
-
-// Matrix parameters (within path segments)
-{ name: "product", path: "/products;category/:id" }
+// Matches: /users?page=1&sort=name → state.search { page: 1, sort: "name" }
+//          (numberFormat "auto" by default, so page is a number)
 ```
 
 ## Usage Examples
@@ -203,7 +205,10 @@ const routes = [
 ### With Guards
 
 ```typescript
-const routes = [
+import type { Route } from "@real-router/core";
+
+// The type argument is the router's dependency map — it types getDependency
+const routes: Route<{ auth: AuthService }>[] = [
   {
     name: "dashboard",
     path: "/dashboard",
@@ -218,7 +223,7 @@ const routes = [
 ### With Deactivation Guards
 
 ```typescript
-const routes = [
+const routes: Route<{ formState: FormState }>[] = [
   {
     name: "editor",
     path: "/editor",
@@ -246,7 +251,7 @@ const routes = [
 ### With Dynamic Redirects
 
 ```typescript
-const routes = [
+const routes: Route<{ auth: AuthService }>[] = [
   { name: "home", path: "/" },
   { name: "admin", path: "/admin" },
   { name: "user", path: "/user" },
@@ -279,7 +284,7 @@ const routes = [
 ### With Parameter Encoding/Decoding
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "search",
     path: "/search/:query",
@@ -304,7 +309,8 @@ const routes = [
   {
     name: "users",
     path: "/users?page&limit",
-    defaultParams: {
+    // page and limit are query names, so their defaults go in defaultSearch
+    defaultSearch: {
       page: "1",
       limit: "20",
     },
@@ -321,7 +327,9 @@ const routes = [
 Factory function that creates guards:
 
 ```typescript
-type GuardFnFactory<Dependencies> = (
+type GuardFnFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => GuardFn;

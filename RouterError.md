@@ -96,7 +96,7 @@ try {
   throw new Error("Original error");
 } catch (e) {
   const routerError = new RouterError("TRANSITION_ERR");
-  routerError.setErrorInstance(e);
+  if (e instanceof Error) routerError.setErrorInstance(e); // `e` is unknown in a catch
   console.log(routerError.message); // "Original error"
 }
 ```
@@ -230,7 +230,10 @@ router
 ### In Guards
 
 ```typescript
-const authGuard = (router) => (toState, fromState) => {
+import { RouterError } from "@real-router/core";
+import type { GuardFnFactory } from "@real-router/core";
+
+const authGuard: GuardFnFactory = (router) => (toState, fromState) => {
   if (!isAuthenticated()) {
     throw new RouterError("CANNOT_ACTIVATE", {
       message: "Authentication required",
@@ -244,14 +247,22 @@ const authGuard = (router) => (toState, fromState) => {
 ### Error Handling with Promises
 
 ```typescript
+import { RouterError } from "@real-router/core";
+import type { State } from "@real-router/core";
+
 try {
   const state = await router.navigate("users");
   console.log("Success:", state);
 } catch (error) {
-  console.error("Navigation failed:", error.code);
-  console.error("Message:", error.message);
-  if (error.redirect) {
-    console.log("Redirect to:", error.redirect.name);
+  if (error instanceof RouterError) {
+    console.error("Navigation failed:", error.code);
+    console.error("Message:", error.message);
+
+    // A custom field — set by whoever raised the error, typed by you
+    const redirect = error.redirect as State | undefined;
+    if (redirect) {
+      console.log("Redirect to:", redirect.name);
+    }
   }
 }
 ```
@@ -264,7 +275,8 @@ import { getPluginApi } from "@real-router/core/api";
 
 // `events.TRANSITION_ERROR` is `"$$error"` — the CONSTANT KEY is not the event
 // name, and since #1888 core refuses a name outside the seven.
-getPluginApi(router).addEventListener(events.TRANSITION_ERROR, ({ error }) => {
+// The listener receives positional arguments: (toState, fromState, error)
+getPluginApi(router).addEventListener(events.TRANSITION_ERROR, (toState, fromState, error) => {
   // Log error for monitoring
   logError({
     code: error.code,
@@ -284,7 +296,7 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 | ------------------------ | --------------------------- |
 | `NOT_STARTED`            | Router hasn't been started  |
 | `ALREADY_STARTED`        | Router already started      |
-| `NO_START_PATH_OR_STATE` | No initial path provided    |
+| `NO_START_PATH_OR_STATE` | Reserved — core does not raise it |
 | `ROUTE_NOT_FOUND`        | Route doesn't exist         |
 | `SAME_STATES`            | Navigating to current state |
 | `CANNOT_DEACTIVATE`      | Deactivation guard rejected |

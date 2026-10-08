@@ -24,7 +24,9 @@ lifecycle.addDeactivateGuard(
 ### Types
 
 ```typescript
-type GuardFnFactory<Dependencies> = (
+type GuardFnFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => GuardFn;
@@ -173,9 +175,7 @@ lifecycle.addDeactivateGuard("admin", false);
 expect(router.canNavigateTo("admin")).toBe(true); // Still navigable!
 
 // After removeDeactivateGuard, navigation is allowed again
-await router.start("/home");
-await router.navigate("admin");
-
+// (the router is still on "admin" — the navigation above was blocked)
 lifecycle.addDeactivateGuard("admin", false);
 lifecycle.removeDeactivateGuard("admin");
 
@@ -188,7 +188,7 @@ expect(state.name).toBe("home"); // Passes
 - **Empty string**: Valid name for root route
 - **Non-existent route**: Guard is registered without error (just not called)
 - **Boolean shorthand**: `true`/`false` are converted to functions
-- **Guards cannot redirect**: Returning a State object causes `CANNOT_DEACTIVATE`
+- **Guards cannot redirect**: Returning a State object does not redirect — the object is truthy, so the navigation proceeds
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
 - **Validation**: Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 

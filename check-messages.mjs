@@ -738,7 +738,7 @@ const KNOWN = new Set([
   // parenthetical, and the same page's table carries both members with
   // `[router]` three rows above. Prefixing a family name would read as a message
   // that exists in that exact form.
-  "updateRoute.md:194",
+  "updateRoute.md:197",
 ]);
 
 // ---- the checks -------------------------------------------------------------

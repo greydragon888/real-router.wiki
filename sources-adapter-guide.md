@@ -556,6 +556,7 @@ export const Link = memo<LinkProps>(function Link(props) {
   const isActive = useIsActiveRoute(
     props.routeName,
     props.routeParams,
+    props.routeSearch,
     props.activeStrict,
     props.ignoreQueryParams,
   );
@@ -572,7 +573,12 @@ export const Link = memo<LinkProps>(function Link(props) {
     if (!shouldNavigate(evt)) return;
     if (targetsAnotherContext(props.target)) return;
     evt.preventDefault();
-    void router.navigate(props.routeName, props.routeParams, props.routeOptions);
+    void router.navigate(
+      props.routeName,
+      props.routeParams,
+      props.routeSearch,
+      props.routeOptions,
+    );
   };
 
   return (
@@ -633,6 +639,7 @@ const isActive = useFastPath
       router,
       props.routeName,
       props.routeParams,                              // undefined → cache key ""
+      props.routeSearch,                              // the query channel — options come fifth
       { strict: props.activeStrict, ignoreQueryParams: props.ignoreQueryParams },
     ));
 ```
@@ -928,10 +935,10 @@ import {
 import type {
   ActiveRouteSourceOptions,
 } from "@real-router/sources";
-import type { Params } from "@real-router/core";
-// The Router INTERFACE lives on the /types subpath — the package root exports
-// the Router class (which would not accept a plain interface-typed value here).
-import type { Router } from "@real-router/core/types";
+import type { Params, SearchParams } from "@real-router/core";
+// The sources factories take the Router CLASS the package root exports — a value
+// typed with the /types interface is not assignable to it.
+import type { Router } from "@real-router/core";
 
 // 1. Root state — subscribe to all navigations (not cached — per-provider).
 export function createRouterStore(router: Router) {
@@ -956,14 +963,16 @@ export function createRouteNodeStore(router: Router, nodeName: string) {
   };
 }
 
-// 3. Active check — cached per (router, name, canonical(params), options).
+// 3. Active check — cached per router and canonical arguments.
+// The fourth slot is the query channel; options come fifth.
 export function createActiveRouteStore(
   router: Router,
   routeName: string,
   params?: Params,
+  search?: SearchParams,
   options?: ActiveRouteSourceOptions,
 ) {
-  const source = createActiveRouteSource(router, routeName, params, options);
+  const source = createActiveRouteSource(router, routeName, params, search, options);
 
   return {
     subscribe: source.subscribe,

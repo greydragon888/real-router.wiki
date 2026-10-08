@@ -87,13 +87,14 @@ If the deferred promise rejects, it bubbles to the nearest `{:catch}` handler in
 ### With SSR data loader
 
 ```ts
-// routes/product.loader.ts
+// routes/product.loader.ts — registered as ssrDataPluginFactory({ product: loader })
 import { defer } from "@real-router/ssr-data-plugin";
+import type { DataLoaderFnFactory } from "@real-router/ssr-data-plugin";
 
-export const loader = async (params) => {
+export const loader: DataLoaderFnFactory = () => async ({ params }) => {
   return defer({
     // Critical data — resolved before render.
-    product: await fetchProduct(params.id),
+    critical: { product: await fetchProduct(params.id) },
     deferred: {
       // Non-critical, streamed in.
       reviews: fetchReviews(params.id),

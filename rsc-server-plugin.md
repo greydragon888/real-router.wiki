@@ -44,7 +44,7 @@ import { renderToReadableStream } from "@vitejs/plugin-rsc/rsc"; // or react-ser
 
 const loaders: RscLoaderFactoryMap = {
   home: () => () => <HomePage />,
-  "users.profile": () => async (params) => {
+  "users.profile": () => async ({ params }) => {
     const user = await fetchUser(params.id);
     return <UserProfile user={user} />;
   },
@@ -75,20 +75,20 @@ The plugin accepts a single parameter `loaders` of type `RscLoaderFactoryMap`. E
 
 ```typescript
 type RscLoaderFn = (
-  params: Params,
+  target: { params: Params; search: SearchParams },
   context?: { signal: AbortSignal },
 ) => Promise<ReactNode> | ReactNode;
 
-type RscLoaderFnFactory<Deps> = (
+type RscLoaderFnFactory<Deps extends DefaultDependencies = DefaultDependencies> = (
   router: Router<Deps>,
   getDependency: <K extends keyof Deps>(key: K) => Deps[K],
 ) => RscLoaderFn;
 
-type RscRouteEntry<Deps> =
+type RscRouteEntry<Deps extends DefaultDependencies = DefaultDependencies> =
   | RscLoaderFnFactory<Deps>
   | { ssr?: RscSsrMode | boolean | ((state: State) => RscSsrMode); loader?: RscLoaderFnFactory<Deps> };
 
-type RscLoaderFactoryMap<Deps> = Record<string, RscRouteEntry<Deps>>;
+type RscLoaderFactoryMap<Deps extends DefaultDependencies = DefaultDependencies> = Record<string, RscRouteEntry<Deps>>;
 ```
 
 The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidaterouter-rsc) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§8a](#8a-cancellation-aware-loaders) for the recommended pattern.
@@ -96,9 +96,11 @@ The `context.signal` second argument is supplied by the [`subscribeLeave` revali
 Keys are **route names** (e.g., `"users.profile"`), not paths. Loaders may return a `ReactNode` synchronously — `Promise.resolve` wrapping is not required:
 
 ```typescript
-const loaders: RscLoaderFactoryMap = {
+// The type argument is the router's dependency map — the router the plugin is
+// registered on declares the same map: createRouter<{ db: Db }>(routes)
+const loaders: RscLoaderFactoryMap<{ db: Db }> = {
   home: () => () => <HomePage />, // sync
-  "users.profile": () => async (params) => { // async
+  "users.profile": () => async ({ params }) => { // async
     const user = await fetchUser(params.id);
     return <UserProfile user={user} />;
   },
@@ -121,7 +123,7 @@ const loaders: RscLoaderFactoryMap = {
   "admin.dashboard": { ssr: false }, // false → "client-only", no loader runs
   "users.profile": {
     ssr: "full",
-    loader: () => async (params) => <UserProfile user={await fetchUser(params.id)} />,
+    loader: () => async ({ params }) => <UserProfile user={await fetchUser(params.id)} />,
   },
   "docs.detail": { // function-form resolver, per-navigation
     ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
@@ -249,7 +251,7 @@ abort their in-flight work (DB query, downstream fetch, RSC stream)
 when a newer navigation supersedes:
 
 ```typescript
-"users.profile": (_router, getDep) => async (params, ctx) => {
+"users.profile": (_router, getDep) => async ({ params }, ctx) => {
   const db = getDep("db");
   const user = await db.users.findById(params.id, { signal: ctx?.signal });
 
@@ -264,8 +266,9 @@ boot path apps that need a request-scoped signal use
 
 **Robust loaders check `signal.aborted` upfront** — a signal aborted
 before `addEventListener("abort", …)` does NOT auto-fire the listener.
-Non-breaking via TypeScript contravariance — existing `(params) => …`
-loaders compile and work unchanged; they just don't observe cancellation.
+Non-breaking via TypeScript contravariance — a loader that declares only
+the first parameter, `({ params }) => …`, compiles and works unchanged; it
+just doesn't observe cancellation.
 
 ## 9. Server Actions with `rscActionPluginFactory`
 
@@ -372,7 +375,7 @@ import {
 } from "@real-router/rsc-server-plugin/errors";
 
 const loaders: RscLoaderFactoryMap = {
-  "users.profile": (_router, getDep) => (params) => {
+  "users.profile": (_router, getDep) => ({ params }) => {
     const upstreamSignal = (
       getDep as unknown as (k: string) => AbortSignal | undefined
 )("abortSignal");
@@ -388,7 +391,7 @@ const loaders: RscLoaderFactoryMap = {
       { upstreamSignal },
 );
   },
-  "users.legacy": () => (params) => {
+  "users.legacy": () => ({ params }) => {
     throw new LoaderRedirect(`/users/${params.id}`, 301);
   },
 };
@@ -398,9 +401,12 @@ try {
   const state = await router.start(pathname);
   return new Response(renderToReadableStream(buildRscPayload(state)));
 } catch (error) {
-  if (error?.code === "LOADER_NOT_FOUND") return new Response("Not Found", { status: 404 });
-  if (error?.code === "LOADER_REDIRECT") return Response.redirect(error.target, error.status);
-  if (error?.code === "LOADER_TIMEOUT") return new Response("Timeout", { status: 504 });
+  // `error` is `unknown`; each class's literal `code` narrows the union
+  const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
+
+  if (failure?.code === "LOADER_NOT_FOUND") return new Response("Not Found", { status: 404 });
+  if (failure?.code === "LOADER_REDIRECT") return Response.redirect(failure.target, failure.status);
+  if (failure?.code === "LOADER_TIMEOUT") return new Response("Timeout", { status: 504 });
   throw error;
 }
 ```

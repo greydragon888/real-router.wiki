@@ -40,7 +40,7 @@ depsApi.setAll({
   analytics: analyticsService,
 });
 
-// Partial update (outputs warning for overwritten keys)
+// Partial update (warns about overwritten keys with the validation plugin)
 depsApi.setAll({ config: newConfig }); // console.warn if existed
 ```
 
@@ -51,9 +51,9 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 - **Type**: `Dependencies`
 - **Purpose**: Object with dependencies to set
 - **Allowed values**: Plain object (`{}.constructor === Object`)
-- **On error**:
-  - `TypeError` -- if not plain object: `expected plain object, received {type}`
-  - `TypeError` -- if contains getters: `Getters not allowed: "{key}"`
+- **On error** (always checked; the wording is the validation plugin's when it is registered):
+  - `TypeError` -- if not plain object: `[router] dependencies must be a plain object` (plugin: `[router.setDependencies] Invalid argument: expected plain object, received {type}`)
+  - `TypeError` -- if contains getters: `[router] dependencies cannot contain getters: "{key}"` (plugin: `[router.setDependencies] Getters not allowed: "{key}"`)
 
 ### Object Validation
 
@@ -65,7 +65,7 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 | `[]`                   | TypeError |
 | `new Date()`           | TypeError |
 | `new MyClass()`        | TypeError |
-| `Object.create(null)`  | TypeError |
+| `Object.create(null)`  | Accepted  |
 | `{ get x() {...} }`    | TypeError |
 
 ### Special Value Behavior
@@ -86,11 +86,11 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 
 - **State change**: Adds or updates dependencies
 - **Atomicity**: If validation fails -- nothing changes
-- **Warnings**:
+- **Warnings** (with `@real-router/validation-plugin`):
   - `console.warn` with one message listing all overwritten keys
   - `console.warn` when reaching 20 dependencies
   - `console.error` when reaching 50 dependencies
-- **Errors**: `Error` when exceeding 100 dependency limit
+- **Errors** (with `@real-router/validation-plugin`): `RangeError` when exceeding 100 dependency limit
 
 ## 6. Possible Errors
 
@@ -99,9 +99,9 @@ depsApi.setAll({ config: newConfig }); // console.warn if existed
 | Router disposed           | `RouterError` | `DISPOSED`                               |
 | `deps` not plain object   | `TypeError`   | `[router.setDependencies] Invalid argument: expected plain object, received {type}` |
 | Object with getters       | `TypeError`   | `[router.setDependencies] Getters not allowed: "{key}"` |
-| Dependency limit exceeded | `Error`       | `[router.setDependencies] Dependency limit exceeded (100). Current: {n}, this batch adds {m}.` |
+| Dependency limit exceeded | `RangeError`  | `[router.setDependencies] Dependency limit exceeded (100). Current: {n}, this batch adds {m}.` |
 
-> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
+> **The two `TypeError`s are always on; the messages above are [`@real-router/validation-plugin`](./validation-plugin)'s.** Bare core refuses the same values with `[router] dependencies must be a plain object` and `[router] dependencies cannot contain getters: "{key}"`. **The limit row needs the plugin** — bare core sets no dependency limit and logs no warnings. The `DISPOSED` check is always on.
 
 
 ### Error Examples
@@ -118,15 +118,15 @@ router.dispose();
 depsApi.setAll({ foo: 1 });
 // RouterError: DISPOSED
 
-// TypeError: not plain object
+// TypeError: not plain object (messages as printed with the validation plugin)
 depsApi.setAll(null);
 // TypeError: [router.setDependencies] Invalid argument: expected plain object, received null
 
 depsApi.setAll([]);
-// TypeError: [router.setDependencies] Invalid argument: expected plain object, received array
+// TypeError: [router.setDependencies] Invalid argument: expected plain object, received array[0]
 
 depsApi.setAll(new Date());
-// TypeError: [router.setDependencies] Invalid argument: expected plain object, received date
+// TypeError: [router.setDependencies] Invalid argument: expected plain object, received Date
 
 // TypeError: contains getter
 depsApi.setAll({
@@ -136,9 +136,9 @@ depsApi.setAll({
 });
 // TypeError: [router.setDependencies] Getters not allowed: "config"
 
-// Error: limit exceeded (100)
+// RangeError: limit exceeded (100) — with the validation plugin only
 depsApi.setAll(hugeObjectWith101Keys);
-// Error: [router.setDependencies] Dependency limit exceeded (100)...
+// RangeError: [router.setDependencies] Dependency limit exceeded (100)...
 ```
 
 ## 7. Related Methods
@@ -159,7 +159,7 @@ depsApi.setAll(hugeObjectWith101Keys);
 - **Batch setup**: All dependencies set in one call
 - **undefined ignored**: For conditional configuration
 - **Atomicity**: On validation error nothing changes
-- **One warning**: When overwriting multiple -- one message with all keys
+- **One warning**: When overwriting multiple -- one message with all keys (with the validation plugin)
 
 ### Test Examples
 
@@ -167,29 +167,30 @@ depsApi.setAll(hugeObjectWith101Keys);
 import { createRouter } from "@real-router/core";
 import { getDependenciesApi } from "@real-router/core/api";
 
-const router = createRouter(routes, {}, { foo: 1 });
+// A loose dependency map, so the examples below can add keys
+const router = createRouter<Record<string, any>>([], {}, { foo: 1 });
 const depsApi = getDependenciesApi(router);
-
-// Batch setup
-depsApi.setAll({ foo: 42, bar: "test" });
-expect(depsApi.get("foo")).toBe(42);
-expect(depsApi.get("bar")).toBe("test");
 
 // undefined ignored
 depsApi.setAll({ foo: undefined, bar: "value" });
 expect(depsApi.get("foo")).toBe(1); // Initial value
 expect(depsApi.get("bar")).toBe("value");
 
+// Batch setup
+depsApi.setAll({ foo: 42, bar: "test" });
+expect(depsApi.get("foo")).toBe(42);
+expect(depsApi.get("bar")).toBe("test");
+
 // Conditional configuration
 const isDev = false;
 const hasCache = true;
 depsApi.setAll({
   foo: 42,
-  bar: isDev ? "dev-mode" : undefined,
+  devTools: isDev ? "dev-mode" : undefined,
   baz: hasCache ? "cache-service" : undefined,
 });
 expect(depsApi.get("foo")).toBe(42);
-expect(depsApi.has("bar")).toBe(false); // undefined ignored
+expect(depsApi.has("devTools")).toBe(false); // undefined ignored
 expect(depsApi.get("baz")).toBe("cache-service");
 ```
 
@@ -220,9 +221,9 @@ expect(depsApi.get("bar")).toBe("initial");
 ```typescript
 depsApi.setAll({ foo: 1, bar: "initial" });
 
-// One warning with all keys
+// One warning with all keys (with the validation plugin; bare core is silent)
 depsApi.setAll({ foo: 2, bar: "new" });
-// console.warn: "router.setDependencies" "Overwritten:" "foo, bar"
+// console.warn("[router.setDependencies] Overwritten:", "foo, bar")
 
 // No warning for new keys
 depsApi.setAll({ baz: "new", qux: "another" });
@@ -232,6 +233,9 @@ depsApi.setAll({ baz: "new", qux: "another" });
 ### Object Validation
 
 ```typescript
+// The message patterns are the validation plugin's; bare core refuses the same
+// values with "[router] dependencies must be a plain object" / "… cannot contain getters"
+
 // null rejected
 expect(() => depsApi.setAll(null)).toThrowError(TypeError);
 
@@ -327,10 +331,10 @@ expect(() => {
 
 - Returns `void`
 - Atomicity -- on validation error state doesn't change
-- Plain object validation (rejects null, arrays, class instances, Date, Object.create(null))
+- Plain object validation (rejects null, arrays, class instances, Date; accepts `Object.create(null)`)
 - Objects with getters rejected (without calling getters)
 - undefined values ignored (conditional configuration)
-- One warning for all overwritten keys
-- Dependency limits (warn: 20, error: 50, throw: 100)
+- One warning for all overwritten keys (with the validation plugin)
+- Dependency limits (warn: 20, error: 50, throw: 100 — with the validation plugin)
 - Prototype pollution protection (Object.create(null) for storage)
 - Throws `RouterError(DISPOSED)` if router is disposed

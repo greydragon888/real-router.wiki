@@ -152,7 +152,7 @@ The `selfEmitting` flag is set **synchronously** before `router.navigate(...)` a
 ```ts
 selfEmitting = true;
 router
-  .navigate(state.name, state.params, opts)
+  .navigate(state.name, state.params, state.search, opts)
   .catch(() => {})
   .finally(() => { selfEmitting = false });
 ```

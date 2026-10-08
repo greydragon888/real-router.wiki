@@ -63,7 +63,7 @@ function UsersLayout() {
       {(route) => (
         <div>
           {/* Each field tracked independently */}
-          <h1>Users — {route().params.section ?? "list"}</h1>
+          <h1>Users — {(route().params.section as string | undefined) ?? "list"}</h1>
           <p>Previous: {state.previousRoute?.name}</p>
         </div>
       )}
@@ -79,7 +79,8 @@ function UserBreadcrumb() {
   const state = useRouteNodeStore("users");
 
   // Re-runs only when params.id changes, not on unrelated navigations
-  return <span>{state.route?.params.id ?? "—"}</span>;
+  // params values are typed as every shape a param can hold; name the one this route uses
+  return <span>{(state.route?.params.id as string | undefined) ?? "—"}</span>;
 }
 ```
 

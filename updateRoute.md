@@ -26,7 +26,9 @@ routesApi.update(name: string, updates: RouteConfigUpdate<Dependencies>): void
 ```typescript
 import type { RouteConfigUpdate } from "@real-router/core";
 
-interface RouteConfigUpdate<Dependencies> {
+interface RouteConfigUpdate<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> {
   forwardTo?: string | ForwardToCallback<Dependencies> | null;
   defaultParams?: Params | null;
   defaultSearch?: SearchParams | null;
@@ -43,7 +45,8 @@ interface RouteConfigUpdate<Dependencies> {
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
 
-const router = createRouter(routes);
+// The dependencies this page's callbacks read
+const router = createRouter(routes, {}, { auth, formState, config });
 const routesApi = getRoutesApi(router);
 
 // Adding static forwardTo
@@ -400,11 +403,9 @@ const blockingGuard = () => () => false;
 routesApi.update("secure", { canActivate: blockingGuard });
 
 // Navigation to 'secure' will now be blocked
-try {
-  await router.navigate("secure");
-} catch (err) {
-  expect(err?.code).toBe("CANNOT_ACTIVATE");
-}
+await expect(router.navigate("secure")).rejects.toMatchObject({
+  code: "CANNOT_ACTIVATE",
+});
 
 // Removing via null
 routesApi.update("secure", { canActivate: null });
@@ -422,11 +423,9 @@ routesApi.update("editor", { canDeactivate: guardFactory });
 
 // Navigation away from 'editor' will now be blocked
 await router.navigate("editor");
-try {
-  await router.navigate("home");
-} catch (err) {
-  expect(err?.code).toBe("CANNOT_DEACTIVATE");
-}
+await expect(router.navigate("home")).rejects.toMatchObject({
+  code: "CANNOT_DEACTIVATE",
+});
 
 // Replacing guard
 const newGuard = () => () => true;
@@ -447,7 +446,7 @@ Plugins add **custom fields** to routes via module augmentation — lifecycle ho
 routesApi.update("dashboard", { onNavigate: () => () => track("dashboard") });
 
 // Swap a preload factory (requires @real-router/preload-plugin)
-routesApi.update("users", { preload: () => (params) => fetchUsers(params) });
+routesApi.update("users", { preload: () => ({ params }) => fetchUsers(params) });
 
 // Swap a search schema (requires @real-router/search-schema-plugin)
 routesApi.update("search", { searchSchema: nextSchema });

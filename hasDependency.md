@@ -6,7 +6,7 @@
 - **When to use**:
   - For checking dependency existence before use
   - For conditional logic based on dependency availability
-  - For avoiding `ReferenceError` from `getDependenciesApi().get()`
+  - For avoiding `ReferenceError` from `getDependenciesApi().get()` (raised with [`@real-router/validation-plugin`](./validation-plugin); bare core returns `undefined` for a missing key)
 
 ## 2. Signature
 
@@ -119,7 +119,7 @@ depsApi.has(undefined);
 
 | Method                                            | When to use                                           |
 | ------------------------------------------------- | ----------------------------------------------------- |
-| [`getDependenciesApi().get`](getDependency)       | Get dependency (throws `ReferenceError` if not found) |
+| [`getDependenciesApi().get`](getDependency)       | Get dependency (`ReferenceError` if not found, with the validation plugin) |
 | [`getDependenciesApi().set`](setDependency)       | Set dependency                                        |
 | [`getDependenciesApi().remove`](removeDependency) | Remove dependency                                     |
 | [`getDependenciesApi().getAll`](getDependencies)  | Get all dependencies                                  |
@@ -130,7 +130,7 @@ depsApi.has(undefined);
 ```typescript
 const depsApi = getDependenciesApi(router);
 
-// get — throws ReferenceError
+// get — throws ReferenceError with the validation plugin; bare core returns undefined
 try {
   const service = depsApi.get("maybeNotExist");
 } catch (e) {
@@ -279,13 +279,13 @@ expect(depsApi.has("🚀")).toBe(true);
 - **Unicode and emoji**: Supported
 - **Special characters**: `"api:v2"`, `"key.with.dots"` -- work fine
 - **Case-sensitive**: `"API"` != `"api"`
-- **Non-strings**: `TypeError` (no type coercion)
+- **Non-strings**: `TypeError` with the validation plugin (bare core does not check the argument)
 - **Falsy values**: `0`, `null`, `false` -- return `true`
 
 ### Guarantees
 
 - Always returns `boolean`
-- Throws `TypeError` for non-string names
+- Throws `TypeError` for non-string names (with the validation plugin)
 - Works with falsy values (0, null, false)
 - Case-sensitive checking
 - Unicode, emoji, special characters support

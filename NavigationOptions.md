@@ -150,7 +150,7 @@ Pass an `AbortSignal` to cancel a navigation from userland. Each navigation crea
 // Cancel via AbortController
 const controller = new AbortController();
 router.navigate("route", {}, undefined, { signal: controller.signal });
-controller.abort(); // rejects with CANCELLED
+controller.abort(); // rejects with CANCELLED — while the navigation is in flight (e.g. awaiting an async guard); one with nothing to wait for has already committed
 
 // Timeout via AbortSignal.timeout()
 router.navigate("route", {}, undefined, { signal: AbortSignal.timeout(5000) });
@@ -187,7 +187,7 @@ lifecycle.addActivateGuard(
 import { createRouter } from "@real-router/core";
 
 const router = createRouter(routes);
-await router.start();
+await router.start("/"); // without a URL plugin, start() needs the initial path
 
 // Simple navigation
 router.navigate("users");
@@ -214,8 +214,11 @@ async function handleFormSubmit(data) {
 
 ```typescript
 function refreshPage() {
-  const { name, params } = router.getState();
-  router.navigate(name, params, search, { reload: true });
+  const state = router.getState();
+
+  if (state) {
+    router.navigate(state.name, state.params, state.search, { reload: true });
+  }
 }
 ```
 

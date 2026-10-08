@@ -358,7 +358,7 @@ function Good() {
 ```
 
 ```tsx
-// Don't pass router — it's ignored
+// Don't pass router — Link reads it from RouterProvider; `router` is not a Link prop
 function Bad() {
   const myRouter = useRouter();
   return (

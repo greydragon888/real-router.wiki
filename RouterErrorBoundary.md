@@ -249,6 +249,8 @@ function Good() {
 ```
 
 ```tsx
+import { RouterError } from "@real-router/core";
+
 // Don't expect RouterErrorBoundary to scope errors to its children
 // All instances on the page receive the same navigation errors
 function Bad() {
@@ -268,12 +270,13 @@ function Bad() {
 // For per-action error handling, use router.navigate() directly
 function Good() {
   const router = useRouter();
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<RouterError | null>(null);
 
   const handleClick = async () => {
     try {
       await router.navigate("protected");
     } catch (err) {
+      if (!(err instanceof RouterError)) throw err;
       setError(err);
     }
   };
@@ -447,7 +450,7 @@ Template with `[errorTemplate]` input and `ng-template`:
 
 ```html
 <!-- Angular -->
-<router-error-boundary [errorTemplate]="errTpl" (onError)="handleError($event)">
+<router-error-boundary [errorTemplate]="errTpl" (onError)="handleError($event.error)">
   <a realLink routeName="protected">Go to Protected</a>
 </router-error-boundary>
 <ng-template #errTpl let-error let-reset="resetError">

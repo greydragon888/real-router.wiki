@@ -22,8 +22,9 @@ pnpm add @real-router/preload-plugin
 import { createRouter } from "@real-router/core";
 import { browserPluginFactory } from "@real-router/browser-plugin";
 import { preloadPluginFactory } from "@real-router/preload-plugin";
+import type { Route } from "@real-router/core";
 
-const routes = [
+const routes: Route[] = [
   {
     name: "userProfile",
     path: "/users/:id",
@@ -272,7 +273,7 @@ import { QueryClient } from "@tanstack/react-query";
 
 const queryClient = new QueryClient();
 
-const routes = [
+const routes: Route[] = [
   {
     name: "userProfile",
     path: "/users/:id",
@@ -289,7 +290,8 @@ const routes = [
 ### Zustand / Pinia Store
 
 ```typescript
-const routes = [
+// The type argument is the router's dependency map — it types getDependency
+const routes: Route<{ productStore: ProductStore }>[] = [
   {
     name: "productDetail",
     path: "/products/:slug",
@@ -308,7 +310,7 @@ const routes = [
 ### Multiple Concerns
 
 ```typescript
-const routes = [
+const routes: Route[] = [
   {
     name: "dashboard",
     path: "/dashboard",

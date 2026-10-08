@@ -32,7 +32,7 @@ On each route change, a singleton DOM element (appended to `document.body`) upda
 
 Text resolution priority:
 
-1. Custom `getAnnouncementText` callback (via the `announceNavigation` options or `createRouteAnnouncer`)
+1. Custom `getAnnouncementText` callback (via the `announceNavigation` options, or Angular's `<navigation-announcer>`)
 2. First `<h1>` element's text content
 3. `document.title`
 4. Current route name (e.g., `"users.profile"`)
@@ -121,7 +121,7 @@ export class AppComponent {}
 ## Customizing the Announcement Text
 
 `announceNavigation` accepts `boolean | RouteAnnouncerOptions`. Pass an object to
-customize the announcement without dropping down to `createRouteAnnouncer`:
+customize the announcement:
 
 | Option                | Type                       | Default           | Description                                                                                                 |
 | --------------------- | -------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
@@ -186,28 +186,7 @@ export class AppComponent {
 `getAnnouncementText` overrides the whole resolution chain; `prefix` only replaces
 the `"Navigated to "` lead while keeping the `h1 → title → route-name` fallback.
 
-## Advanced: `createRouteAnnouncer`
-
-For manual lifecycle control — or to wire an announcer outside `RouterProvider` — use `createRouteAnnouncer` directly. For custom text alone, prefer the [`announceNavigation` options](#customizing-the-announcement-text) above:
-
-```typescript
-import { createRouteAnnouncer } from "dom-utils";
-
-const announcer = createRouteAnnouncer(router, {
-  prefix: "Navigated to ",
-  getAnnouncementText: (route) => `Page: ${route.name}`,
-});
-
-// Later:
-announcer.destroy();
-```
-
-### Options
-
-| Option                | Type                       | Default           | Description                                                                                   |
-| --------------------- | -------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `prefix`              | `string`                   | `"Navigated to "` | Prefix prepended to the announcement text                                                     |
-| `getAnnouncementText` | `(route: State) => string` | —                 | Custom text callback. When provided, overrides the default h1 → title → name → pathname chain |
+The adapters build the announcer with `createRouteAnnouncer`, an internal utility of `shared/dom-utils`. No package exports it, so the [`announceNavigation` options](#customizing-the-announcement-text) (or Angular's `<navigation-announcer>` inputs) are how you configure it.
 
 ## Design Decisions
 

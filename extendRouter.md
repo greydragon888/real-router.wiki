@@ -145,16 +145,17 @@ After this augmentation, `router.buildUrl(...)` will type-check without any cast
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
-import type { PluginFactory } from "@real-router/core";
+import type { Params, PluginFactory } from "@real-router/core";
 
 const myPlugin: PluginFactory = (router) => {
   const api = getPluginApi(router);
 
+  const buildUrl = (name: string, params?: Params) =>
+    window.location.origin + router.buildPath(name, params);
+
   // Add methods to router instance
   const removeExtensions = api.extendRouter({
-    buildUrl: (name: string, params?: Params) => {
-      return window.location.origin + router.buildPath(name, params);
-    },
+    buildUrl,
     matchUrl: (url: string) => {
       const path = new URL(url).pathname;
       return api.matchPath(path);
@@ -163,8 +164,9 @@ const myPlugin: PluginFactory = (router) => {
 
   return {
     onTransitionSuccess(toState) {
-      // Extensions are available on router
-      console.log("URL:", router.buildUrl(toState.name, toState.params));
+      // Consumers call router.buildUrl (typed by the augmentation above, on the
+      // router createRouter returns); inside the factory, call the local function
+      console.log("URL:", buildUrl(toState.name, toState.params));
     },
     teardown() {
       // Clean up extensions when plugin is removed

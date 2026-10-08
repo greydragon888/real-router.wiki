@@ -30,7 +30,9 @@ type State<
   context: StateContext & Record<string, unknown>;
 };
 
-type Params = Record<string, unknown>;
+interface Params {
+  [key: string]: string | string[] | number | number[] | boolean | boolean[] | Params | Params[] | Record<string, string | number | boolean> | null | undefined;
+}
 ```
 
 ### Usage Examples
@@ -56,10 +58,11 @@ if (prev?.name === "checkout") {
   showThankYouMessage();
 }
 
-// Unlike getState, this one takes no type argument — narrow at the use site
-interface UserParams {
+// Unlike getState, this one takes no type argument — narrow at the use site.
+// A type alias, not an interface: an interface does not overlap `Params`.
+type UserParams = {
   id: string;
-}
+};
 const prev = router.getPreviousState();
 if (prev) {
   console.log("Previous user ID:", (prev.params as UserParams).id);
@@ -68,17 +71,11 @@ if (prev) {
 
 ## 3. Parameters
 
-The method takes no parameters.
-
-### Generic Types
-
-| Parameter | Default  | Description           |
-| --------- | -------- | --------------------- |
-| `P`       | `Params` | Route parameters type |
+The method takes no parameters and no type argument.
 
 ## 4. Return Value
 
-- **Type**: `State<P> | undefined`
+- **Type**: `State | undefined`
 - **`undefined`**: If no navigation occurred yet or router just started
 - **`State`**: Previous state before last `setState()`
 
@@ -208,10 +205,10 @@ await router.navigate("profile");
 const previous = router.getPreviousState();
 console.log(previous?.name); // 'settings'
 
-// Typed access — narrow the channel you read
-interface MyParams {
+// Typed access — narrow the channel you read (a type alias overlaps Params; an interface does not)
+type MyParams = {
   id: string;
-}
+};
 const typedPrev = router.getPreviousState();
 const id = (typedPrev?.params as MyParams | undefined)?.id;
 ```

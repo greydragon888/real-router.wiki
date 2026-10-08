@@ -354,12 +354,12 @@ The two plugins claim different namespaces (`"data"` vs `"rsc"`) and run side-by
 ```typescript
 router.usePlugin(
   ssrDataPluginFactory({
-    "users.profile": () => async (params) => ({
+    "users.profile": () => async ({ params }) => ({
       preferences: await prefs.get(params.id),
     }),
   }),
   rscServerPluginFactory({
-    "users.profile": () => async (params) => {
+    "users.profile": () => async ({ params }) => {
       const user = await db.users.findById(params.id);
       return <UserProfile user={user} />;
     },

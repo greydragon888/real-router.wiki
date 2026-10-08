@@ -28,7 +28,7 @@ routesApi.add(
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
 
-const router = createRouter(routes);
+const router = createRouter(routes, {}, { auth }); // the dynamic forwardTo below reads auth
 const routesApi = getRoutesApi(router);
 
 // Single route
@@ -267,7 +267,7 @@ routesApi.add({ name: "x", path: "/x" });
 - **Sorting**: Routes are automatically sorted after addition
 - **Batch**: Preferred to add as array rather than in loop
 - **Atomicity**: On error in batch, no routes are added
-- **Sanitization**: Custom properties are not preserved in route definitions
+- **Custom fields**: Kept out of the definition `routesApi.get()` returns, and stored per route for plugins — `getPluginApi(router).getRouteConfig(name)` reads them
 
 ### Test Examples
 
@@ -412,17 +412,20 @@ routesApi.add({
 });
 ```
 
-### Sanitization
+### Custom Fields
 
 ```typescript
-// Custom properties are NOT preserved in route definitions
+// Custom properties stay out of the definition…
 routesApi.add({
   name: "test",
   path: "/test",
-  meta: { role: "admin" }, // NOT preserved
-  customField: "anything", // NOT preserved
-} as Route);
-// Only name, path, children are preserved in definitions
+  meta: { role: "admin" },
+  customField: "anything",
+});
+routesApi.get("test"); // { name: "test", path: "/test" }
+
+// …and are kept per route, where plugins read them
+getPluginApi(router).getRouteConfig("test"); // { meta: { role: "admin" }, customField: "anything" }
 ```
 
 ### Edge Cases
@@ -431,7 +434,6 @@ routesApi.add({
 - **Stopped router**: Can add routes to stopped router
 - **Disposed router**: Throws `RouterError` with `DISPOSED` code
 - **Query params in path**: `"/search?q&page"` works
-- **Matrix params**: `"/product/:id;color;size"` works
 - **Splat/wildcard**: `"/files/*path"` works
 - **Empty children `[]`**: Preserved as-is
 - **Frozen routes**: `Object.freeze(route)` works
@@ -442,6 +444,6 @@ routesApi.add({
 - Validation happens BEFORE any changes (atomicity)
 - On error router state is not changed
 - Route order in batch doesn't matter (automatic sorting)
-- Custom properties are not preserved (only name, path, children)
+- Custom properties are kept for plugins (`getRouteConfig`), not in the definition `get()` returns
 - forwardTo chains are resolved and cached
 - Protection from source array mutation

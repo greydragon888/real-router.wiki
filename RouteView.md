@@ -487,7 +487,8 @@ function UserProfile() {
   const { route } = useRouteNode("users.profile");
   // route is defined when visible, undefined when hidden
   // Component is NOT unmounted when hidden — state preserved
-  return <div>User: {route?.params.id}</div>;
+  // params values are typed as every shape a param can hold; name the one this route uses
+  return <div>User: {route?.params.id as string | undefined}</div>;
 }
 ```
 

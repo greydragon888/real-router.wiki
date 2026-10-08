@@ -106,7 +106,7 @@ interface State {
   search: SearchParams; // Query parameters — the ?name params
   path: string; // URL path, query string included
   transition: TransitionMeta; // from / redirected / segments
-  context: RouteContext; // plugin-published per-route data
+  context: StateContext & Record<string, unknown>; // plugin-published per-route data
 }
 ```
 

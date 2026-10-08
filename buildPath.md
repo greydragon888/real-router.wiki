@@ -149,7 +149,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 
 Method has no side effects — it's a pure function.
 
-**Note**: Params are passed to encoder as frozen copy — mutation attempt will throw `TypeError`.
+**Note**: The encoder receives a live copy — not frozen, and a write into it does not throw: it lands in the URL this call prints (see the encoder examples below). The caller's own bag is not touched.
 
 ### Interceptor Pipeline
 
@@ -186,7 +186,6 @@ When no interceptors are registered, the intent passes through unchanged (zero o
 | Missing required param                                                                         | `Error`     | `[router.buildPath] Missing required param 'id'`          |
 | Param doesn't match constraint                                                                 | `Error`     | `invalid format for {param}`                                      |
 | Encoder threw error                                                                            | Propagated  | Custom error                                                      |
-| Encoder mutates params                                                                         | `TypeError` | Cannot assign to read only property                               |
 
 ### Error Examples
 
@@ -257,7 +256,7 @@ expect(getPluginApi(router).getRootPath()).toBe("/base");
 expect(router.buildPath("home")).toBe("/base/home");
 ```
 
-### Encoders (Freeze Protection)
+### Encoders (Working Copy)
 
 ```typescript
 // The encoder receives and returns BOTH channels
@@ -276,20 +275,19 @@ getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: ({ params, search }) => {
-    // Object.isFrozen(params) === false, on every arc — measured through
-    // buildPath and through navigate, on a route with defaults and without.
-    // The freeze happens LATER, at the publication boundary, so an encoder
-    // that writes here is writing into what the router is about to commit.
+    // Object.isFrozen(params) === false, through buildPath and through
+    // navigate. The bag is the router's working copy: a write here changes
+    // the URL it prints — not the caller's params, and not state.params.
     return { params: { ...params }, search }; // build new objects
   },
 });
 
-// A write does NOT throw — it lands in the state the router commits
+// A write does NOT throw — it lands in the printed path
 getRoutesApi(router).add({
   name: "user",
   path: "/user/:id",
   encodeParams: ({ params, search }) => {
-    params.id = "mutated"; // silently changes state.params; NOT a TypeError
+    params.id = "mutated"; // path → /user/mutated; state.params keeps the caller's id
     return { params, search };
   },
 });
@@ -304,16 +302,16 @@ expect(originalParams.id).toBe("42"); // Not changed
 
 ```typescript
 // Works before router.start() (cold call)
-const coldRouter = createTestRouter();
+const coldRouter = createRouter(routes);
 coldRouter.buildPath("home"); // "/home" — fallback without cache
 
 // After start() uses cache
-await router.start();
+await router.start("/home");
 router.buildPath("home"); // Uses cached buildOptions
 
 // Options are immutable — set at creation time via createRouter(routes, options)
 const router2 = createRouter(routes, { trailingSlash: "always" });
-await router2.start();
+await router2.start("/home/");
 router2.buildPath("home"); // "/home/"
 ```
 
@@ -449,8 +447,7 @@ router.buildPath("user", params); // "/user/42" (not "inherited")
 ### Guarantees
 
 - Pure function without side effects
-- Params frozen before passing to encoder
-- Original params are not mutated
+- The encoder gets a copy, so the caller's params are not mutated (the copy itself is not frozen)
 - URL encoding for special characters and Unicode
 - defaultParams merged with params; defaultSearch merged into the query channel
 - The URL matches what `navigate` commits for the same intent — including when no query channel is named

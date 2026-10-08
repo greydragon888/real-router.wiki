@@ -338,12 +338,9 @@ console.log(state.path); // "/users/123"
 ```typescript
 import { useRoute } from "@real-router/react";
 
+// Render after `await router.start(…)`: useRoute throws when the router has no route yet
 function CurrentPage() {
   const { route } = useRoute();
-
-  if (!route) {
-    return <div>Loading...</div>;
-  }
 
   return (
     <div>
@@ -360,20 +357,23 @@ function CurrentPage() {
 ```typescript
 import type { State } from "@real-router/core";
 
-// Route: "/users/:id?tab" — `id` is a path slot, `tab` a query param
-interface UserParams {
+// Route: "/users/:id?tab" — `id` is a path slot, `tab` a query param.
+// Type aliases, not interfaces: an interface has no implicit index signature,
+// so it does not satisfy the `Params` / `SearchParams` constraint.
+type UserParams = {
   id: string;
-}
+};
 
-interface UserSearch {
+type UserSearch = {
   tab?: string;
-}
+};
 
 // State objects are created by the router, not manually.
-// Both generics are optional and independent:
-router.subscribe(({ route }: { route: State<UserParams, UserSearch> }) => {
-  route.params.id;  // string
-  route.search.tab; // string | undefined
+// Both generics are optional and independent — narrow where you read:
+router.subscribe(({ route }) => {
+  const user = route as State<UserParams, UserSearch>;
+  user.params.id;  // string
+  user.search.tab; // string | undefined
 });
 ```
 

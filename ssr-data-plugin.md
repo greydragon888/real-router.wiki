@@ -26,7 +26,7 @@ import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import type { DataLoaderFactoryMap } from "@real-router/ssr-data-plugin";
 
 const loaders: DataLoaderFactoryMap = {
-  "users.profile": () => async (params) => fetchUser(params.id),
+  "users.profile": () => async ({ params }) => fetchUser(params.id),
   "users.list": () => async () => fetchUsers(),
 };
 
@@ -43,28 +43,34 @@ The plugin accepts a single parameter `loaders` of type `DataLoaderFactoryMap`. 
 
 ```typescript
 type DataLoaderFn = (
-  params: Params,
+  target: { params: Params; search: SearchParams },
   context?: { signal: AbortSignal },
 ) => Promise<unknown> | unknown;
 
-type DataLoaderFnFactory = (
-  router: Router,
-  getDependency: GetDependency,
+type DataLoaderFnFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies,
+> = (
+  router: Router<Dependencies>,
+  getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => DataLoaderFn;
 
-type DataRouteEntry =
-  | DataLoaderFnFactory
+type DataRouteEntry<
+  Dependencies extends DefaultDependencies = DefaultDependencies,
+> =
+  | DataLoaderFnFactory<Dependencies>
   | {
       ssr?: SsrMode | boolean | ((state: State) => SsrMode);
-      loader?: DataLoaderFnFactory;
+      loader?: DataLoaderFnFactory<Dependencies>;
     };
 
-type DataLoaderFactoryMap = Record<string, DataRouteEntry>;
+type DataLoaderFactoryMap<
+  Dependencies extends DefaultDependencies = DefaultDependencies,
+> = Record<string, DataRouteEntry<Dependencies>>;
 ```
 
 The `context.signal` second argument is supplied by the [`subscribeLeave` revalidation handler](#8-revalidation-with-invalidaterouter-data) (`invalidate()` → `navigate({ reload: true })` path) so cancellation-aware loaders can abort their in-flight work when a newer navigation supersedes. The `start` interceptor calls the loader **without** a context — see [§9a](#8a-cancellation-aware-loaders) for the recommended pattern.
 
-Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader receives the route's `params` and returns `Promise<unknown> | unknown` (sync return is permitted — `await` on a non-Promise resolves synchronously to the value).
+Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader receives the route's two channels as one object, `{ params, search }`, and returns `Promise<unknown> | unknown` (sync return is permitted — `await` on a non-Promise resolves synchronously to the value).
 
 ### 3a. Per-route SSR mode
 
@@ -76,11 +82,11 @@ const loaders: DataLoaderFactoryMap = {
   "admin.dashboard": { ssr: false }, // false → "client-only", no loader runs
   "users.profile": {
     ssr: "data-only", // server runs the loader, ships JSON only
-    loader: () => async (params) => fetchUser(params.id),
+    loader: () => async ({ params }) => fetchUser(params.id),
   },
   "docs.detail": { // function-form resolver, per-navigation
     ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
-    loader: () => async (params) => fetchDoc(params.id),
+    loader: () => async ({ params }) => fetchDoc(params.id),
   },
 };
 ```
@@ -125,7 +131,7 @@ ssrDataPluginFactory({
 // Multiple routes with params
 ssrDataPluginFactory({
   "users.list": () => async () => ({ users: await fetchUsers() }),
-  "users.profile": () => async (params) => ({
+  "users.profile": () => async ({ params }) => ({
     user: await fetchUser(params.id),
   }),
   dashboard: () => async () => ({
@@ -133,9 +139,11 @@ ssrDataPluginFactory({
   }),
 });
 
-// With DI access
-ssrDataPluginFactory({
-  "users.profile": (_router, getDep) => async (params) => {
+// With DI access — the type argument is the router's dependency map, and the
+// router the plugin is registered on declares the same map:
+// createRouter<{ db: Db }>(routes)
+ssrDataPluginFactory<{ db: Db }>({
+  "users.profile": (_router, getDep) => async ({ params }) => {
     const db = getDep("db");
     return db.query("SELECT * FROM users WHERE id = ?", params.id);
   },
@@ -243,7 +251,7 @@ router.start(url)
     │ from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
     │ (registry-backed promises settle as inline scripts land)
     │
-    ├── data = await entry.loader(state.params)
+    ├── data = await entry.loader({ params: state.params, search: state.search })
     │
     ├── isDeferred(data)?
     │ yes: dataClaim.write(state, data.critical) → state.context.data
@@ -380,7 +388,7 @@ abort their in-flight work (fetch, DB query, downstream API) when a
 newer navigation supersedes:
 
 ```typescript
-"users.profile": () => async (params, ctx) => {
+"users.profile": () => async ({ params }, ctx) => {
   // Real-world: thread signal into fetch so the network layer cancels
   // when the navigation is superseded by a newer click.
   const response = await fetch(`/api/user/${params.id}`, {
@@ -398,8 +406,9 @@ plus [`withTimeout({ upstreamSignal })`](#9-typed-loader-errors-and-withtimeout)
 
 **Robust loaders check `signal.aborted` upfront** — a signal aborted
 before `addEventListener("abort", …)` does NOT auto-fire the listener.
-Non-breaking via TypeScript contravariance — existing `(params) => …`
-loaders compile and work unchanged; they just don't observe cancellation.
+Non-breaking via TypeScript contravariance — a loader that declares only
+the first parameter, `({ params }) => …`, compiles and works unchanged; it
+just doesn't observe cancellation.
 
 ## 9. Typed loader errors and `withTimeout`
 
@@ -420,7 +429,7 @@ import {
 } from "@real-router/ssr-data-plugin/errors";
 
 const loaders: DataLoaderFactoryMap = {
-  "users.profile": (_router, getDep) => (params) => {
+  "users.profile": (_router, getDep) => ({ params }) => {
     const upstreamSignal = (
       getDep as unknown as (k: string) => AbortSignal | undefined
 )("abortSignal");
@@ -436,7 +445,7 @@ const loaders: DataLoaderFactoryMap = {
       { upstreamSignal },
 );
   },
-  "users.legacy": () => (params) => {
+  "users.legacy": () => ({ params }) => {
     throw new LoaderRedirect(`/users/${params.id}`, 301);
   },
 };
@@ -446,9 +455,12 @@ try {
   const state = await router.start(url);
   return renderHtml(state);
 } catch (error) {
-  if (error?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
-  if (error?.code === "LOADER_REDIRECT") return res.redirect(error.status, error.target);
-  if (error?.code === "LOADER_TIMEOUT") return res.status(504).send("Timeout");
+  // `error` is `unknown`; each class's literal `code` narrows the union
+  const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
+
+  if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
+  if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
+  if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Timeout");
   throw error;
 }
 ```
@@ -552,7 +564,7 @@ import { defer } from "@real-router/ssr-data-plugin";
 import { LoaderNotFound } from "@real-router/ssr-data-plugin/errors";
 
 export const loaders: DataLoaderFactoryMap = {
-  "products.detail": () => (params) => {
+  "products.detail": () => ({ params }) => {
     const product = getProduct(params.id as string);
     if (!product) throw new LoaderNotFound(`product:${params.id}`);
 
@@ -649,12 +661,12 @@ import { rscServerPluginFactory } from "@real-router/rsc-server-plugin";
 
 router.usePlugin(
   ssrDataPluginFactory({
-    "users.profile": () => async (params) => ({
+    "users.profile": () => async ({ params }) => ({
       preferences: await prefs.get(params.id),
     }),
   }),
   rscServerPluginFactory({
-    "users.profile": () => async (params) => {
+    "users.profile": () => async ({ params }) => {
       const user = await db.users.findById(params.id);
       return <UserProfile user={user} />;
     },

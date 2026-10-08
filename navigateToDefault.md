@@ -33,23 +33,23 @@ try {
   const state = await router.navigateToDefault();
   console.log("Navigated to:", state.name);
 } catch (err) {
-  console.error("Navigation failed:", err.message);
+  console.error("Navigation failed:", err instanceof Error ? err.message : err);
 }
 
 // Concurrent navigation cancels previous
 void router.navigateToDefault();
 router.navigate("other-route"); // Previous is cancelled
 
-// With dynamic defaultRoute callback
-const router = createRouter<MyDependencies>(routes, {
+// With dynamic defaultRoute callback — a second router, configured for it
+const roleRouter = createRouter<MyDependencies>(routes, {
   defaultRoute: (getDependency) => {
     const role = getDependency("userRole");
     return role === "admin" ? "admin.dashboard": "home";
   },
 });
-getDependenciesApi(router).set("userRole", "admin");
-await router.start("/some-path");
-await router.navigateToDefault(); // navigates to "admin.dashboard"
+getDependenciesApi(roleRouter).set("userRole", "admin");
+await roleRouter.start("/some-path");
+await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 ```
 
 ## 3. Parameters
@@ -116,10 +116,10 @@ await router.navigateToDefault(); // navigates to "admin.dashboard"
 
 | Method | When to use |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `navigate(name, params?, opts?)` | For navigation to specific route with parameters |
+| `navigate(name, params?, search?, opts?)` | For navigation to specific route with parameters |
 | `router.navigateToNotFound()` | Set not-found state, preserving the URL |
 | `createRouter(routes, { defaultRoute })` | To set default route at creation time |
-| `getOptions()` | To get current settings including `defaultRoute` and `defaultParams` |
+| `getPluginApi(router).getOptions()` | To get current settings including `defaultRoute` and `defaultParams` |
 | `isActive()` | To check if router is active |
 
 ## 8. Behavior

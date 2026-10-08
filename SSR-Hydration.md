@@ -53,6 +53,7 @@ export async function render(url: string, ctx: RenderContext) {
 
 ```tsx
 import { browserPluginFactory } from "@real-router/browser-plugin";
+import { RouterProvider } from "@real-router/react";
 import { hydrateRouter } from "@real-router/ssr-utils";
 import { hydrateRoot } from "react-dom/client";
 
@@ -73,13 +74,19 @@ if (ssrState) {
   await router.start();
 }
 
-hydrateRoot(document.getElementById("root")!, <App />);
+// The same tree the server rendered — the provider included
+hydrateRoot(
+  document.getElementById("root")!,
+  <RouterProvider router={router}>
+    <App />
+  </RouterProvider>,
+);
 ```
 
-`hydrateRouter` extracts `state.path` and calls `router.start(state.path)` — a one-line wrapper around `JSON.parse` + `start`. You can equivalently write the call inline if preferred:
+`hydrateRouter` extracts `state.path` and calls `router.start(state.path)` — after handing the parsed state to the SSR loader plugins, so they reuse the server's data on that first start. A bare `start` resolves the same route but skips that hand-off:
 
 ```ts
-await router.start(JSON.parse(rawJson).path);
+await router.start(JSON.parse(rawJson).path); // same route — but the SSR loaders run again
 ```
 
 ### Same flow in Vue 3
@@ -378,7 +385,7 @@ XSS escapes (`<`, `>`, `&` → `\u003c`, `\u003e`, `\u0026`) are inherited from 
 
 ## Reading server-side context payloads
 
-`hydrateRouter` only consumes `state.path`. If your app uses `state.context.<namespace>` for SSR data transport (e.g., `ssr-data-plugin` writes `state.context.data` on the server), read that value separately from `window.__SSR_STATE__` before discarding the JSON:
+`hydrateRouter` starts the router from `state.path` and hands the parsed state to the SSR loader plugins: with `@real-router/ssr-data-plugin` registered on the client, the first start reuses the server's `state.context.data` instead of running the loader. Read the payload yourself when the data also belongs outside the router — a store, a cache:
 
 ```ts
 const ssrState = window.__SSR_STATE__ as
@@ -391,7 +398,7 @@ const initialData = ssrState?.context?.data;
 if (ssrState) await hydrateRouter(router, ssrState);
 ```
 
-The router doesn't carry `state.context` across hydration automatically — plugins write context on the client during their own lifecycle hooks. If you want server-rendered data to bypass a re-fetch on the client, manage that at the data layer (TanStack Query `dehydrate`/`hydrate`, store rehydration, or a plugin's own initial-data option).
+Outside the SSR loader plugins the router does not carry `state.context` across hydration — plugins write context on the client during their own lifecycle hooks. For server-rendered data that lives outside the router, manage it at the data layer (TanStack Query `dehydrate`/`hydrate`, store rehydration, or a plugin's own initial-data option).
 
 ## Non-JSON types via devalue / superjson
 
@@ -422,7 +429,9 @@ const json = serializeRouterState(state, { serialize: devalue.stringify });
 
 return {
   html,
-  script: `<script>window.__SSR_STATE__=${json}</script>`,
+  // Inject devalue's output as a STRING: injected raw it evaluates to an array,
+  // and hydrateRouter only deserializes a string source
+  script: `<script>window.__SSR_STATE__=${JSON.stringify(json)}</script>`,
 };
 ```
 
@@ -439,14 +448,14 @@ await hydrateRouter(router, window.__SSR_STATE__, {
 });
 ```
 
-After hydration, `state.context.data.fetchedAt instanceof Date === true`, `state.context.data.tags instanceof Set === true`, etc.
+After hydration — with ssr-data-plugin registered on the client, which writes the server's data back into `state.context.data` — `state.context.data.fetchedAt instanceof Date === true`, `state.context.data.tags instanceof Set === true`, etc.
 
 ### superjson alternative
 
 ```ts
 import { stringify, parse } from "superjson";
 
-// Server
+// Server — inject `json` as a string, as above
 const json = serializeRouterState(state, { serialize: stringify });
 
 // Client

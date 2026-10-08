@@ -17,10 +17,8 @@ Route tree queries and segment testing utilities. Pre-computed lookups for ances
 | `getChain(name)`                | Instance method | Returns cumulative ancestor chain for a route                    |
 | `getSiblings(name)`             | Instance method | Returns non-absolute siblings of a route, excluding self         |
 | `isDescendantOf(child, parent)` | Instance method | O(k) string prefix check for ancestry                            |
-| `RouteUtils.startsWithSegment`  | Static facade   | Delegates to standalone `startsWithSegment`                      |
-| `RouteUtils.endsWithSegment`    | Static facade   | Delegates to standalone `endsWithSegment`                        |
-| `RouteUtils.includesSegment`    | Static facade   | Delegates to standalone `includesSegment`                        |
-| `RouteUtils.areRoutesRelated`   | Static facade   | Delegates to standalone `areRoutesRelated`                       |
+
+The segment testers (`startsWithSegment`, `endsWithSegment`, `includesSegment`, `areRoutesRelated`) are standalone exports of the package, not members of the class.
 
 ### getRouteUtils factory
 
@@ -67,11 +65,6 @@ class RouteUtils {
   getChain(name: string): readonly string[] | undefined;
   getSiblings(name: string): readonly string[] | undefined;
   isDescendantOf(child: string, parent: string): boolean;
-
-  static startsWithSegment: SegmentTestFunction;
-  static endsWithSegment: SegmentTestFunction;
-  static includesSegment: SegmentTestFunction;
-  static areRoutesRelated: (route1: string, route2: string) => boolean;
 }
 ```
 
@@ -291,11 +284,12 @@ startsWithUsers("admin"); // false
 ```typescript
 import type { State } from "@real-router/core";
 
-const state: State = {
+// A hand-built state for the example — the testers read only its `name`
+const state = {
   name: "admin.users.profile.edit",
-  params: { userId: "123" },
+  params: {},
   path: "/admin/users/123/profile/edit",
-};
+} as State;
 
 startsWithSegment(state, "admin"); // true
 startsWithSegment(state, "admin.users"); // true
@@ -305,11 +299,11 @@ startsWithSegment(state, "users"); // false
 **Example — navigation menu active state:**
 
 ```typescript
-const state: State = {
+const state = {
   name: "admin.users.profile.edit",
   params: {},
   path: "...",
-};
+} as State;
 
 const menuItems = [
   { name: "admin", active: startsWithSegment(state, "admin") }, // true
@@ -384,11 +378,11 @@ endsWithEdit("profile"); // false
 **Example — checking current page type:**
 
 ```typescript
-const state: State = {
+const state = {
   name: "admin.users.profile.edit",
   params: {},
   path: "...",
-};
+} as State;
 
 endsWithSegment(state, "edit"); // true — on an edit page
 endsWithSegment(state, "view"); // false
@@ -462,11 +456,11 @@ inUsersSection("roles"); // false
 **Example — checking section membership:**
 
 ```typescript
-const state: State = {
+const state = {
   name: "admin.users.profile.edit",
   params: {},
   path: "...",
-};
+} as State;
 
 // Check if in the users section anywhere in the hierarchy
 includesSegment(state, "users"); // true
@@ -619,7 +613,7 @@ const breadcrumbs = chain?.map((name) => ({
 import { startsWithSegment } from "@real-router/route-utils";
 import type { State } from "@real-router/core";
 
-const state: State = { name: "admin.users.profile", params: {}, path: "..." };
+const state = { name: "admin.users.profile", params: {}, path: "..." } as State;
 
 const segments = ["admin", "admin.users", "admin.users.profile"];
 const breadcrumbs = segments.map((segment) => ({
@@ -658,11 +652,11 @@ import {
 } from "@real-router/route-utils";
 import type { State } from "@real-router/core";
 
-const state: State = {
+const state = {
   name: "admin.users.profile.edit",
   params: {},
   path: "...",
-};
+} as State;
 
 const isInAdmin = startsWithSegment(state, "admin"); // true
 const isEditPage = endsWithSegment(state, "edit"); // true
@@ -684,12 +678,12 @@ isEditPage("edit"); // true
 isEditPage("view"); // false
 ```
 
-Currying is safe on a dynamic route name: an empty string or a non-string still
-returns a **function** (which then answers `false`), so a call site can curry
-first and check later without guarding the type.
+Currying is safe on a dynamic route name that is an empty string or another
+non-nullish non-string value: it still returns a **function** (which then
+answers `false`). `undefined` and `null` throw instead, so default them first.
 
 ```typescript
-const test = startsWithSegment(maybeRouteName); // always a function
+const test = startsWithSegment(maybeRouteName ?? ""); // always a function
 test("users"); // false when the name was empty or not a string
 ```
 

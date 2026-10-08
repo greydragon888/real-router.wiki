@@ -24,7 +24,7 @@ Non-cached `create*` variants are kept for advanced cases where an isolated inst
 | ---------------------------------- | --------------------------------- | ---------------------------- |
 | `createRouteSource` | no | real teardown |
 | `createRouteNodeSource` | `(router, nodeName)` | no-op |
-| `createActiveRouteSource` | `(router, name, params, options)` | no-op |
+| `createActiveRouteSource` | `(router, name, params, search, options)` | no-op |
 | `createTransitionSource` | no (advanced-use) | real teardown |
 | `getTransitionSource` (shared) | `(router,)` | no-op |
 | `createErrorSource` | no (advanced-use) | real teardown |
@@ -229,7 +229,7 @@ const rootSource = createRouteNodeSource(router, "");
 
 ---
 
-### `createActiveRouteSource(router, routeName, params?, options?)`
+### `createActiveRouteSource(router, routeName, params?, search?, options?)`
 
 Creates a source that tracks whether a specific route is currently active. Returns a `boolean` snapshot.
 
@@ -248,6 +248,7 @@ function createActiveRouteSource(
   router: Router,
   routeName: string,
   params?: Params,
+  search?: SearchParams,
   options?: ActiveRouteSourceOptions,
 ): RouterSource<boolean>;
 ```
@@ -258,7 +259,8 @@ function createActiveRouteSource(
 | ----------- | -------------------------- | ---------------------------------- |
 | `router` | `Router` | Router instance |
 | `routeName` | `string` | Route name to check |
-| `params` | `Params` | Optional params to match |
+| `params` | `Params` | Optional path params to match |
+| `search` | `SearchParams` | Optional query params to match (consulted when `ignoreQueryParams` is `false`) |
 | `options` | `ActiveRouteSourceOptions` | Matching options (see table below) |
 
 **Options:**
@@ -299,7 +301,7 @@ const source = createActiveRouteSource(router, "users");
 **Strict matching:**
 
 ```typescript
-const source = createActiveRouteSource(router, "users", undefined, {
+const source = createActiveRouteSource(router, "users", undefined, undefined, {
   strict: true,
 });
 
@@ -531,7 +533,7 @@ mechanisms below instead of making each adapter choose.
   the link.
 - **Slow path** — any deviation (custom `params`/`search`, `strict`,
   `ignoreQueryParams: false`, a `hash`) falls to the per-link
-  [`createActiveRouteSource`](#createactiveroutesourcerouter-routename-params-options),
+  [`createActiveRouteSource`](#createactiveroutesourcerouter-routename-params-search-options),
   whose cache covers the full argument surface.
 
 An **empty `routeName`** also takes the slow path deliberately: the selector
@@ -817,7 +819,9 @@ const router = createRouter([
   },
 ]);
 
-await router.start();
+// No URL plugin here, so start() takes the path. With browser-plugin, call
+// start() instead — a path passed here overrides the address bar.
+await router.start("/");
 
 const source = createRouteSource(router);
 

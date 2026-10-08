@@ -102,7 +102,7 @@ import { getRoutesApi } from "@real-router/core/api";
 const router = createRouter(routes);
 const routesApi = getRoutesApi(router);
 
-// Blocking during navigation
+// Blocking while the start() navigation is in progress
 routesApi.add({
   name: "asyncRoute",
   path: "/async",
@@ -112,14 +112,15 @@ routesApi.add({
   },
 });
 
-router.navigate("asyncRoute"); // Started async navigation
+const started = router.start("/async"); // the initial navigation, still in its guard
 routesApi.clear();
 // Logged, not thrown — `logger.error` on the channel "router.clear":
 //   Cannot clear routes while navigation is in progress. Wait for navigation to complete.
 // `clear()` returns and the routes are NOT cleared
 
-// After navigation completes -- works
-await waitForNavigation();
+// Once a state is committed, clear() throws NOT_STOPPED — stop() first
+await started;
+router.stop();
 routesApi.clear(); // OK
 ```
 
@@ -199,14 +200,15 @@ expect(routesApi.has("protected")).toBe(false);
 ### Preserves Non-Route State
 
 ```typescript
-import { createRouter } from "@real-router/core";
+import { createRouter, events } from "@real-router/core";
 import {
   getRoutesApi,
   getPluginApi,
   getDependenciesApi,
 } from "@real-router/core/api";
 
-const router = createRouter(routes);
+// The type argument declares the dependency this example sets
+const router = createRouter<{ api: { fetch: () => void } }>(routes);
 const routesApi = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
 const dependenciesApi = getDependenciesApi(router);
@@ -221,6 +223,9 @@ routesApi.add({ name: "home", path: "/home" });
 await router.start("/home");
 expect(onStart).toHaveBeenCalled(); // Plugin still active
 
+// clear() refuses while a state is committed — stop first
+router.stop();
+
 // Dependencies are preserved
 dependenciesApi.set("api", { fetch: () => {} });
 routesApi.clear();
@@ -232,13 +237,13 @@ routesApi.clear();
 expect(pluginApi.getOptions().caseSensitive).toBe(options.caseSensitive);
 
 // Event listeners are preserved
-const eventLog = [];
-pluginApi.addEventListener(events.TRANSITION_SUCCESS, () =>
-  eventLog.push("success"),
-);
+const eventLog: string[] = [];
+pluginApi.addEventListener(events.TRANSITION_SUCCESS, () => {
+  eventLog.push("success");
+});
 routesApi.clear();
 routesApi.add({ name: "test", path: "/test" });
-await router.navigate("test");
+await router.start("/test");
 expect(eventLog).toContain("success"); // listener fired
 ```
 

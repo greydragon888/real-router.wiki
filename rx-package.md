@@ -390,8 +390,8 @@ function takeUntil<T>(notifier: RxObservable<any>): Operator<T, T>;
 ```typescript
 import { state$, takeUntil, RxObservable } from "@real-router/rx";
 
-const stop$ = new RxObservable((observer) => {
-  setTimeout(() => observer.next(), 5000);
+const stop$ = new RxObservable<void>((observer) => {
+  setTimeout(() => observer.next?.(), 5000); // `next` is optional on an Observer
 });
 
 state$(router)

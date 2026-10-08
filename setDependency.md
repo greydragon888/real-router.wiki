@@ -2,11 +2,11 @@
 
 ## 1. Overview
 
-- **What it does**: Sets one router dependency by name. `undefined` value is silently ignored (feature for conditional configuration). Warns when overwriting an existing dependency with a different value.
+- **What it does**: Sets one router dependency by name. `undefined` value is silently ignored (feature for conditional configuration). With [`@real-router/validation-plugin`](./validation-plugin) registered, it warns when overwriting an existing dependency with a different value.
 - **When to use**:
   - For adding a single dependency (service, API client, analytics)
   - For conditional configuration: `depsApi.set("analytics", __DEV__ ? mockAnalytics : undefined)`
-  - For updating an existing dependency (with warning)
+  - For updating an existing dependency (a warning with the validation plugin)
 
 ## 2. Signature
 
@@ -34,7 +34,7 @@ depsApi.set("apiClient", new ApiClient());
 // Conditional configuration (undefined ignored)
 depsApi.set("devTools", __DEV__ ? devToolsInstance : undefined);
 
-// Update existing dependency (outputs warning)
+// Update existing dependency (warns with the validation plugin)
 depsApi.set("config", newConfig); // console.warn
 
 // Idempotency (same value -- no warning)
@@ -72,11 +72,11 @@ depsApi.set("version", "1.0.0"); // No warning
 ## 5. Side Effects
 
 - **State change**: Adds or updates dependency in the store
-- **Warnings**:
+- **Warnings** (with `@real-router/validation-plugin`):
   - `console.warn` when overwriting an existing dependency with a different value
   - `console.warn` when reaching the warn threshold (20% of `maxDependencies`, i.e. 20 at default limit of 100)
   - `console.error` when reaching the error threshold (50% of `maxDependencies`, i.e. 50 at default limit of 100)
-- **Errors**: `Error` when exceeding `maxDependencies` limit (default: 100)
+- **Errors** (with `@real-router/validation-plugin`): `RangeError` when exceeding `maxDependencies` limit (default: 100)
 - **NaN idempotency**: Overwriting `NaN` with `NaN` does NOT trigger a warning (treated as same value via `Number.isNaN()`)
 
 ## 6. Possible Errors
@@ -85,9 +85,9 @@ depsApi.set("version", "1.0.0"); // No warning
 | --------------------------------------- | ------------- | ----------------------------------------------------------------------------- |
 | Router disposed                         | `RouterError` | Code: `DISPOSED`                                                              |
 | `name` is not a string                  | `TypeError`   | `[router.setDependency] dependency name must be a string, got {type}`        |
-| Dependency limit exceeded (default 100) | `Error`       | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
+| Dependency limit exceeded (default 100) | `RangeError`  | `[router.setDependency] Dependency limit exceeded (100). Current: {count}...` |
 
-> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). The `DISPOSED` check is always on.
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin).** Bare core does not check the argument — measured, it accepts a non-string name silently (`set(123, "v")` registers the key `"123"`; `get` / `has` / `remove` simply answer). **So does the limit row** — bare core sets no dependency limit and logs no warnings. The `DISPOSED` check is always on.
 
 
 ### Error Examples
@@ -109,9 +109,9 @@ router.dispose();
 depsApi.set("foo", "bar");
 // RouterError: DISPOSED
 
-// Error: limit exceeded (after adding 100 dependencies)
+// RangeError: limit exceeded (after adding 100 dependencies) — validation plugin only
 depsApi.set("dep101", value);
-// Error: [router.setDependency] Dependency limit exceeded (100)...
+// RangeError: [router.setDependency] Dependency limit exceeded (100)...
 ```
 
 ## 7. Related Methods
@@ -130,7 +130,7 @@ depsApi.set("dep101", value);
 ### Main Scenarios
 
 - **New dependency**: Added without warnings
-- **Overwrite with different value**: Updated with `console.warn`
+- **Overwrite with different value**: Updated (with `console.warn` under the validation plugin)
 - **Overwrite with same value**: Updated without warning (idempotent)
 - **`undefined` value**: Silently ignored (conditional configuration)
 - **NaN idempotency**: `NaN` overwrites `NaN` without warning
@@ -152,7 +152,7 @@ expect(depsApi.get("foo")).toBe(2);
 
 // undefined ignored
 depsApi.set("foo", undefined);
-expect(depsApi.get("foo")).toBe(1); // Kept initial value
+expect(depsApi.get("foo")).toBe(2); // unchanged
 
 // Conditional configuration
 const isDev = false;
@@ -163,7 +163,7 @@ expect(depsApi.has("devLogger")).toBe(false);
 ### Overwrite Warnings
 
 ```typescript
-// Warning when overwriting with different value
+// Warning when overwriting with different value (with the validation plugin)
 depsApi.set("foo", 1);
 depsApi.set("foo", 2); // console.warn
 
@@ -215,13 +215,13 @@ depsApi.set("circular", obj); // OK
 
 ### Dependency Limits
 
-Default thresholds (with `maxDependencies = 100`):
+Default thresholds with `@real-router/validation-plugin` (`maxDependencies = 100`; bare core sets no limit):
 
-| Threshold | Count | Action          |
-| --------- | ----- | --------------- |
-| Warn      | 20    | `console.warn`  |
-| Error     | 50    | `console.error` |
-| Max       | 100   | throws `Error`  |
+| Threshold | Count | Action               |
+| --------- | ----- | -------------------- |
+| Warn      | 20    | `console.warn`       |
+| Error     | 50    | `console.error`      |
+| Max       | 100   | throws `RangeError`  |
 
 ```typescript
 // Overwriting existing at limit -- allowed (doesn't increase count)

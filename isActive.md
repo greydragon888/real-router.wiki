@@ -23,18 +23,17 @@ if (router.isActive()) {
   console.log("Router is active (starting or started)");
 }
 
-// After successful start
-await router.start("/users");
-console.log(router.isActive()); // true
-
-// During async plugin hook
-router.usePlugin({
+// During async plugin hook — the factory returns the hooks; register before start
+router.usePlugin(() => ({
   async onTransitionStart(toState, fromState) {
     console.log(router.isActive()); // true — router is active
     await someAsyncOperation();
   },
-});
-void router.start("/users");
+}));
+
+// After successful start
+await router.start("/users");
+console.log(router.isActive()); // true
 
 // Protection against concurrent start
 if (!router.isActive()) {

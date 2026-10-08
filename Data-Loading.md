@@ -72,7 +72,7 @@ const routes = [
       {
         name: "detail",
         path: "/:id",
-        loadData: (params) => api.getProduct(params.id),
+        loadData: (params: Params) => api.getProduct(params.id),
       },
     ],
   },
@@ -83,7 +83,10 @@ const routes = [
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
-import type { PluginFactory, State } from "@real-router/core";
+import type { Params, PluginFactory, State } from "@real-router/core";
+
+// getRouteConfig returns the custom fields as `unknown` — name the shape you read
+type LoadData = (params: Params) => Promise<unknown>;
 
 export function dataLoaderPluginFactory(): PluginFactory {
   return (router) => {
@@ -91,14 +94,15 @@ export function dataLoaderPluginFactory(): PluginFactory {
 
     return {
       onTransitionSuccess(toState: State) {
-        const config = getRouteConfig(toState.name);
-        if (!config?.loadData) return;
+        const loadData = getRouteConfig(toState.name)?.loadData as
+          | LoadData
+          | undefined;
+        if (!loadData) return;
 
         store.set(`${toState.name}:loading`, true);
         store.set(`${toState.name}:error`, null);
 
-        config
-          .loadData(toState.params)
+        loadData(toState.params)
           .then((data) => {
             store.set(toState.name, data);
             store.set(`${toState.name}:loading`, false);
@@ -229,15 +233,17 @@ const dataLoaderPlugin: PluginFactory = (router) => {
 
   return {
     onTransitionSuccess(toState) {
-      const config = getRouteConfig(toState.name);
-      if (!config?.loadData) return;
+      const loadData = getRouteConfig(toState.name)?.loadData as
+        | LoadData
+        | undefined;
+      if (!loadData) return;
 
       const key = `${toState.name}:${JSON.stringify(toState.params)}`;
 
       store.set(`${toState.name}:loading`, true);
 
       cache
-        .fetch(key, () => config.loadData(toState.params))
+        .fetch(key, () => loadData(toState.params))
         .then((data) => {
           store.set(toState.name, data);
           store.set(`${toState.name}:loading`, false);

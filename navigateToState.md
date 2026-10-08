@@ -215,8 +215,11 @@ import type { PluginFactory } from "@real-router/core";
 const browserPlugin: PluginFactory = (router) => {
   const pluginApi = getPluginApi(router);
 
-  async function onPopState(evt: PopStateEvent) {
-    const toState = buildStateFromHistoryEvent(evt, pluginApi);
+  async function onPopState() {
+    // The URL the browser now shows decides the target
+    const toState = pluginApi.matchPath(location.pathname + location.search);
+
+    if (!toState) return;
 
     try {
       await pluginApi.navigateToState(toState, {

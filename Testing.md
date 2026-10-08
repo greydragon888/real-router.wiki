@@ -135,26 +135,33 @@ it("blocks leaving settings with unsaved changes", async () => {
 
 ```typescript
 it("subscribeLeave fires after canDeactivate approves", async () => {
-  const router = createRouter({ routes, plugins: [] });
-  await router.start();
+  const router = createRouter([
+    { name: "home", path: "/" },
+    { name: "about", path: "/about" },
+  ]);
+  await router.start("/");
 
   const calls: string[] = [];
-  router.subscribeLeave(({ route }) => calls.push(route.name));
+  router.subscribeLeave(({ route }) => {
+    calls.push(route.name);
+  });
 
   await router.navigate("about");
   expect(calls).toEqual(["home"]);
 });
 
 it("subscribeLeave does NOT fire when canDeactivate blocks", async () => {
-  const routes = [
-    { name: "home", path: "/", canDeactivate: () => false },
+  const router = createRouter([
+    // canDeactivate is a factory: it returns the guard
+    { name: "home", path: "/", canDeactivate: () => () => false },
     { name: "about", path: "/about" },
-  ];
-  const router = createRouter({ routes, plugins: [] });
-  await router.start();
+  ]);
+  await router.start("/");
 
   const calls: string[] = [];
-  router.subscribeLeave(({ route }) => calls.push(route.name));
+  router.subscribeLeave(({ route }) => {
+    calls.push(route.name);
+  });
 
   await router.navigate("about").catch(() => {});
   expect(calls).toEqual([]); // blocked — no departure
@@ -220,9 +227,12 @@ it("swaps from public to private routes at runtime", async () => {
   router = createRouter(publicRoutes, { defaultRoute: "home" });
   await router.start("/");
 
-  const routesApi = getRoutesApi(router);
-  routesApi.clear();
-  routesApi.add(privateRoutes);
+  // Log in from the login page, as the app does. Swapping while on `/` would
+  // arrive at the dashboard already — `home` forwards there in the private tree
+  await router.navigate("login");
+
+  // clear() refuses a running router; replace() swaps the tree in place
+  getRoutesApi(router).replace(privateRoutes);
 
   const state = await router.navigate("dashboard");
   expect(state.name).toBe("dashboard");
@@ -241,9 +251,7 @@ it("navigating to removed route yields ROUTE_NOT_FOUND", async () => {
   });
   await router.start("/dashboard");
 
-  const routesApi = getRoutesApi(router);
-  routesApi.clear();
-  routesApi.add(publicRoutes);
+  getRoutesApi(router).replace(publicRoutes);
 
   await expect(router.navigate("dashboard")).rejects.toMatchObject({
     code: "ROUTE_NOT_FOUND",
@@ -253,7 +261,7 @@ it("navigating to removed route yields ROUTE_NOT_FOUND", async () => {
 
 ### Testing incremental add() and remove()
 
-Unlike `clear() + add()` (full swap), you can add and remove routes individually — useful for feature flags:
+Unlike `replace()` (full swap), you can add and remove routes individually — useful for feature flags:
 
 ```ts
 it("adds a route at runtime and navigates to it", async () => {
@@ -278,7 +286,8 @@ it("removing a route makes it unreachable", async () => {
 
   const routesApi = getRoutesApi(router);
   routesApi.add({ name: "analytics", path: "/analytics" });
-  await router.navigate("home");
+  await router.navigate("analytics");
+  await router.navigate("home"); // the active route cannot be removed — leave it first
   routesApi.remove("analytics");
 
   await expect(router.navigate("analytics")).rejects.toMatchObject({

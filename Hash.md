@@ -239,13 +239,13 @@ Used internally by `useIsActiveRoute` in every adapter — you typically don't c
 
 ```ts
 // Internal usage by Link adapters:
-const source = createActiveRouteSource(router, "settings", {}, {
+const source = createActiveRouteSource(router, "settings", {}, undefined, {
   hash: "profile",
   ignoreQueryParams: true,
 });
 ```
 
-Hash-plugin runtime → `state.context.url === undefined` → hash-aware sources return `false` for any non-undefined `hash`. This is consistent with the documented hash-plugin limitation.
+Hash-plugin runtime → `state.context.url === undefined` → hash-aware sources return `false` for any non-empty `hash` (`hash: ""` still matches). This is consistent with the documented hash-plugin limitation.
 
 ## Hash-aware State Stabilization
 

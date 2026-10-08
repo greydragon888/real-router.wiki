@@ -155,7 +155,7 @@ await hydrateRouter(router, json, { deserialize: devalue.parse });
 
 ### `hydrateRouter(router, source, options?)`
 
-Hydrates a fresh router from server-serialized state. Accepts either a JSON string (parsed via `JSON.parse` by default, or `options.deserialize`) or an already-parsed `{ path: string }`-shaped object. Extracts `state.path` and delegates to `router.start(state.path)` — the canonical URL is the source of truth for the router on hydration.
+Hydrates a fresh router from server-serialized state. Accepts either a JSON string (parsed via `JSON.parse` by default, or `options.deserialize`) or an already-parsed `{ path: string }`-shaped object. Extracts `state.path` and delegates to `router.start(state.path)` — the canonical URL is the source of truth for the router on hydration. The parsed state is handed to the SSR loader plugins for that first start, so `@real-router/ssr-data-plugin` reuses the server's `state.context.data` instead of running the loader again.
 
 **Signature:**
 

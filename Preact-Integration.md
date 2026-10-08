@@ -358,7 +358,9 @@ function UserProfile() {
 
   return (
     <h1>
-      User: {route?.params.id} — tab: {route?.search.tab}
+      {/* values are typed as every shape a param can hold; name the one this route uses */}
+      User: {route?.params.id as string | undefined} — tab:{" "}
+      {route?.search.tab as string | undefined}
     </h1>
   );
 }

@@ -10,7 +10,7 @@ Use cases:
 - Checking conditions before navigation (permissions, subscription status, etc.)
 - Validating route parameters before entering a route
 
-**Important:** Guards can only return `boolean` (or `Promise<boolean>`). They cannot redirect to another route. If you need redirect behavior, use `canActivate` in the route configuration instead.
+**Important:** Guards can only return `boolean` (or `Promise<boolean>`). They cannot redirect to another route — route-config `canActivate` included, since it is the same `GuardFnFactory`. For redirect behavior see [Guards Cannot Redirect](./guards#guards-cannot-redirect).
 
 ## Signature
 
@@ -34,7 +34,9 @@ type GuardFn = (
   signal?: AbortSignal,
 ) => boolean | Promise<boolean>;
 
-type GuardFnFactory<Dependencies> = (
+type GuardFnFactory<
+  Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
+> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => GuardFn;
@@ -46,7 +48,7 @@ type GuardFnFactory<Dependencies> = (
 import { createRouter } from "@real-router/core";
 import { getLifecycleApi } from "@real-router/core/api";
 
-const router = createRouter(routes, options);
+const router = createRouter(routes, options, { auth }); // the guard below reads auth
 const lifecycle = getLifecycleApi(router);
 
 // Boolean shorthand -- always allow
@@ -149,6 +151,8 @@ Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router
 When a guard returns `false` (or the boolean shorthand `false` is used), navigation is rejected with error code `CANNOT_ACTIVATE`:
 
 ```typescript
+import { RouterError } from "@real-router/core";
+
 const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", false);
 
@@ -157,7 +161,7 @@ await router.start("/home");
 try {
   await router.navigate("admin");
 } catch (err) {
-  err.code; // "CANNOT_ACTIVATE"
+  if (err instanceof RouterError) err.code; // "CANNOT_ACTIVATE"
 }
 ```
 

@@ -26,8 +26,8 @@
 Descendant `<HttpStatusCode code={404} />` writes `404` into `sink.code`. The SSR entry reads `sink.code` after `await render(...)`:
 
 ```typescript
-const html = await render(App, { props: { sink } });
-res.status(sink.code ?? 200).send(html);
+const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
+res.status(sink.code ?? 200).send(body);
 ```
 
 ## 3. Props
@@ -62,8 +62,8 @@ The sink is **render-scoped**. Construct one per request via `createHttpStatusSi
 ```typescript
 export async function handler(req, res) {
   const sink = createHttpStatusSink(); // fresh per request
-  const html = await render(App, { props: { sink } });
-  res.status(sink.code ?? 200).send(html);
+  const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
+  res.status(sink.code ?? 200).send(body);
 }
 ```
 
@@ -210,8 +210,8 @@ const sink = createHttpStatusSink(); // module-level
 
 export async function handler(req, res) {
   // sink leaks between concurrent requests.
-  const html = await render(App, { props: { sink } });
-  res.status(sink.code ?? 200).send(html);
+  const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
+  res.status(sink.code ?? 200).send(body);
 }
 ```
 
@@ -219,8 +219,8 @@ export async function handler(req, res) {
 // RIGHT — fresh sink per request.
 export async function handler(req, res) {
   const sink = createHttpStatusSink();
-  const html = await render(App, { props: { sink } });
-  res.status(sink.code ?? 200).send(html);
+  const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
+  res.status(sink.code ?? 200).send(body);
 }
 ```
 

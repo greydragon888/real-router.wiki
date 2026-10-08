@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Notifies you whenever the **route tree** is structurally mutated through `getRoutesApi(router)` — `add`, `remove`, `update`, `replace`, or `clear`. It is the route-tree counterpart to [`subscribe`](./subscribe) (which fires on navigation transitions).
+- **What it does**: Notifies you whenever the **route tree** is structurally mutated through `getRoutesApi(router)` — `add`, `remove`, `update`, `replace`, or `clear` — and when [`setRootPath`](./setRootPath) moves the base every route is built under (`op: "rootPath"`). It is the route-tree counterpart to [`subscribe`](./subscribe) (which fires on navigation transitions).
 - **When to use**:
   - **DevTools / inspectors** — visualize the live route tree as it changes.
   - **Microfrontend coordinators** — one shell observes routes registered by independently-loaded modules.
@@ -32,17 +32,18 @@ type TreeChangedEvent =
   | { op: "remove"; name: string; removedSubtree: readonly Route[] }
   | { op: "update"; name: string; patch: Readonly<TreeStructuralPatch> }
   | { op: "replace"; removed: readonly Route[]; added: readonly Route[] }
+  | { op: "rootPath"; previous: string; next: string } // setRootPath — no routes, every one moves
   | { op: "clear"; removed: readonly Route[] };
 
 // Structural fields only — guard fields are intentionally excluded.
 type TreeStructuralPatch = Pick<
   RouteConfigUpdate,
-  "forwardTo" | "defaultParams" | "encodeParams" | "decodeParams"
+  "forwardTo" | "defaultParams" | "defaultSearch" | "encodeParams" | "decodeParams"
 >;
 ```
 
 - Route arrays are **flat** and use **full dotted names** (`"users.profile"`), with descendants included.
-- For `remove`, `removedSubtree` names **exactly what left the tree** — the route plus the routes nested under it — and nothing that survived. Nesting is what `children` says, not what the dots say: a route declared as a flat dotted leaf (`{ name: "users.view" }` written beside `{ name: "users" }`) is a standalone route, so `remove("users")` neither removes it nor lists it. A payload entry is therefore always safe to treat as gone — `has()` will agree.
+- For `remove`, `removedSubtree` names **exactly what left the tree** — the route plus the routes nested under it — and nothing that survived. A payload entry is therefore always safe to treat as gone — `has()` will agree.
 - `parent` is present on `add` only when you added under a parent (`add(routes, { parent })`).
 
 ## 3. Usage
@@ -137,7 +138,7 @@ This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugi
 | **Atomicity** | One CRUD call = one event. `add([r1, r2, r3])` emits **one** event with three entries, not three. |
 | **`update` filter** | Emits **only** when the patch contains a structural field (`forwardTo` / `defaultParams` / `defaultSearch` / `encodeParams` / `decodeParams`). Guard-only (`canActivate` / `canDeactivate`), custom-field-only (lifecycle hooks / `preload` / `searchSchema`), empty patches, and patches whose only structural field carries a type-invalid falsy value (#1797 — `update` then changed nothing) are silent — those consumers read lazily via `getRouteConfig`, so no observation channel is needed. |
 | **Fire-and-forget** | The handler cannot cancel the mutation; any returned Promise is ignored. |
-| **Re-entrancy** | Calling a tree mutator **synchronously** from inside a handler is banned — it throws `RouterError(REENTRANT_TREE_MUTATION)` before mutating, so the tree stays atomic. Defer the mutation (`queueMicrotask` / `await`) to run it after the dispatch settles. The ban covers **six** doors: `add` / `remove` / `update` / `clear` / `replace` on `getRoutesApi`, and [`setRootPath`](./setRootPath) on `getPluginApi` — the latter rebuilds the tree and the matcher too, even though it emits no event of its own. |
+| **Re-entrancy** | Calling a tree mutator **synchronously** from inside a handler is banned — it throws `RouterError(REENTRANT_TREE_MUTATION)` before mutating, so the tree stays atomic. Defer the mutation (`queueMicrotask` / `await`) to run it after the dispatch settles. The ban covers **six** doors: `add` / `remove` / `update` / `clear` / `replace` on `getRoutesApi`, and [`setRootPath`](./setRootPath) on `getPluginApi` — the latter rebuilds the tree and the matcher too, and announces itself with `op: "rootPath"`. |
 | **Handler shape** | The handler must be a function. Anything else is refused at registration with `TypeError("[router.subscribeChanges] Expected a function")`. Before that check existed the call returned a working unsubscribe and then logged out of the isolation wrapper below on **every** structural mutation for the life of the router, while the mutation itself reported success — a registration that never worked and never said so. |
 | **Error isolation** | A throwing handler is reported and does not stop other handlers or re-throw to the caller. |
 | **Duplicates** | Lenient — each `subscribeChanges` call is an independent subscription with its own unsubscribe. |

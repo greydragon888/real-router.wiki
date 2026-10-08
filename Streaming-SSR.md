@@ -50,7 +50,7 @@ export const REVIEWS_KEY = "reviews" as const;
 export const RELATED_KEY = "related" as const;
 
 export const loaders: DataLoaderFactoryMap = {
-  "products.detail": () => (params) => {
+  "products.detail": () => ({ params }) => {
     const id = params.id as string;
     const product = getProduct(id);
 
@@ -265,7 +265,7 @@ return (
 import { defer } from "@real-router/ssr-data-plugin";
 
 export const loaders: DataLoaderFactoryMap = {
-  "products.detail": () => (params) =>
+  "products.detail": () => ({ params }) =>
     defer({
       critical: { product: getProduct(params.id as string) },
       deferred: {

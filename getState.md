@@ -45,15 +45,17 @@ if (state) {
   console.log(state.path);   // '/users/123?tab=posts'
 }
 
-// With typed parameters — the generic types the PATH channel
-interface UserParams {
+// With typed parameters — the generic types the PATH channel.
+// A type alias, not an interface: `P extends Params` needs the index signature
+// a type alias has implicitly.
+type UserParams = {
   id: string;
-}
+};
 
-const state = router.getState<UserParams>();
-if (state) {
-  console.log(state.params.id); // Typed as string
-  console.log(state.search.tab); // Present, but typed as the default SearchParams
+const userState = router.getState<UserParams>();
+if (userState) {
+  console.log(userState.params.id); // Typed as string
+  console.log(userState.search.tab); // Present, but typed as the default SearchParams
 }
 
 // Check state before navigation

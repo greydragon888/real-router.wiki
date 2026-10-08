@@ -358,7 +358,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | [`injectRouteNode(name)`](./useRouteNode)                      | `RouteSignals`                     | Route state filtered by node (reactive signal)                                    |
 | [`injectRouteUtils()`](./useRouteUtils)                        | `RouteUtils`                       | Route tree utilities (stable)                                                     |
 | [`injectRouterTransition()`](./useRouterTransition)            | `Signal<RouterTransitionSnapshot>` | Transition state (reactive signal)                                                |
-| [`injectIsActiveRoute(name, params?, opts?)`](./isActiveRoute) | `Signal<boolean>`                  | Active route state (reactive signal)                                              |
+| [`injectIsActiveRoute(name, params?, search?, opts?)`](./isActiveRoute) | `Signal<boolean>`         | Active route state (reactive signal)                                              |
 | [`injectRouteExit(handler, opts?)`](./useRouteExit)            | `void`                             | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at injection time, cleanup via `DestroyRef`) |
 | [`injectRouteEnter(handler, opts?)`](./useRouteEnter)          | `void`                             | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at injection time) |
 

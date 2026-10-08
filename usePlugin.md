@@ -112,12 +112,13 @@ unsub(); // Plugin removed, teardown called
 - **Purpose**: Factory functions that create plugin objects
 - **Allowed values**: Functions that return `Plugin` object
 - **On error**:
-  - `TypeError` if non-function is passed
+  - `TypeError` if a truthy non-function is passed — core calls it, so the message is the engine's own "… is not a function"
   - `TypeError` if factory returns non-object (null, undefined, array, primitive)
   - `TypeError` if factory returns Promise (async factory)
-  - `TypeError` if plugin contains unknown properties
-  - `Error` on re-registration of same factory
-  - `Error` when exceeding limit (50 plugins)
+  - With [`@real-router/validation-plugin`](./validation-plugin) registered, also:
+    - `TypeError` if plugin contains unknown properties
+    - `Error` on re-registration of same factory
+    - `RangeError` when exceeding limit (50 plugins)
 
 #### Falsy entries are skipped
 
@@ -171,24 +172,26 @@ Factory function must:
 - **Plugin compilation**: Immediately calls factory and stores result
 - **Event subscription**: Each plugin method subscribes to corresponding router event
 - **Plugin freezing**: After creation, plugin object is frozen (`Object.freeze`)
-- **Limits**:
+- **Limits** (with `@real-router/validation-plugin`, which counts as one of them; bare core sets none):
   - 10 plugins: `console.warn`
   - 25 plugins: `console.error`
-  - 50 plugins: throws `Error`
-- **Warning on duplication**: Duplicate in one batch registered once with warning
+  - more than 50: throws `RangeError`
+- **Duplicates**: a factory repeated in one batch is registered once — with a warning when `@real-router/validation-plugin` is registered
 - **Warning on onStart after start**: If router already started, warning that `onStart` won't be called
 
 ## 6. Possible Errors
 
 | Condition                        | Error Type  | Message                                                  |
 | -------------------------------- | ----------- | -------------------------------------------------------- |
-| Factory not a function           | `TypeError` | `Expected plugin factory function, got {type}`           |
+| Factory is a truthy non-function | `TypeError` | The engine's own "… is not a function" — core calls the value |
 | Factory returns non-object       | `TypeError` | `[router.usePlugin] Plugin factory must return an object, got {type}` |
 | Factory returns Promise          | `TypeError` | `[router.usePlugin] Async plugin factories are not supported…` |
 | Plugin contains unknown property | `TypeError` | `[router.usePlugin] Unknown property '{name}'. Plugin must only contain event handlers and optional teardown.` |
 | Duplicate factory                | `Error`     | `[router.usePlugin] Plugin factory already registered…` |
-| Limit exceeded (50)              | `Error`     | `[router.usePlugin] Plugin limit exceeded ({max})…` |
+| Limit exceeded (50)              | `RangeError` | `[router.usePlugin] Plugin limit exceeded ({max})…` |
 | Factory throws error             | `Error`     | Original factory error                                   |
+
+> **The unknown-property, duplicate and limit rows need [`@real-router/validation-plugin`](./validation-plugin).** Bare core accepts an unknown property, registers a factory again on a second `usePlugin` call, and sets no plugin limit. `false`, `null` and `undefined` are not errors in either mode — they are skipped.
 
 ## 7. Related Methods
 
@@ -275,6 +278,8 @@ expect(teardown1).toHaveBeenCalled(); // Cleanup was performed
 ### Duplicate Protection
 
 ```typescript
+// With @real-router/validation-plugin registered — bare core accepts the
+// re-registration and warns about nothing
 // Re-registration of same factory is forbidden
 const factory = () => ({ onStart: vi.fn() });
 
@@ -350,13 +355,16 @@ expect(teardown).toHaveBeenCalledTimes(1); // Still 1 time
 ### Limits
 
 ```typescript
-// Hard limit of 50 plugins
-const factories = Array.from({ length: 50 }, () => () => ({}));
+// Hard limit of 50 plugins — enforced by @real-router/validation-plugin,
+// which counts as the first of them (bare core sets no limit)
+router.usePlugin(validationPlugin());
+
+const factories = Array.from({ length: 49 }, () => () => ({}));
 factories.forEach((f) => router.usePlugin(f));
 
 // 50 plugins registered
 
-// 51st plugin — error
+// 51st plugin — RangeError
 expect(() => {
   router.usePlugin(() => ({}));
 }).toThrowError("Plugin limit exceeded");
@@ -374,10 +382,10 @@ expect(spyFactory).not.toHaveBeenCalled();
 ### Type Validation
 
 ```typescript
-// Invalid types throw TypeError
-router.usePlugin(null as any); // TypeError: Expected plugin factory function
-router.usePlugin("string" as any); // TypeError
-router.usePlugin(123 as any); // TypeError
+// Falsy values are skipped; any other non-function throws the engine's TypeError
+router.usePlugin(null); // skipped — no error
+router.usePlugin("string" as any); // TypeError: … is not a function
+router.usePlugin(123 as any); // TypeError: … is not a function
 
 // Invalid return throws TypeError
 router.usePlugin(() => null as any); // TypeError: must return an object
@@ -389,7 +397,7 @@ router.usePlugin(() => "str" as any); // TypeError
 router.usePlugin(() => Promise.resolve({ onStart: vi.fn() }));
 // TypeError: Async plugin factories are not supported
 
-// Unknown properties throw TypeError
+// Unknown properties throw TypeError (with @real-router/validation-plugin)
 router.usePlugin(() => ({ unknownProp: vi.fn() }) as any);
 // TypeError: Unknown property 'unknownProp'
 ```
@@ -397,7 +405,8 @@ router.usePlugin(() => ({ unknownProp: vi.fn() }) as any);
 ### Non-Function Methods
 
 ```typescript
-// Non-function in allowed property — warning, skip
+// Non-function in allowed property — skipped; the warning comes from
+// @real-router/validation-plugin (bare core skips it silently)
 const warnSpy = vi.spyOn(console, "warn");
 const factory = () => ({ onStart: "not a function" }) as any;
 

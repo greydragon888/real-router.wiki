@@ -32,6 +32,19 @@ import { createRouter } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 import type { Params, SearchParams, PluginFactory } from "@real-router/core";
 
+// The router's dependency map, and the shapes of the route fields the plugins read
+interface Dependencies {
+  api: ApiClient;
+  store: Store;
+}
+type LoadData = (
+  params: Params,
+  search: SearchParams,
+  api: ApiClient,
+  signal?: AbortSignal,
+) => Promise<unknown>;
+type Cleanup = (store: Store) => void;
+
 // 1. Route config with custom fields
 const routes = [
   { name: "home", path: "/", title: "Home" },
@@ -61,23 +74,28 @@ const routes = [
   },
 ];
 
-// 2. Generic plugin — reads config, no hardcoded route names
-const dataPlugin: PluginFactory = (router, getDep) => {
+// 2. Generic plugin — reads config, no hardcoded route names.
+// getRouteConfig returns the fields as `unknown`, so each read names its shape.
+const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
   const { getRouteConfig } = getPluginApi(router);
 
   return {
     onTransitionSuccess(toState, fromState) {
       // Cleanup previous route if it declared a cleanup function
       if (fromState) {
-        const prevConfig = getRouteConfig(fromState.name);
-        prevConfig?.cleanup?.(getDep("store"));
+        const cleanup = getRouteConfig(fromState.name)?.cleanup as
+          | Cleanup
+          | undefined;
+        cleanup?.(getDep("store"));
       }
 
       // Load data for new route if it declared a loader.
       // Hand over BOTH channels — a list route's filters live in `search`,
       // and `toState.params` alone would be an empty bag.
-      const config = getRouteConfig(toState.name);
-      config?.loadData?.(toState.params, toState.search, getDep("api"));
+      const loadData = getRouteConfig(toState.name)?.loadData as
+        | LoadData
+        | undefined;
+      loadData?.(toState.params, toState.search, getDep("api"));
     },
   };
 };
@@ -93,8 +111,8 @@ const titlePlugin: PluginFactory = (router) => {
   };
 };
 
-// 4. Register and go
-const router = createRouter(routes);
+// 4. Register and go — the router holds the services the plugins read
+const router = createRouter(routes, {}, { api: apiClient, store: rootStore });
 router.usePlugin(dataPlugin, titlePlugin);
 ```
 
@@ -110,8 +128,8 @@ router.usePlugin(dataPlugin, titlePlugin);
 declare module "@real-router/core" {
   interface Route {
     title?: string;
-    loadData?: (params: Params, api: ApiClient) => Promise<void>;
-    cleanup?: (store: Store) => void;
+    loadData?: LoadData;
+    cleanup?: Cleanup;
   }
 }
 ```
@@ -119,39 +137,43 @@ declare module "@real-router/core" {
 ### Real-World Example: Full Data Lifecycle
 
 ```typescript
+// Every loader takes the same arguments the plugin passes: (params, search, api, signal)
 const routes = [
   {
     name: "dashboard",
     path: "/dashboard",
     title: "Dashboard",
-    loadData: (params, api) => api.getDashboardStats(),
-    cleanup: (store) => store.dashboard.reset(),
+    loadData: (params: Params, search: SearchParams, api: ApiClient) =>
+      api.getDashboardStats(),
+    cleanup: (store: Store) => store.dashboard.reset(),
     abortOnLeave: true,
   },
   {
     name: "users",
     path: "/users?page&sort",
     title: "Users",
-    loadData: (params, api) =>
+    // page and sort are query names, so they arrive in `search`
+    loadData: (params: Params, search: SearchParams, api: ApiClient) =>
       api.getUsers({
-        page: params.page ?? 1,
-        sort: params.sort ?? "name",
+        page: search.page ?? 1,
+        sort: search.sort ?? "name",
       }),
-    cleanup: (store) => store.users.clear(),
+    cleanup: (store: Store) => store.users.clear(),
     children: [
       {
         name: "profile", // → users.profile at /users/:id
         path: "/:id",
         title: "User Profile",
-        loadData: (params, api) => api.getUser(params.id),
-        cleanup: (store) => store.users.clearProfile(),
+        loadData: (params: Params, search: SearchParams, api: ApiClient) =>
+          api.getUser(params.id),
+        cleanup: (store: Store) => store.users.clearProfile(),
       },
     ],
   },
 ];
 
 // One plugin manages the entire data lifecycle
-const dataLifecyclePlugin: PluginFactory = (router, getDep) => {
+const dataLifecyclePlugin: PluginFactory<Dependencies> = (router, getDep) => {
   const { getRouteConfig } = getPluginApi(router);
   let abortController: AbortController | null = null;
 
@@ -164,14 +186,16 @@ const dataLifecyclePlugin: PluginFactory = (router, getDep) => {
       if (fromState) {
         const prevConfig = getRouteConfig(fromState.name);
         if (prevConfig?.abortOnLeave) abortController?.abort();
-        prevConfig?.cleanup?.(store);
+        (prevConfig?.cleanup as Cleanup | undefined)?.(store);
       }
 
       // Load data for new route
-      const config = getRouteConfig(toState.name);
-      if (config?.loadData) {
+      const loadData = getRouteConfig(toState.name)?.loadData as
+        | LoadData
+        | undefined;
+      if (loadData) {
         abortController = new AbortController();
-        config.loadData(toState.params, toState.search, api, abortController.signal);
+        loadData(toState.params, toState.search, api, abortController.signal);
       }
     },
   };
@@ -225,11 +249,6 @@ const titlePlugin: PluginFactory = (router) => {
 
 // In route config:
 // { name: "profile", path: "/:id", title: (params) => `User ${params.id} — My App` } (child of users)
-      default:
-        document.title = titles[toState.name] ?? "My App";
-    }
-  },
-});
 ```
 
 ## Analytics
@@ -300,7 +319,8 @@ router.usePlugin(dataPlugin);
 ### With DI: Access Services via getDependency
 
 ```typescript
-const dataPlugin: PluginFactory = (router, getDep) => ({
+// The type argument is the router's dependency map — it types getDep
+const dataPlugin: PluginFactory<{ api: ApiClient; store: Store }> = (router, getDep) => ({
   async onTransitionSuccess(toState) {
     const api = getDep("api");
     const store = getDep("store");
@@ -392,14 +412,15 @@ Block navigation to protected routes and redirect to login.
 ```typescript
 import { getLifecycleApi } from "@real-router/core/api";
 
+// The login route declares the query name: { name: "login", path: "/login?returnTo" }
 const lifecycle = getLifecycleApi(router);
 
 // Guard: block if not authenticated
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   const auth = getDep("authService");
   if (!auth.isAuthenticated()) {
-    // Navigate to login after guard rejects
-    setTimeout(() => router.navigate("login", { returnTo: toState.name }), 0);
+    // Navigate to login after guard rejects; returnTo travels in the query channel
+    setTimeout(() => router.navigate("login", {}, { returnTo: toState.name }), 0);
     return false;
   }
   return true;
@@ -408,7 +429,7 @@ lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
 // After login: return to original route
 async function handleLogin(credentials: Credentials) {
   await authService.login(credentials);
-  const returnTo = router.getState()?.params.returnTo ?? "home";
+  const returnTo = String(router.getState()?.search.returnTo ?? "home");
   router.navigate(returnTo);
 }
 ```

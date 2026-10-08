@@ -13,8 +13,8 @@
 
 ```typescript
 router.areStatesEqual(
-  state1: State | null | undefined,
-  state2: State | null | undefined,
+  state1: State | undefined,
+  state2: State | undefined,
   ignoreQueryParams?: boolean
 ): boolean
 ```
@@ -32,7 +32,9 @@ interface State<
   path: string;
 }
 
-type Params = Record<string, unknown>;
+interface Params {
+  [key: string]: string | string[] | number | number[] | boolean | boolean[] | Params | Params[] | Record<string, string | number | boolean> | null | undefined;
+}
 ```
 
 ### Usage Examples
@@ -48,19 +50,19 @@ router.areStatesEqual(state1, state2); // true — the query channel is not cons
 // Comparison considering all parameters
 router.areStatesEqual(state1, state2, false); // false
 
-// Comparison with undefined/null
+// Comparison with undefined (bare core — the validation plugin throws on it)
 router.areStatesEqual(undefined, undefined); // true
 router.areStatesEqual(state1, undefined); // false
-router.areStatesEqual(null, null); // true
 
-// In a plugin
-router.usePlugin({
+// In a plugin — the factory returns the hooks; fromState is undefined on the
+// first navigation, so it is checked before the comparison
+router.usePlugin(() => ({
   onTransitionStart(toState, fromState) {
-    if (router.areStatesEqual(toState, fromState)) {
+    if (fromState && router.areStatesEqual(toState, fromState)) {
       // Navigation to same route, can skip
     }
   },
-});
+}));
 ```
 
 ## 3. Parameters
@@ -123,20 +125,26 @@ The method has no side effects — it's a pure function.
 | `state1` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` |
 | `state2` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state2: {type}. Expected State object.` |
 
+> **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin), and the plugin refuses `null` and `undefined` too.** Bare core checks no shapes: `undefined` / `null` compare as described in Edge Cases below, and any other non-State is compared field by field — it can come out unequal, equal, or throw a raw `TypeError`.
+
 ### Error Examples
 
 ```typescript
-// Invalid object (not State)
+// With the validation plugin — invalid object (not State)
 router.areStatesEqual({ foo: "bar" }, validState);
 // TypeError: [router.areStatesEqual] Invalid state1: object. Expected State object.
 
 // String instead of State
 router.areStatesEqual(validState, "invalid");
-// TypeError: [router.areStatesEqual] Invalid state: string ("invalid"). Expected State object...
+// TypeError: [router.areStatesEqual] Invalid state2: string. Expected State object.
 
-// null/undefined do NOT throw error
-router.areStatesEqual(null, null); // OK → true
-router.areStatesEqual(undefined, state); // OK → false
+// ...and undefined
+router.areStatesEqual(undefined, state);
+// TypeError: [router.areStatesEqual] Invalid state1: undefined. Expected State object.
+
+// Bare core — no throw
+router.areStatesEqual({ foo: "bar" }, validState); // false
+router.areStatesEqual(undefined, state); // false
 ```
 
 ## 7. Related Methods
@@ -226,29 +234,30 @@ expect(router.areStatesEqual(s1, s2, false)).toBe(false);
 ### Argument Validation
 
 ```typescript
-// TypeError for invalid objects (not null/undefined)
+// Bare core — no shape check; these two compare without throwing
+expect(router.areStatesEqual({ foo: "bar" } as never, validState)).toBe(false);
+expect(router.areStatesEqual(undefined, undefined)).toBe(true);
+
+// With @real-router/validation-plugin registered — anything but a State throws,
+// undefined included
 expect(() =>
   router.areStatesEqual({ foo: "bar" } as never, validState),
 ).toThrowError(TypeError);
-
-// null/undefined are allowed
-expect(() => router.areStatesEqual(null, null)).not.toThrowError();
-expect(() => router.areStatesEqual(undefined, undefined)).not.toThrowError();
-expect(() => router.areStatesEqual(validState, null)).not.toThrowError();
+expect(() => router.areStatesEqual(undefined, undefined)).toThrowError(TypeError);
 ```
 
 ### Edge Cases
 
-- **Both `null`**: `true`
-- **Both `undefined`**: `true`
-- **One falsy, other not**: `false`
+- **Both `null`**: `true` (bare core)
+- **Both `undefined`**: `true` (bare core)
+- **One falsy, other not**: `false` (bare core)
 - **Non-existent route with ignoreQueryParams=true**: Comparison by `name` only (URL params are empty)
 - **Different number of params with ignoreQueryParams=false**: `false`
 
 ### Guarantees
 
 - Pure function without side effects
-- `null`/`undefined` are handled correctly (don't throw error)
-- Invalid objects (not `null`/`undefined` and not `State`) throw `TypeError`
+- Bare core handles `null`/`undefined` without throwing, and checks the shape of nothing else
+- With the validation plugin, anything but a `State` — `null` and `undefined` included — throws `TypeError`
 - Query parameters are ignored by default
 - Values are compared by the form they print into the URL, never by `===` — in **both** branches

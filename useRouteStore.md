@@ -80,7 +80,8 @@ function UserProfile() {
   return (
     <div>
       {/* Each expression tracked independently */}
-      <h1>User: {state.route?.params.id}</h1>
+      {/* params values are typed as every shape a param can hold; name the one this route uses */}
+      <h1>User: {state.route?.params.id as string | undefined}</h1>
       <p>Previous: {state.previousRoute?.name}</p>
     </div>
   );

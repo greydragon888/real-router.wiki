@@ -64,6 +64,8 @@ router.navigate(
 ### Usage Examples
 
 ```typescript
+import { RouterError } from "@real-router/core";
+
 // Basic navigation (fire-and-forget)
 router.navigate("users");
 
@@ -79,7 +81,7 @@ try {
   const state = await router.navigate("profile");
   console.log("Navigated to:", state.name);
 } catch (err) {
-  console.error("Navigation failed:", err.code);
+  console.error("Navigation failed:", err instanceof RouterError ? err.code : err);
 }
 
 // Navigation with query params — the third slot
@@ -105,7 +107,7 @@ router.navigate("fast-route"); // Previous promise rejects with CANCELLED
 // Cancel via AbortController
 const controller = new AbortController();
 router.navigate("route", {}, undefined, { signal: controller.signal });
-controller.abort(); // Promise rejects with CANCELLED
+controller.abort(); // Promise rejects with CANCELLED — while the navigation is in flight (e.g. awaiting an async guard); one with nothing to wait for has already committed
 
 // Timeout via AbortSignal.timeout()
 await router.navigate("slow-route", {}, undefined, {

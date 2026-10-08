@@ -11,11 +11,11 @@
 ## 2. Signature
 
 ```typescript
-import type { Router, Options } from "@real-router/core";
+import type { AnyOptions } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
-const options: Options = pluginApi.getOptions();
+const options: AnyOptions = pluginApi.getOptions();
 ```
 
 ### Usage Examples
@@ -68,7 +68,7 @@ Method takes no parameters.
 
 ## 4. Return Value
 
-- **Type**: [`Options`](RouterOptions)
+- **Type**: `AnyOptions` — [`Options`](RouterOptions) with every field visible; the resolver callbacks (`defaultRoute` and friends as functions) are typed uncallable, since a plugin has no dependency map to resolve them against
 - **Structure**: Complete set of resolved router configuration values
 
 ### Options Fields

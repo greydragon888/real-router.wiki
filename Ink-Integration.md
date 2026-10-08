@@ -209,7 +209,7 @@ Same rule for `inverse` / `activeInverse` / `focusInverse`. This lets you specif
 ### Keyboard Contract
 
 - **Tab / Shift+Tab** — moves focus between `InkLink`s (Ink focus ring).
-- **Enter** — calls `onSelect?.()`, then `router.navigate(routeName, routeParams, routeOptions)`. A throwing `onSelect` is caught and logged via `console.error`, and navigation still proceeds — the throw neither swallows the navigation nor escapes into ink's stdin handler (which would surface as an `uncaughtException` and crash a real CLI: unlike the browser, Node has no event-listener safety net). Navigate rejections are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-activation handling.
+- **Enter** — calls `onSelect?.()`, then `router.navigate(routeName, routeParams, routeSearch, routeOptions)`. A throwing `onSelect` is caught and logged via `console.error`, and navigation still proceeds — the throw neither swallows the navigation nor escapes into ink's stdin handler (which would surface as an `uncaughtException` and crash a real CLI: unlike the browser, Node has no event-listener safety net). Navigate rejections are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-activation handling.
 - **Everything else** — passes through to your own `useInput` handlers.
 
 ### Example
