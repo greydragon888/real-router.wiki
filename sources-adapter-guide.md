@@ -9,11 +9,18 @@ Your adapter package should depend on:
 ```json
 {
   "dependencies": {
-    "@real-router/core": "workspace:^",
     "@real-router/sources": "workspace:^"
+  },
+  "peerDependencies": {
+    "@real-router/core": "workspace:>=<current core version>"
+  },
+  "devDependencies": {
+    "@real-router/core": "workspace:^"
   }
 }
 ```
+
+Core is a peer, never a `dependencies` entry: with it there, an application whose core is a minor ahead installs a second copy of core — under npm even beside the peer entry — and core identifies a router by identity, so the two copies do not recognise each other's routers. The `devDependencies` entry is what turbo builds the task graph from; `pnpm lint:deps` refuses core in `dependencies`.
 
 `@real-router/sources` provides seven source factories (five create + two shared `get*`). Each returns a `RouterSource<T>` — a minimal interface with `subscribe`, `getSnapshot`, and `destroy`:
 
