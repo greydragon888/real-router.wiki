@@ -395,7 +395,8 @@ When `false`, every entry point treats an unmatched URL as an error — consiste
 
 - `router.start(path)` rejects its returned Promise with `ROUTE_NOT_FOUND`.
 - Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and roll the browser URL back to the last-known router state. Router state is unchanged.
-- Navigation API `navigate` events do the same, with URL rollback handled automatically by `event.intercept()` rejection.
+- Navigation API `navigate` events that stay in the document emit `$$error` the same way and reject `event.intercept()`. Router state is unchanged; the URL stays where the navigation put it — the rejection does not roll it back ([#2740](https://github.com/greydragon888/real-router/issues/2740)).
+- A `navigate` event that would load a new document — a link, redirect or GET form to a URL no route matches — is not an entry point at all: under either value the browser loads the page ([#2724](https://github.com/greydragon888/real-router/issues/2724)).
 
 `defaultRoute` is **not** consulted as a fallback in strict mode — it is only the target of an explicit `router.navigateToDefault()` call. If you want strict-mode unmatched URLs to redirect to the default, wire it up in userland:
 
@@ -581,7 +582,7 @@ Without the plugin these cases produce no warning at construction.
 
 > **Logger config validation is not a cross-field check.** `options.logger` is consumed by the Router constructor, which builds this router's logger before any plugin runs, so the validation plugin never sees it. Logger config — including `level: "none"` and `callbackIgnoresLevel` — is validated structurally by core itself at construction (invalid types throw `TypeError`), with or without the plugin.
 
-`{ allowNotFound: false, defaultRoute: "" }` is no longer a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate/navigate events) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allownotfound) for the full error contract.
+`{ allowNotFound: false, defaultRoute: "" }` is no longer a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate events, and navigate events that stay in the document) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allownotfound) for the full error contract.
 
 ---
 

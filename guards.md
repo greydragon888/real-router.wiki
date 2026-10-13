@@ -367,7 +367,7 @@ Guard rejections (`CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`) can be handled declara
 
 ## navigateToNotFound() Asks canDeactivate, Skips canActivate
 
-`navigateToNotFound()` runs **no `canActivate` guards** — there is nothing to activate at `UNKNOWN_ROUTE`. It **does** consult the current route's `canDeactivate` guards: leaving is still leaving, and this is the primitive the URL plugins call whenever the browser hands them a URL that no longer matches a route. A refusal throws `RouterError(CANNOT_DEACTIVATE)`, emits `TRANSITION_ERROR`, and leaves the committed state untouched.
+`navigateToNotFound()` runs **no `canActivate` guards** — there is nothing to activate at `UNKNOWN_ROUTE`. It **does** consult the current route's `canDeactivate` guards: leaving is still leaving, and this is the primitive the URL plugins call whenever the browser hands them a URL that no longer matches a route — under navigation-plugin, one that stays in the document; one that would load a new document is left to the browser, and no guard runs for it. A refusal throws `RouterError(CANNOT_DEACTIVATE)`, emits `TRANSITION_ERROR`, and leaves the committed state untouched.
 
 An **async** `canDeactivate` resolves to *refuse*: a synchronous primitive returning a `State` cannot await one, and for a guard whose job is preventing loss "cannot ask" has to mean "do not leave" (same rule as [canNavigateTo](./canNavigateTo)).
 
