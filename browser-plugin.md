@@ -98,7 +98,7 @@ The plugin implements the following hooks:
   - `reload: true` option with equal states
 - Preserves hash fragment when navigating to the same path
 - Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
-- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, and corrupted/missing `history.state` still write
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes ([#2740](https://github.com/greydragon888/real-router/issues/2740)) still write
 
 #### teardown
 
@@ -137,7 +137,7 @@ The two halves are independent — the interceptor provides the runtime value, t
 | `buildPath` | Building path from route name |
 | `navigate` | Navigation triggered by popstate event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
-| `getState` | Getting current state (error recovery path) |
+| `getState` | Reading the entry's state: the `position` a return is measured from, and whether a write after Back/Forward would change anything |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 
@@ -341,8 +341,8 @@ Plugins execute in registration order. If browser plugin is registered last:
 ### Edge Cases
 
 - **Concurrent transitions**: Deferred popstate handling during active transition
-- **CANNOT_DEACTIVATE**: Browser state restoration on navigation cancellation
-- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and rolls the URL back to the last-known router state. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
+- **A refused Back or Forward returns to the entry it started from**: the plugin calls `history.go()` with the distance to it, measured by the `position` each entry it writes carries in `history.state` ([#2740](https://github.com/greydragon888/real-router/issues/2740)). Every entry stays where it was — the page a refused Back left behind is still one Back away — and a second Back pressed while a guard decides is dropped with the first. A navigation the router commits between the refusal and the recovery — a redirect a `TRANSITION_ERROR` listener queues — owns the URL, and nothing is written. Where the distance cannot be measured — an entry the browser or other code wrote, a custom `Browser` without `go` or `getState`, a `go` that throws — the plugin rewrites the entry the browser stands on with the router's state. A page the router refuses to enter — an authenticated one after logout — stays in history and turns Back away each time; the user steps past it from the browser's history menu.
+- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and takes the browser back to the entry the traversal started from, as a refusal does. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 
   ⚑ **A 404 restored from `history.state` obeys the same rule.** Under
   `allowNotFound: true` this plugin persists an unmatched URL as a

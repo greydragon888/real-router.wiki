@@ -394,8 +394,8 @@ When `true` (default), unmatched paths during `start()` and popstate events prod
 When `false`, every entry point treats an unmatched URL as an error — consistently across `start()`, popstate (browser-plugin / hash-plugin), and Navigation API events (navigation-plugin):
 
 - `router.start(path)` rejects its returned Promise with `ROUTE_NOT_FOUND`.
-- Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and roll the browser URL back to the last-known router state. Router state is unchanged.
-- Navigation API `navigate` events that stay in the document emit `$$error` the same way and reject `event.intercept()`. Router state is unchanged; the URL stays where the navigation put it — the rejection does not roll it back ([#2740](https://github.com/greydragon888/real-router/issues/2740)).
+- Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and take the browser back to the entry the traversal started from — or rewrite the entry it reached where the plugin cannot measure the way back ([#2740](https://github.com/greydragon888/real-router/issues/2740)). Router state is unchanged.
+- Navigation API `navigate` events that stay in the document emit `$$error` the same way, take the browser back the same way and reject `event.intercept()`. Router state is unchanged.
 - A `navigate` event that would load a new document — a link, redirect or GET form to a URL no route matches — is not an entry point at all: under either value the browser loads the page ([#2724](https://github.com/greydragon888/real-router/issues/2724)).
 
 `defaultRoute` is **not** consulted as a fallback in strict mode — it is only the target of an explicit `router.navigateToDefault()` call. If you want strict-mode unmatched URLs to redirect to the default, wire it up in userland:

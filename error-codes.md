@@ -109,8 +109,8 @@ await router.start();
 - When a route is removed during an async navigation
 - **Strict-mode entry points** (`allowNotFound: false`) — all three surface this code consistently for the navigations they take:
   - `router.start(path)` rejects its Promise
-  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and roll the URL back to the last-known state
-  - `navigation-plugin` navigate handler emits `$$error` and rejects `event.intercept()` for a navigation that stays in the document; the URL stays where the navigation put it ([#2740](https://github.com/greydragon888/real-router/issues/2740)). A navigation that would load a new document is left to the browser and raises nothing ([#2724](https://github.com/greydragon888/real-router/issues/2724))
+  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state ([#2740](https://github.com/greydragon888/real-router/issues/2740))
+  - `navigation-plugin` navigate handler emits `$$error`, takes the browser back to the entry the navigation started from and rejects `event.intercept()` for a navigation that stays in the document ([#2740](https://github.com/greydragon888/real-router/issues/2740)). A navigation that would load a new document is left to the browser and raises nothing ([#2724](https://github.com/greydragon888/real-router/issues/2724))
 
 **How to fix / observe**: Ensure the route exists, enable `allowNotFound`, or subscribe to `onTransitionError` for strict-mode entry-point failures.
 
