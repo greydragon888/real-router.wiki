@@ -266,7 +266,7 @@ canDeactivate ✓  →  FSM: LEAVE_APPROVED  →  subscribeLeave() fires (sync o
 
 Leave listeners that return `Promise<void>` block the pipeline — activation guards wait until all Promises settle. This enables exit animations and View Transitions to complete before the new route mounts. Listeners receive `AbortSignal` for cooperative cancellation on concurrent navigation.
 
-If a `canActivate` guard then blocks the navigation, the side-effects in `subscribeLeave()` already ran — but that's fine. Saving a scroll position or aborting a fetch is idempotent. The user stays on the same page, and the saved data is simply not used.
+If a `canActivate` guard then blocks the navigation, the side-effects in `subscribeLeave()` already ran and the user stays on the same page. Saving a scroll position is idempotent — the saved data is simply not used. Aborting a fetch is not: the aborted load is not restarted, so undo it when the listener's `signal` aborts, or run it on the commit.
 
 ### Per-Route Leave Logic
 

@@ -64,7 +64,7 @@ A few things worth noting:
 
 Only the bag's **own enumerable** keys are carried over. An option supplied through the prototype chain (`Object.create(base)`), defined as non-enumerable, or answered by a `Proxy` whose target does not actually hold it, is not supported input. See [NavigationOptions](./NavigationOptions).
 
-**`onTransitionLeaveApprove` fires between deactivation and activation.** It's the right place for departure side-effects — scroll saving, fetch abort, analytics. `router.getState()` still returns the current route at this point. If a subsequent `canActivate` guard blocks the navigation, the side-effects already ran, but that's fine: saving a scroll position is idempotent. See [subscribeLeave()](./leave) for the public API equivalent.
+**`onTransitionLeaveApprove` fires between deactivation and activation.** `router.getState()` still returns the current route at this point, so it is the place for departure work that reads the page being left and is safe to repeat — saving a scroll position, say. The departure is tentative: a subsequent `canActivate` guard can still block the navigation, or it can be cancelled, and the user then stays on the route with the side-effects already run. Saving a scroll position is idempotent; aborting a fetch is not — the aborted load is not restarted. Run such work on the commit (`onTransitionSuccess`, where [`@real-router/lifecycle-plugin`](./lifecycle-plugin) runs `onLeave`), or use [subscribeLeave()](./leave) and undo it when its `signal` aborts.
 
 **`onTransitionSuccess` can fire without a preceding `onTransitionStart`.** When `navigateToNotFound()` is called, `onTransitionSuccess` fires directly — there is no `onTransitionStart` before it. Plugin authors should not assume that every `onTransitionSuccess` is preceded by `onTransitionStart`. The `opts` parameter will have `replace: true` and no `signal`.
 
@@ -254,7 +254,8 @@ const routeReactionsPlugin: PluginFactory = (router) => {
 
   return {
     onTransitionLeaveApprove(toState, fromState) {
-      // Departure confirmed — safe to run leave side-effects.
+      // Departure approved, still tentative — run leave side-effects that
+      // are safe to repeat.
       // toState.transition.segments is filled in only at commit, so the
       // segments being left are derived from the names here (a param change
       // on a segment that stays is not a departure in this sketch), innermost

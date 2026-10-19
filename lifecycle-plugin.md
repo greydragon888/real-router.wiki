@@ -107,11 +107,11 @@ onEnter: (router, getDependency) => (toState) => {
 | `onStart`                   | ❌          |                                                 |
 | `onStop`                    | ❌          |                                                 |
 | `onTransitionStart`         | ❌          |                                                 |
-| `onTransitionLeaveApprove`  | ✅          | Calls `onLeave` on the leaving route            |
-| `onTransitionSuccess`       | ✅          | Calls `onEnter` / `onStay` on the target route, plus `onNavigate` (orthogonal) |
+| `onTransitionLeaveApprove`  | ❌          |                                                 |
+| `onTransitionSuccess`       | ✅          | Calls `onLeave` on the route being left, then `onEnter` / `onStay` on the target route, plus `onNavigate` (orthogonal) |
 | `onTransitionError`         | ❌          |                                                 |
 | `onTransitionCancel`        | ❌          |                                                 |
-| `teardown`                  | ❌          | Stateless — no cleanup needed                   |
+| `teardown`                  | ✅          | Removes the route-tree change subscription      |
 
 ### Route-Level Hook Semantics
 
@@ -120,7 +120,7 @@ onEnter: (router, getDependency) => (toState) => {
 | `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   |
 | `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   |
 | `onStay`     | Same route, either channel changed      | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onLeave`    | Route is left                           | `TRANSITION_LEAVE_APPROVE`   | `fromState.name` |
+| `onLeave`    | A navigation away from the route commits | `TRANSITION_SUCCESS`        | `fromState.name` |
 
 ### Orthogonal dispatch
 
@@ -145,15 +145,15 @@ This matches how global plugin hooks work (`onTransitionStart` and `onTransition
 navigate("newRoute")
     │
     ├── deactivation guards pass
-    │
-    ├── TRANSITION_LEAVE_APPROVE
-    │   └── onLeave(toState, fromState) on fromState.name
-    │
     ├── activation guards pass
     │
-    └── TRANSITION_SUCCESS
-        └── onEnter(toState, fromState) on toState.name
+    └── TRANSITION_SUCCESS — the navigation commits
+        ├── onLeave(toState, fromState) on fromState.name
+        ├── onEnter(toState, fromState) on toState.name
+        └── onNavigate(toState, fromState) on toState.name
 ```
+
+Every hook runs on the commit. A navigation that does not commit — refused by a guard, cancelled, or failed — runs none of them, so a route the user stays on is never cleaned up. When `onLeave` runs, `router.getState()` already returns the target; the route being left is the hook's `fromState`. Work that has to happen before the commit, or be undone when the navigation does not commit, belongs in [`router.subscribeLeave()`](./leave): its listeners, awaited ones included, run before `onLeave`, and their `signal` aborts when the navigation does not commit.
 
 For same-route navigation (either channel changed):
 
@@ -204,7 +204,7 @@ Hooks fire only for the **leaf route** (`toState.name` / `fromState.name`), not 
 
 ### Error Handling
 
-Each hook is invoked with **per-hook exception isolation**: a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onEnter` / `onStay` still lets `onNavigate` fire (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. The isolation covers a throwing hook **factory** too — a failing DI init at compile time: the compile runs inside the same `try`, so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
+Each hook is invoked with **per-hook exception isolation**: a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onLeave`, `onEnter` or `onStay` still lets the hooks after it fire, `onNavigate` among them (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. The isolation covers a throwing hook **factory** too — a failing DI init at compile time: the compile runs inside the same `try`, so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
 
 ### Edge Cases
 
@@ -215,7 +215,8 @@ Each hook is invoked with **per-hook exception isolation**: a throwing hook is c
 | Initial `router.start()`             | `onEnter` fires with `fromState = undefined` |
 | `onLeave` on initial start           | Does not fire (no previous route)         |
 | Hook (or its factory) throws an error | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
-| `onLeave` + transition fails at activation | `onLeave` already fired (leave-approve phase) |
+| Navigation refused, cancelled or failed | No hook fires, `onLeave` included — the user stays on the route |
+| `navigateToNotFound()` from a route   | `onLeave` fires for the route being left  |
 
 ## 7. Integration with Other Plugins
 
@@ -227,7 +228,7 @@ Each hook is invoked with **per-hook exception isolation**: a throwing hook is c
 
 ### Registration Order
 
-No ordering constraints. The plugin observes events — it doesn't modify state.
+No ordering constraints. The plugin observes events — it doesn't modify state. Its hooks run in its own place among the `TRANSITION_SUCCESS` listeners: a plugin or a `router.subscribe` listener registered before it sees the commit first, and if such a listener removes the route just left, `onLeave` finds no definition and does not run.
 
 ```typescript
 router.usePlugin(lifecyclePluginFactory()); // Any position

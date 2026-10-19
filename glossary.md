@@ -152,7 +152,7 @@ See: [useRouteNode](./useRouteNode), [core-concepts](./core-concepts)
 
 ### onTransitionLeaveApprove
 
-A plugin lifecycle hook that fires during the [LEAVE_APPROVED](#leave_approved) phase. Use it for plugin-level side effects tied to confirmed route departure — for example, flushing analytics or releasing locks before the new route activates.
+A plugin lifecycle hook that fires during the [LEAVE_APPROVED](#leave_approved) phase. The departure is approved but still tentative — an activation guard can keep the user on the route — so use it for plugin-level side effects that are safe to repeat, such as saving a scroll position or flushing analytics. One-way cleanup, like releasing a lock, belongs on the commit (`onTransitionSuccess`).
 
 See: [plugin-architecture](./plugin-architecture), [LEAVE_APPROVED](#leave_approved)
 
