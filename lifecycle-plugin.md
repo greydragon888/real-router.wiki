@@ -228,11 +228,11 @@ Each hook is invoked with **per-hook exception isolation**: a throwing hook is c
 
 ### Registration Order
 
-No ordering constraints. The plugin observes events — it doesn't modify state. Its hooks run in its own place among the `TRANSITION_SUCCESS` listeners: a plugin or a `router.subscribe` listener registered before it sees the commit first, and if such a listener removes the route just left, `onLeave` finds no definition and does not run.
+The hooks run in this plugin's own place among the `TRANSITION_SUCCESS` listeners. A plugin or a `router.subscribe` listener registered before it sees the commit first, and if such a listener removes the route just left, `onLeave` finds no definition and does not run. On a navigation the router starts, a URL plugin registered after it has not written the history entry yet when the hooks run: register the URL plugin first when a hook reads `location` or `state.context.url` — see [Order Between Plugins](./plugin-architecture#order-between-plugins-writers-before-readers).
 
 ```typescript
-router.usePlugin(lifecyclePluginFactory()); // Any position
-router.usePlugin(browserPluginFactory());
+router.usePlugin(browserPluginFactory()); // first: the hooks read the new entry
+router.usePlugin(lifecyclePluginFactory());
 router.usePlugin(loggerPluginFactory());
 ```
 

@@ -595,7 +595,9 @@ const plugin =
     ? navigationPluginFactory({ base, forceDeactivate: false })
     : browserPluginFactory({ base, forceDeactivate: false });
 
-// Plugin order matters!
+// Hooks run in registration order: a plugin that reads the URL,
+// state.context.url or state.context.navigation in onTransitionSuccess
+// goes after `plugin`
 router.usePlugin(loggerPluginFactory());
 router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(plugin);

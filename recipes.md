@@ -7,7 +7,6 @@ Practical patterns for using Real-Router as a **data provider** — loading data
 ## Table of Contents
 
 - [Config-Driven Plugins](#config-driven-plugins) — the core pattern
-- [Document Title](#document-title)
 - [Analytics](#analytics)
 - [Route-Driven Data Loading](#route-driven-data-loading)
 - [Route-Level Cleanup](#route-level-cleanup)
@@ -47,11 +46,10 @@ type Cleanup = (store: Store) => void;
 
 // 1. Route config with custom fields
 const routes = [
-  { name: "home", path: "/", title: "Home" },
+  { name: "home", path: "/" },
   {
     name: "users",
     path: "/users?page&sort",
-    title: "Users",
     // Filters and pagination are QUERY names, so they arrive in `search`
     loadData: (params: Params, search: SearchParams, api: ApiClient) =>
       api.getUsers(search),
@@ -60,7 +58,6 @@ const routes = [
       {
         name: "profile", // → users.profile at /users/:id
         path: "/:id",
-        title: "User Profile",
         loadData: (params: Params, search: SearchParams, api: ApiClient) =>
           api.getUser(params.id),
       },
@@ -69,7 +66,6 @@ const routes = [
   {
     name: "settings",
     path: "/settings",
-    title: "Settings",
     // no loadData — plugin simply skips this route
   },
 ];
@@ -100,20 +96,9 @@ const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
   };
 };
 
-// 3. Title plugin — same pattern, different field
-const titlePlugin: PluginFactory = (router) => {
-  const { getRouteConfig } = getPluginApi(router);
-
-  return {
-    onTransitionSuccess(toState) {
-      document.title = (getRouteConfig(toState.name)?.title as string) ?? "App";
-    },
-  };
-};
-
-// 4. Register and go — the router holds the services the plugins read
+// 3. Register and go — the router holds the services the plugin reads
 const router = createRouter(routes, {}, { api: apiClient, store: rootStore });
-router.usePlugin(dataPlugin, titlePlugin);
+router.usePlugin(dataPlugin);
 ```
 
 ### Why This Works
@@ -127,7 +112,6 @@ router.usePlugin(dataPlugin, titlePlugin);
 ```typescript
 declare module "@real-router/core" {
   interface Route {
-    title?: string;
     loadData?: LoadData;
     cleanup?: Cleanup;
   }
@@ -142,7 +126,6 @@ const routes = [
   {
     name: "dashboard",
     path: "/dashboard",
-    title: "Dashboard",
     loadData: (params: Params, search: SearchParams, api: ApiClient) =>
       api.getDashboardStats(),
     cleanup: (store: Store) => store.dashboard.reset(),
@@ -151,7 +134,6 @@ const routes = [
   {
     name: "users",
     path: "/users?page&sort",
-    title: "Users",
     // page and sort are query names, so they arrive in `search`
     loadData: (params: Params, search: SearchParams, api: ApiClient) =>
       api.getUsers({
@@ -163,7 +145,6 @@ const routes = [
       {
         name: "profile", // → users.profile at /users/:id
         path: "/:id",
-        title: "User Profile",
         loadData: (params: Params, search: SearchParams, api: ApiClient) =>
           api.getUser(params.id),
         cleanup: (store: Store) => store.users.clearProfile(),
@@ -201,185 +182,6 @@ const dataLifecyclePlugin: PluginFactory<Dependencies> = (router, getDep) => {
   };
 };
 ```
-
-## Document Title
-
-Set `document.title` from the route config. Prefer the [config-driven approach](#config-driven-plugins): declare `title` in the route, read it via `getRouteConfig()`. Five details decide whether the title is right: which segment's title applies, how the title follows data that arrives after the navigation, which history entry receives it, what the not-found state shows, and what a cancelled navigation does.
-
-### Basic: the Deepest Titled Segment
-
-```typescript
-import { UNKNOWN_ROUTE } from "@real-router/core";
-import { getPluginApi } from "@real-router/core/api";
-import type { PluginFactory } from "@real-router/core";
-
-const routes = [
-  { name: "home", path: "/", title: "Home" },
-  {
-    name: "users",
-    path: "/users",
-    title: "Users",
-    children: [
-      { name: "profile", path: "/:id", title: "User Profile" }, // → users.profile
-      { name: "settings", path: "/:id/settings" }, // no title → "Users"
-    ],
-  },
-];
-
-const APP = "My App";
-
-const titlePlugin: PluginFactory = (router) => {
-  const { getRouteConfig } = getPluginApi(router);
-
-  // users.settings has no title of its own, so its parent's applies
-  const titleOf = (name: string): string | undefined => {
-    const segments = name.split(".");
-
-    for (let length = segments.length; length > 0; length--) {
-      const title = getRouteConfig(segments.slice(0, length).join("."))?.title;
-
-      if (typeof title === "string") {
-        return title;
-      }
-    }
-
-    return undefined;
-  };
-
-  return {
-    onTransitionSuccess(toState) {
-      const title =
-        toState.name === UNKNOWN_ROUTE ? "Page not found" : titleOf(toState.name);
-
-      document.title = title === undefined ? APP : `${title} — ${APP}`;
-    },
-  };
-};
-```
-
-- **The deepest segment that declares a title wins.** Looking up `toState.name` alone would give a child without a title the app name instead of its section's title.
-- **The suffix lives in the plugin**, not in every route.
-- **The config is read at transition time**, so routes replaced at runtime (`replaceRoutes`, HMR) bring their titles with them.
-- **A cancelled navigation keeps the title.** `onTransitionSuccess` does not run when a guard refuses the transition, for example an "unsaved changes → Stay" dialog.
-
-### Titles from Data
-
-A profile's title should show the user's name, which the screen loads after the navigation, and which can change while the page is open. The plugin cannot wait for it. Let the field return a **live title**: a function that reads the current string and a subscription that reports changes. Keep exactly one subscription, for the current screen. The next transition, `onStop` and `teardown` release it.
-
-```typescript
-import { UNKNOWN_ROUTE } from "@real-router/core";
-import { getPluginApi } from "@real-router/core/api";
-import type { PluginFactory, State } from "@real-router/core";
-
-/** A title that follows data the screen loads after the navigation */
-interface LiveTitle {
-  read: () => string;
-  subscribe: (listener: () => void) => () => void;
-}
-
-type TitleField = string | ((state: State) => string | LiveTitle);
-
-// The screen's store: zustand, a signal, anything with a snapshot and a subscription
-declare const profileStore: {
-  getState: () => { user?: { name: string } };
-  subscribe: (listener: () => void) => () => void;
-};
-
-const profileTitle = (state: State): LiveTitle => ({
-  // Until the user arrives, the id from the URL
-  read: () => profileStore.getState().user?.name ?? `User ${state.params.id}`,
-  subscribe: profileStore.subscribe,
-});
-
-const routes = [
-  {
-    name: "users",
-    path: "/users",
-    title: "Users",
-    children: [{ name: "profile", path: "/:id", title: profileTitle }],
-  },
-];
-
-const APP = "My App";
-
-const titlePlugin: PluginFactory = (router) => {
-  const { getRouteConfig } = getPluginApi(router);
-  let release = (): void => {};
-
-  const fieldOf = (name: string): TitleField | undefined => {
-    const segments = name.split(".");
-
-    for (let length = segments.length; length > 0; length--) {
-      const field = getRouteConfig(segments.slice(0, length).join("."))?.title;
-
-      if (field !== undefined) {
-        return field as TitleField;
-      }
-    }
-
-    return undefined;
-  };
-
-  const show = (title: string | undefined): void => {
-    document.title = title === undefined ? APP : `${title} — ${APP}`;
-  };
-
-  return {
-    onTransitionSuccess(toState) {
-      release();
-      release = () => {};
-
-      const field =
-        toState.name === UNKNOWN_ROUTE ? "Page not found" : fieldOf(toState.name);
-      const title = typeof field === "function" ? field(toState) : field;
-
-      if (title === undefined || typeof title === "string") {
-        show(title);
-
-        return;
-      }
-
-      show(title.read());
-      release = title.subscribe(() => {
-        show(title.read());
-      });
-    },
-    onStop() {
-      release();
-    },
-    teardown() {
-      release();
-    },
-  };
-};
-```
-
-- **While the data loads, the title says so** — here, the id from the URL — instead of keeping the previous screen's title.
-- **Loading, "not found" and a failed load are data too.** A store that holds `status` and `error` lets `read()` return "User not found" after a 404.
-- **A function of the state covers params and search** — ``(state) => `User ${state.params.id}` `` is a title that needs no store.
-- If the store lives in the router's dependencies, pass `getDependency` from the plugin factory to the field as a second argument.
-
-### Register After the URL Plugin
-
-The URL plugins — [browser-plugin](./browser-plugin), [navigation-plugin](./Navigation-Plugin), [hash-plugin](./hash-plugin) — commit the history entry inside their own `onTransitionSuccess`, and core calls `onTransitionSuccess` in registration order. A title plugin registered **before** the URL plugin runs while the browser still shows the previous entry, so the new title lands on that entry: the Back menu and the history page show it against the wrong page. No error is raised.
-
-```typescript
-import { browserPluginFactory } from "@real-router/browser-plugin";
-
-// The URL plugin first: the title then lands on the new entry
-router.usePlugin(browserPluginFactory(), titlePlugin);
-```
-
-The same holds for any plugin that writes per-entry browser state — an analytics page view that reads `location.href`, a saved scroll position. Tracked in [#2756](https://github.com/greydragon888/real-router/issues/2756).
-
-### The Not-Found State
-
-With `allowNotFound: true`, an unknown URL commits `UNKNOWN_ROUTE`, and `onTransitionSuccess` runs for it, both on `start()` and after [navigateToNotFound](./navigateToNotFound). The state has no route config: `getRouteConfig(UNKNOWN_ROUTE)` returns `undefined`, and names starting with `@@` are reserved, so a `title` field cannot be declared for it. That is why the plugins above check `toState.name === UNKNOWN_ROUTE` themselves. Tracked in [#2757](https://github.com/greydragon888/real-router/issues/2757).
-
-### What This Plugin Does Not Cover
-
-- **Server rendering.** There is no `document` on the server. Put the same string into the HTML `<title>` from the resolved state, and let the plugin keep it in sync on the client.
-- **Announcements.** The route announcer reads the first `<h1>` before `document.title` (see [Accessibility](./Accessibility)). A page with an `<h1>` is announced by its heading, whatever the tab shows while data loads.
 
 ## Analytics
 
@@ -1053,7 +855,6 @@ router.usePlugin(
   browserPluginFactory(),
   persistentParamsPluginFactory(["lang", "theme"]),
   dataLifecyclePlugin,
-  titlePlugin,
   analyticsPlugin,
   scrollPlugin,
 );
@@ -1061,7 +862,7 @@ router.usePlugin(
 
 Each plugin:
 
-- Runs independently — no shared state between plugins. Hooks run in registration order, so a plugin that writes per-entry browser state — the title, a page view that reads `location` — goes after the URL plugin (see [Register After the URL Plugin](#register-after-the-url-plugin))
+- Runs in registration order — a plugin that reads what another plugin writes goes after it: after the URL plugin when it reads `location` or `state.context.url`, after the plugin that claims a namespace it reads (see [Order Between Plugins](./plugin-architecture#order-between-plugins-writers-before-readers))
 - Can be removed at any time — `usePlugin()` returns an unsubscribe function
 - Is testable in isolation — just call hook methods with mock states
 - Accesses shared services via `getDependency()` — no imports, no globals

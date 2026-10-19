@@ -227,10 +227,7 @@ The plugin is SSR-safe:
 
 ### Execution Order
 
-Plugins execute in registration order. If hash plugin is registered last:
-
-1. Other plugins process `onTransitionSuccess`
-2. Hash plugin updates URL with changes from other plugins
+Plugins execute in registration order. The hash plugin writes the history entry in its own `onTransitionSuccess`, so a plugin registered before it reads the previous entry there. Register it before the plugins that read `location` — see [Order Between Plugins](./plugin-architecture#order-between-plugins-writers-before-readers).
 
 ## 8. Behavior
 
@@ -332,7 +329,8 @@ const router = createRouter(routes, {
   queryParamsMode: "default",
 });
 
-// Plugin order matters!
+// Hooks run in registration order: a plugin that reads the URL in
+// onTransitionSuccess goes after the hash plugin
 router.usePlugin(loggerPluginFactory());
 router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(

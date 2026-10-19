@@ -140,6 +140,17 @@ sequenceDiagram
 
 The router calls `onTransitionStart` before guards run, so the plugin sees the _intent_ to navigate. By the time `onTransitionSuccess` fires, the state is already committed — `router.getState()` returns the new state.
 
+### Order Between Plugins: Writers Before Readers
+
+Every `onTransitionSuccess` hook and every `router.subscribe` listener gets the same frozen `toState`, in the order the listeners were registered. Two things change while that dispatch runs:
+
+- **The history entry.** On a navigation the router starts, the URL plugins — [browser-plugin](./browser-plugin), [hash-plugin](./hash-plugin), [navigation-plugin](./Navigation-Plugin) — write the new entry in their own `onTransitionSuccess`, and [memory-plugin](./memory-plugin) moves its stack there. A listener that runs before the URL plugin reads the previous entry from `location` and `navigation.currentEntry`, and a `document.title` it sets is set while that entry is still current.
+- **`toState.context`.** `toState` is frozen; its `context` is not. A plugin that writes its namespace in `onTransitionSuccess` — see [Built-in Context Namespaces](#built-in-context-namespaces) — writes it at its own turn, so a listener that runs before it finds no such namespace.
+
+So a plugin that writes goes before the plugins that read what it writes: the URL plugin before a plugin whose `onTransitionSuccess` reads `location` or `state.context.url`, a plugin that claims a namespace before the plugins that read that namespace. A framework adapter's subscription is registered when the adapter is set up; set the adapter up after `usePlugin`, and its subscribers see every write.
+
+What the screen shows for the new route — the document title among it — belongs to the view layer, not to a plugin. In React 19 that is a [`<title>`](https://react.dev/reference/react-dom/components/title) rendered from the screen component; React renders it after the transition's listeners have run.
+
 ## Plugin Factory Pattern and Dependencies
 
 The factory signature is:
@@ -333,7 +344,7 @@ Three plugins ship with real-router, each demonstrating a different use of the l
 
 ## Config-Driven Plugins
 
-Real-Router preserves all custom fields from route definitions. Plugins access them via `getRouteConfig()` on the Plugin API, enabling a powerful pattern: **the route config becomes the single source of truth** for data loading, titles, permissions, and any other concern.
+Real-Router preserves all custom fields from route definitions. Plugins access them via `getRouteConfig()` on the Plugin API, enabling a powerful pattern: **the route config becomes the single source of truth** for data loading, permissions, and any other concern.
 
 ### getRouteConfig
 
@@ -369,7 +380,6 @@ const routes: Route<Dependencies>[] = [
   {
     name: "dashboard",
     path: "/dashboard",
-    title: "Dashboard",
     loadData: (state: State, api: Api) => api.getDashboardStats(),
     cleanup: (store: Store) => store.dashboard.reset(),
     requiredRole: "user",
@@ -377,7 +387,6 @@ const routes: Route<Dependencies>[] = [
   {
     name: "admin",
     path: "/admin",
-    title: "Admin Panel",
     loadData: (state: State, api: Api) => api.getAdminData(),
     requiredRole: "admin",
   },
@@ -406,19 +415,8 @@ const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
   };
 };
 
-// Generic title plugin
-const titlePlugin: PluginFactory = (router) => {
-  const { getRouteConfig } = getPluginApi(router);
-
-  return {
-    onTransitionSuccess(toState) {
-      document.title = (getRouteConfig(toState.name)?.title as string) ?? "App";
-    },
-  };
-};
-
 const router = createRouter(routes, {}, { api, store, auth });
-router.usePlugin(dataPlugin, titlePlugin);
+router.usePlugin(dataPlugin);
 
 // Generic auth guard — getDep is typed by the router's dependency map
 const lifecycle = getLifecycleApi(router);
@@ -430,7 +428,7 @@ lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
 });
 ```
 
-Adding a new route with data loading, title, and access control is a single config entry — no plugin code changes needed.
+Adding a new route with data loading and access control is a single config entry — no plugin code changes needed.
 
 See [Recipes — Config-Driven Plugins](./recipes#config-driven-plugins) for more examples.
 
@@ -586,10 +584,10 @@ The timing of `claim.write()` depends on which hook or interceptor calls it:
 | Write Location        | Visible in `subscribe()` callbacks? | Visible in guards? | Example Plugin                                          |
 | --------------------- | ----------------------------------- | ------------------ | ------------------------------------------------------- |
 | `onTransitionStart`   | Yes                                 | No                 | navigation-plugin (captured meta)                       |
-| `onTransitionSuccess` | Yes                                 | No                 | browser-plugin, memory-plugin, persistent-params-plugin |
+| `onTransitionSuccess` | To those registered after the write | No                 | browser-plugin, memory-plugin, persistent-params-plugin |
 | `start` interceptor   | No (fires after start resolves)     | No                 | ssr-data-plugin, rsc-server-plugin                      |
 
-**Key rule:** Writes in `onTransitionSuccess` are visible in `subscribe()` callbacks because plugins fire before subscribers. Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
+**Key rule:** a write in `onTransitionSuccess` is visible to the listeners registered after the writer — plugins and `subscribe()` callbacks alike — and not to those registered before it (see [Order Between Plugins](#order-between-plugins-writers-before-readers)). Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
 
 ### Type-Safe Context via Module Augmentation
 

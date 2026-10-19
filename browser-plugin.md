@@ -324,10 +324,7 @@ The plugin is SSR-safe:
 
 ### Execution Order
 
-Plugins execute in registration order. If browser plugin is registered last:
-
-1. Other plugins process `onTransitionSuccess`
-2. Browser plugin updates URL with changes from other plugins
+Plugins execute in registration order. The browser plugin writes the history entry, `state.context.url` and `state.context.browser` in its own `onTransitionSuccess`, so a plugin registered before it reads the previous entry there and neither namespace. Register it before the plugins that read `location` or those namespaces — see [Order Between Plugins](./plugin-architecture#order-between-plugins-writers-before-readers).
 
 ## 8. Behavior
 
@@ -420,7 +417,8 @@ const router = createRouter(routes, {
   queryParamsMode: "default",
 });
 
-// Plugin order matters!
+// Hooks run in registration order: a plugin that reads the URL or
+// state.context.url in onTransitionSuccess goes after the browser plugin
 router.usePlugin(loggerPluginFactory());
 router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(
