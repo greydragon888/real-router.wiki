@@ -134,7 +134,7 @@ The hook tracks five router events:
 - `TRANSITION_START` — sets `isTransitioning: true` with route data
 - `TRANSITION_LEAVE_APPROVE` — flips `isLeaveApproved` to `true`, the transition still in flight
 - `TRANSITION_SUCCESS` — resets to idle
-- `TRANSITION_ERROR` — resets to idle
+- `TRANSITION_ERROR` — resets to idle when it is the transition's own error. A refusal that starts no transition (`SAME_STATES`, `ROUTE_NOT_FOUND`) is reported on the same event, possibly while a transition is in flight, and leaves the snapshot as it is ([#2779](https://github.com/greydragon888/real-router/issues/2779))
 - `TRANSITION_CANCEL` — resets to idle
 
 So a guarded navigation produces two updates before it settles — measured on a route with an async `canActivate`:

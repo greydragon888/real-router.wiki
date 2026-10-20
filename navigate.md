@@ -203,7 +203,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 - **Event triggers** (in order):
   1. `TRANSITION_START` — before executing guards
   2. `TRANSITION_SUCCESS` — after successful transition
-  3. `TRANSITION_ERROR` — on error (guard block, route not found, etc.)
+  3. `TRANSITION_ERROR` — on error (guard block, etc.). A refusal before the transition starts — route not found, `SAME_STATES` — emits it with no `TRANSITION_START` before it
   4. `TRANSITION_CANCEL` — on transition cancellation
 - **Browser impact**: When using browser plugin — URL and history changes
 
@@ -329,7 +329,7 @@ lifecycle.addActivateGuard("admin", (router) => () => {
 ### Guarantees
 
 - Promise resolves or rejects exactly once (either with state or error)
-- `TRANSITION_START` always precedes other transition events
+- `TRANSITION_START` precedes every other event of the transition it starts; a navigation refused before it starts (`ROUTE_NOT_FOUND`, `SAME_STATES`) emits only `TRANSITION_ERROR`
 - After `TRANSITION_SUCCESS` — `router.getState()` contains new state
 - Guards are replaced, not accumulated when re-registering on same route
 - State objects are frozen (immutable)

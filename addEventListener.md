@@ -90,7 +90,7 @@ pluginApi.addEventListener(events.TRANSITION_SUCCESS, transitionLogger);
   - `events.TRANSITION_START` — emitted when navigation begins
   - `events.TRANSITION_LEAVE_APPROVE` — emitted after `canDeactivate` guards pass (before `canActivate` guards run)
   - `events.TRANSITION_SUCCESS` — emitted when navigation completes successfully
-  - `events.TRANSITION_ERROR` — emitted when navigation fails
+  - `events.TRANSITION_ERROR` — emitted when navigation fails, and for a navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`), which can arrive while another transition is in flight. A transition's own error carries a `toState` with the `context` its `TRANSITION_START` did — see [Plugin architecture](./plugin-architecture)
   - `events.TRANSITION_CANCEL` — emitted when navigation is cancelled
 - **Error behavior**: `Error` if the event name is not one of the values above
 

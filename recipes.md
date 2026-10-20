@@ -429,20 +429,38 @@ function GlobalProgress() {
 ### With Vanilla JS (Plugin)
 
 ```typescript
-const loadingPlugin: PluginFactory = () => ({
-  onTransitionStart() {
-    document.getElementById("loader")!.style.display = "block";
-  },
-  onTransitionSuccess() {
-    document.getElementById("loader")!.style.display = "none";
-  },
-  onTransitionError() {
-    document.getElementById("loader")!.style.display = "none";
-  },
-  onTransitionCancel() {
-    document.getElementById("loader")!.style.display = "none";
-  },
-});
+import type { PluginFactory, State } from "@real-router/core";
+
+const loadingPlugin: PluginFactory = () => {
+  // A navigation refused before it starts (SAME_STATES, ROUTE_NOT_FOUND) is
+  // reported on onTransitionError too, possibly while a transition is still
+  // pending. Only that transition's own error carries a toState with the
+  // context its start did.
+  let shownFor: State | undefined;
+
+  const setLoader = (display: string): void => {
+    document.getElementById("loader")!.style.display = display;
+  };
+
+  const hide = (): void => {
+    shownFor = undefined;
+    setLoader("none");
+  };
+
+  return {
+    onTransitionStart(toState) {
+      shownFor = toState;
+      setLoader("block");
+    },
+    onTransitionSuccess: hide,
+    onTransitionError(toState) {
+      if (toState?.context === shownFor?.context) {
+        hide();
+      }
+    },
+    onTransitionCancel: hide,
+  };
+};
 ```
 
 ## Scroll Restoration

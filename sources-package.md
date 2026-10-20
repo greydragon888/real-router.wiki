@@ -375,10 +375,13 @@ unsubscribe();
 | `TRANSITION_START` | `true` | `false` | target `State` | current `State` or `null` |
 | `TRANSITION_LEAVE_APPROVE` | `true` | `true` | target `State` | current `State` or `null` |
 | `TRANSITION_SUCCESS` | `false` | `false` | `null` | `null` |
-| `TRANSITION_ERROR` | `false` | `false` | `null` | `null` |
+| `TRANSITION_ERROR` of the transition in flight | `false` | `false` | `null` | `null` |
+| `TRANSITION_ERROR` of a refusal that starts no transition | unchanged | unchanged | unchanged | unchanged |
 | `TRANSITION_CANCEL` | `false` | `false` | `null` | `null` |
 
 `isLeaveApproved` flips to `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending) and resets to `false` on every terminal event. UIs can use it to distinguish "loading next route" from "evaluating guards".
+
+A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a plugin's `emitTransitionError` are reported on `TRANSITION_ERROR` too, and can arrive while a transition is in flight. The source tells the transition's own error by the `context` of its `toState`, which is the one that transition's `TRANSITION_START` carried ([#2779](https://github.com/greydragon888/real-router/issues/2779)).
 
 **Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
 
@@ -722,7 +725,7 @@ interface RouterTransitionSnapshot {
 ```
 
 - `isTransitioning` — `true` while a navigation is in progress, `false` otherwise
-- `isLeaveApproved` — `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending). Resets to `false` on `TRANSITION_SUCCESS`, `TRANSITION_ERROR`, or `TRANSITION_CANCEL`.
+- `isLeaveApproved` — `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending). Resets to `false` on `TRANSITION_SUCCESS`, the transition's own `TRANSITION_ERROR`, or `TRANSITION_CANCEL`.
 - `toRoute` — target route of the current transition, or `null` when idle
 - `fromRoute` — source route of the current transition, or `null` when idle
 

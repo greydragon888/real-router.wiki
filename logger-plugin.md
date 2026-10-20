@@ -101,7 +101,7 @@ The plugin implements **all** lifecycle hooks:
 | `onTransitionStart`        | ✅          | Opens console.group, logs transition start, shows params diff |
 | `onTransitionLeaveApprove` | ✅          | Creates mark router:leave-approved, logs "Leave approved"     |
 | `onTransitionSuccess`      | ✅          | Logs success with timing, closes group                        |
-| `onTransitionError`        | ✅          | Logs error with code and timing, closes group                 |
+| `onTransitionError`        | ✅          | Logs error with code; the transition's own also with timing, closes group |
 | `onTransitionCancel`       | ✅          | Logs cancellation with timing, closes group                   |
 | `teardown`                 | ✅          | Closes open groups, resets timing                             |
 
@@ -150,11 +150,15 @@ The plugin implements **all** lifecycle hooks:
 
 #### onTransitionError
 
+For the transition's own error — the one whose `toState` has the `context` `onTransitionStart` received:
+
 - Creates mark `router:transition-error:{label}`
 - Creates measure `router:transition-failed:{label}`
 - Logs error "Transition error: {code} (X.XXms)" with error/stack
 - Closes console.group
 - Resets timing
+
+A navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`) reaches this hook too, possibly while another transition is in flight. It is logged as "Transition error: {code}" without timing — inside that transition's group when one is open — and leaves the transition's marks, timing and group to its own terminal event ([#2779](https://github.com/greydragon888/real-router/issues/2779)).
 
 #### teardown
 
@@ -200,7 +204,7 @@ When `usePerformanceMarks` is enabled:
 ### Console Groups Logic
 
 - Group opens on `onTransitionStart`
-- Group closes on `onTransitionSuccess`, `onTransitionCancel`, `onTransitionError`, `onStop`, `teardown`
+- Group closes on `onTransitionSuccess`, `onTransitionCancel`, the transition's own `onTransitionError`, `onStop`, `teardown` — a refusal that starts no transition leaves it open
 - Double group opening is prevented
 - Closing unclosed group is prevented
 
@@ -228,7 +232,7 @@ router.usePlugin(persistentParamsPluginFactory(["lang"]));
 
 - **Router start/stop**: Logged with performance marks
 - **Transition success**: Logged with timing and states
-- **Transition error**: Logged with error code, stack trace and timing
+- **Transition error**: Logged with error code and stack trace; the transition's own error also with timing
 - **Transition cancel**: Logged as warning with timing
 - **Nested routes**: Full route name (e.g., "users.view")
 - **Parameters**: Included in logged state objects
