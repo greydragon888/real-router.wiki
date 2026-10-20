@@ -411,13 +411,13 @@ Two shipped plugins cover the parts this guide writes by hand.
 
 **[@real-router/lifecycle-plugin](./lifecycle-plugin)** turns the `onTransitionSuccess` + `getRouteConfig` wiring above into route config. Declare the hooks on the route and the plugin dispatches them:
 
-| Hook         | Fires when                                              |
-| ------------ | --------------------------------------------------------- |
-| `onEnter`    | the active route **name** changes — a real route entry   |
-| `onStay`     | the name is the same and only params/search changed      |
-| `onNavigate` | either case, as a single declarative fallback            |
+| Hook         | Fires when                                                          |
+| ------------ | ------------------------------------------------------------------- |
+| `onEnter`    | the active route **name** changes — a real route entry              |
+| `onStay`     | the name is the same — a params or search change, a reload          |
+| `onNavigate` | either case, alongside `onEnter` / `onStay` rather than instead of them |
 
-That is the same "entered vs stayed" distinction the hand-rolled plugin has to compute from `transition.from`, so reach for it before writing the boilerplate.
+That is the same "entered vs stayed" distinction the hand-rolled plugin has to compute from `transition.from`, so reach for it before writing the boilerplate. It also closes the **No abort** gap above: every hook gets an `AbortSignal`, and `onNavigate`'s aborts when the next navigation commits, so a superseded load is cancelled before the next one starts — [Cancelling work](./lifecycle-plugin#cancelling-work-signal).
 
 **[@real-router/preload-plugin](./preload-plugin)** starts the fetch on navigation *intent* — a hover or touch on a link — so the data is in flight before the click. It composes with either approach below.
 

@@ -11,6 +11,7 @@
   - Cleaning up timers, WebSockets, or draft state when leaving a route
   - Refreshing data when route params change (same route, different params)
   - Prefetching data on route entry
+  - Cancelling work a later navigation supersedes — every hook gets an `AbortSignal` ([Cancelling work](#cancelling-work-signal))
 
 > **Start with `onNavigate`.** It covers the most common case — running the same logic whenever the route is the navigation target (data loading, analytics, UI reset). Add `onEnter` or `onStay` for extra case-specific logic — they fire alongside `onNavigate`, not instead of it.
 
@@ -33,8 +34,10 @@ const routes: Route[] = [
     name: "catalog",
     path: "/catalog?q&sort&dir",
     // `q` / `sort` / `dir` are declared with `?`, so they arrive in
-    // `toState.search`, not in `toState.params`
-    onNavigate: () => (toState) => loadServices(toState.search),
+    // `toState.search`, not in `toState.params`. The signal aborts this
+    // load when the next navigation commits.
+    onNavigate: () => (toState, _fromState, signal) =>
+      loadServices(toState.search, { signal }),
   },
   {
     name: "dashboard",
@@ -64,14 +67,18 @@ The plugin takes **no configuration**. The hooks themselves — defined on route
 ### Types
 
 ```typescript
-type LifecycleHook = (toState: State, fromState: State | undefined) => void;
+type LifecycleHook = (
+  toState: State,
+  fromState: State | undefined,
+  signal: AbortSignal,
+) => void;
 type LifecycleHookFactory<Dependencies extends DefaultDependencies = DefaultDependencies> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => LifecycleHook;
 ```
 
-Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. Return values are ignored.
+Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. Return values are ignored. The third argument, `signal`, aborts when the work the hook started is no longer wanted — see [Cancelling work](#cancelling-work-signal). A hook that declares fewer parameters still type-checks; code that calls a `LifecycleHook` itself must pass a signal.
 
 ### Module Augmentation
 
@@ -87,7 +94,7 @@ interface Route<Dependencies extends DefaultDependencies> {
 }
 ```
 
-Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`. The factory runs once per route; the returned hook is cached and reused. When you don't need DI, omit the factory params:
+Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`, and the hook it returns is `(toState, fromState, signal) => void`. The factory runs once per route; the returned hook is cached and reused. When you don't need DI, omit the factory params:
 
 ```typescript
 // Without DI:
@@ -105,22 +112,24 @@ onEnter: (router, getDependency) => (toState) => {
 | Plugin Hook                 | Implemented | Description                                     |
 | --------------------------- | ----------- | ----------------------------------------------- |
 | `onStart`                   | ❌          |                                                 |
-| `onStop`                    | ❌          |                                                 |
+| `onStop`                    | ✅          | Aborts every live hook signal                   |
 | `onTransitionStart`         | ❌          |                                                 |
 | `onTransitionLeaveApprove`  | ❌          |                                                 |
-| `onTransitionSuccess`       | ✅          | Calls `onLeave` on the route being left, then `onEnter` / `onStay` on the target route, plus `onNavigate` (orthogonal) |
+| `onTransitionSuccess`       | ✅          | Aborts the signals the commit supersedes, then calls `onLeave` on the route being left, `onEnter` / `onStay` on the target route, plus `onNavigate` (orthogonal) |
 | `onTransitionError`         | ❌          |                                                 |
 | `onTransitionCancel`        | ❌          |                                                 |
-| `teardown`                  | ✅          | Removes the route-tree change subscription      |
+| `teardown`                  | ✅          | Removes the route-tree change subscription and aborts every live hook signal |
 
 ### Route-Level Hook Semantics
 
-| Hook         | Fires when                              | Router event                 | Route checked    |
-| ------------ | --------------------------------------- | ---------------------------- | ---------------- |
-| `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onStay`     | Same route, either channel changed      | `TRANSITION_SUCCESS`         | `toState.name`   |
-| `onLeave`    | A navigation away from the route commits | `TRANSITION_SUCCESS`        | `fromState.name` |
+| Hook         | Fires when                              | Router event                 | Route checked    | `signal` aborts when        |
+| ------------ | --------------------------------------- | ---------------------------- | ---------------- | --------------------------- |
+| `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   | the next navigation commits |
+| `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   | the route is left           |
+| `onStay`     | Same route, either channel changed      | `TRANSITION_SUCCESS`         | `toState.name`   | the next navigation commits |
+| `onLeave`    | A navigation away from the route commits | `TRANSITION_SUCCESS`        | `fromState.name` | the next navigation commits |
+
+Every signal also aborts on `router.stop()`, `router.dispose()` and when the plugin is removed.
 
 ### Orthogonal dispatch
 
@@ -148,9 +157,10 @@ navigate("newRoute")
     ├── activation guards pass
     │
     └── TRANSITION_SUCCESS — the navigation commits
-        ├── onLeave(toState, fromState) on fromState.name
-        ├── onEnter(toState, fromState) on toState.name
-        └── onNavigate(toState, fromState) on toState.name
+        ├── abort the previous commit's signal and the left route's onEnter signal
+        ├── onLeave(toState, fromState, signal) on fromState.name
+        ├── onEnter(toState, fromState, signal) on toState.name
+        └── onNavigate(toState, fromState, signal) on toState.name
 ```
 
 Every hook runs on the commit. A navigation that does not commit — refused by a guard, cancelled, or failed — runs none of them, so a route the user stays on is never cleaned up. When `onLeave` runs, `router.getState()` already returns the target; the route being left is the hook's `fromState`. Work that has to happen before the commit, or be undone when the navigation does not commit, belongs in [`router.subscribeLeave()`](./leave): its listeners, awaited ones included, run before `onLeave`, and their `signal` aborts when the navigation does not commit.
@@ -162,7 +172,8 @@ navigate("sameRoute", { id: "2" })          // path channel
 navigate("sameRoute", { id: "1" }, { page: "2" })   // query channel — same hook
     │
     └── TRANSITION_SUCCESS
-        └── onStay(toState, fromState) on toState.name
+        ├── abort the previous commit's signal (onEnter's lives on)
+        └── onStay(toState, fromState, signal) on toState.name
 ```
 
 The discriminator is the route **name**, not which bag changed: measured, a
@@ -170,6 +181,64 @@ query-only navigation on `/list/:section?page` fires `onStay` + `onNavigate`,
 exactly as a path-param change does.
 
 Note: `onLeave` does **not** fire for same-route navigation.
+
+### Cancelling work: `signal`
+
+The third argument of every hook is an `AbortSignal` that aborts when the work the hook started is no longer wanted:
+
+- `onNavigate`, `onStay` and `onLeave` — when the next navigation commits. Each answers one navigation, and the next one supersedes it.
+- `onEnter` — when the route is left. It answers the visit, so a param or search change on the same route keeps its signal alive.
+- All four — on `router.stop()`, on `router.dispose()`, and when the plugin is removed.
+
+A navigation that does not commit — refused by a guard, cancelled, failed, or to the current state — aborts none of them: the user stays on the route. A navigation that commits aborts the previous signals before any of its hooks runs, so a superseded load is already cancelled when the next one starts. A `replace()` that drops the active route commits too, so the route's signals abort even though its `onLeave` no longer runs.
+
+The reason is a fresh `DOMException` named `AbortError` — the value `fetch` rejects with — so `if (error.name === "AbortError") return;` keeps a cancelled load out of your error handling.
+
+#### Which hook for which work
+
+| Work | ✅ Do | ❌ Don't |
+| --- | --- | --- |
+| Load data that depends on params or search | `onNavigate` with its `signal`: it runs for every value, and the next navigation cancels the previous load | `onEnter`: it does not run when params change, so the data goes stale. Splitting the load between `onEnter` and `onStay`: see the example below |
+| Work for the whole visit: shortcuts, a polled badge, a page subscription | `onEnter` with its `signal`: it survives param and search changes and aborts on leave, `stop()`, `dispose()` | `onNavigate`: it restarts the work on every filter change |
+| A resource per param value: a socket per `:roomId` | `onNavigate` with its `signal`: switching rooms closes the previous room's socket | `onEnter`: switching rooms is a navigation to the same route, so `onEnter` does not run and the old room stays connected |
+| Work that starts after leaving: an animation of shared chrome | `onLeave` with its `signal`: it aborts if the user navigates on before it ends | — |
+| The exit animation of the page being left | [`router.subscribeLeave()`](./leave) / `useRouteExit`: they run before the commit and can hold it until the animation ends | `onLeave`: it runs after the commit, while the next page renders, and cannot hold anything |
+| A save that must finish | `onLeave`, without the signal | Passing `onLeave`'s `signal` to it: the next navigation aborts the save |
+
+❌ A load split between `onEnter` and `onStay` races: the first load's signal lives until the route is left, so a slow first response can land after the first `onStay` load.
+
+```typescript
+{
+  name: "search",
+  path: "/search?q",
+  onEnter: () => (toState, _fromState, signal) => {
+    showSkeleton();
+    loadResults(toState.search.q, { signal });
+  },
+  onStay: () => (toState, _fromState, signal) => {
+    showSpinner();
+    loadResults(toState.search.q, { signal });
+  },
+}
+```
+
+✅ Load once, in `onNavigate`; keep only the difference in UI in `onEnter` / `onStay`.
+
+```typescript
+{
+  name: "search",
+  path: "/search?q",
+  onEnter: () => () => {
+    showSkeleton();
+  },
+  onStay: () => () => {
+    showSpinner();
+  },
+  onNavigate: () => (toState, _fromState, signal) => {
+    loadResults(toState.search.q, { signal });
+  },
+}
+```
 
 ## 5. Router Interaction
 
@@ -193,7 +262,7 @@ Route definition: { name: "home", path: "/", onEnter: factory }
     └── Plugin reads via api.getRouteConfig("home")?.onEnter
         ├── typeof === "function" → compile: hook = factory(router, getDependency)
         ├── Cache compiled hook in compiledHooks Map
-        └── Call hook(toState, fromState)
+        └── Call hook(toState, fromState, signal)
 ```
 
 ## 6. Behavior
@@ -215,8 +284,9 @@ Each hook is invoked with **per-hook exception isolation**: a throwing hook is c
 | Initial `router.start()`             | `onEnter` fires with `fromState = undefined` |
 | `onLeave` on initial start           | Does not fire (no previous route)         |
 | Hook (or its factory) throws an error | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
-| Navigation refused, cancelled or failed | No hook fires, `onLeave` included — the user stays on the route |
-| `navigateToNotFound()` from a route   | `onLeave` fires for the route being left  |
+| Navigation refused, cancelled or failed | No hook fires, `onLeave` included, and no signal aborts — the user stays on the route |
+| `navigateToNotFound()` from a route   | `onLeave` fires for the route being left, and the route's signals abort |
+| A hook (or an abort listener) stops the router or removes the plugin | The rest of that commit's hooks still run, and the signal they get is already aborted |
 
 ## 7. Integration with Other Plugins
 
@@ -247,11 +317,12 @@ const routes: Route[] = [
   {
     name: "catalog",
     path: "/catalog?q&sort&dir",
-    onNavigate: () => (toState) => {
+    onNavigate: () => (toState, _fromState, signal) => {
       // Fires on entry AND on filter/sort/pagination changes.
       // Query-declared names live in `toState.search`; `toState.params`
-      // carries the path slots (none on this route).
-      loadServices(toState.search);
+      // carries the path slots (none on this route). The next navigation
+      // aborts this request before its own load starts.
+      loadServices(toState.search, { signal });
     },
   },
 ];
@@ -271,20 +342,30 @@ const routes: Route[] = [
 ];
 ```
 
-### Cleanup on Leave
+### Cleanup
+
+Work opened on entry closes itself through `onEnter`'s `signal` — when the route is left, and on `stop()` / `dispose()`, where `onLeave` does not run. `onLeave` stays for what happens once, on the way out:
 
 ```typescript
 const routes: Route[] = [
   {
     name: "editor",
     path: "/editor/:docId",
+    onEnter: () => (_toState, _fromState, signal) => {
+      const timer = setInterval(autosave, 5000);
+
+      signal.addEventListener("abort", () => {
+        clearInterval(timer);
+      });
+    },
     onLeave: () => () => {
-      autosaveTimer.clear();
-      webSocket.disconnect();
+      saveEditorState();
     },
   },
 ];
 ```
+
+Unlike `onLeave`, the signal survives tree mutations: a `replace()` that drops the active route commits a departure, and the route's signals abort even though its definition — and so its `onLeave` — is gone.
 
 ### React to Param Changes
 
@@ -322,16 +403,22 @@ const routes: Route[] = [
 
 ### Hybrid: onNavigate + onEnter (orthogonal)
 
-Share common logic via `onNavigate`, add entry-only setup via `onEnter`. Both fire on entry (orthogonal dispatch); on param-change, only `onNavigate` fires because `onStay` is not defined.
+Share common logic via `onNavigate`, add work for the whole visit via `onEnter`. Both fire on entry (orthogonal dispatch); on param-change, only `onNavigate` fires because `onStay` is not defined. A connection per room is per-param work, so it lives in `onNavigate` — opened in `onEnter`, switching rooms would keep the old room connected.
 
 ```typescript
 const routes: Route[] = [
   {
     name: "chat",
     path: "/chat/:roomId",
-    onEnter: () => (toState) => chatSocket.connect(toState.params.roomId), // entry-only setup
-    onNavigate: () => (toState) => loadMessages(toState.params.roomId),    // every navigation, incl. entry
-    onLeave: () => () => chatSocket.disconnect(),
+    // the visit: switching rooms keeps the shortcuts, leaving the chat removes them
+    onEnter: () => (_toState, _fromState, signal) => {
+      window.addEventListener("keydown", onChatShortcut, { signal });
+    },
+    // every navigation, incl. entry: the next one closes this room's connection
+    onNavigate: () => (toState, _fromState, signal) => {
+      chatSocket.connect(toState.params.roomId, { signal });
+      loadMessages(toState.params.roomId, { signal });
+    },
   },
 ];
 ```
