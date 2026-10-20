@@ -107,10 +107,10 @@ The plugin implements the following hooks:
 | --------------------- | ----------- | ------------------------------------------------------ |
 | `onStart`             | ✅          | Subscribes to Navigation API `navigate` events         |
 | `onStop`              | ✅          | Unsubscribes from `navigate` events                    |
-| `onTransitionStart`   | ✅          | Writes captured `NavigationMeta` to `state.context.navigation` (browser-initiated only — programmatic `router.navigate()` has no captured meta at this point, so guards see `toState.context.navigation` as `undefined`) |
-| `onTransitionSuccess` | ✅          | Updates `NavigationHistoryEntry` state and browser URL         |
-| `onTransitionError`   | ✅          | Clears `capturedMeta` and `pendingTraverseKey`                 |
-| `onTransitionCancel`  | ✅          | Clears `capturedMeta` and `pendingTraverseKey`                 |
+| `onTransitionStart`   | ✅          | Takes the record the navigation staged — a browser navigation's or `traverseToLast()`'s, or, for the router's first transition, the activation's — and writes its `NavigationMeta` to `state.context.navigation` (programmatic `router.navigate()` stages none, so its guards see `toState.context.navigation` as `undefined`) |
+| `onTransitionSuccess` | ✅          | Publishes the metadata of the transition that succeeded; updates `NavigationHistoryEntry` state and browser URL |
+| `onTransitionError`   | —           | Not needed: a refused transition's record is never looked up again |
+| `onTransitionCancel`  | —           | Not needed: a cancelled transition's record is never looked up again |
 | `teardown`            | ✅          | Cleans up listeners, removes router extensions         |
 
 ### Hook Implementation Details
@@ -242,7 +242,7 @@ await router.traverseToLast("users.list");
 
 The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params` — the committed state and the address bar describe the same location after a traverse.
 
-The returned promise rejects when the navigation it starts is refused, and the refusal leaves nothing behind: the staged traverse is dropped, so the next, unrelated `navigate()` goes where it was asked to and carries its own metadata. This matters for the natural spelling — calling `traverseToLast` from a `router.subscribe` listener, which the router refuses as a nested navigation:
+The returned promise rejects when the navigation it starts is refused, and the refusal leaves nothing behind: the staged traverse is dropped, so the next, unrelated `navigate()` goes where it was asked to and carries its own metadata. The same holds when another navigation supersedes it while its guards are still running — Back, `navigation.navigate()`, `history.pushState()`, `router.navigate()`: the promise rejects with `TRANSITION_CANCELLED`, and the newer navigation lands where it was asked, because the browser traverses only for the transition `traverseToLast()` started ([#2754](https://github.com/greydragon888/real-router/issues/2754)). This matters for the natural spelling — calling `traverseToLast` from a `router.subscribe` listener, which the router refuses as a nested navigation:
 
 ```typescript
 const off = router.subscribe(() => {
@@ -374,9 +374,11 @@ The plugin writes context in two hooks:
 
 Both writes are visible in `subscribe()` callbacks.
 
+The metadata belongs to the transition the navigation starts. A browser navigation that supersedes a `router.navigate()` or `traverseToLast()` still in flight — one an async guard holds — publishes its own metadata, and its guards read it; a refusal of an unrelated call (`SAME_STATES`, `ROUTE_NOT_FOUND`) leaves the transition in flight its own ([#2753](https://github.com/greydragon888/real-router/issues/2753)).
+
 ### Cross-document load priming
 
-After a cross-document navigation (F5, browser back/forward across the JS context boundary, fresh URL bar entry, external link click), the plugin reads [`navigation.activation.navigationType`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation/navigationType) once in its constructor and primes the metadata for the first transition. This makes `state.context.navigation.navigationType` correctly report `"reload"` after F5 and `"traverse"` after cross-document back/forward — values that the in-document `navigate` event handler cannot observe (the JS context that handled the outgoing navigation no longer exists).
+After a cross-document navigation (F5, browser back/forward across the JS context boundary, fresh URL bar entry, external link click), the plugin reads [`navigation.activation.navigationType`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation/navigationType) once in its constructor and primes the metadata for the router's first transition or commit — a `start()` refused before it begins one, such as strict mode on a URL no route matches, leaves it to the next `start()`, and a plugin installed on a router whose `getState()` or `getPreviousState()` returns a state primes none. This makes `state.context.navigation.navigationType` correctly report `"reload"` after F5 and `"traverse"` after cross-document back/forward — values that the in-document `navigate` event handler cannot observe (the JS context that handled the outgoing navigation no longer exists).
 
 Browser support: Chrome 123+, Edge 123+, Firefox 147+, Safari 26.2+ (Baseline 2026). On Chrome 102–122 the first transition falls back to `"replace"`.
 
