@@ -50,7 +50,7 @@ All eight hooks are optional. Implement only what you need.
 | `onTransitionLeaveApprove` | `(toState: State, fromState?: State) => void`                                            | After deactivation guards pass, before activation guards run (LEAVE_APPROVED phase) |
 | `onTransitionSuccess`      | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => void`       | After successful navigation, state already updated                                  |
 | `onTransitionError`        | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => void` | When navigation fails, or is refused before it starts                               |
-| `onTransitionCancel`       | `(toState: State, fromState?: State) => void`                                            | When navigation is cancelled by a concurrent navigation                             |
+| `onTransitionCancel`       | `(toState: State, fromState?: State) => void`                                            | When a navigation is cancelled — by a newer navigation or `navigateToNotFound()`, `stop()` / `dispose()`, an aborted `opts.signal`, or a guard or `subscribeLeave` listener that cancels it quietly |
 | `teardown`                 | `() => void`                                                                             | When the plugin is removed via the unsubscribe function or `router.dispose()`       |
 
 A few things worth noting:

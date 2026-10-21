@@ -202,6 +202,8 @@ lifecycle.addActivateGuard("dashboard", () => {
 
 If the signal fires while `fetch()` is in flight, it throws an `AbortError`. The router catches that and converts it to a `CANCELLED` error. Your guard doesn't need to handle it explicitly.
 
+A guard can also cancel the navigation itself without reporting an error: throw, or reject with, `new RouterError(errorCodes.TRANSITION_CANCELLED)`. `navigate()` rejects with `CANCELLED`, `onTransitionCancel` fires and `onTransitionError` does not — the outcome of a navigation a newer one cancels ([#2787](https://github.com/greydragon888/real-router/issues/2787)). An `AbortError` from a controller of the guard's own, not the router's `signal`, is treated the same way.
+
 You can also check `signal.aborted` manually if you need to bail out of non-fetch async work:
 
 ```typescript

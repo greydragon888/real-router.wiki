@@ -210,7 +210,7 @@ The `{ route, nextRoute, signal }` wrapper passed to your listener is `Object.fr
 
 ## Error Handling
 
-Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR` and reject `navigate()` with the original error (a sync throw is **not** converted to `CANCELLED`). Each listener runs independently — a failure in one does **not** prevent others from executing (sync listeners all run; async listeners settle via `Promise.allSettled`). Error precedence is **sync-first**: a synchronous throw takes priority over any async rejection. Among multiple sync throws the first wins; with async rejections only (no sync throw) the first in registration order is re-thrown.
+Errors in `subscribeLeave()` callbacks propagate as `TRANSITION_ERROR` and reject `navigate()` with the original error — a value that is not an `Error` arrives wrapped in one — and a sync throw is **not** converted to `CANCELLED`. The exception is a `RouterError(TRANSITION_CANCELLED)` a listener throws or rejects with: that cancels the navigation quietly — `navigate()` rejects with that error and `TRANSITION_CANCEL` fires instead of `TRANSITION_ERROR` ([#2787](https://github.com/greydragon888/real-router/issues/2787)). Each listener runs independently — a failure in one does **not** prevent others from executing (sync listeners all run; async listeners settle via `Promise.allSettled`). Error precedence is **sync-first**: a synchronous throw takes priority over any async rejection. Among multiple sync throws the first wins; with async rejections only (no sync throw) the first in registration order is re-thrown.
 
 ```typescript
 router.subscribeLeave(({ route }) => {
