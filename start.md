@@ -5,7 +5,7 @@
 - **What it does**: Starts the router and performs initial navigation to the specified state. This is the entry point for activating the router in an application. The method validates input data, performs transition to the initial state through guards, and marks the router as started only after a successful transition.
 - **When to use**:
   - When initializing the application to activate routing
-  - After `stop()` to restart the router
+  - After `stop()` to restart the router — from your own code, a guard or a microtask: from inside a router event listener (a `$stop` listener of a top-level `stop()` aside) the restart is refused (see [Possible Errors](#6-possible-errors))
 
 ## 2. Signature
 
@@ -55,6 +55,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error. ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (and since by the reentrancy ban — `$start` is a counted dispatch). Before that fix an `onStart` navigating to the boot's own route committed first, so the boot met its same-state check and `await start()` threw `SAME_STATES` while the router sat active and holding the right state
 - **Special cases**:
   - On repeated call to started router rejects with `ALREADY_STARTED`
+  - A restart called synchronously from inside a navigation the router has not finished with **throws** `REENTRANT_NAVIGATION` instead of returning a Promise
 
 ## 5. Side Effects
 
@@ -77,6 +78,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 | Condition | Error Code | Description |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
 | Router already started | `ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
+| Start or restart from inside a router event listener (a `$stop` listener of a top-level `stop()` aside), an `abort` listener of a navigation's signal, a navigation being prepared, or `replace()`'s revalidation — a retry from a failed start's own `TRANSITION_ERROR` listener included | `REENTRANT_NAVIGATION` | **Throws synchronously** — the same windows in which [navigate](./navigate#reentrant-navigation-from-a-transition-listener-banned) is refused. `stop()` there is allowed; defer the `start()`: `queueMicrotask(() => void router.start(path))` |
 | Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
 | Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
 | Matched route has a dynamic `forwardTo` that cannot resolve | native `Error`/`TypeError`, **no `code`** | The boot matches the path, which resolves the forward; the four refusals of [forwardState](./forwardState) **reject** the Promise. ⚠ `allowNotFound: true` does NOT rescue the ghost-route case — measured, the refusal is identical with the option on and off, because the throw is upstream of the not-found fallback |
@@ -130,7 +132,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
-- Fire-and-forget usage is safe: expected errors (`CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior
+- Fire-and-forget usage is safe: expected errors (`CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior. A refused restart (`REENTRANT_NAVIGATION`) throws synchronously, so `void router.start(path)` does not swallow it
 
 ### Event Lifecycle
 

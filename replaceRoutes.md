@@ -165,7 +165,7 @@ router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 > | from the window | refused with |
 > | --- | --- |
 > | `add` · `remove` · `update` · `clear` · `replace` · `setRootPath` | `REENTRANT_TREE_MUTATION` |
-> | `navigate` and the rest of the navigate family | `REENTRANT_NAVIGATION` |
+> | `navigate` and the rest of the navigate family, and `start()` after `stop()` | `REENTRANT_NAVIGATION` |
 >
 > Both throw **synchronously**, and both messages name the remedy —
 > `queueMicrotask(() => routes.replace(...))`, `queueMicrotask(() => router.navigate(...))`.

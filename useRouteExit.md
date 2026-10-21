@@ -125,6 +125,8 @@ useRouteExit(async ({ signal }) => {
 });
 ```
 
+Keep the `abort` listener to cleanup. The router aborts this `signal` while it cancels the navigation, so a `router.navigate()` (or `router.start()`) called synchronously from the listener throws `REENTRANT_NAVIGATION` — and a throw inside an `abort` listener reaches the platform as an uncaught exception (in Node it ends the process). Defer it with `queueMicrotask` if the listener must navigate.
+
 If the Promise **rejects**, the router rejects `navigate()` with the handler's **original error** and emits `TRANSITION_ERROR` — it is **not** re-coded to `CANCELLED`. `CANCELLED` arises only when the navigation's `signal` aborts (a superseding `navigate()`, `router.stop()`, `router.dispose()`, or an external `opts.signal`).
 
 ## 6. Common Recipes
