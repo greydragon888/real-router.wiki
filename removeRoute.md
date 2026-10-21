@@ -327,14 +327,7 @@ If a navigation is in progress, the route can still be removed — the guard abo
 
 The warning is emitted **after** the removal, so a `name` that is not a route gets only the ordinary `not found. No changes made.` — it is not told a navigation may have died of a removal that never happened.
 
-**Which code you see depends on the channel**, and the two do not agree:
-
-| | removal lands while the guard walk is still **synchronous** | …once it has **gone async** |
-| --- | --- | --- |
-| the rejected `navigate()` promise | `"CANCELLED"` | `"ROUTE_NOT_FOUND"` |
-| `onTransitionError` | `"ROUTE_NOT_FOUND"` | `"ROUTE_NOT_FOUND"` |
-
-`onTransitionCancel` does **not** fire on this path in either case — the failure is reported through `onTransitionError` even when the promise rejects with `"CANCELLED"`. So match on the code you actually receive on the channel you are listening to; if you need one predicate for both, `onTransitionError` is the stable one.
+**Both channels report `"ROUTE_NOT_FOUND"`** — the rejected `navigate()` promise and `onTransitionError` — whether the removal lands while the guard walk is still synchronous or once it has gone async ([#2788](https://github.com/greydragon888/real-router/issues/2788)). `onTransitionCancel` does **not** fire on this path.
 
 Either way the committed state is left where it was, on a route that still exists — which is why the removal is allowed at all.
 

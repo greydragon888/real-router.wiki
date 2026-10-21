@@ -188,6 +188,7 @@ useRouteExit(async ({ signal }) => {
 });
 ```
 
+- **Overlapping Backs.** A Back pressed while another one is still held by a guard is labelled `back` when it lands: its `popstate` waits for the transition the URL plugin starts for it, and a refusal of a navigation to another address in between leaves it alone. When the held Back is refused or cancelled quietly, the URL plugin returns and drops the Back waiting behind it, and the next navigation is labelled `forward`.
 - **Teardown.** `tracker.destroy()` removes the `popstate` listener and the attribute.
 - **SSR.** Without a `document` it returns a no-op instance, so the same bootstrap code runs on the server.
 - **A live router only.** The tracker follows the router's transitions through `getPluginApi`. A plain object, or a router built by another copy of `@real-router/core`, is refused.

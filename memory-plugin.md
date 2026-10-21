@@ -80,9 +80,9 @@ The plugin implements the following hooks:
 
 #### onTransitionSuccess
 
-Called after every successful navigation. Behavior depends on the `navigatingFromHistory` flag and the `replace` navigation option:
+Called after every successful navigation. Behavior depends on whose commit it is and on the `replace` navigation option:
 
-1. **If replaying history** (`back()`/`forward()`/`go()` in progress): Skip recording — the navigation was triggered by the plugin itself.
+1. **A restore's own commit** — the navigation a `back()`/`forward()`/`go()` started: nothing is recorded. Each of those calls files its target and direction under the `context` of the navigation it starts (`onTransitionStart`, inside the call), and the committed state carries that `context`, so the commit is recognised by its own navigation — not by timing, and not by the `source` tag every restore carries.
 2. **If `replace: true`** and history is non-empty: Overwrite the current entry.
 3. **Otherwise**: Discard any forward history (entries after current index), push new entry, trim oldest entries if over `maxHistoryLength`.
 
@@ -124,17 +124,17 @@ A `navigate()` fired in the **same tick** as `back()`/`forward()`/`go()` — the
 
 ### Guard Interaction
 
-Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` navigation. The plugin uses **optimistic index updates**:
+Guards (`canActivate`, `canDeactivate`) can block `back()`/`forward()`/`go()` navigation. `canGoBack()`/`canGoForward()` and the next `back()`/`forward()`/`go()` read one position: **the entry the restore in flight moves to, else the entry the router shows**.
 
-1. `#go(delta)` moves `#index` **synchronously** to the target before firing `router.navigate()`.
-2. While the navigation is in flight, `canGoBack()`/`canGoForward()` reflect the **intended target** (not the current router state).
-3. If a guard rejects, the rejection handler reverts `#index` to its previous value.
-4. A `#goGeneration` counter protects against superseded reverts: if a second `#go()` runs before the first settles, the first handler finds a mismatch and skips the revert — the second call's optimistic target wins.
-5. The router also refuses a **nested** navigation on the spot, which is what `back()` from inside a `router.subscribe` listener meets. That refusal is synchronous and never reaches a rejection handler, so `#go` unwinds it through the same path.
+1. A restore moves the position once its navigation is announced — `onTransitionStart`, which fires inside the call — so while that navigation is in flight the position reflects the **intended target**.
+2. It stops moving it once its navigation's promise rejects — a guard block, a quiet cancel — and the position is again the entry the router shows; a `TRANSITION_ERROR` or `TRANSITION_CANCEL` listener, which runs before that, still reads the target. Nothing is reverted, so no failure restores a position another navigation has moved since.
+3. A newer restore takes the position over, and the one it cancelled leaves it alone: two quick `back()` calls whose second is refused leave the stack on the entry the router shows.
+4. A navigation that commits over a restore still in flight applies to the entry that restore moves to — its push truncates after it, its replace overwrites it.
+5. A refusal before the navigation is announced never moves the position: the router's synchronous refusal of a **nested** navigation, which `back()` from inside a `router.subscribe` listener meets, or `ROUTE_NOT_FOUND` for an entry whose route was removed.
 
-The end result: from the caller's perspective, a blocked navigation leaves the index unchanged and the next `back()`/`forward()` call retries the same target entry.
+The end result: from the caller's perspective, a blocked navigation leaves the stack where the router stands and the next `back()`/`forward()` call retries the same target entry.
 
-Point 5 matters more than a misreported `canGoBack()`: `#index` is where the next push truncates the entry list, so an index left one slot behind **deletes the page the user is standing on**. Calling `back()` from a subscription is the obvious way to write "when we land here, go back" — defer it instead:
+Point 5 matters more than a misreported `canGoBack()`: the position is where the next push truncates the entry list, so a stale one **deletes the page the user is standing on**. Calling `back()` from a subscription is the obvious way to write "when we land here, go back" — defer it instead:
 
 ```typescript
 router.subscribe(() => {
@@ -146,8 +146,8 @@ router.subscribe(() => {
 
 ```typescript
 // Route "admin" has a guard that rejects unauthorized users
-router.back(); // tries to go to "admin" — #index moves optimistically, guard blocks, revert
-// After revert: canGoBack() still true
+router.back(); // tries to go to "admin" — the position follows the restore, the guard blocks
+// After the block: the stack stands where the router does, canGoBack() still true
 // After user logs in:
 router.back(); // retries "admin" — succeeds this time
 ```
@@ -158,9 +158,11 @@ router.back(); // retries "admin" — succeeds this time
 
 ### Short-circuit: `back()`/`forward()` to entry with same path
 
-If `back()` or `forward()` would land on a history entry whose `path` equals the current router state path (e.g. history `[home, home]` after a `replace`), the plugin updates `#index` synchronously and skips `router.navigate()`. `canGoBack()`/`canGoForward()` reflect the new index immediately.
+If `back()` or `forward()` would land on a history entry whose `path` equals the current router state path (e.g. history `[home, home]` after a `replace`), the stack lands on that entry synchronously and the plugin skips the navigation. `canGoBack()`/`canGoForward()` reflect the new position immediately.
 
 `state.context.memory` is rewritten in place during the short-circuit: `direction` is set to `"back"` or `"forward"` and `historyIndex` to the new index, so a **synchronous** `router.getState().context.memory` read right after `back()`/`forward()` reflects the move (fixed). The state object reference is preserved (no full transition).
+
+The short-circuit holds only while no restore is in flight: one in flight is about to move the router off that path. Then the entry is restored with `force`, which supersedes the restore in flight and keeps the same state from being refused `SAME_STATES` — a `back(); back()` whose first restore an async guard holds ends on the second's entry.
 
 A short-circuit emits **no transition event**, however: it returns before `navigateToState`, so `router.subscribe` listeners and framework adapters (which re-render on `TRANSITION_SUCCESS`) are **not** notified. A same-path `back()`/`forward()` is a metadata-only move — the visible route does not change — so event-based consumers read the updated `context.memory` only on the next emitted transition.
 

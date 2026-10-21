@@ -227,11 +227,12 @@ await router.navigate(
 );
 ```
 
-The flag is **preserved** until a successful, non-cancelled loader write.
-A navigation that lands on a route without an entry, a `client-only`
-route, a mode-only entry, one cancelled mid-loader (newer `navigate()`
-aborts the older controller), or whose loader rejects all leave the flag
-set for the next attempt. Idempotent — multiple `invalidate()` calls
+The flag is **preserved** until a navigation that carries the refresh
+commits. A navigation that lands on a route without an entry, a
+`client-only` route, a mode-only entry, one refused or cancelled — before
+or after its loader ran — or whose loader rejects all leave the flag set
+for the next attempt, and so does an `invalidate()` made after the
+loader ran. Idempotent — multiple `invalidate()` calls
 between refreshes collapse to a single re-run. Surgical for multi-namespace
 routes — only `"rsc"` re-runs; a side-by-side
 [`@real-router/ssr-data-plugin`](./ssr-data-plugin) keeps its cached
@@ -465,7 +466,7 @@ If a loader throws (sync or async), the error propagates through the `start()` p
 
 ### `invalidate(router, "rsc")` is fire-and-forget
 
-`invalidate()` returns `void`. The flag is consumed in the awaited LEAVE_APPROVE phase of the *next* navigation. An in-flight transition completes unchanged; the following navigation refreshes. This preserves "one transition = one `state.context` snapshot". Survives `cloneRouter()` boundaries — each clone has its own flag set (the registry is `WeakMap<Router, Set<string>>`).
+`invalidate()` returns `void`. The flag is read in the awaited LEAVE_APPROVE phase of the *next* navigation and cleared when that navigation commits. An in-flight transition completes unchanged; the following navigation refreshes. This preserves "one transition = one `state.context` snapshot". Survives `cloneRouter()` boundaries — each clone has its own flags (the registry is `WeakMap<Router, Map<string, number>>`).
 
 ### Post-hydration scratchpad rarely fires for RSC
 

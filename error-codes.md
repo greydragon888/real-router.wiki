@@ -106,7 +106,7 @@ await router.start();
 
 - When navigating to a non-existent route name
 - When matching a path that doesn't correspond to any route
-- When a route is removed during an async navigation
+- When the route a navigation is heading for is removed during it — on the synchronous and the asynchronous guard walk alike, as `onTransitionError` reports it ([#2788](https://github.com/greydragon888/real-router/issues/2788))
 - **Strict-mode entry points** (`allowNotFound: false`) — all three surface this code consistently for the navigations they take:
   - `router.start(path)` rejects its Promise
   - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state ([#2740](https://github.com/greydragon888/real-router/issues/2740))
@@ -338,10 +338,9 @@ router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not d
 - External `AbortSignal` was aborted (via `opts.signal`)
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
-- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does ([#2787](https://github.com/greydragon888/real-router/issues/2787))
-- Route was removed during navigation
-- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the synchronous guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`).
-- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — not only a guard's error. A `ROUTE_NOT_FOUND` from the commit door, raised because a route was removed mid-navigation, arrives the same way, and on the SYNCHRONOUS guard walk that is the only place it can be read: `error.code` says `CANCELLED` there while `onTransitionError` says `ROUTE_NOT_FOUND`. Classify on `reason` when the cause matters.
+- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does ([#2787](https://github.com/greydragon888/real-router/issues/2787)). The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead ([#2796](https://github.com/greydragon888/real-router/issues/2796))
+- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`), whether or not an async guard holds the redirect's target ([#2788](https://github.com/greydragon888/real-router/issues/2788)).
+- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — a guard's refusal or error that arrives after its navigation was cancelled. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks ([#2788](https://github.com/greydragon888/real-router/issues/2788)). Classify on `reason` when the cause of a cancellation matters.
 
 **How to fix**: This is often intentional; handle gracefully.
 

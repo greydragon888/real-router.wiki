@@ -199,7 +199,7 @@ The plugin uses an interceptor instead of lifecycle hooks for data loading. This
 | Interception | What It Does |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `addInterceptor("start", fn)` | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`. |
-| `router.subscribeLeave(fn)` | Two things, on **every** navigation. **(1)** Publishes the destination route's SSR mode to `state.context.ssrDataMode` (#1915) — a `Map.get`, a `claim.write`, and, for the function form, the resolver call. Without it `getSsrDataMode` answered `"full"` for an `ssr: false` route after any client navigation. **(2)** The CSR revalidation channel: peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase, and when stale + the destination has a loader entry, re-runs the loader and writes the fresh payload **before** `TRANSITION_SUCCESS` fires. That half stays `WeakMap.get → Set.has → return` when no flag is set. |
+| `router.subscribeLeave(fn)` | Two things, on **every** navigation. **(1)** Publishes the destination route's SSR mode to `state.context.ssrDataMode` (#1915) — a `Map.get`, a `claim.write`, and, for the function form, the resolver call. Without it `getSsrDataMode` answered `"full"` for an `ssr: false` route after any client navigation. **(2)** The CSR revalidation channel: peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase, and when stale + the destination has a loader entry, re-runs the loader and writes the fresh payload **before** `TRANSITION_SUCCESS` fires. That half stays `WeakMap.get → Map.get → return` when no flag is set. The flag is cleared by `onTransitionSuccess` when the navigation that carries the refresh commits. |
 
 ### State Context: `state.context.data`
 
@@ -265,7 +265,7 @@ router.start(url)
                      state.context.{data, ssrDataMode, ssrDataDeferred?, ssrDataDeferredKeys?}
 ```
 
-The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek `isStale`, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, then `clearStale` only on a successful, non-cancelled write. See [§9](#8-revalidation-with-invalidaterouter-data) for the full semantics.
+The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek the stale mark, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, and record the refresh under that `context`; the plugin's `onTransitionSuccess` clears the flag when that navigation commits, unless an `invalidate()` came after the loader ran. See [§9](#8-revalidation-with-invalidaterouter-data) for the full semantics.
 
 **Timing note:** Because the writes happen inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behaviour for SSR — read from the returned state, not from a subscription.
 
@@ -333,7 +333,7 @@ This plugin intercepts `start()` only — not `navigate()`:
 | `navigate()` | ❌ (default) | CSR hot path — data loading after state change is useless without subscription |
 | `navigate()` | ✅ via `subscribeLeave` listener — **only when `invalidate(router, "data")` was called** | Explicit opt-in CSR refresh channel (see [§8](#8-revalidation-with-invalidaterouter-data)) |
 
-CSR data fetching is otherwise the application's responsibility (React Query, Suspense, `useEffect`, etc.). The `subscribeLeave` listener is cheap when no flag is set — a `WeakMap.get` + `Set.has` early-return.
+CSR data fetching is otherwise the application's responsibility (React Query, Suspense, `useEffect`, etc.). The `subscribeLeave` listener is cheap when no flag is set — a `WeakMap.get` + `Map.get` early-return.
 
 ## 8. Revalidation with `invalidate(router, "data")`
 
@@ -366,14 +366,15 @@ await router.navigate(
 );
 ```
 
-The flag is **preserved** until a successful, non-cancelled loader write.
-A navigation that lands on a route without an entry, a `client-only`
-route, a mode-only entry, one cancelled mid-loader (newer `navigate()`
-aborts the older controller), or whose loader rejects all leave the flag
-set for the next attempt. Idempotent — multiple `invalidate()` calls
+The flag is **preserved** until a navigation that carries the refresh
+commits. A navigation that lands on a route without an entry, a
+`client-only` route, a mode-only entry, one refused or cancelled — before
+or after its loader ran — or whose loader rejects all leave the flag set
+for the next attempt, and so does an `invalidate()` made after the
+loader ran. Idempotent — multiple `invalidate()` calls
 between refreshes collapse to a single re-run. Survives `cloneRouter()`
-boundaries — each clone has its own flag set (the registry is
-`WeakMap<Router, Set<string>>`).
+boundaries — each clone has its own flags (the registry is
+`WeakMap<Router, Map<string, number>>`).
 
 Surgical for multi-namespace routes — only `"data"` re-runs; a
 side-by-side [`@real-router/rsc-server-plugin`](./rsc-server-plugin)

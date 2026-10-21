@@ -43,15 +43,16 @@ interface RouterError extends Error {
 
 ### Reading a restated failure
 
-When the router has already left a transition by the time it settles the failure, it **restates** that failure as `TRANSITION_CANCELLED` and keeps the original whole on `reason`. So `error.code` alone is not enough to classify what went wrong — and which one you get depends on whether the guard walk was still synchronous:
+When a navigation was already cancelled by the time it settles a failure — a guard that redirects and then refuses or throws, among others — the router **restates** that failure as `TRANSITION_CANCELLED` and keeps the original whole on `reason`. So `error.code` alone says that the navigation was cancelled, not what its guard decided:
 
 ```typescript
-// A route removed by the activation guard of the navigation heading for it:
-//   synchronous guard  → { code: "CANCELLED", reason: { code: "ROUTE_NOT_FOUND", routeName: "a" } }
-//   asynchronous guard → { code: "ROUTE_NOT_FOUND", routeName: "a" }
+// A guard that redirects to another state and then refuses (a redirect to
+// the state the router already shows is refused SAME_STATES, cancels
+// nothing, and the guard's CANNOT_ACTIVATE stands):
+//   navigate() → { code: "CANCELLED", reason: { code: "CANNOT_ACTIVATE", … } }
 //
-// `onTransitionError` reports "ROUTE_NOT_FOUND" on BOTH — it is only the
-// rejected promise that varies.
+// The redirect owns the router, and the cancelled navigation reports no
+// `onTransitionError`.
 const rootCode = (error: RouterError): string | undefined => {
   if (error.code !== "CANCELLED") {
     return error.code;
@@ -65,7 +66,7 @@ const rootCode = (error: RouterError): string | undefined => {
 };
 ```
 
-Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation failed rather than on the fact that it did. The router itself does this: `start()` reads `reason` to decide whether a boot whose route was removed mid-window may degrade into the not-found state.
+Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation was cancelled rather than on the fact that it was. A navigation's own failure is not restated: a route removed by the activation guard of the navigation heading for it rejects `ROUTE_NOT_FOUND` on the synchronous and the asynchronous guard walk alike, the code `onTransitionError` reports ([#2788](https://github.com/greydragon888/real-router/issues/2788)).
 
 ## Methods
 

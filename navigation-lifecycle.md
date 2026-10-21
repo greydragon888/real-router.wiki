@@ -152,6 +152,7 @@ Navigation can fail at several points. Each failure produces a specific error co
 | Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Navigation cancelled                | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 | A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`, or an `AbortError` in a guard) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
+| A guard holds the cancellation the router created for another navigation — what it aborted that navigation's signal with, or that navigation's rejection ([#2796](https://github.com/greydragon888/real-router/issues/2796)) | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
 
 **NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
