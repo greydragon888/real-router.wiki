@@ -128,7 +128,7 @@ unsub(); // Safe
 
 Validation order: the disposed check runs first and is always on; the event-name and callback-type checks follow **only when the validation plugin is installed**; then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()` — those two are core's own, and fire with or without the plugin (measured).
 
-**Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
+**Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. The count is per event, so it includes the hooks plugins register, and a registration made by `usePlugin` warns as `[router.usePlugin]`. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 
 ### Duplicate-Registration Contract — Strict (throws)
 

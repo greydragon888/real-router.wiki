@@ -128,7 +128,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - `ROUTER_START` marks the start pipeline entering the navigation — two-phase, it fires **before** the transition. A guard-blocked start still emits `ROUTER_START`, then `TRANSITION_ERROR` and a balancing `ROUTER_STOP` (plugin `onStart`/`onStop` stay paired); only the strict not-found path (`allowNotFound: false`) rejects before `ROUTER_START`
 - `TRANSITION_ERROR` is emitted for ALL error types
 - A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error
-- An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not `router.navigate` — so operators can filter start failures distinctly from navigation failures
+- An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not under the bare `router` channel, where an unexpected navigation rejection logs — so operators can filter start failures distinctly from navigation failures
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order

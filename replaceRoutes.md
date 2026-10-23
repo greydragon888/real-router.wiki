@@ -62,7 +62,7 @@ Route structure is the same as [`add()`](addRoute#route-structure) — `name`, `
 - **Route store**: Route tree, definitions, matcher, config are completely replaced
 - **State** (revalidated against the new tree, then **subscribers are notified**; hybrid guard check):
   - **Survivor** — if the URL still maps to the **same route name**, the state is kept and re-committed, carrying its plugin `context` and route-meta; guards are **not** re-run (the user was already legitimately here — parity with `update()`). ⚠ Your code cannot move that URL's owner during the revalidation — the window refuses route-CRUD, see the window note below
-  - **Route-identity change** — if the URL now maps to a **different** route (an ownership reshuffle, or a newly-added `forwardTo`), that route's **activation** guards are consulted: committed on pass, routed to `navigateToNotFound` on a block (or an async guard that can't be evaluated synchronously) — a guarded route is **never silently activated**. A guard that tries to remove the route on its way out is refused with `REENTRANT_TREE_MUTATION` — see the window note below. ⚠ `canDeactivate` on the route you are leaving is **not** consulted on any revalidation arm: a tree swap is something your app did, not a departure the user chose, and there is no "stay" to offer — the old route may be gone or may now live at another path. **Check for unsaved work before calling `replace()`**, not in a guard
+  - **Route-identity change** — if the URL now maps to a **different** route (an ownership reshuffle, or a newly-added `forwardTo`), that route's **activation** guards are consulted: committed on pass, routed to `UNKNOWN_ROUTE` on a block (or an async guard that can't be evaluated synchronously) — a guarded route is **never silently activated**. A guard that tries to remove the route on its way out is refused with `REENTRANT_TREE_MUTATION` — see the window note below. ⚠ `canDeactivate` on the route you are leaving is **not** consulted on any revalidation arm: a tree swap is something your app did, not a departure the user chose, and there is no "stay" to offer — the old route may be gone or may now live at another path. **Check for unsaved work before calling `replace()`**, not in a guard
   - **`UNKNOWN_ROUTE`** if the URL stopped belonging to the state being committed — the route absent from the new tree, or the consulted activation guard blocking — surfaced as not-found (`getState()` becomes `UNKNOWN_ROUTE`, **not** `undefined`) and `TRANSITION_SUCCESS` fires, so adapters re-render
   - The revalidation `TRANSITION_SUCCESS` carries a distinguishable `revalidate: true` opt so a plugin's `onTransitionSuccess` can tell it apart from a real navigation
 - **Lifecycle handlers**:
@@ -302,7 +302,7 @@ routesApi.replace([{ name: "home", path: "/" }]);
 - **Unstarted router**: Works — no active state to revalidate, so `getState()` stays `undefined` (no event)
 - **Stopped router**: Works — no state revalidation (state is already `undefined`)
 - **Disposed router**: Throws `RouterError` with `DISPOSED` code
-- **During navigation**: Logged no-op (`logger.error`) — not silent
+- **During navigation**: Logged no-op — `logger.error` on the channel `"router.replace"`: `Cannot replace routes while navigation is in progress. Wait for navigation to complete.` — not silent
 - **Nested routes**: Fully supported via `children`
 - **Validation**: Requires [@real-router/validation-plugin](./validation-plugin). External guards are preserved regardless of validation mode
 

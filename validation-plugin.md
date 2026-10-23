@@ -56,7 +56,7 @@ await router.start("/");
 | Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`                                                                                                                                      |
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
-| Event bus     | Event name format, listener args, listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener`                                             |
+| Event bus     | Event name format, listener args, listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)          |
 | Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.

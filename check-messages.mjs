@@ -705,7 +705,7 @@ function quotedSpans(text) {
 /**
  * The logger channels a page quotes: a double-quoted `"router"` or
  * `"router.<name>"`, in prose or inside a fence — a channel is a string VALUE, and
- * pages write it as one (`if (context === "router.navigate")`).
+ * pages write it as one (`if (context === "router.start")`).
  *
  * ⚠ An attribute value is markup, not a quote: the Vue examples on these pages
  * write `:router="router"` thirteen times.
