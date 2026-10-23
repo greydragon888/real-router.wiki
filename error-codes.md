@@ -476,7 +476,7 @@ router.subscribe(() => {
 });
 ```
 
-**Not** thrown from a **guard** the transition runs — it runs after the announce, so `navigate(...)` + `return false` is an ordinary supersede — nor from `matchPath()`, which runs the same interceptors but prepares no navigation.
+**Not** thrown from a **guard** the transition runs — it runs after the announce, so calling `navigate(...)` and returning `false` is an ordinary supersede — nor from `matchPath()`, which runs the same interceptors but prepares no navigation.
 
 See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for the full rules.
 
