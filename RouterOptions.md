@@ -445,6 +445,8 @@ interface LoggerConfig {
 
 > **Note — `context` names the call, so you can filter on it.** Every log the router itself emits opens with either `router`, where several calls reach one message, or `router.<call>` for one of them — `"router.start"`, `"router.usePlugin"`, `"router.replace"`. The console rendering is `[context] message`, and `callback` receives that same string verbatim as its second argument, so `if (context === "router.start")` is a usable filter. Navigation's own messages — an unexpected rejection, a navigation cancelled by a newer one — come under bare `router`, because several navigating calls reach each of them. The set is **not** closed: a plugin logging through the router picks its own context.
 
+> **Note — the callback cannot navigate the router that logs.** The router logs from the middle of its own operations, so `navigate()` / `navigateToDefault()` / `navigateToNotFound()`, or a `start()` after `stop()`, called synchronously inside `callback` throws `REENTRANT_NAVIGATION` ([#2786](https://github.com/greydragon888/real-router/issues/2786)). Defer it — `queueMicrotask(() => void router.navigate(...))`. Navigating another router from the callback is unaffected.
+
 #### Logger Level Thresholds
 
 | Level | `log()` | `warn()` | `error()` |

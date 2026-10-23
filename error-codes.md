@@ -338,7 +338,7 @@ router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not d
 - External `AbortSignal` was aborted (via `opts.signal`)
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
-- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does ([#2787](https://github.com/greydragon888/real-router/issues/2787)). The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead ([#2796](https://github.com/greydragon888/real-router/issues/2796))
+- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does ([#2787](https://github.com/greydragon888/real-router/issues/2787)). The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard or a `subscribeLeave` listener holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead — a listener's with `CANNOT_DEACTIVATE` ([#2796](https://github.com/greydragon888/real-router/issues/2796), [#2786](https://github.com/greydragon888/real-router/issues/2786))
 - A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`), whether or not an async guard holds the redirect's target ([#2788](https://github.com/greydragon888/real-router/issues/2788)).
 - ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — a guard's refusal or error that arrives after its navigation was cancelled. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks ([#2788](https://github.com/greydragon888/real-router/issues/2788)). Classify on `reason` when the cause of a cancellation matters.
 
@@ -454,15 +454,17 @@ See [plugin-architecture](./plugin-architecture) and [State](./State) for the fu
 
 **When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`, and a `start()` on a router that is not running (after `stop()`, or after a `start()` that failed before its boot began), called synchronously from inside a navigation the router has not finished with —
 
-- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, a plugin `onStart` hook / a raw `ROUTER_START` listener, or an `abort` listener of the `signal` a guard or a `subscribeLeave` listener was handed, while the router cancels that navigation (a superseding navigation, `navigateToNotFound()`, `stop()`, `dispose()`, an aborted `opts.signal`, a guard or `subscribeLeave` listener that cancels it quietly) or settles its synchronous failure (a guard that refuses or throws, a `subscribeLeave` listener that throws, a commit that fails);
+- **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, a plugin `onStart` hook / a raw `ROUTER_START` listener, a plugin `onStop` hook / a raw `ROUTER_STOP` listener while `dispose()` stops the router, or an `abort` listener of the `signal` a guard or a `subscribeLeave` listener was handed, while the router cancels that navigation (a superseding navigation, `navigateToNotFound()`, `stop()`, `dispose()`, an aborted `opts.signal`, a guard or `subscribeLeave` listener that cancels it quietly) or settles its synchronous failure (a guard that refuses or throws, a `subscribeLeave` listener that throws, a commit that fails);
 - **while the navigation is being prepared**: a `forwardState` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, or a `defaultRoute` / `defaultParams` / `defaultSearch` option callback. **Not** `decodeParams` — it runs from `matchPath`, which prepares no navigation;
+- **from the logger's `callback`**: the router logs from the middle of its own operations, so the callback is a window wherever it is called;
+- **from a `canDeactivate` guard [`navigateToNotFound()`](./navigateToNotFound) consults**: that door commits from the state it read before asking the guard, so the guard does not redirect;
 - **during [`replace()`](./replaceRoutes)'s revalidation**: a `subscribeChanges` handler, the route's `decodeParams` the revalidating `matchPath` invokes, and — on a route-identity change — the activation guards it consults.
 
 Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a router listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log. Thrown from inside an `abort` listener it reaches the platform, which reports it as an uncaught exception — in Node that ends the process.
 
 A `start()` on a router that is already started is answered [`ROUTER_ALREADY_STARTED`](#router_already_started) inside these windows too.
 
-**How to fix**: defer past the current call. Since the error says this itself, and says which of the three windows you are in — the message differs between the dispatch, the preparation and the revalidation, because an interceptor is not a listener.
+**How to fix**: defer past the current call. Since the error says this itself, and says which window you are in — each has a message of its own, because an interceptor, the logger's callback and a consulted guard are not listeners.
 
 ```typescript
 router.subscribe(() => {
@@ -474,7 +476,7 @@ router.subscribe(() => {
 });
 ```
 
-**Not** thrown from a **guard** — a guard runs after the announce, so `navigate(...)` + `return false` is an ordinary supersede — nor from `matchPath()`, which runs the same interceptors but prepares no navigation.
+**Not** thrown from a **guard** the transition runs — it runs after the announce, so `navigate(...)` + `return false` is an ordinary supersede — nor from `matchPath()`, which runs the same interceptors but prepares no navigation.
 
 See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for the full rules.
 

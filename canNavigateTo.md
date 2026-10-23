@@ -287,7 +287,8 @@ lifecycle.addActivateGuard("premium", () => async () => {
   return hasAccess;
 });
 
-// Async guard cannot be evaluated synchronously → returns false
+// Async guard cannot be evaluated synchronously → returns false; its promise is
+// consumed, so a later rejection is not an unhandled one (#2797)
 expect(router.canNavigateTo("premium")).toBe(false);
 // Core emits NO console output. With @real-router/validation-plugin registered, logs:
 //   [router.canNavigateTo] Guard for "premium" returned a Promise.

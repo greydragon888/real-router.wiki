@@ -5,7 +5,7 @@
 - **What it does**: Starts the router and performs initial navigation to the specified state. This is the entry point for activating the router in an application. The method validates input data, performs transition to the initial state through guards, and marks the router as started only after a successful transition.
 - **When to use**:
   - When initializing the application to activate routing
-  - After `stop()` to restart the router — from your own code, a guard or a microtask: from inside a router event listener (a `$stop` listener of a top-level `stop()` aside) the restart is refused (see [Possible Errors](#6-possible-errors))
+  - After `stop()` to restart the router — from your own code, a guard or a microtask: from inside a router event listener (a `$stop` listener of a top-level `stop()` aside), the logger's `callback` or a `canDeactivate` guard that `navigateToNotFound()` consults, the restart is refused (see [Possible Errors](#6-possible-errors))
 
 ## 2. Signature
 
@@ -78,7 +78,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 | Condition | Error Code | Description |
 | -------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
 | Router already started | `ALREADY_STARTED` | Repeated `start()` call; Promise rejects immediately |
-| Start or restart from inside a router event listener (a `$stop` listener of a top-level `stop()` aside), an `abort` listener of a navigation's signal, a navigation being prepared, or `replace()`'s revalidation — a retry from a failed start's own `TRANSITION_ERROR` listener included | `REENTRANT_NAVIGATION` | **Throws synchronously** — the same windows in which [navigate](./navigate#reentrant-navigation-from-a-transition-listener-banned) is refused. `stop()` there is allowed; defer the `start()`: `queueMicrotask(() => void router.start(path))` |
+| Start or restart from inside a router event listener (a `$stop` listener of a top-level `stop()` aside), an `abort` listener of a navigation's signal, the logger's `callback`, a navigation being prepared, a `canDeactivate` guard `navigateToNotFound()` consults, or `replace()`'s revalidation — a retry from a failed start's own `TRANSITION_ERROR` listener included | `REENTRANT_NAVIGATION` | **Throws synchronously** — the same windows in which [navigate](./navigate#reentrant-navigation-from-a-transition-listener-banned) is refused. `stop()` there is allowed; defer the `start()`: `queueMicrotask(() => void router.start(path))` |
 | Path is not a string | `TypeError` (native, no `code`) | `start(undefined)` with no browser-plugin to inject a location; core invariant guard turns a cryptic `codePointAt` crash into `[router.start] path must be a string …` |
 | Path doesn't match any route | `ROUTE_NOT_FOUND` | Route not found when `allowNotFound: false`; Promise rejects |
 | Matched route has a dynamic `forwardTo` that cannot resolve | native `Error`/`TypeError`, **no `code`** | The boot matches the path, which resolves the forward; the four refusals of [forwardState](./forwardState) **reject** the Promise. ⚠ `allowNotFound: true` does NOT rescue the ghost-route case — measured, the refusal is identical with the option on and off, because the throw is upstream of the not-found fallback |

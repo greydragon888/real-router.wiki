@@ -174,6 +174,8 @@ router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 >
 > ⚠ The rule is about the PHASE, not about what the mutation touches. Removing an unrelated route from the window is refused too — the window does not ask whether your mutation would have corrupted the state, because deciding that is what it exists to avoid.
 >
+> **The state revalidated is the one the router holds when the window opens**, not the one it held when `replace()` was called ([#2786](https://github.com/greydragon888/real-router/issues/2786)). A guard factory of the new batch runs before the window, and a navigation it starts — out of contract for a factory — is revalidated rather than reverted.
+>
 > **Guards are consulted on a route-identity change.** Revalidation is a hybrid: if the URL still maps to the **same** route it survives untouched (keeping its plugin `context` — and route-meta); if the URL now maps to a **different** route (a reshuffle, or a newly-added `forwardTo`), that route's activation guards run — a block routes to `navigateToNotFound` rather than silently activating a guarded route. So a `role`-switching `replace()` cannot land a user on a `canActivate`-blocked route by URL ownership alone. The revalidation emit carries `opts.revalidate === true` for plugins that special-case it.
 
 ### Guard Origin Tracking

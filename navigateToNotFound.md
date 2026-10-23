@@ -37,7 +37,7 @@ router.navigateToNotFound(path: string): State;
   - Plugins receive `onTransitionSuccess(toState, fromState, opts)` where `opts.replace === true`
   - Subscribers (`router.subscribe`) see the same intent via `state.transition.replace === true` on the resulting state — symmetric with plugin visibility. Portable across URL plugins (browser, hash, navigation, memory, none).
 - **Browser history**: Always uses `replaceState` — the not-found entry replaces the current history entry
-- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards)
+- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards). It is asked synchronously: an async guard counts as a refusal, and its promise is consumed. It cannot redirect: a navigation it starts throws `REENTRANT_NAVIGATION`, and its own answer then decides ([#2786](https://github.com/greydragon888/real-router/issues/2786))
 
 ## 6. Possible Errors
 
@@ -46,6 +46,7 @@ router.navigateToNotFound(path: string): State;
 | Router not started, still starting, or stopped | `NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
 | Router disposed | `DISPOSED` | Create a new router instance |
 | A `canDeactivate` guard on the current route refused | `CANNOT_DEACTIVATE` | The state is untouched — this is the guard doing its job |
+| A navigation started from that `canDeactivate` guard | `REENTRANT_NAVIGATION`, thrown inside the guard | Return `false` to stay, or defer: `queueMicrotask(() => router.navigate(...))`. A refusal the guard lets escape refuses the 404 |
 
 ## 7. Usage Examples
 
