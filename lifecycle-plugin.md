@@ -267,9 +267,9 @@ Route definition: { name: "home", path: "/", onEnter: factory }
 
 ## 6. Behavior
 
-### Leaf Route Only
+### No Hooks for Parent Segments
 
-Hooks fire only for the **leaf route** (`toState.name` / `fromState.name`), not for parent segments. Navigation from `home` to `users.view` calls `onLeave` on `home` and `onEnter` on `users.view` — not on `users`.
+Hooks fire only for the **navigation target** and the **route being left** (`toState.name` / `fromState.name`), not for their parent segments. Navigation from `home` to `users.view` calls `onLeave` on `home` and `onEnter` on `users.view` — not on `users`. A route with children gets hooks when it is one of the two: a navigation to `users` runs the hooks of `users`, and one from `users` to `users.view` calls `onLeave` on `users`, although its segment stays active.
 
 ### Error Handling
 
