@@ -198,7 +198,7 @@ Segment parameter metadata (which params came from URL vs query for each segment
 
 ### Frozen
 
-The returned state is deeply frozen (`Object.isFrozen(state) === true`).
+The returned state is frozen, and so are its `params`, `search` and `transition` (`Object.isFrozen` answers `true` for each). The channels are frozen one level deep — a value you nest inside them stays yours, unfrozen — and `context` stays writable for plugins. See [State › Important Notes](./State#important-notes).
 
 ### No Disposed Check
 

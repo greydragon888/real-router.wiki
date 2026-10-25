@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `RouterError` class represents errors that occur during router operations. It extends the native `Error` class with additional properties for error codes, route segments, paths, and redirect states.
+The `RouterError` class represents errors that occur during router operations. It extends the native `Error` class with additional properties for error codes, route segments and paths, and it carries any custom field you attach.
 
 ## Type Definition
 
@@ -13,7 +13,6 @@ interface RouterError extends Error {
   readonly code: string;
   readonly segment: string | undefined;
   readonly path: string | undefined;
-  readonly redirect: State | undefined;
 
   setCode: (code: string) => void;
   setErrorInstance: (err: Error) => void;
@@ -156,7 +155,7 @@ const userId = error.getField("userId") as string;
 toJSON(): Record<string, unknown>
 ```
 
-Serializes the error to a JSON-compatible object. Includes code, message, segment, path, redirect, and all custom fields.
+Serializes the error to a JSON-compatible object: `code` and `message`, `segment` and `path` when they are set, and every custom field.
 
 ```typescript
 const error = new RouterError("ROUTE_NOT_FOUND", {
@@ -182,7 +181,6 @@ constructor(
     message?: string;
     segment?: string;
     path?: string;
-    redirect?: State;
     [key: string]: unknown;
   }
 )
@@ -199,13 +197,8 @@ const error2 = new RouterError("CANNOT_ACTIVATE", {
   message: "User not authenticated",
 });
 
-// With redirect
-const error3 = new RouterError("CANNOT_ACTIVATE", {
-  redirect: { name: "login", params: {}, path: "/login" },
-});
-
 // With custom fields
-const error4 = new RouterError("TRANSITION_ERR", {
+const error3 = new RouterError("TRANSITION_ERR", {
   path: "/users/123",
   segment: "users.profile",
   originalError: someError,
@@ -226,9 +219,6 @@ router
   .catch((error) => {
     if (error.code === "CANNOT_ACTIVATE") {
       console.log("Access denied");
-      if (error.redirect) {
-        router.navigate(error.redirect.name, error.redirect.params);
-      }
     } else if (error.code === "ROUTE_NOT_FOUND") {
       console.log("Route does not exist:", error.path);
     }
@@ -245,7 +235,7 @@ const authGuard: GuardFnFactory = (router) => (toState, fromState) => {
   if (!isAuthenticated()) {
     throw new RouterError("CANNOT_ACTIVATE", {
       message: "Authentication required",
-      redirect: { name: "login", params: { returnUrl: toState.path } },
+      returnUrl: toState.path, // a custom field: it reaches the caller of navigate()
     });
   }
   return true;
@@ -256,7 +246,6 @@ const authGuard: GuardFnFactory = (router) => (toState, fromState) => {
 
 ```typescript
 import { RouterError } from "@real-router/core";
-import type { State } from "@real-router/core";
 
 try {
   const state = await router.navigate("users");
@@ -267,9 +256,9 @@ try {
     console.error("Message:", error.message);
 
     // A custom field — set by whoever raised the error, typed by you
-    const redirect = error.redirect as State | undefined;
-    if (redirect) {
-      console.log("Redirect to:", redirect.name);
+    const returnUrl = error.getField("returnUrl") as string | undefined;
+    if (returnUrl) {
+      console.log("Return to:", returnUrl);
     }
   }
 }
@@ -315,7 +304,7 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 ## Important Notes
 
 - `RouterError` extends native `Error` class
-- `redirect` is an ordinary field on an error **you** construct — writable, and the object it holds is not frozen. On an error you CAUGHT it is not writable, because the whole instance is frozen (see the read-only note below)
+- A custom field — `returnUrl` above, or `redirect`, or any name but the three reserved ones — is an ordinary field on an error **you** construct: writable, and an object it holds is not frozen. On an error you CAUGHT it is not writable, because the whole instance is frozen (see the read-only note below)
 - `code`, `segment` and `path` cannot be set through `setAdditionalFields` — it throws `TypeError` rather than ignoring them, and the instance is left untouched. All three are plain writable properties, so direct assignment still works, as does `setCode()`
 - `setCode(next)` updates the code, and the message follows **only when it is currently one of the standard code values** — i.e. when the message was derived from the code rather than written by hand. Measured: `new RouterError("ROUTE_NOT_FOUND")` carries `message === "ROUTE_NOT_FOUND"`, and `setCode("CANCELLED")` moves both to `"CANCELLED"`; a hand-written `{ message: "Custom text" }` survives the same call untouched; and a non-standard starting code (`new RouterError("MY_OWN_CODE")`) leaves the message alone as well, since it never looked like a code
 - The six method names — `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField`, `toJSON` — are silently skipped in `setAdditionalFields`

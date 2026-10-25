@@ -84,7 +84,7 @@ The method takes no parameters and no type argument.
 
 ### Characteristics
 
-- Returned state is **frozen** (deeply frozen) — modification attempts will throw error in strict mode
+- Returned state is **frozen**, to the depth [State › Important Notes](./State#important-notes) describes — writing to a frozen field throws in strict mode
 - This is the state that was current BEFORE the last `setState()` call
 - On first router start, previous state is absent
 
@@ -183,7 +183,7 @@ expect(Object.isFrozen(previousState)).toBe(true);
 | --------------------------- | ---------------- | ----------------------- |
 | **Availability**            | Not available    | Implemented             |
 | **Tracking previous state** | No               | Automatic on navigation |
-| **Immutability**            | N/A              | Deeply frozen           |
+| **Immutability**            | N/A              | Frozen, like `getState()` |
 | **TypeScript generics**     | N/A              | None — narrow at the use site |
 
 ### Reasons for Addition

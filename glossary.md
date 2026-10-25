@@ -190,7 +190,7 @@ See: [core-concepts](./core-concepts)
 
 ### RouterError
 
-The error object thrown when a navigation fails or is blocked. Contains a `code` field (string) and optional fields like `segment`, `path`, and `redirect`. Use the [error-codes](./error-codes) reference to handle specific failure cases.
+The error object thrown when a navigation fails or is blocked. Contains a `code` field (string), the optional fields `segment` and `path`, and any custom field whoever raised it attached. Use the [error-codes](./error-codes) reference to handle specific failure cases.
 
 See: [RouterError](./RouterError), [error-codes](./error-codes)
 

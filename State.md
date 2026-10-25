@@ -412,13 +412,14 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 3. **Path Building**: URL path is computed from the route pattern, the path params and the query channel
 4. **Context Initialization**: `context` is set to `{}` (empty object)
 5. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
-6. **Freezing**: the state object and each channel it carries are frozen; `context` alone stays mutable, for plugins
+6. **Freezing**: the state object, each channel it carries and its `transition` are frozen, to the depth [Important Notes](#important-notes) describes; `context` stays mutable, for plugins
 7. **Plugin Writes**: Plugins write to `state.context.<namespace>` during lifecycle hooks
 8. **Storage**: State becomes the router's current state after successful navigation
 
 ## Important Notes
 
 - State objects are frozen via `Object.freeze`, and so are the objects they carry: `params`, `search`, `transition` and its nested `segments` (including the arrays) all refuse writes
+- `params` and `search` are frozen **one level deep**. An array or object value inside them is not frozen, and one you passed in is the very object you still hold: mutate it after navigating and the state no longer matches its own `path`
 - The `context` object is intentionally **not frozen** so plugins can write to it without cloning the state
 - The `name` property uses dot notation for nested routes
 - The `path` property is the computed URL, not the route pattern
