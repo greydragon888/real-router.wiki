@@ -134,7 +134,7 @@ Use `onError` for side-effects that should not affect the UI:
 
 | Error Code             | Trigger                               | Captured?        |
 | ---------------------- | ------------------------------------- | ---------------- |
-| `CANNOT_ACTIVATE`      | Guard returns `false` or throws       | Yes              |
+| `CANNOT_ACTIVATE`      | Guard refuses (not `true`) or throws  | Yes              |
 | `CANNOT_DEACTIVATE`    | Deactivation guard rejects            | Yes              |
 | `ROUTE_NOT_FOUND`      | Navigate to unknown route name        | Yes              |
 | `SAME_STATES`          | Navigate to current route             | Yes              |

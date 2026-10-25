@@ -143,10 +143,10 @@ lifecycle.addDeactivateGuard("document", (router) => {
 
 ### Main Scenarios
 
-- **Blocking navigation**: If guard returns `false`, navigation FROM the route is cancelled with `CANNOT_DEACTIVATE` error code
-- **Allowing navigation**: If guard returns `true` or a resolved Promise, navigation continues
+- **Blocking navigation**: If guard answers anything but `true` — `false`, a non-boolean, or a Promise that settles on either — navigation FROM the route is cancelled with `CANNOT_DEACTIVATE` error code
+- **Allowing navigation**: If guard returns `true` or a Promise that resolves to `true`, navigation continues
 - **Overwriting**: New guard replaces previous one (with warning)
-- **Guards return boolean only**: No redirect support -- guards can only allow (`true`) or block (`false`)
+- **Guards return boolean only**: No redirect support -- guards can only allow (`true`) or block (anything else)
 
 ### Test Examples
 
@@ -188,7 +188,7 @@ expect(state.name).toBe("home"); // Passes
 - **Empty string**: Valid name for root route
 - **Non-existent route**: Guard is registered without error (just not called)
 - **Boolean shorthand**: `true`/`false` are converted to functions
-- **Guards cannot redirect**: Returning a State object does not redirect — the object is truthy, so the navigation proceeds
+- **Guards cannot redirect**: Returning a State object does not redirect — it is not `true`, so the navigation is refused with `CANNOT_DEACTIVATE`
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
 - **Validation**: Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 

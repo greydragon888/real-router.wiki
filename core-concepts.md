@@ -15,7 +15,7 @@ This guide explains the mental model behind Real Router. Read it before diving i
 | **State**           | An immutable snapshot of the current router location: name, path, and the two parameter channels — `params` (path slots) and `search` (query).    |
 | **Transition**      | The process of moving from one state to another, including guard execution and segment activation/deactivation.                                   |
 | **Transition Node** | The common ancestor segment where two routes diverge. Segments below it get deactivated and re-activated; segments above it stay untouched.       |
-| **Guard**           | A function that can allow or block a transition. Returns `true` to allow, `false` (or any falsy value) to block.                                  |
+| **Guard**           | A function that can allow or block a transition. Answers `true` to allow; `false` or any other answer blocks.                                     |
 | **Plugin**          | An observer that reacts to router lifecycle events (start, stop, transition success/error). Plugins cannot block transitions.                     |
 | **FSM**             | Finite State Machine. The router's internal lifecycle is modeled as an FSM with states: `IDLE`, `STARTING`, `READY`, `TRANSITION_STARTED`, `LEAVE_APPROVED`, `DISPOSED`. |
 

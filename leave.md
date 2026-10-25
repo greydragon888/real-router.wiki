@@ -21,8 +21,8 @@ type LeaveState = { route: State; nextRoute: State; signal: AbortSignal }
 
 | Scenario                                   | Fires? |
 | ------------------------------------------ | ------ |
-| `canDeactivate` returns true               | ✅ Yes |
-| `canDeactivate` returns false              | ❌ No  |
+| `canDeactivate` returns `true`             | ✅ Yes |
+| `canDeactivate` answers anything else      | ❌ No  |
 | No `canDeactivate` guard (zero-guard path) | ✅ Yes |
 | First navigation (no previous route)       | ❌ No  |
 | `navigateToNotFound()`                     | ❌ No  |

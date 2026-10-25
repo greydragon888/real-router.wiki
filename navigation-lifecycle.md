@@ -59,11 +59,11 @@ flowchart TD
 
 **7. Transition path calculation.** The router computes which segments to deactivate and which to activate. See [Transition Path](#transition-path) below.
 
-**8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard returns a falsy value, navigation stops with `CANNOT_DEACTIVATE`.
+**8. Deactivation guards.** Guards run for each segment being deactivated, starting from the deepest (most specific) segment and working up toward the intersection. If any guard answers anything but `true`, navigation stops with `CANNOT_DEACTIVATE`.
 
 **8a. LEAVE_APPROVE phase.** Once all deactivation guards pass, the FSM moves from TRANSITION_STARTED to LEAVE_APPROVED. The `TRANSITION_LEAVE_APPROVE` event fires, plugins receive `onTransitionLeaveApprove(toState, fromState)`, and all `subscribeLeave()` callbacks run. Listeners receive `{ route, nextRoute, signal: AbortSignal }` and may return `Promise<void>` to block the pipeline (e.g., exit animations). All listeners run in parallel via `Promise.allSettled` — one listener's failure does not prevent others from executing. At this point the current route has not yet changed — `router.getState()` still returns the old state — and departure is **approved, not yet committed**: an activation guard can still reject and leave the user on the current route (the payload `signal` aborts if so). Activation guards run only after all leave listeners complete.
 
-**9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard returns a falsy value, navigation stops with `CANNOT_ACTIVATE`.
+**9. Activation guards.** Guards run for each segment being activated, starting from the shallowest (closest to root) and working down. If any guard answers anything but `true`, navigation stops with `CANNOT_ACTIVATE`.
 
 **10. State update.** The new state is frozen with `Object.freeze` and stored as the current state. The previous state is preserved for subscribers.
 

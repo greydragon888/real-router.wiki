@@ -154,7 +154,8 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **No navigation**: Does not perform actual navigation
 - **No state change**: Current route remains unchanged
 - **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin
-- **Throwing-guard diagnostic**: A guard that _throws_ resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
+- **Non-boolean diagnostic**: A guard that answers neither a boolean nor a promise — a string, an object, `undefined` — resolves to `false`, the answer `navigate()` gives it too (it refuses the navigation). Core stays **silent**; `@real-router/validation-plugin` names the guard and the type of its answer: `[router.canNavigateTo] Guard for "admin" must answer true or false, got string — read as a refusal.`
+- **Throwing-guard diagnostic**: A guard that _throws_ — or answers a value whose `then` throws on read — resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
 - **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because resolution walks them to split path from query, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render — and an ABSENT bag counts, in both spellings: `canNavigateTo(name, null)` answers exactly what `canNavigateTo(name, undefined)` answers, on a route that declares query params as much as on one that does not
 
 ## 6. Possible Errors
@@ -166,7 +167,8 @@ every crash in user code it runs while answering, comes back as `false`:
 - Missing required path param (target path can't be built) → `false`
 - Declared query key handed in the `params` bag → `false`
 - Async guard encountered → `false` (warning logged only under `@real-router/validation-plugin`; core is silent)
-- Guard throws error → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
+- Guard answers neither a boolean nor a promise → `false`, as `navigate()` refuses it (warning logged only under `@real-router/validation-plugin`; core is silent)
+- Guard throws error, or its answer's `then` throws on read → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
 - A dynamic `forwardTo`, a `forwardState` interceptor, or an argument bag that throws on read → `false` + `logger.warn`
 - A dynamic `forwardTo` that returns **cleanly** but names a route the table does not hold, closes a cycle, or hands back a non-string → `false` + `logger.warn` as well. Nothing in user code threw here: CORE refuses from inside the same `try`, and the swallowed message is one of the four in [forwardState](./forwardState)
 
@@ -203,6 +205,7 @@ than a `false`.
 - **Before `start()`**: Activation guards still run (returns their verdict) — only deactivation is skipped, since there is no current route to leave
 - **Same route (current)**: Returns `true`
 - **Async guard**: Returns `false` (warning only under `@real-router/validation-plugin`; core is silent)
+- **Non-boolean guard answer** (not a promise): Returns `false`, as `navigate()` refuses it (warning only under `@real-router/validation-plugin`; core is silent)
 
 ### Guard Execution Order
 
@@ -215,7 +218,7 @@ For navigation from `users.profile` to `admin.dashboard`:
    - `admin` activation guard
    - `admin.dashboard` activation guard
 
-If **any** guard returns `false`, the method immediately returns `false` without checking remaining guards.
+If **any** guard answers anything but `true`, the method immediately returns `false` without checking remaining guards.
 
 ### Parity with `navigate` — shared ancestors are not re-checked
 

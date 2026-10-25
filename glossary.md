@@ -14,7 +14,7 @@ See: [NavigationOptions](./NavigationOptions), [navigation-lifecycle](./navigati
 
 ### Activate Guard
 
-A guard function that runs when a route is being **entered**. Returns `true` to allow the transition, or any falsy value to block it. Can be async.
+A guard function that runs when a route is being **entered**. Answers `true` to allow the transition; any other answer blocks it. Can be async.
 
 See: [addActivateGuard](./addActivateGuard), [Guards](./guards)
 
@@ -44,7 +44,7 @@ See: [navigation-lifecycle](./navigation-lifecycle), [error-codes](./error-codes
 
 ### Deactivate Guard
 
-A guard function that runs when a route is being **left**. Returns `true` to allow the transition, or any falsy value to block it. Useful for "unsaved changes" prompts.
+A guard function that runs when a route is being **left**. Answers `true` to allow the transition; any other answer blocks it. Useful for "unsaved changes" prompts.
 
 See: [addDeactivateGuard](./addDeactivateGuard), [Guards](./guards)
 
@@ -74,12 +74,6 @@ See: [extendRouter](./extendRouter), [Plugin Architecture](./plugin-architecture
 
 ## F
 
-### Falsy Check
-
-How the router evaluates guard return values. It uses `!result` — so `undefined`, `null`, `0`, `""`, and `false` all block navigation. Only a truthy value (typically `true`) allows the transition through.
-
-See: [Guards](./guards)
-
 ### ForwardTo
 
 A route config option that redirects navigation to another route before guards run. Accepts a static route name string or a callback `(getDependency, params) => string` for dynamic redirects. Guards on the source route are skipped; only guards on the destination run.
@@ -98,7 +92,7 @@ See: [core-concepts](./core-concepts)
 
 ### Guard
 
-A function that can allow or block a navigation transition. Returns `true` to allow, or any falsy value to block. Guards can be synchronous or return a `Promise`. They run before state changes and before plugins are notified.
+A function that can allow or block a navigation transition. Answers `true` to allow; any other answer — `false`, `undefined`, a string, an object — blocks. Guards can be synchronous or return a `Promise`, and the value it settles on is held to the same rule. They run before state changes and before plugins are notified.
 
 See: [Guards](./guards), [addActivateGuard](./addActivateGuard), [addDeactivateGuard](./addDeactivateGuard)
 

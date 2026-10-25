@@ -1,6 +1,6 @@
 # Guards
 
-Guards are functions that run during navigation transitions. They decide whether a navigation should proceed or be blocked. A guard returns `true` to allow the transition, or any falsy value to stop it.
+Guards are functions that run during navigation transitions. They decide whether a navigation should proceed or be blocked. A guard answers `true` to allow the transition; any other answer stops it.
 
 Guards are the right tool for questions like "can the user go here?" or "is it safe to leave this page?" They're not the right tool for redirecting users to a different route. That distinction matters, and this guide explains why.
 
@@ -22,9 +22,9 @@ Common use cases:
 
 ## Activate vs Deactivate Guards
 
-**Activate guards** protect entry. They answer: "should this user be allowed into this route?" The guard receives the destination state and the previous state. If it returns falsy, the navigation fails with `CANNOT_ACTIVATE`.
+**Activate guards** protect entry. They answer: "should this user be allowed into this route?" The guard receives the destination state and the previous state. If it answers anything but `true`, the navigation fails with `CANNOT_ACTIVATE`.
 
-**Deactivate guards** protect exit. They answer: "is it safe to leave this route right now?" The guard receives the destination state and the current state. If it returns falsy, the navigation fails with `CANNOT_DEACTIVATE`.
+**Deactivate guards** protect exit. They answer: "is it safe to leave this route right now?" The guard receives the destination state and the current state. If it answers anything but `true`, the navigation fails with `CANNOT_DEACTIVATE`.
 
 Here's what fires during a transition from `users.profile` to `admin.dashboard`:
 
@@ -39,7 +39,7 @@ flowchart LR
     G --> H[state committed]
 ```
 
-Deactivation runs first, then activation. If any guard returns falsy, the pipeline stops immediately and the navigation fails.
+Deactivation runs first, then activation. If any guard answers anything but `true`, the pipeline stops immediately and the navigation fails.
 
 ## Execution Order
 
@@ -88,19 +88,19 @@ type GuardFn = (
 - `fromState` is where it's coming from (undefined on the first navigation)
 - `signal` is an AbortSignal for cooperative cancellation (covered below)
 
-**The falsy check is important.** The router uses `!result` to decide whether to block. That means returning `undefined`, `null`, `0`, `""`, or `false` all block navigation. Only a truthy value allows it. If your guard function doesn't explicitly return `true`, it blocks. This catches a common mistake: forgetting to return from an async guard.
+**Only `true` allows.** The router compares a guard's answer with `true`, so `false`, `undefined`, `null`, `0` and `""` block navigation — and so does every other answer that is not `true`: a string, a number, an object, an array, a `State`. A promise is awaited first, and the value it settles on is held to the same rule. If your guard function doesn't explicitly return `true`, it blocks. This catches a common mistake: forgetting to return from an async guard. Under `strict`, TypeScript refuses a guard that answers anything but a boolean, so the rest of the rule matters for plain JavaScript and for values typed `any`; with [validation-plugin](./validation-plugin) installed, such an answer is reported: `[router] Guard for "admin" must answer true or false, got string — read as a refusal.`
 
 ```typescript
 // This blocks navigation -- returns undefined implicitly
-const badGuard = (toState) => {
+const badGuard = () => {
   if (isLoggedIn()) {
     return true;
   }
-  // forgot the else -- returns undefined, which is falsy
+  // forgot the else -- returns undefined, which is not `true`
 };
 
 // This is correct
-const goodGuard = (toState) => {
+const goodGuard = () => {
   return isLoggedIn(); // returns boolean
 };
 ```
@@ -195,7 +195,7 @@ lifecycle.addActivateGuard("dashboard", () => {
       fetch("/api/user", { signal }).then((r) => r.json()),
       fetch("/api/permissions", { signal }).then((r) => r.json()),
     ]);
-    return perms.canAccess;
+    return perms.canAccess === true;
   };
 });
 ```
@@ -310,22 +310,22 @@ See [getDependency](./getDependency) and [setDependency](./setDependency) for th
 
 ## Guards Cannot Redirect
 
-This is the most important constraint to understand: **guards cannot redirect**. They return `true` or falsy. Nothing else.
+This is the most important constraint to understand: **guards cannot redirect**. They allow with `true` and refuse with anything else. Nothing more.
 
-When a guard returns falsy, the navigation fails with `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE`. The router doesn't go anywhere. It's up to your application code to decide what to do next.
+When a guard answers anything but `true`, the navigation fails with `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE`. The router doesn't go anywhere. It's up to your application code to decide what to do next.
 
 ```typescript
 // WRONG -- GuardFn cannot return a state or route name
 lifecycle.addActivateGuard("admin", (router) => (toState) => {
   if (!isLoggedIn()) {
-    return "login"; // NOT a redirect — and worse than a no-op: the string is
-    // truthy, so the guard reads as "allow" and the navigation proceeds.
+    return "login"; // NOT a redirect: the string is not `true`, so the
+    // navigation is refused with CANNOT_ACTIVATE and the router stays put.
   }
   return true;
 });
 ```
 
-Wait, that's subtle: a non-boolean truthy value (like a string `"login"`) would actually _allow_ navigation, not redirect. Guards only block on falsy. So returning a string doesn't redirect, it just passes. The guard type is `boolean | Promise<boolean>` for a reason.
+A route name or a `State` returned from a guard neither redirects nor lets the user through: it is not `true`, so the navigation is refused. The guard type is `boolean | Promise<boolean>` for a reason, and [validation-plugin](./validation-plugin) names an answer outside it: `[router] Guard for "admin" must answer true or false, got string — read as a refusal.`
 
 **For redirect behavior, use `forwardTo` on the route definition.** It runs before guards, transparently redirecting the navigation:
 

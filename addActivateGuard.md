@@ -10,7 +10,7 @@ Use cases:
 - Checking conditions before navigation (permissions, subscription status, etc.)
 - Validating route parameters before entering a route
 
-**Important:** Guards can only return `boolean` (or `Promise<boolean>`). They cannot redirect to another route — route-config `canActivate` included, since it is the same `GuardFnFactory`. For redirect behavior see [Guards Cannot Redirect](./guards#guards-cannot-redirect).
+**Important:** Guards can only return `boolean` (or `Promise<boolean>`), and only `true` allows: any other answer refuses. They cannot redirect to another route — route-config `canActivate` included, since it is the same `GuardFnFactory`. For redirect behavior see [Guards Cannot Redirect](./guards#guards-cannot-redirect).
 
 ## Signature
 
@@ -148,7 +148,7 @@ Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router
 
 ### Blocking Navigation
 
-When a guard returns `false` (or the boolean shorthand `false` is used), navigation is rejected with error code `CANNOT_ACTIVATE`:
+When a guard answers anything but `true` — `false`, the boolean shorthand `false`, or a non-boolean, whether returned or settled by a promise — navigation is rejected with error code `CANNOT_ACTIVATE`:
 
 ```typescript
 import { RouterError } from "@real-router/core";
@@ -214,7 +214,7 @@ lifecycle.addActivateGuard(
       fetch("/api/user", { signal }).then((r) => r.json()),
       fetch("/api/permissions", { signal }).then((r) => r.json()),
     ]);
-    return perms.canAccess;
+    return perms.canAccess === true;
   },
 );
 ```
@@ -228,7 +228,7 @@ When a route carries **both** a `canActivate`/`canDeactivate` in its route confi
 
 ### Guards Return Boolean Only -- No Redirect
 
-Both `canActivate` in route configuration and guards registered via `addActivateGuard` use `GuardFnFactory` producing a `GuardFn` that only returns `boolean | Promise<boolean>`. Neither can return a `State` for redirect:
+Both `canActivate` in route configuration and guards registered via `addActivateGuard` use `GuardFnFactory` producing a `GuardFn` that only returns `boolean | Promise<boolean>`. Neither can return a `State` for redirect — a `State` is not `true`, so the navigation is refused with `CANNOT_ACTIVATE`:
 
 ```typescript
 // WRONG -- GuardFn cannot return State for redirect

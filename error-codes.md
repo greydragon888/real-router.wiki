@@ -275,7 +275,7 @@ router.navigate("dashboard").catch((error) => {
 
 **Description**: Reserved generic failure code.
 
-**When thrown**: Core's navigation pipeline does **not** currently emit `TRANSITION_ERR`. Guard failures — whether a guard returns `false`, throws, or rejects — surface as `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`; cancellations surface as `CANCELLED`. You only encounter `TRANSITION_ERR` if you construct it yourself (e.g. in a plugin).
+**When thrown**: Core's navigation pipeline does **not** currently emit `TRANSITION_ERR`. Guard failures — whether a guard answers anything but `true`, throws, or rejects — surface as `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`; cancellations surface as `CANCELLED`. You only encounter `TRANSITION_ERR` if you construct it yourself (e.g. in a plugin).
 
 **How to fix**: Match on the specific code (`CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` / `CANCELLED`). When a guard threw, the original message is on `error.message` and its `cause` (if the thrown error had one) on `error.cause`.
 
