@@ -14,6 +14,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 import type { RouteTree } from "@real-router/core";

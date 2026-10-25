@@ -12,6 +12,7 @@
 
 ## Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 import { getDependenciesApi } from "@real-router/core/api";
 

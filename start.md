@@ -9,6 +9,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.start(path: string): Promise<State>;
 ```

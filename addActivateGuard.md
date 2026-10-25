@@ -14,6 +14,7 @@ Use cases:
 
 ## Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 import { getLifecycleApi } from "@real-router/core/api";
 

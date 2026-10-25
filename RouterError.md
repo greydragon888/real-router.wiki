@@ -72,6 +72,7 @@ Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigati
 
 ### setCode
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 setCode(code: string): void
 ```
@@ -86,6 +87,7 @@ console.log(error.code); // "CANNOT_ACTIVATE"
 
 ### setErrorInstance
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 setErrorInstance(err: Error): void
 ```
@@ -104,6 +106,7 @@ try {
 
 ### setAdditionalFields
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 setAdditionalFields(fields: Record<string, unknown>): void
 ```
@@ -120,6 +123,7 @@ error.setAdditionalFields({
 
 ### hasField
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 hasField(key: string): boolean
 ```
@@ -134,6 +138,7 @@ if (error.hasField("userId")) {
 
 ### getField
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 getField(key: string): unknown
 ```
@@ -146,6 +151,7 @@ const userId = error.getField("userId") as string;
 
 ### toJSON
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 toJSON(): Record<string, unknown>
 ```
@@ -168,6 +174,7 @@ console.log(JSON.stringify(error.toJSON(), null, 2));
 
 ## Constructor
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 constructor(
   code: string,

@@ -352,6 +352,7 @@ Real-Router preserves all custom fields from route definitions. Plugins access t
 
 ### getRouteConfig
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 
@@ -444,6 +445,7 @@ Beyond lifecycle hooks, plugins can intercept core router operations through `ad
 
 `addInterceptor(method, fn)` registers a wrapper around a core router method. Multiple interceptors per method execute in LIFO order (last-registered wraps first), forming an onion-layer chain. Each interceptor receives `next` (the next function in the chain) followed by the method's original arguments. Returns an `Unsubscribe` function.
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 type InterceptorFn<M> = (
   next: InterceptableMethodMap[M],

@@ -70,6 +70,7 @@ declare class RouteUtils {
 
 **Constructor:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 new RouteUtils(root: RouteTreeNode)
 ```
@@ -84,6 +85,7 @@ Returns the cumulative ancestor chain for a route — all routes from the top-le
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 getChain(name: string): readonly string[] | undefined
 ```
@@ -130,6 +132,7 @@ Returns the non-absolute siblings of a route, excluding the route itself.
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 getSiblings(name: string): readonly string[] | undefined
 ```
@@ -164,6 +167,7 @@ Checks if `child` is a descendant of `parent` using an O(k) string prefix check.
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 isDescendantOf(child: string, parent: string): boolean
 ```
@@ -239,6 +243,7 @@ Supports both direct calls and a curried form: when called without a segment, re
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 startsWithSegment(route: State | string): (segment: string) => boolean;
 startsWithSegment(route: State | string, segment: string): boolean;
@@ -328,6 +333,7 @@ Supports both direct calls and a curried form. Respects dot-separated segment bo
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 endsWithSegment(route: State | string): (segment: string) => boolean;
 endsWithSegment(route: State | string, segment: string): boolean;
@@ -404,6 +410,7 @@ Supports both direct calls and a curried form. The segment must be contiguous �
 
 **Signature:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 includesSegment(route: State | string): (segment: string) => boolean;
 includesSegment(route: State | string, segment: string): boolean;

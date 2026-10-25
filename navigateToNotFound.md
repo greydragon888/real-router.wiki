@@ -12,6 +12,7 @@ This method is **not** for URL typos or unrecognized paths — those are handled
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.navigateToNotFound(): State;
 router.navigateToNotFound(path: string): State;

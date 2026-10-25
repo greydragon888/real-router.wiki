@@ -11,6 +11,7 @@ It is also useful for:
 
 ## Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 import { createRouter } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";

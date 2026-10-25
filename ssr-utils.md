@@ -208,6 +208,7 @@ await hydrateRouter(router, window.__SSR_STATE__, {
 
 For plugin authors. Returns what the in-flight `hydrateRouter` call deposited for `router`, or `null` outside one.
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 getHydrationState(router: Router): SerializedRouterState | null
 ```

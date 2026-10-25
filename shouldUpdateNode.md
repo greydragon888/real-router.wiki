@@ -10,6 +10,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.shouldUpdateNode(nodeName: string): (toState: State, fromState?: State) => boolean
 ```

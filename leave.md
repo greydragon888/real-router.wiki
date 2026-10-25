@@ -4,6 +4,7 @@ Subscribe to approved route departures. Fires after `canDeactivate` guards pass 
 
 ## API
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.subscribeLeave(listener: LeaveFn): Unsubscribe
 
@@ -136,6 +137,7 @@ function Page() {
 
 Query whether the FSM is currently in the `LEAVE_APPROVED` phase:
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.isLeaveApproved(): boolean
 ```

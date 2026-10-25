@@ -11,6 +11,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.buildPath(route: string, params?: Params, search?: SearchParams): string
 ```

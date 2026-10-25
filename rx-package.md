@@ -223,6 +223,7 @@ The observable primitive returned by `state$`, `events$`, and `observable`. Cons
 
 **Constructor:**
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 new RxObservable<T>(subscribe: (observer: Observer<T>) => void | (() => void));
 ```

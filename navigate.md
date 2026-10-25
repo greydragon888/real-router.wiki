@@ -9,6 +9,7 @@
 
 Two equal-standing forms — positional, and a descriptor object:
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.navigate(
   name: string,

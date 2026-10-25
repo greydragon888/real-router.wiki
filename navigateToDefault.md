@@ -13,6 +13,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.navigateToDefault(): Promise<State>;
 router.navigateToDefault(opts: NavigationOptions): Promise<State>;

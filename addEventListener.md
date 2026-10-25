@@ -23,6 +23,7 @@ const unsub = pluginApi.addEventListener(eventName, cb);
 
 Full type signature:
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 addEventListener<E extends EventName>(
   eventName: E,

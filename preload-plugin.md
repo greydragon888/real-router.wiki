@@ -56,6 +56,7 @@ await router.start();
 
 ## 3. Configuration
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 preloadPluginFactory(options?)
 ```

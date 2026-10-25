@@ -11,6 +11,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.stop(): Router
 ```
@@ -163,6 +164,7 @@ router.getState() === undefined
 
 ### Signature
 
+<!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 router.dispose(): void
 ```
