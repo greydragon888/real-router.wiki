@@ -71,7 +71,7 @@ const unsub = pluginApi.addEventListener(events.ROUTER_START, () => {
 
 ```typescript
 // One callback for different events (allowed)
-const transitionLogger = (toState, fromState) =>
+const transitionLogger = (toState: State, fromState?: State) =>
   console.log("Transition:", toState?.name);
 
 pluginApi.addEventListener(events.TRANSITION_START, transitionLogger);

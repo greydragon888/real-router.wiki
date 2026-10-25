@@ -108,6 +108,7 @@ The Svelte adapter is designed around Svelte 5's **compiler-driven Runes** react
 
 In React/Preact, hooks return values directly. In Vue, reactive hooks return `ShallowRef<T>`. In Solid, `Accessor<T>`. In Svelte, reactive composables return objects with a `.current` getter — read it in a template or `$derived` to register a reactive dependency.
 
+<!-- doc-code: skip — the React, Vue, Solid and Svelte forms side by side -->
 ```typescript
 // React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();

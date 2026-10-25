@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-function useRouteNodeStore(nodeName: string): RouteState
+declare function useRouteNodeStore(nodeName: string): RouteState
 ```
 
 ```tsx

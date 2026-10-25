@@ -86,6 +86,7 @@ Five entry points via `package.json` `exports` (plus a `react-server` condition 
 | **Legacy SSR** | `@real-router/react/legacy/ssr` | 18+        | DOM (SSR-aware) | SSR-feature subset for React 18 — same as `/ssr` minus `<Await>` (which depends on React 19's `use(promise)`) |
 | **Ink**     | `@real-router/react/ink`         | 19.2+ + Ink 7+ | Terminal  | `InkRouterProvider` + `InkLink` + hooks; no `Link`, no `RouteView`, no `announceNavigation` |
 
+<!-- doc-code: skip — the imports of each entry point, alternatives in one fence -->
 ```tsx
 // React 19.2+ (recommended) — client-only API
 import { RouterProvider, useRouteNode, Link, RouteView } from "@real-router/react";

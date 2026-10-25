@@ -9,9 +9,10 @@
 ## 2. Signature
 
 ```typescript
-function useRouterTransition(): RouterTransitionSnapshot;
+declare function useRouterTransition(): RouterTransitionSnapshot;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRouterTransition } from "@real-router/react";
 // or

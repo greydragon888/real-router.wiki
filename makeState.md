@@ -80,6 +80,7 @@ api.makeState<
 - **Type**: `State<P, S>` -- always returns a State object (never `undefined`)
 - **Frozen**: the state object and both channels are frozen; `context` is the one mutable field, so plugins can write to it
 
+<!-- doc-code: skip — the State makeState returns, printed; { … } stands for the transition meta -->
 ```typescript
 {
   name: "users.view",

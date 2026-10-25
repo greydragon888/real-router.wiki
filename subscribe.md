@@ -229,6 +229,7 @@ expect(() => {
 
 ```typescript
 // ❌ Does NOT work — subscribe accepts only functions
+// @ts-expect-error — subscribe takes a listener function, not an observer
 router.subscribe({ next: (state) => console.log(state) });
 // TypeError: Expected a function
 

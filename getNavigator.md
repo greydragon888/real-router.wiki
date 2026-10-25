@@ -92,6 +92,7 @@ const nav = useNavigator(); // Navigator type, not full Router
 nav.navigate('users.profile', { id: 123 }); // Works
 nav.isActiveRoute('users');                  // Works
 nav.canNavigateTo('admin');                  // Works (RBAC check)
+// @ts-expect-error — a Navigator carries no configuration methods
 nav.setDependency('api', api);               // TypeScript Error!
 
 // Destructure methods
@@ -105,7 +106,9 @@ if (canNavigateTo('admin')) {
 const nav1 = getNavigator(router);
 const nav2 = getNavigator(router);
 console.log(nav1 === nav2); // true
+```
 
+```typescript
 // Subscribe to confirmed route departures
 const navigator = getNavigator(router);
 const unsub = navigator.subscribeLeave(({ route, nextRoute }) => {
@@ -216,7 +219,7 @@ The Router interface has 18 methods, plus standalone API functions (`getRoutesAp
 router.start("/");                            // Why does UI need this?
 router.dispose();                             // Catastrophe with one call
 getDependenciesApi(router).set("key", value); // Configuration, not UI
-getRoutesApi(router).add([...]);              // Never needed in UI
+getRoutesApi(router).add(routes);             // Never needed in UI
 ```
 
 Navigator provides **only** what UI needs:
@@ -233,7 +236,9 @@ Navigator provides **only** what UI needs:
 const nav = getNavigator(router);
 
 // Frozen object prevents accidental mutations
+// @ts-expect-error — the replacement is not a navigate signature
 nav.navigate = () => {}; // TypeError in strict mode
+// @ts-expect-error — a Navigator declares no customMethod
 nav.customMethod = () => {}; // TypeError in strict mode
 ```
 
@@ -254,10 +259,14 @@ const navigator = getNavigator(router);
 
 ```typescript
 import { getNavigator } from "@real-router/core";
+import type { Navigator } from "@real-router/core";
+import { createContext, useContext } from "react";
 
 // RouterProvider handles this automatically, but for custom setups:
+const NavigatorContext = createContext<Navigator | null>(null);
+
 function App() {
-  const navigator = useMemo(() => getNavigator(router), [router]);
+  const navigator = getNavigator(router); // cached — no useMemo needed
 
   return (
     <NavigatorContext.Provider value={navigator}>
@@ -289,6 +298,7 @@ function UserProfile() {
 
 ```typescript
 import { getNavigator } from "@real-router/core";
+import type { Navigator } from "@real-router/core";
 
 // Provide Navigator
 const app = createApp(App);
@@ -297,10 +307,10 @@ app.provide("navigator", getNavigator(router));
 // Inject in component
 export default {
   setup() {
-    const nav = inject("navigator");
+    const nav = inject<Navigator>("navigator");
 
     const goToProfile = () => {
-      nav.navigate("users.profile", { id: 123 });
+      nav?.navigate("users.profile", { id: 123 });
     };
 
     return { goToProfile };

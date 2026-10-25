@@ -118,6 +118,7 @@ The Angular adapter is **not a 1:1 port** -- it's designed around Angular's depe
 
 React/Preact/Solid/Vue use hooks or composables called inside component render. Angular uses `inject*` functions that must be called within an **injection context** (constructor or field initializer).
 
+<!-- doc-code: skip — the React, Solid, Vue and Angular forms side by side -->
 ```typescript
 // React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();
@@ -172,7 +173,9 @@ interface RouteSignals {
 export class PageComponent {
   readonly route = injectRoute();
 }
+```
 
+```typescript
 // Read in class code via effect
 import { effect } from "@angular/core";
 
@@ -639,7 +642,9 @@ All `inject*` functions must be called within an injection context. The construc
 export class MyComponent {
   readonly route = injectRoute(); // valid
 }
+```
 
+```typescript
 // Constructor -- also valid
 export class MyComponent {
   readonly route: RouteSignals;
@@ -648,7 +653,9 @@ export class MyComponent {
     this.route = injectRoute(); // valid
   }
 }
+```
 
+```typescript
 // Outside injection context -- throws
 export class MyComponent {
   ngOnInit() {

@@ -342,9 +342,11 @@ const dataLifecyclePlugin: PluginFactory = () => ({
 Block navigation to protected routes and redirect to login.
 
 ```typescript
+import { createRouter } from "@real-router/core";
 import { getLifecycleApi } from "@real-router/core/api";
 
 // The login route declares the query name: { name: "login", path: "/login?returnTo" }
+const router = createRouter(routes, {}, { authService });
 const lifecycle = getLifecycleApi(router);
 
 // Guard: block if not authenticated
@@ -684,7 +686,9 @@ function qsSearch(...keys: string[]) {
     }),
   };
 }
+```
 
+```typescript
 // Usage
 {
   name: "catalog",
@@ -765,7 +769,9 @@ function typedChannels(schema: CodecSchema) {
     }),
   };
 }
+```
 
+```typescript
 // Usage
 {
   name: "report",

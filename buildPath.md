@@ -191,10 +191,12 @@ When no interceptors are registered, the intent passes through unchanged (zero o
 
 ```typescript
 // With @real-router/validation-plugin — the argument shape is checked first
+// @ts-expect-error — a route name is a string
 router.buildPath(123); // TypeError: [router.buildPath] route must be a non-empty string, got number
 router.buildPath(""); // TypeError: [router.buildPath] route must be a non-empty string, got ""
 
 // Bare core has no such check — a non-string name simply matches no route
+// @ts-expect-error — a route name is a string
 router.buildPath(123); // Error: [router.buildPath] '123' is not defined
 
 // Route not found (both modes)
@@ -427,14 +429,14 @@ nullProtoParams.id = "42";
 router.buildPath("user", nullProtoParams); // "/user/42"
 
 // Symbol keys are ignored
-const params = { [Symbol("id")]: "ignored", id: "123" };
-router.buildPath("user", params); // "/user/123"
+const symbolKeyed = { [Symbol("id")]: "ignored", id: "123" };
+router.buildPath("user", symbolKeyed); // "/user/123"
 
 // Inherited properties are ignored
 const proto = { inheritedId: "inherited" };
-const params = Object.create(proto);
-params.id = "42";
-router.buildPath("user", params); // "/user/42" (not "inherited")
+const inheriting = Object.create(proto);
+inheriting.id = "42";
+router.buildPath("user", inheriting); // "/user/42" (not "inherited")
 ```
 
 ### Edge Cases

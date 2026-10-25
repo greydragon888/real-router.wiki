@@ -9,9 +9,10 @@
 ## 2. Signature
 
 ```typescript
-function useRouter(): Router;
+declare function useRouter(): Router;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRouter } from "@real-router/react";
 // or
@@ -138,7 +139,7 @@ function LogoutButton() {
 ### Building URL Without Navigation
 
 ```tsx
-function ShareButton({ routeName, params }) {
+function ShareButton({ routeName, params }: { routeName: string; params?: Params }) {
   const router = useRouter();
 
   const url = router.buildPath(routeName, params);
@@ -154,11 +155,14 @@ function ShareButton({ routeName, params }) {
 ### Programmatic Navigation with Options
 
 ```tsx
+import type { FormEvent } from "react";
+
 function FormComponent() {
   const router = useRouter();
 
-  const handleSubmit = async (data) => {
-    await api.saveData(data);
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await api.saveData(new FormData(event.currentTarget));
 
     // replace: true — doesn't add entry to history
     router.navigate("success", {}, undefined, { replace: true });

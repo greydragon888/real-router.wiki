@@ -136,6 +136,7 @@ import {
 
 In React/Preact, hooks return values directly. In Solid, they return `Accessor<T>`. In Vue, reactive composables return `ShallowRef<T>` — read `.value` in script, auto-unwrapped in templates.
 
+<!-- doc-code: skip — the React, Solid and Vue forms side by side -->
 ```typescript
 // React / Preact -- route is non-nullable
 const { route, previousRoute } = useRoute();

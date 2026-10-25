@@ -207,9 +207,9 @@ A guard can also cancel the navigation itself without reporting an error: throw,
 You can also check `signal.aborted` manually if you need to bail out of non-fetch async work:
 
 ```typescript
-return async (toState, fromState, signal) => {
+const canActivate: GuardFnFactory = () => async (toState, fromState, signal) => {
   const data = await loadSomeData();
-  if (signal.aborted) return false; // navigation was cancelled, don't proceed
+  if (signal?.aborted) return false; // navigation was cancelled, don't proceed
   return validateData(data);
 };
 ```
@@ -316,6 +316,7 @@ When a guard answers anything but `true`, the navigation fails with `CANNOT_ACTI
 
 ```typescript
 // WRONG -- GuardFn cannot return a state or route name
+// @ts-expect-error — a guard answers a boolean, not a route name
 lifecycle.addActivateGuard("admin", (router) => (toState) => {
   if (!isLoggedIn()) {
     return "login"; // NOT a redirect: the string is not `true`, so the

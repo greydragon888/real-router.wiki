@@ -102,15 +102,18 @@ The mode is published to `state.context.ssrDataMode` (typed via module augmentat
 
 ```typescript
 import { getSsrDataMode } from "@real-router/ssr-data-plugin";
+import type { State } from "@real-router/core";
 
-const mode = getSsrDataMode(state); // "full" | "data-only" | "client-only", "full" if no entry
+export function renderPage(state: State) {
+  const mode = getSsrDataMode(state); // "full" | "data-only" | "client-only", "full" if no entry
 
-if (mode === "full") {
-  return renderToString(<App router={router} />);
-} else if (mode === "data-only") {
-  return `<div data-ssr-mode="${mode}"></div>`;
+  if (mode === "full") {
+    return renderToString(<App router={router} />);
+  } else if (mode === "data-only") {
+    return `<div data-ssr-mode="${mode}"></div>`;
+  }
+  // mode === "client-only" — no loader was called, app fetches client-side
 }
-// mode === "client-only" — no loader was called, app fetches client-side
 ```
 
 The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrDataMode`. Branch on `state.params`, `state.path`, or `state.name` instead.
@@ -288,7 +291,7 @@ const baseRouter = createRouter(routes, {
 });
 
 // Per-request handler
-export async function render(url, deps) {
+export async function render(url: string, deps: Record<string, unknown>) {
   const router = cloneRouter(baseRouter, deps);
   router.usePlugin(ssrDataPluginFactory(loaders));
 
@@ -358,12 +361,14 @@ invalidate(router, "data");
 // the reload never happens and the URL is rebuilt without the page's own query.
 const current = router.getState();
 
-await router.navigate(
-  current.name,
-  current.params,
-  current.search,
-  { reload: true },
-);
+if (current) {
+  await router.navigate(
+    current.name,
+    current.params,
+    current.search,
+    { reload: true },
+  );
+}
 ```
 
 The flag is **preserved** until a navigation that carries the refresh
@@ -389,15 +394,17 @@ abort their in-flight work (fetch, DB query, downstream API) when a
 newer navigation supersedes:
 
 ```typescript
-"users.profile": () => async ({ params }, ctx) => {
-  // Real-world: thread signal into fetch so the network layer cancels
-  // when the navigation is superseded by a newer click.
-  const response = await fetch(`/api/user/${params.id}`, {
-    signal: ctx?.signal,
-  });
+const loaders: DataLoaderFactoryMap = {
+  "users.profile": () => async ({ params }, ctx) => {
+    // Real-world: thread signal into fetch so the network layer cancels
+    // when the navigation is superseded by a newer click.
+    const response = await fetch(`/api/user/${params.id}`, {
+      signal: ctx?.signal,
+    });
 
-  return response.json();
-},
+    return response.json();
+  },
+};
 ```
 
 The `start` interceptor calls the loader **without** a context — SSR
@@ -428,6 +435,7 @@ import {
   LoaderTimeout,
   withTimeout,
 } from "@real-router/ssr-data-plugin/errors";
+import type * as express from "express";
 
 const loaders: DataLoaderFactoryMap = {
   "users.profile": (_router, getDep) => ({ params }) => {
@@ -452,17 +460,19 @@ const loaders: DataLoaderFactoryMap = {
 };
 
 // In the handler:
-try {
-  const state = await router.start(url);
-  return renderHtml(state);
-} catch (error) {
-  // `error` is `unknown`; each class's literal `code` narrows the union
-  const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
+export async function handler(url: string, res: express.Response) {
+  try {
+    const state = await router.start(url);
+    return renderHtml(state);
+  } catch (error) {
+    // `error` is `unknown`; each class's literal `code` narrows the union
+    const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
 
-  if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
-  if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
-  if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Timeout");
-  throw error;
+    if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
+    if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
+    if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Timeout");
+    throw error;
+  }
 }
 ```
 

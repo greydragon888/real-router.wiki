@@ -66,7 +66,7 @@ XSS-safe JSON serialization for embedding arbitrary data in HTML `<script>` tags
 **Signature:**
 
 ```typescript
-function serializeState(data: unknown, options?: SerializeStateOptions): string;
+declare function serializeState(data: unknown, options?: SerializeStateOptions): string;
 ```
 
 **Parameters:**
@@ -108,7 +108,7 @@ XSS-safe `State` serializer for SSR → client transport. Strips `state.transiti
 **Signature:**
 
 ```typescript
-function serializeRouterState(
+declare function serializeRouterState(
   state: State,
   options?: SerializeRouterStateOptions,
 ): string;
@@ -160,7 +160,7 @@ Hydrates a fresh router from server-serialized state. Accepts either a JSON stri
 **Signature:**
 
 ```typescript
-function hydrateRouter(
+declare function hydrateRouter(
   router: Router,
   source: string | { path: string },
   options?: HydrateRouterOptions,
@@ -241,7 +241,7 @@ Enumerates the router's leaf routes (routes with no children) and builds a URL f
 **Signature:**
 
 ```typescript
-function getStaticPaths(
+declare function getStaticPaths(
   router: Router,
   entries?: StaticPathEntries,
 ): Promise<string[]>;
@@ -308,7 +308,7 @@ Builds a per-request router scope: clones `base` (via `cloneRouter`), attaches a
 **Signature:**
 
 ```typescript
-function createRequestScope<D extends DefaultDependencies = DefaultDependencies>(
+declare function createRequestScope<D extends DefaultDependencies = DefaultDependencies>(
   request: RequestScopeSource,
   base: Router<D>,
   deps?: Partial<D>,
@@ -362,7 +362,7 @@ async function handler(request: Request) {
   const scope = createRequestScope(request, baseRouter, { db });
   try {
     scope.router.usePlugin(rscServerPluginFactory(loaders));
-    return await render(scope.router, request.url);
+    return await renderShell(scope.router, request.url);
   } finally {
     await scope.dispose();
   }
@@ -423,7 +423,7 @@ export async function render(url: string, req: IncomingMessage) {
   const scope = createRequestScope(req, baseRouter);
   try {
     const state = await scope.router.start(url);
-    const html = await renderToString(scope.router);
+    const html = await renderApp(scope.router);
     const ssrState = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
     return `${html}${ssrState}`;
   } finally {

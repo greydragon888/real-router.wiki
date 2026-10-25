@@ -75,10 +75,10 @@ A `State` object is an immutable snapshot of where the router is right now. It's
 ```typescript
 const state = router.getState();
 
-state.name; // "users.profile" — the active route name
-state.params; // { id: "42" } — PATH parameters, the /:id slots
-state.search; // { tab: "posts" } — QUERY parameters, the ?name ones
-state.path; // "/users/42?tab=posts" — the resolved URL, query included
+state?.name; // "users.profile" — the active route name
+state?.params; // { id: "42" } — PATH parameters, the /:id slots
+state?.search; // { tab: "posts" } — QUERY parameters, the ?name ones
+state?.path; // "/users/42?tab=posts" — the resolved URL, query included
 ```
 
 The two channels are separate: a key never moves between them, and `state.path` prints exactly what they hold together. Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
@@ -255,7 +255,9 @@ Beyond `name` and `path`, routes accept several configuration options:
 ```typescript
 // Static alias
 { name: "users", path: "/users", forwardTo: "users.list" }
+```
 
+```typescript
 // Dynamic — redirect based on runtime state
 { name: "dashboard", path: "/dashboard", forwardTo: (getDependency) => {
   const role = getDependency("userRole");

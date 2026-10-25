@@ -57,7 +57,9 @@ const prev = router.getPreviousState();
 if (prev?.name === "checkout") {
   showThankYouMessage();
 }
+```
 
+```typescript
 // Unlike getState, this one takes no type argument — narrow at the use site.
 // A type alias, not an interface: an interface does not overlap `Params`.
 type UserParams = {
@@ -116,14 +118,14 @@ expect(router.getPreviousState()).toBeUndefined();
 
 // Returns previous state after navigation
 await router.navigate("sign-in");
-const previousState = router.getPreviousState();
+let previousState = router.getPreviousState();
 expect(previousState).toBeDefined();
 expect(previousState?.name).toBe("home");
 
 // Updates previous state on subsequent navigations
 await router.navigate("sign-in");
 await router.navigate("users");
-const previousState = router.getPreviousState();
+previousState = router.getPreviousState();
 expect(previousState?.name).toBe("sign-in");
 ```
 

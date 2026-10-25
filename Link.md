@@ -8,6 +8,7 @@
 
 ## 2. Import and Basic Usage
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { Link } from "@real-router/react";
 // or
@@ -22,7 +23,9 @@ import { Link } from "@real-router/svelte";
 // Angular (directive, not component)
 import { RealLink } from "@real-router/angular";
 // Used as: <a realLink routeName="home">Home</a>
+```
 
+```tsx
 function Navigation() {
   return (
     <nav>
@@ -244,7 +247,7 @@ function Navigation() {
 ### With Route Parameters
 
 ```tsx
-function UsersList({ users }) {
+function UsersList({ users }: { users: { id: string; name: string }[] }) {
   return (
     <ul>
       {users.map((user) => (
@@ -307,7 +310,7 @@ function SectionNav() {
 ### With Event Handling
 
 ```tsx
-function TrackedLink({ routeName, children }) {
+function TrackedLink({ routeName, children }: { routeName: string; children: ReactNode }) {
   return (
     <Link
       routeName={routeName}
@@ -362,6 +365,7 @@ function Good() {
 function Bad() {
   const myRouter = useRouter();
   return (
+    // @ts-expect-error — `router` is not a Link prop
     <Link router={myRouter} routeName="home">
       Home
     </Link>

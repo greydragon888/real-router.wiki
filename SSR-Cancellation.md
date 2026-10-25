@@ -9,7 +9,9 @@
 const router = cloneRouter(base, { abortSignal: request.signal });
 router.usePlugin(ssrDataPluginFactory(loaders));
 const state = await router.start(request.url);
+```
 
+```typescript
 // Or use the helper that wires the signal automatically:
 import { createRequestScope } from "@real-router/ssr-utils";
 const scope = createRequestScope(request, baseRouter, { db });
@@ -54,6 +56,7 @@ import {
   type DataLoaderFactoryMap,
 } from "@real-router/ssr-data-plugin";
 import { withTimeout } from "@real-router/ssr-data-plugin/errors";
+import type * as express from "express";
 
 // One base router at module load.
 const baseRouter = createRouter(routes, { defaultRoute: "home" });
@@ -82,7 +85,7 @@ const loaders: DataLoaderFactoryMap = {
 };
 
 // Per-request handler (Express-style):
-export async function render(req, res) {
+export async function render(req: express.Request, res: express.Response) {
   const controller = new AbortController();
 
   req.on("close", () => {
@@ -110,9 +113,10 @@ export async function render(req, res) {
 ```typescript
 import { createRequestScope } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
+import type * as express from "express";
 
 // Web runtime (Fetch API — `request.signal` is forwarded directly):
-async function handler(request) {
+async function handler(request: Request) {
   const scope = createRequestScope(request, baseRouter, { db });
 
   try {
@@ -128,7 +132,7 @@ async function handler(request) {
 }
 
 // Node.js (IncomingMessage — `createRequestScope` wires `req.on("close")`):
-export async function render(req, res) {
+export async function render(req: express.Request, res: express.Response) {
   const scope = createRequestScope(req, baseRouter, { currentUser });
 
   try {
@@ -151,7 +155,7 @@ export async function render(req, res) {
 Where the `await using` syntax is available, the shorter form works:
 
 ```typescript
-async function render(request) {
+async function render(request: Request) {
   await using scope = createRequestScope(request, baseRouter, { db });
   scope.router.usePlugin(ssrDataPluginFactory(loaders));
   return await renderShell(scope.router, request.url);
@@ -177,7 +181,9 @@ Availability depends on the build as well as the runtime, and one toolchain is o
 A signal aborted *before* `addEventListener("abort", ...)` does NOT auto-fire the listener — the event has already passed. Bake the precheck into every cancellation-aware loader:
 
 ```typescript
-return async (target, ctx) => {
+import type { DataLoaderFnFactory } from "@real-router/ssr-data-plugin";
+
+const loader: DataLoaderFnFactory = () => async (target, ctx) => {
   await new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, 25);
 
@@ -209,18 +215,21 @@ import type {
   LoaderRedirect,
   LoaderTimeout,
 } from "@real-router/ssr-data-plugin/errors";
+import type * as express from "express";
 
-try {
-  const state = await router.start(url);
-  return renderHtml(state);
-} catch (error) {
-  // `error` is `unknown`; each class's literal `code` narrows the union
-  const failure = error as LoaderTimeout | LoaderNotFound | LoaderRedirect;
+export async function render(url: string, res: express.Response) {
+  try {
+    const state = await router.start(url);
+    return renderHtml(state);
+  } catch (error) {
+    // `error` is `unknown`; each class's literal `code` narrows the union
+    const failure = error as LoaderTimeout | LoaderNotFound | LoaderRedirect;
 
-  if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Gateway Timeout");
-  if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
-  if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
-  throw error;
+    if (failure?.code === "LOADER_TIMEOUT") return res.status(504).send("Gateway Timeout");
+    if (failure?.code === "LOADER_NOT_FOUND") return res.status(404).send("Not Found");
+    if (failure?.code === "LOADER_REDIRECT") return res.redirect(failure.status, failure.target);
+    throw error;
+  }
 }
 ```
 

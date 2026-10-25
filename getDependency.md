@@ -29,6 +29,7 @@ interface AppDependencies {
   api: ApiClient;
   analytics: Analytics;
   store: Store;
+  featureFlags?: FeatureFlags; // optional — may be absent
 }
 
 const router = createRouter<AppDependencies>(
@@ -76,11 +77,12 @@ const analytics = depsApi.get("analytics"); // Type: Analytics
 
 ```typescript
 // TypeError: not a string
-// @ts-expect-error
+// @ts-expect-error — a dependency name is a string
 depsApi.get(123);
 // TypeError: [router.getDependency] dependency name must be a string, got number
 
 // ReferenceError: not found
+// @ts-expect-error — not a declared dependency
 depsApi.get("nonexistent");
 // ReferenceError: [router.getDependency] dependency "nonexistent" not found
 ```
@@ -102,14 +104,14 @@ const depsApi = getDependenciesApi(router);
 
 // get — throws if missing (with the validation plugin; bare core returns undefined)
 try {
-  const service = depsApi.get("maybeNotExist");
+  const flags = depsApi.get("featureFlags");
 } catch (e) {
   // Handle ReferenceError
 }
 
 // has — safe check first
-if (depsApi.has("maybeNotExist")) {
-  const service = depsApi.get("maybeNotExist");
+if (depsApi.has("featureFlags")) {
+  const flags = depsApi.get("featureFlags");
 }
 ```
 

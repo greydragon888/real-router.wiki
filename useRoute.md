@@ -9,13 +9,14 @@
 ## 2. Signature
 
 ```typescript
-function useRoute<P extends Params = Params>(): {
+declare function useRoute<P extends Params = Params>(): {
   navigator: Navigator;
   route: State<P>;
   previousRoute?: State | undefined;
 };
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRoute } from "@real-router/react";
 // or
@@ -100,10 +101,10 @@ Supported across every adapter:
 ### `route` Structure
 
 ```typescript
-interface State {
+interface State<P extends Params = Params, S extends SearchParams = SearchParams> {
   name: string; // Route name (e.g.: "users.profile")
-  params: Params; // Path parameters — the /:id slots
-  search: SearchParams; // Query parameters — the ?name params
+  params: P; // Path parameters — the /:id slots
+  search: S; // Query parameters — the ?name params
   path: string; // URL path, query string included
   transition: TransitionMeta; // from / redirected / segments
   context: StateContext & Record<string, unknown>; // plugin-published per-route data

@@ -8,6 +8,7 @@
 
 ## 2. Import and Basic Usage
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { RouterProvider } from "@real-router/react";
 // or
@@ -22,7 +23,9 @@ import { RouterProvider } from "@real-router/svelte";
 // Angular (function-based, not a component):
 import { provideRealRouter } from "@real-router/angular";
 // Used in bootstrapApplication or @NgModule providers, not as a template component
+```
 
+```tsx
 import { createRouter } from "@real-router/core";
 
 const router = createRouter([

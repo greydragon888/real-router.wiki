@@ -219,12 +219,14 @@ invalidate(router, "rsc");
 // the reload never happens and the URL is rebuilt without the page's own query.
 const current = router.getState();
 
-await router.navigate(
-  current.name,
-  current.params,
-  current.search,
-  { reload: true },
-);
+if (current) {
+  await router.navigate(
+    current.name,
+    current.params,
+    current.search,
+    { reload: true },
+  );
+}
 ```
 
 The flag is **preserved** until a navigation that carries the refresh
@@ -252,12 +254,14 @@ abort their in-flight work (DB query, downstream fetch, RSC stream)
 when a newer navigation supersedes:
 
 ```typescript
-"users.profile": (_router, getDep) => async ({ params }, ctx) => {
-  const db = getDep("db");
-  const user = await db.users.findById(params.id, { signal: ctx?.signal });
+const loaders: RscLoaderFactoryMap<{ db: Db }> = {
+  "users.profile": (_router, getDep) => async ({ params }, ctx) => {
+    const db = getDep("db");
+    const user = await db.users.findById(params.id, { signal: ctx?.signal });
 
-  return <UserProfile user={user} />;
-},
+    return <UserProfile user={user} />;
+  },
+};
 ```
 
 The `start` interceptor calls the loader **without** a context — SSR
@@ -398,17 +402,19 @@ const loaders: RscLoaderFactoryMap = {
 };
 
 // In the RSC fetch handler:
-try {
-  const state = await router.start(pathname);
-  return new Response(renderToReadableStream(buildRscPayload(state)));
-} catch (error) {
-  // `error` is `unknown`; each class's literal `code` narrows the union
-  const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
+export async function handler(pathname: string) {
+  try {
+    const state = await router.start(pathname);
+    return new Response(renderToReadableStream(buildRscPayload(state)));
+  } catch (error) {
+    // `error` is `unknown`; each class's literal `code` narrows the union
+    const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
 
-  if (failure?.code === "LOADER_NOT_FOUND") return new Response("Not Found", { status: 404 });
-  if (failure?.code === "LOADER_REDIRECT") return Response.redirect(failure.target, failure.status);
-  if (failure?.code === "LOADER_TIMEOUT") return new Response("Timeout", { status: 504 });
-  throw error;
+    if (failure?.code === "LOADER_NOT_FOUND") return new Response("Not Found", { status: 404 });
+    if (failure?.code === "LOADER_REDIRECT") return Response.redirect(failure.target, failure.status);
+    if (failure?.code === "LOADER_TIMEOUT") return new Response("Timeout", { status: 504 });
+    throw error;
+  }
 }
 ```
 

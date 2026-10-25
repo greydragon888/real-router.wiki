@@ -247,7 +247,9 @@ if (import.meta.hot) {
 
 ```typescript
 // guards.ts — external guards
-export const adminGuard = () => (toState) => isAdmin();
+import type { GuardFnFactory } from "@real-router/core";
+
+export const adminGuard: GuardFnFactory = () => (toState) => isAdmin();
 
 // HMR for external guards — only needed if guard logic changed
 if (import.meta.hot) {

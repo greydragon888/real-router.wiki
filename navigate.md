@@ -88,11 +88,11 @@ try {
 router.navigate("list", {}, { page: "2", sort: "name" }); // "/list?page=2&sort=name"
 
 // Navigation with options — the fourth slot
-const state = await router.navigate("orders.view", { id: 42 }, undefined, {
+const arrived = await router.navigate("orders.view", { id: 42 }, undefined, {
   replace: true,
   reload: true,
 });
-console.log("Arrived at:", state.path);
+console.log("Arrived at:", arrived.path);
 
 // The same call as a descriptor — options move to the second slot
 await router.navigate(

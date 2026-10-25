@@ -20,12 +20,13 @@ interface UseRouteEnterOptions {
 
 type RouteEnterHandler = (ctx: RouteEnterContext) => void;
 
-function useRouteEnter(
+declare function useRouteEnter(
   handler: RouteEnterHandler,
   options?: UseRouteEnterOptions,
 ): void;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRouteEnter } from "@real-router/react";
 // or
@@ -89,9 +90,11 @@ useRouteEnter(({ route, previousRoute }) => {
 ### Direction-aware entry animation
 
 ```tsx
+import type { BrowserDirection } from "@real-router/browser-plugin";
+
 useRouteEnter(({ route }) => {
-  // route.context.browser?.direction is published by @real-router/browser-plugin
-  const direction = route.context.browser?.direction;
+  // route.context.browser is published by @real-router/browser-plugin
+  const direction: BrowserDirection | undefined = route.context.browser?.direction;
   ref.current?.classList.add(
     direction === "back" ? "slide-from-left" : "slide-from-right",
   );

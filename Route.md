@@ -124,7 +124,9 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 // Required parameter
 { name: "user", path: "/users/:id" }
 // Matches: /users/123 → { id: "123" }
+```
 
+```typescript
 // Splat (catch-all)
 { name: "files", path: "/files/*path" }
 // Matches: /files/a/b/c → { path: "a/b/c" }

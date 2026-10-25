@@ -127,7 +127,7 @@ const router = createRouter([
 
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("old");
-console.log(state.name); // 'new' (resolved)
+console.log(state?.name); // 'new' (resolved)
 ```
 
 ### Default Params
@@ -141,7 +141,7 @@ const router = createRouter([
 
 const pluginApi = getPluginApi(router);
 const state = pluginApi.buildNavigationState("page");
-console.log(state.params); // { tab: 'overview' }
+console.log(state?.params); // { tab: 'overview' }
 ```
 
 ### Query Channel
@@ -150,8 +150,8 @@ console.log(state.params); // { tab: 'overview' }
 `canNavigateTo`, `isActiveRoute` and `makeState` take.
 
 ```typescript
-const routes = getRoutesApi(router);
-routes.add([{ name: "q", path: "/q/:id?lang" }]);
+const routesApi = getRoutesApi(router);
+routesApi.add([{ name: "q", path: "/q/:id?lang" }]);
 
 pluginApi.buildNavigationState("q", { id: "7" }, { lang: "fr" });
 // { name: 'q', params: { id: '7' }, search: { lang: 'fr' }, path: '/q/7?lang=fr' }

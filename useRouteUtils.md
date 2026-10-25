@@ -10,6 +10,7 @@
 
 ## 2. Signature
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```typescript
 import { useRouteUtils } from "@real-router/react";
 // or
@@ -59,8 +60,10 @@ function Breadcrumbs() {
 Internally:
 
 ```typescript
-const router = useRouter();
-return getRouteUtils(getPluginApi(router).getTree());
+export const useRouteUtils = (): RouteUtils => {
+  const router = useRouter();
+  return getRouteUtils(getPluginApi(router).getTree());
+};
 ```
 
 1. Gets the router from context via `useRouter()`

@@ -108,9 +108,11 @@ const depsApi = getDependenciesApi(router);
 depsApi.has(123);
 // TypeError: [router.hasDependency] dependency name must be a string, got number
 
+// @ts-expect-error — null is not a dependency name
 depsApi.has(null);
 // TypeError: [router.hasDependency] dependency name must be a string, got object
 
+// @ts-expect-error — undefined is not a dependency name
 depsApi.has(undefined);
 // TypeError: [router.hasDependency] dependency name must be a string, got undefined
 ```
@@ -197,9 +199,11 @@ const depsApi = getDependenciesApi(router);
 expect(() => depsApi.has(123)).toThrowError(TypeError);
 
 // null throws TypeError
+// @ts-expect-error — null is not a dependency name
 expect(() => depsApi.has(null)).toThrowError(TypeError);
 
 // undefined throws TypeError
+// @ts-expect-error — undefined is not a dependency name
 expect(() => depsApi.has(undefined)).toThrowError(TypeError);
 ```
 

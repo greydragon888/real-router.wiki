@@ -82,7 +82,7 @@ interface PreloadTarget {
 type PreloadFn = (target: PreloadTarget) => Promise<unknown>;
 
 // `preload` on a route is a FACTORY — same pattern as GuardFnFactory
-type PreloadFnFactory<Dependencies = DefaultDependencies> = (
+type PreloadFnFactory<Dependencies extends DefaultDependencies = DefaultDependencies> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => PreloadFn;
@@ -93,16 +93,23 @@ returns is cached per route.
 
 ### Module Augmentation
 
-Importing the plugin package extends the `Route` and `Router` interfaces:
+Importing the plugin package extends the `Route`, `RouteConfigUpdate` and `Router` interfaces:
 
 ```typescript
-interface Route {
-  preload?: PreloadFnFactory;
-}
+declare module "@real-router/core" {
+  interface Route<Dependencies extends DefaultDependencies> {
+    preload?: PreloadFnFactory<Dependencies>;
+  }
 
-interface Router {
-  getPreloadSettings(): PreloadPluginOptions;
-  getPreloadedState?: (href: string) => State | undefined;
+  // makes `preload` patchable through getRoutesApi(router).update(); null removes it
+  interface RouteConfigUpdate<Dependencies extends DefaultDependencies> {
+    preload?: PreloadFnFactory<Dependencies> | null;
+  }
+
+  interface Router {
+    getPreloadSettings(): PreloadPluginOptions;
+    getPreloadedState?: (href: string) => State | undefined;
+  }
 }
 ```
 

@@ -124,9 +124,9 @@ A root change moves every route's PATH while leaving every route NAME in place, 
 await router.start("/a");
 api.setRootPath("/app");
 
-router.getState().path;              // "/a"     — unchanged
-router.buildPath("a");               // "/app/a" — where "a" lives now
-api.matchPath(router.getState().path); // undefined — "/a" matches NOTHING
+router.getState()!.path;              // "/a"     — unchanged
+router.buildPath("a");                // "/app/a" — where "a" lives now
+api.matchPath(router.getState()!.path); // undefined — "/a" matches NOTHING
 router.isActiveRoute("a");           // true — still answers about the name
 ```
 
@@ -134,8 +134,8 @@ router.isActiveRoute("a");           // true — still answers about the name
 
 ```typescript
 await router.navigate("b");
-router.getState().path;              // "/app/b"
-api.matchPath(router.getState().path); // matches
+router.getState()!.path;              // "/app/b"
+api.matchPath(router.getState()!.path); // matches
 ```
 
 **One thing does not heal: the address bar.** A URL plugin writes the committed `state.path` into history, so the entry written before the root moved stays in the browser's history pointing at a URL that now matches nothing — a 404 on reload, after the router itself has recovered. Navigate once after moving the root if that entry matters.
@@ -157,9 +157,10 @@ api.setRootPath(""); // Reset to default (no prefix)
 Plugins that modify root path **must** restore it in `teardown()`:
 
 ```typescript
+import type { PluginFactory } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
-const myPlugin = (router) => {
+const myPlugin: PluginFactory = (router) => {
   const api = getPluginApi(router);
   const originalRootPath = api.getRootPath();
 

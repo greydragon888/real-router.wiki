@@ -84,9 +84,10 @@ console.log(api.getRootPath()); // "/admin"
 Every plugin that modifies root path should follow this pattern — with one caveat spelled out below it:
 
 ```typescript
+import type { PluginFactory } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
-const myPlugin = (router) => {
+const myPlugin: PluginFactory = (router) => {
   const api = getPluginApi(router);
 
   // 1. Store original

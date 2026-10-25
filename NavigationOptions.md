@@ -80,9 +80,11 @@ Bypasses the "same state" check and forces full transition lifecycle execution. 
 // the reload rebuilds the URL without it.
 const current = router.getState();
 
-router.navigate(current.name, current.params, current.search, {
-  reload: true,
-});
+if (current) {
+  router.navigate(current.name, current.params, current.search, {
+    reload: true,
+  });
+}
 
 // Or navigate to same route with reload
 router.navigate("users", { id: "123" }, undefined, { reload: true });
@@ -202,7 +204,7 @@ router.navigate("users.profile", { id: "123" }, undefined, { replace: true });
 ### Form Submission Pattern
 
 ```typescript
-async function handleFormSubmit(data) {
+async function handleFormSubmit(data: { id: string }) {
   await api.submitForm(data);
 
   // Replace history so back button doesn't resubmit
@@ -225,7 +227,7 @@ function refreshPage() {
 ### Force Navigation (Discard Changes)
 
 ```typescript
-function discardChangesAndNavigate(targetRoute) {
+function discardChangesAndNavigate(targetRoute: string) {
   // Skip "unsaved changes" guards
   router.navigate(targetRoute, {}, undefined, { forceDeactivate: true });
 }

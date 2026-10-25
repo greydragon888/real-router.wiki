@@ -32,6 +32,9 @@ Every HTTP request needs its own router instance. You don't want request A's sta
 
 ```typescript
 import { cloneRouter } from "@real-router/core/api";
+import express from "express";
+
+const app = express();
 
 // Created once at server startup
 const baseRouter = createRouter(routes, {
@@ -215,7 +218,7 @@ if (ssrState) {
   await router.start();  // dev / no SSR payload — browser-plugin injects window.location
 }
 
-hydrateRoot(document.getElementById("root"), <App />);
+hydrateRoot(document.getElementById("root")!, <App />);
 ```
 
 `hydrateRouter` extracts `state.path` from the payload and delegates to `router.start(state.path)` — `matchPath`/`forwardState`/`buildPath` re-run on the client; for URL-deterministic interceptors the result matches the server snapshot exactly. No hydration mismatch.

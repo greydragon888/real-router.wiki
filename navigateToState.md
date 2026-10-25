@@ -222,10 +222,7 @@ const browserPlugin: PluginFactory = (router) => {
     if (!toState) return;
 
     try {
-      await pluginApi.navigateToState(toState, {
-        replace: true,
-        source: "popstate",
-      });
+      await pluginApi.navigateToState(toState, { replace: true });
     } catch (err) {
       handleNavigationError(err);
     }

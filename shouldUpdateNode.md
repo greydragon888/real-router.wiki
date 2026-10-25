@@ -24,7 +24,7 @@ const shouldUpdate = router.shouldUpdateNode("users");
 const willUpdate = shouldUpdate(toState, fromState);
 
 // In React component
-const RouteComponent = ({ routeName }) => {
+const RouteComponent = ({ routeName }: { routeName: string }) => {
   const shouldUpdate = router.shouldUpdateNode(routeName);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ predicate(initialState); // true for activating nodes
 ### Returned Function
 
 ```typescript
-(toState: State, fromState?: State) => boolean;
+type Predicate = (toState: State, fromState?: State) => boolean;
 ```
 
 #### `toState` (required)
@@ -104,14 +104,20 @@ Method has no side effects — it's a pure function that creates a pure predicat
 
 ```typescript
 // Invalid nodeName
+// @ts-expect-error — a node name is a string
 router.shouldUpdateNode(123); // TypeError: nodeName must be a string
+// @ts-expect-error — a node name is a string
 router.shouldUpdateNode(null); // TypeError: nodeName must be a string
+// @ts-expect-error — a node name is a string
 router.shouldUpdateNode({}); // TypeError: nodeName must be a string
 
 // Invalid toState
 const predicate = router.shouldUpdateNode("home");
+// @ts-expect-error — toState is a State
 predicate(null); // TypeError: toState must be valid State object
+// @ts-expect-error — toState is a State
 predicate({}); // TypeError: toState must be valid State object
+// @ts-expect-error — toState is a State
 predicate({ path: "/home" }); // TypeError: toState must be valid State object (no name)
 ```
 
@@ -229,7 +235,7 @@ expect(router.shouldUpdateNode("a.b.c.d")(toState, fromState)).toBe(true);
 ```typescript
 // With reload: true all nodes update
 const state = api.makeState("a.b.c", { p1: 1, p2: 2, p3: 3 });
-const toState = {
+const toState: State = {
   ...state,
   transition: {
     reload: true,

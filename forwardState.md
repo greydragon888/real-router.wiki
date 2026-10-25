@@ -81,7 +81,7 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 ### Return Value
 
 ```typescript
-{
+interface SimpleState<P extends Params = Params, S extends SearchParams = SearchParams> {
   name: string; // Final route name (after forwarding chain resolution)
   params: P; // Path channel
   search: S; // Query channel

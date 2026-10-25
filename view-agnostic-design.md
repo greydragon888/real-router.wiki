@@ -91,8 +91,8 @@ The result: the core contains all routing logic, and each adapter is a thin tran
 const router = createRouter(routes);
 await router.start("/users/42");
 
-expect(router.getState().name).toBe("users.profile");
-expect(router.getState().params.id).toBe("42");
+expect(router.getState()?.name).toBe("users.profile");
+expect(router.getState()?.params.id).toBe("42");
 ```
 
 ---

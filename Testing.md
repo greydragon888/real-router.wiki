@@ -62,7 +62,10 @@ import { createRouter } from "@real-router/core";
 import { getDependenciesApi, getRoutesApi } from "@real-router/core/api";
 import { privateRoutes } from "../src/routes";
 
-let router;
+import type { AppDependencies } from "../src/types";
+import type { Router } from "@real-router/core";
+
+let router!: Router<AppDependencies>; // assigned in each test
 
 afterEach(() => {
   router.stop();
@@ -478,6 +481,9 @@ afterEach(() => {
 ### Testing sidebar swap after login
 
 ```tsx
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
 it("swaps sidebar from public to private links after login", async () => {
   const user = userEvent.setup();
   const router = createRouter(publicRoutes, {
@@ -521,7 +527,7 @@ it("viewer stays on dashboard when admin guard rejects", async () => {
     email: "carol@example.com",
   });
 
-  const router = createRouter(privateRoutes, {
+  const router = createRouter<AppDependencies>(privateRoutes, {
     defaultRoute: "dashboard",
     allowNotFound: true,
   });
@@ -559,7 +565,7 @@ it("renders products loaded by dataLoader plugin", async () => {
     email: "alice@example.com",
   });
 
-  const router = createRouter(privateRoutes, {
+  const router = createRouter<AppDependencies>(privateRoutes, {
     defaultRoute: "dashboard",
     allowNotFound: true,
   });

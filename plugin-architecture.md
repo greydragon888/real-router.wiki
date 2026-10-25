@@ -74,6 +74,7 @@ Only the bag's **own enumerable** keys are carried over. An option supplied thro
 
 **Synchronous navigation from a hook is banned.** A **synchronous** `router.navigate()` (or `navigateToDefault` / `navigateToState` / `navigateToNotFound`) called from inside ANY `onTransition*` handler throws `RouterError(REENTRANT_NAVIGATION)` — plugin hooks subscribe to the same transition events as `router.subscribe`, so the reentrancy ban applies to them identically. The throw is surfaced **non-fatally** via `onListenerError`, so a naive auth-redirect (`onTransitionError` → synchronous `router.navigate("login")`) **silently never redirects**. Defer instead — `queueMicrotask`, `await`, or `.then()` on the settled promise:
 
+<!-- doc-code: skip — a wrong and a correct version of one plugin hook, outside the plugin object -->
 ```typescript
 // WRONG — throws REENTRANT_NAVIGATION, the redirect is silently dropped
 onTransitionError(toState, fromState, err) {
@@ -94,6 +95,7 @@ The same rule governs `router.subscribe` / `subscribeLeave` listeners (they are 
 
 **A throwing or rejecting hook is isolated, not fatal.** Plugin hooks are raw event listeners, so a failure in one hook never breaks the router or the other plugins' hooks. Both a **synchronous** `throw` and an **`async` hook that rejects** are caught and routed to the router's error sink (`logger.error` / `onListenerError`); the router still starts / completes the transition. In particular, a rejecting `async onStart()` does not escape as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`, the Node 22+ default) — but because the rejection is swallowed into the log, **a hook cannot signal failure by throwing/rejecting**. If a hook does async work whose failure matters, handle it inside the hook (`try/catch`, `.catch()`); don't rely on the rejection propagating.
 
+<!-- doc-code: skip — a plugin hook, outside the plugin object -->
 ```typescript
 // The rejection is isolated to logger.error — the router still starts.
 // It does NOT abort start() or surface to the caller of router.start().
@@ -480,9 +482,9 @@ That last one matters for where an injection lands. `forwardState` runs ABOVE th
 ⚠ **Pass every argument through to `next`.** The interceptor receives `(next, routeName, routeParams, routeSearch)`, and an interceptor that calls `next(routeName, routeParams)` drops the query channel — `navigate("list", {}, { page: "2" })` then resolves to a state with no query and is rejected with `SAME_STATES` when the caller is already on that route.
 
 ```typescript
-const api = getPluginApi(router);
+const pluginApi = getPluginApi(router);
 
-const unsubscribe = api.addInterceptor(
+const unsubscribe = pluginApi.addInterceptor(
   "forwardState",
   (next, routeName, routeParams, routeSearch) => {
     // Forward every argument you were handed — `routeSearch` is the query
@@ -501,9 +503,9 @@ unsubscribe();
 Wrap `start` to make the path argument optional or inject a default. The [browser-plugin](./browser-plugin) uses this to read the current URL from the browser when no path is provided:
 
 ```typescript
-const api = getPluginApi(router);
+const pluginApi = getPluginApi(router);
 
-const unsubscribe = api.addInterceptor("start", (next, path) =>
+const unsubscribe = pluginApi.addInterceptor("start", (next, path) =>
   next(path ?? browser.getLocation()),
 );
 ```
@@ -627,13 +629,13 @@ Beyond observing events and intercepting methods, plugins can add new properties
 ```typescript
 import type { Params } from "@real-router/core";
 
-const api = getPluginApi(router);
+const pluginApi = getPluginApi(router);
 
 // extendRouter takes Record<string, unknown>, so the parameters carry their own types
-const removeExtensions = api.extendRouter({
+const removeExtensions = pluginApi.extendRouter({
   buildUrl: (name: string, params?: Params) =>
     origin + router.buildPath(name, params),
-  matchUrl: (url: string) => api.matchPath(new URL(url).pathname),
+  matchUrl: (url: string) => pluginApi.matchPath(new URL(url).pathname),
 });
 ```
 
@@ -650,12 +652,12 @@ Some plugins detect errors outside a running navigation — e.g., an unmatched U
 ```typescript
 import { errorCodes, RouterError } from "@real-router/core";
 
-const api = getPluginApi(router);
+const pluginApi = getPluginApi(router);
 
 function onExternalNavigateUnknown(path: string) {
   const err = new RouterError(errorCodes.ROUTE_NOT_FOUND, { path });
 
-  api.emitTransitionError(err);
+  pluginApi.emitTransitionError(err);
   // …also restore URL, revert UI, etc. as appropriate
 }
 ```

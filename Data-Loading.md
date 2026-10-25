@@ -119,6 +119,7 @@ export function dataLoaderPluginFactory(): PluginFactory {
 
 ### UI reads from store
 
+<!-- doc-code: skip — the React, Vue, Solid and Svelte forms side by side -->
 ```tsx
 // React — useSyncExternalStore
 const products = useSyncExternalStore(store.subscribe, () =>

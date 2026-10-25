@@ -26,7 +26,9 @@ routesApi.subscribeChanges(
 
 ```typescript
 import type { TreeChangedEvent } from "@real-router/core";
+```
 
+```typescript
 type TreeChangedEvent =
   | { op: "add"; added: readonly Route[]; parent?: string }
   | { op: "remove"; name: string; removedSubtree: readonly Route[] }

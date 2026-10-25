@@ -120,6 +120,7 @@ const config = pluginApi.getRouteConfig("dashboard");
 
 #### Return Value Examples
 
+<!-- doc-code: skip — route objects as get() prints them; [Function] stands for a function -->
 ```typescript
 // Simple route
 { name: "home", path: "/" }
@@ -304,9 +305,13 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ```typescript
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
-import type { ParamsSearch } from "@real-router/core";
+import type { ForwardToCallback, ParamsSearch } from "@real-router/core";
 
-const router = createRouter([]);
+interface Deps {
+  config: { target: string };
+}
+
+const router = createRouter<Deps>([], {}, { config: { target: "target" } });
 const routesApi = getRoutesApi(router);
 
 // forwardTo (static)
@@ -315,7 +320,7 @@ routesApi.add({ name: "source", path: "/source", forwardTo: "target" });
 expect(routesApi.get("source")?.forwardTo).toBe("target");
 
 // forwardTo (dynamic) -- returns the function reference
-const fn = (getDep) => getDep("config").target;
+const fn: ForwardToCallback<Deps> = (getDep) => getDep("config").target;
 routesApi.add({ name: "dynamic", path: "/dynamic", forwardTo: fn });
 expect(routesApi.get("dynamic")?.forwardTo).toBe(fn);
 
@@ -501,8 +506,10 @@ expect(route1).toStrictEqual(route2); // equal values
 
 // Mutating result doesn't affect router
 const route = routesApi.get("immutable");
-route.path = "/mutated";
-route.defaultParams = { mutated: true };
+if (route) {
+  route.path = "/mutated";
+  route.defaultParams = { mutated: true };
+}
 
 const fresh = routesApi.get("immutable");
 expect(fresh?.path).toBe("/immutable"); // original unchanged

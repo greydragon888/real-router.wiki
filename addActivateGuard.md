@@ -27,7 +27,9 @@ lifecycle.addActivateGuard(name: string, handler: GuardFnFactory<Dependencies> |
 ```typescript
 import type { GuardFnFactory } from "@real-router/core";
 import type { LifecycleApi } from "@real-router/core/api";
+```
 
+```typescript
 type GuardFn = (
   toState: State,
   fromState: State | undefined,
@@ -232,6 +234,7 @@ Both `canActivate` in route configuration and guards registered via `addActivate
 
 ```typescript
 // WRONG -- GuardFn cannot return State for redirect
+// @ts-expect-error — a guard answers a boolean, and a State is not one
 lifecycle.addActivateGuard("admin", (router) => (toState) => {
   return getPluginApi(router).makeState("login"); // This is NOT valid for guards
 });

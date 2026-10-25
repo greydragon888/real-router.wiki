@@ -60,7 +60,7 @@ A class that pre-computes route tree data for efficient repeated queries.
 **Signature:**
 
 ```typescript
-class RouteUtils {
+declare class RouteUtils {
   constructor(root: RouteTreeNode);
   getChain(name: string): readonly string[] | undefined;
   getSiblings(name: string): readonly string[] | undefined;
@@ -204,7 +204,7 @@ Cached factory for `RouteUtils`. The same root reference always returns the same
 **Signature:**
 
 ```typescript
-function getRouteUtils(root: RouteTreeNode): RouteUtils;
+declare function getRouteUtils(root: RouteTreeNode): RouteUtils;
 ```
 
 **Parameters:**
@@ -485,7 +485,7 @@ Two routes are considered related if they are the same route, or if one is a dir
 **Signature:**
 
 ```typescript
-function areRoutesRelated(route1: string, route2: string): boolean;
+declare function areRoutesRelated(route1: string, route2: string): boolean;
 ```
 
 **Parameters:**

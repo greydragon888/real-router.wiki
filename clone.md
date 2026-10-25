@@ -30,7 +30,7 @@ interface CloneOptions {
 // SSR: isolated router per request
 async function handleRequest(req: Request) {
   const requestRouter = cloneRouter(router, {
-    token: req.headers.authorization,
+    token: req.headers.get("authorization"),
   });
   await requestRouter.start(req.url);
   // render...
@@ -149,6 +149,8 @@ Cross-request data leaks are **only possible** when per-request mutable state is
 ### Correct pattern
 
 ```typescript
+import type * as express from "express";
+
 // Server boot — singletons only
 const base = createRouter(routes, options, {
   db: new DbClient(dbUrl),    // shared by reference (correct)
@@ -156,8 +158,8 @@ const base = createRouter(routes, options, {
   config,
 });
 
-// Per request — fresh override per call
-function handle(req: Request) {
+// Per request — fresh override per call (an Express request: passport's req.user)
+function handle(req: express.Request) {
   const clone = cloneRouter(base, {
     currentUser: req.user,    // unique per request
     traceId: req.headers["x-trace-id"],

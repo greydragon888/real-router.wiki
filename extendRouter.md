@@ -47,8 +47,11 @@ type Unsubscribe = () => void;
 door, before a single key is read.
 
 ```typescript
+// @ts-expect-error — a string is not a record of extensions
 api.extendRouter("ab"); // throws — "[router.extendRouter] extensions must be a plain object, got string"
+// @ts-expect-error — a number is not a record of extensions
 api.extendRouter(42); // throws — got number
+// @ts-expect-error — an array is not a record of extensions
 api.extendRouter(["a"]); // throws — got a non-plain object
 ```
 

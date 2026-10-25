@@ -24,7 +24,7 @@ Creates a reactive stream of router state changes.
 **Signature:**
 
 ```typescript
-function state$(
+declare function state$(
   router: Router,
   options?: { replay?: boolean },
 ): RxObservable<SubscribeState>;
@@ -92,7 +92,7 @@ Creates a reactive stream of all router events.
 **Signature:**
 
 ```typescript
-function events$(router: Router): RxObservable<RouterEvent>;
+declare function events$(router: Router): RxObservable<RouterEvent>;
 ```
 
 **Parameters:**
@@ -189,7 +189,7 @@ names are `constructor`, `subscribe`, `pipe`, `@@observable`.
 **Signature:**
 
 ```typescript
-function observable(router: Router): RxObservable<SubscribeState>;
+declare function observable(router: Router): RxObservable<SubscribeState>;
 ```
 
 **Parameters:**
@@ -289,7 +289,7 @@ Transforms emitted values using a projection function.
 **Signature:**
 
 ```typescript
-function map<T, R>(project: (value: T) => R): Operator<T, R>;
+declare function map<T, R>(project: (value: T) => R): Operator<T, R>;
 ```
 
 **Example:**
@@ -311,7 +311,7 @@ Filters values based on a predicate function.
 **Signature:**
 
 ```typescript
-function filter<T>(predicate: (value: T) => boolean): Operator<T, T>;
+declare function filter<T>(predicate: (value: T) => boolean): Operator<T, T>;
 ```
 
 **Example:**
@@ -333,7 +333,7 @@ Delays emissions by the specified duration (milliseconds), emitting only the las
 **Signature:**
 
 ```typescript
-function debounceTime<T>(duration: number): Operator<T, T>;
+declare function debounceTime<T>(duration: number): Operator<T, T>;
 ```
 
 **Example:**
@@ -355,7 +355,7 @@ Filters consecutive duplicate values. Optional custom comparator.
 **Signature:**
 
 ```typescript
-function distinctUntilChanged<T>(
+declare function distinctUntilChanged<T>(
   comparator?: (prev: T, curr: T) => boolean,
 ): Operator<T, T>;
 ```
@@ -382,7 +382,7 @@ Completes the stream when the notifier emits.
 **Signature:**
 
 ```typescript
-function takeUntil<T>(notifier: RxObservable<any>): Operator<T, T>;
+declare function takeUntil<T>(notifier: RxObservable<any>): Operator<T, T>;
 ```
 
 **Example:**

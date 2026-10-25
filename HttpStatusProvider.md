@@ -60,7 +60,9 @@ The provider calls `setContext(HTTP_STATUS_KEY, sink)` synchronously during init
 The sink is **render-scoped**. Construct one per request via `createHttpStatusSink()`:
 
 ```typescript
-export async function handler(req, res) {
+import type * as express from "express";
+
+export async function handler(req: express.Request, res: express.Response) {
   const sink = createHttpStatusSink(); // fresh per request
   const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
   res.status(sink.code ?? 200).send(body);
@@ -130,9 +132,9 @@ import { createHttpStatusSink } from "@real-router/svelte/ssr";
 
 import { createRouter } from "@real-router/core";
 
-export async function handle({ event, resolve }) {
+export async function handle(url: string): Promise<Response> {
   const router = createRouter(routes);
-  await router.start(event.url.pathname);
+  await router.start(url);
 
   const sink = createHttpStatusSink();
   const output = await render(App, {
@@ -206,9 +208,11 @@ export async function handle({ event, resolve }) {
 
 ```typescript
 // WRONG — sink is per-request.
+import type * as express from "express";
+
 const sink = createHttpStatusSink(); // module-level
 
-export async function handler(req, res) {
+export async function handler(req: express.Request, res: express.Response) {
   // sink leaks between concurrent requests.
   const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
   res.status(sink.code ?? 200).send(body);
@@ -217,7 +221,9 @@ export async function handler(req, res) {
 
 ```typescript
 // RIGHT — fresh sink per request.
-export async function handler(req, res) {
+import type * as express from "express";
+
+export async function handler(req: express.Request, res: express.Response) {
   const sink = createHttpStatusSink();
   const { body } = await render(App, { props: { sink } }); // svelte/server returns { head, body }
   res.status(sink.code ?? 200).send(body);

@@ -98,9 +98,11 @@ import { getDependenciesApi } from "@real-router/core/api";
 const depsApi = getDependenciesApi(router);
 
 // TypeError: invalid name
+// @ts-expect-error — a dependency name is a string
 depsApi.set(123, "value");
 // TypeError: [router.setDependency] dependency name must be a string, got number
 
+// @ts-expect-error — a dependency name is a string
 depsApi.set(null, "value");
 // TypeError: [router.setDependency] dependency name must be a string, got object
 
@@ -208,7 +210,12 @@ depsApi.set("factory", () => ({ value: 42 }));
 depsApi.set("Service", ServiceClass);
 
 // Circular references
-const obj = { name: "circular" };
+interface Circular {
+  name: string;
+  self?: Circular;
+}
+
+const obj: Circular = { name: "circular" };
 obj.self = obj;
 depsApi.set("circular", obj); // OK
 ```

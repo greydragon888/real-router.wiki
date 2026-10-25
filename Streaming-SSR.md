@@ -233,6 +233,7 @@ hydrateRoot(
 
 ### React Router v7 / Remix — `defer()` + `<Await>`
 
+<!-- doc-code: skip — React Router's loader and component, for comparison -->
 ```tsx
 // loader
 export async function loader() {

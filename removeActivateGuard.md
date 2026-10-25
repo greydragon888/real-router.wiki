@@ -111,6 +111,7 @@ expect(router.canNavigateTo("admin")).toBe(true);
 
 // TypeError for null route name
 expect(() => {
+  // @ts-expect-error — a route name is a string
   lifecycle.removeActivateGuard(null); // TypeError
 }).toThrowError(TypeError);
 

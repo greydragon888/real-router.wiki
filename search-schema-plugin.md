@@ -71,11 +71,15 @@ The plugin works with any [Standard Schema V1](https://github.com/standard-schem
 // Zod
 import { z } from "zod";
 const schema = z.object({ page: z.number(), q: z.string() });
+```
 
+```typescript
 // Valibot
 import * as v from "valibot";
 const schema = v.object({ page: v.number(), q: v.string() });
+```
 
+```typescript
 // ArkType
 import { type } from "arktype";
 const schema = type({ page: "number", q: "string" });
@@ -113,7 +117,7 @@ router.usePlugin(
 ### `searchSchemaPlugin(options?)`
 
 ```typescript
-function searchSchemaPlugin(options?: SearchSchemaPluginOptions): PluginFactory;
+declare function searchSchemaPlugin(options?: SearchSchemaPluginOptions): PluginFactory;
 ```
 
 Returns a `PluginFactory` to pass to `router.usePlugin()`. Options are validated immediately and frozen — changes after calling `searchSchemaPlugin()` have no effect.
@@ -368,8 +372,8 @@ The dev-time check above is a **config lint**, not a runtime gate. The plugin's 
 ```typescript
 // defaultSearch: { page: -5 }, searchSchema requires page > 0
 await router.navigate("products", {}, {}); // no input supplied by the caller
-router.getState().search; // { page: -5 }   ← invalid default in state
-router.getState().path; // "/products?page=-5"
+router.getState()?.search; // { page: -5 }   ← invalid default in state
+router.getState()?.path; // "/products?page=-5"
 ```
 
 **Fix:** keep `defaultSearch` consistent with `searchSchema` (the dev warning flags this at authoring time). To fill _absent_ values from the schema instead, use the schema's own `.default()` — those are valid by construction.

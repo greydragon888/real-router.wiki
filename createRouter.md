@@ -38,9 +38,9 @@ interface Route<Dependencies extends DefaultDependencies = DefaultDependencies> 
 }
 
 interface Options<Dependencies extends DefaultDependencies = DefaultDependencies> {
-  defaultRoute: string | ((getDependency) => string); // Default: ""
-  defaultParams: Params | ((getDependency) => Params); // Default: {}
-  defaultSearch: SearchParams | ((getDependency) => SearchParams); // Default: {}
+  defaultRoute: string | DefaultRouteCallback<Dependencies>; // (getDependency) => string. Default: ""
+  defaultParams: Params | DefaultParamsCallback<Dependencies>; // (getDependency) => Params. Default: {}
+  defaultSearch: SearchParams | DefaultSearchCallback<Dependencies>; // (getDependency) => SearchParams. Default: {}
   trailingSlash: "strict" | "never" | "always" | "preserve"; // Default: "preserve"
   caseSensitive: boolean; // Default: true (opt-in insensitive path matching)
   urlParamsEncoding: "default" | "uri" | "uriComponent" | "none"; // Default: "default"
@@ -71,7 +71,9 @@ import { createRouter } from "@real-router/core";
 
 // Minimal router
 const router = createRouter();
+```
 
+```typescript
 // With routes
 const router = createRouter([
   { name: "home", path: "/" },
@@ -81,7 +83,9 @@ const router = createRouter([
     children: [{ name: "profile", path: "/:id" }], // → users.profile at /users/:id
   },
 ]);
+```
 
+```typescript
 // With nested routes using children
 const router = createRouter([
   {
@@ -93,14 +97,18 @@ const router = createRouter([
     ],
   },
 ]);
+```
 
+```typescript
 // With options
 const router = createRouter([{ name: "home", path: "/" }], {
   defaultRoute: "home",
   trailingSlash: "never",
   allowNotFound: false,
 });
+```
 
+```typescript
 // With dependencies
 interface AppDependencies {
   store: Store;
@@ -182,7 +190,9 @@ const router = createRouter(routes, {
     level: "error-only",
   },
 });
+```
 
+```typescript
 // Production: disable console, send errors to Sentry
 const router = createRouter(routes, {
   logger: {
@@ -195,7 +205,9 @@ const router = createRouter(routes, {
     callbackIgnoresLevel: true, // Callback receives all logs
   },
 });
+```
 
+```typescript
 // Development: log everything with custom formatting
 const router = createRouter(routes, {
   logger: {
@@ -284,9 +296,12 @@ const router = createRouter([
   },
 ]);
 expect(router.buildPath("home.dashboard")).toBe("/home/dashboard");
+```
 
+```typescript
 // Options override
 import { getPluginApi } from "@real-router/core/api";
+
 const router = createRouter([], { defaultRoute: "home" });
 expect(getPluginApi(router).getOptions().defaultRoute).toBe("home");
 ```
@@ -326,10 +341,10 @@ const router = createRouter([], {
   defaultRoute: "home",
   trailingSlash: "never",
 });
-const options = getPluginApi(router).getOptions();
-expect(options.defaultRoute).toBe("home");
-expect(options.trailingSlash).toBe("never");
-expect(options.allowNotFound).toBe(true); // Default value
+const resolved = getPluginApi(router).getOptions();
+expect(resolved.defaultRoute).toBe("home");
+expect(resolved.trailingSlash).toBe("never");
+expect(resolved.allowNotFound).toBe(true); // Default value
 ```
 
 ### Edge Cases

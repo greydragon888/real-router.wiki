@@ -25,7 +25,9 @@ routesApi.update(name: string, updates: RouteConfigUpdate<Dependencies>): void
 
 ```typescript
 import type { RouteConfigUpdate } from "@real-router/core";
+```
 
+```typescript
 interface RouteConfigUpdate<
   Dependencies extends DefaultDependencies = DefaultDependencies, // DefaultDependencies = object
 > {
@@ -227,6 +229,7 @@ routesApi.update("a", { forwardTo: "a" }); // Error: [router] Circular forwardTo
 
 // Transformer function errors
 routesApi.update("r", { decodeParams: "string" as any }); // TypeError: must be a function
+// @ts-expect-error — a codec returns its channels, not a promise of them
 routesApi.update("r", { decodeParams: async (p) => p }); // TypeError: cannot be async
 
 // Router disposed
@@ -254,11 +257,15 @@ routesApi.update("home", {}); // RouterError: DISPOSED
 import { createRouter } from "@real-router/core";
 import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
-const router = createRouter([
-  { name: "source", path: "/source" },
-  { name: "target", path: "/target" },
-  { name: "target2", path: "/target2" },
-]);
+const router = createRouter(
+  [
+    { name: "source", path: "/source" },
+    { name: "target", path: "/target" },
+    { name: "target2", path: "/target2" },
+  ],
+  {},
+  { config }, // the dynamic forwardTo below reads config
+);
 const routesApi = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
 
@@ -348,7 +355,7 @@ not a bare params bag:
 
 ```typescript
 // Adding decoder
-const decoder = ({ params, search }) => ({
+const decoder = ({ params, search }: ParamsSearch) => ({
   params: { ...params, id: Number(params.id) },
   search,
 });
@@ -372,7 +379,7 @@ back untouched: `params: { id: "123" }`, still a string.
 
 ```typescript
 // Adding encoder
-const encoder = ({ params, search }) => ({
+const encoder = ({ params, search }: ParamsSearch) => ({
   params: { ...params, id: `user-${params.id}` },
   search,
 });
@@ -442,6 +449,12 @@ routesApi.update("editor", { canDeactivate: null });
 Plugins add **custom fields** to routes via module augmentation — lifecycle hooks (`onEnter`/`onStay`/`onLeave`/`onNavigate`), `preload`, `searchSchema`, etc. `update` patches these too, symmetric with `add`/`replace`, so you can hot-swap plugin config at runtime:
 
 ```typescript
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+import { preloadPluginFactory } from "@real-router/preload-plugin";
+import { searchSchemaPlugin } from "@real-router/search-schema-plugin";
+
+router.usePlugin(lifecyclePluginFactory(), preloadPluginFactory(), searchSchemaPlugin());
+
 // Hot-swap a lifecycle hook (requires @real-router/lifecycle-plugin)
 routesApi.update("dashboard", { onNavigate: () => () => track("dashboard") });
 

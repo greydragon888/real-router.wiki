@@ -52,6 +52,7 @@ pluginApi.matchPath<P extends Params = Params>(
 - **Match found**: Frozen `State` object with route information
 - **No match**: `undefined`
 
+<!-- doc-code: skip — the State matchPath returns, printed; { … } stands for the transition meta -->
 ```typescript
 // Returned State structure — matching /users/123?tab=profile
 {

@@ -36,6 +36,10 @@ interface UrlContext {
 ```
 
 ```ts
+import { browserPluginFactory } from "@real-router/browser-plugin";
+
+router.usePlugin(browserPluginFactory());
+
 router.subscribe(({ route }) => {
   console.log(route.context.url?.hash); // "profile"
   console.log(route.context.url?.hashChanged); // true on hash-only nav
@@ -302,13 +306,21 @@ router.subscribe(({ route }) => {
 For lifecycle-plugin route hooks, filter inside the callback:
 
 ```ts
-{
-  name: "users",
-  onNavigate: () => (toState) => {
-    if (toState.context.url?.hashChanged) return;
-    loadUsers(toState.params);
+import type { Route } from "@real-router/core";
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+
+const routes: Route[] = [
+  {
+    name: "users",
+    path: "/users",
+    onNavigate: () => (toState) => {
+      if (toState.context.url?.hashChanged) return;
+      loadUsers(toState.params);
+    },
   },
-}
+];
+
+router.usePlugin(lifecyclePluginFactory());
 ```
 
 **Pipeline cost on hash-only transitions.** For same-route same-params hash-only navigations, [`getTransitionPath`](https://github.com/greydragon888/real-router/blob/master/packages/core/src/transitionPath.ts) returns empty `toDeactivate` / `toActivate` arrays. As a consequence:

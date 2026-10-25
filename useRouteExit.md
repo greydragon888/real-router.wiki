@@ -21,12 +21,13 @@ interface UseRouteExitOptions {
 
 type RouteExitHandler = (ctx: RouteExitContext) => void | Promise<void>;
 
-function useRouteExit(
+declare function useRouteExit(
   handler: RouteExitHandler,
   options?: UseRouteExitOptions,
 ): void;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRouteExit } from "@real-router/react";
 // or
@@ -82,7 +83,7 @@ class FormComponent {
   constructor() {
     injectRouteExit(async ({ signal }) => {
       const current = this.draft();
-      if (current) await this.api.save(current, { signal });
+      if (current) await api.save(current, { signal });
     });
   }
 }

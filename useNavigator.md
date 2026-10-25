@@ -9,9 +9,10 @@
 ## 2. Signature
 
 ```typescript
-function useNavigator(): Navigator;
+declare function useNavigator(): Navigator;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useNavigator } from "@real-router/react";
 // or
@@ -136,7 +137,7 @@ function LogoutButton() {
 ### Checking Route Activity
 
 ```tsx
-function NavLink({ routeName, label }) {
+function NavLink({ routeName, label }: { routeName: string; label: string }) {
   const navigator = useNavigator();
 
   const isActive = navigator.isActiveRoute(routeName);
@@ -152,10 +153,13 @@ function NavLink({ routeName, label }) {
 ### Conditional Navigation
 
 ```tsx
+import type { FormEvent } from "react";
+
 function FormComponent() {
   const navigator = useNavigator();
 
-  const handleSubmit = async (data) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     // canNavigateTo is synchronous — it answers with a boolean, not a promise
     const canNavigate = navigator.canNavigateTo("success");
 
@@ -178,8 +182,8 @@ function StateDisplay() {
 
   const handleClick = () => {
     const state = navigator.getState();
-    console.log("Current route:", state.name);
-    console.log("Current params:", state.params);
+    console.log("Current route:", state?.name);
+    console.log("Current params:", state?.params);
   };
 
   return <button onClick={handleClick}>Show State</button>;
@@ -232,7 +236,7 @@ function Bad() {
 // Use useRouter for full router access
 function Good() {
   const router = useRouter();
-  router.start();
+  router.start("/"); // without a URL plugin, start() needs the initial path
   router.stop();
   router.usePlugin(myPlugin);
 }

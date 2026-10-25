@@ -213,6 +213,7 @@ lifecycle.addDeactivateGuard("route..name", true); // TypeError: double dot
 ```typescript
 // Rollback on factory error
 expect(() => {
+  // @ts-expect-error — a factory returns a guard function, not null
   lifecycle.addDeactivateGuard("route", () => null); // Factory returns null
 }).toThrowError(TypeError);
 
@@ -223,6 +224,7 @@ const state = await router.navigate("other");
 expect(state.name).toBe("other");
 
 // Invalid handler types are rejected
+// @ts-expect-error — a handler is a guard factory or a boolean
 expect(() => lifecycle.addDeactivateGuard("bad", "string")).toThrowError(
   TypeError,
 );

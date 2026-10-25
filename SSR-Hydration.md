@@ -59,7 +59,8 @@ import { hydrateRoot } from "react-dom/client";
 
 declare global {
   interface Window {
-    __SSR_STATE__?: { path: string };
+    // the object injected raw, or the string a custom serializer produced
+    __SSR_STATE__?: string | { path: string };
   }
 }
 
@@ -421,18 +422,20 @@ pnpm add superjson
 import * as devalue from "devalue";
 import { serializeRouterState } from "@real-router/ssr-utils";
 
-const state = await router.start(url);
+export async function render(url: string) {
+  const state = await router.start(url);
 
-// state.context.data was produced by ssr-data-plugin's loader and may contain
-// Date / Map / Set / RegExp instances — devalue preserves their types.
-const json = serializeRouterState(state, { serialize: devalue.stringify });
+  // state.context.data was produced by ssr-data-plugin's loader and may contain
+  // Date / Map / Set / RegExp instances — devalue preserves their types.
+  const json = serializeRouterState(state, { serialize: devalue.stringify });
 
-return {
-  html,
-  // Inject devalue's output as a STRING: injected raw it evaluates to an array,
-  // and hydrateRouter only deserializes a string source
-  script: `<script>window.__SSR_STATE__=${JSON.stringify(json)}</script>`,
-};
+  return {
+    html,
+    // Inject devalue's output as a STRING: injected raw it evaluates to an array,
+    // and hydrateRouter only deserializes a string source
+    script: `<script>window.__SSR_STATE__=${JSON.stringify(json)}</script>`,
+  };
+}
 ```
 
 ```ts
@@ -443,9 +446,11 @@ import { hydrateRouter } from "@real-router/ssr-utils";
 const router = createAppRouter(/* ... */);
 router.usePlugin(browserPluginFactory());
 
-await hydrateRouter(router, window.__SSR_STATE__, {
-  deserialize: devalue.parse,
-});
+const ssrState = window.__SSR_STATE__;
+
+if (ssrState) {
+  await hydrateRouter(router, ssrState, { deserialize: devalue.parse });
+}
 ```
 
 After hydration — with ssr-data-plugin registered on the client, which writes the server's data back into `state.context.data` — `state.context.data.fetchedAt instanceof Date === true`, `state.context.data.tags instanceof Set === true`, etc.
@@ -459,7 +464,9 @@ import { stringify, parse } from "superjson";
 const json = serializeRouterState(state, { serialize: stringify });
 
 // Client
-await hydrateRouter(router, window.__SSR_STATE__, { deserialize: parse });
+const ssrState = window.__SSR_STATE__;
+
+if (ssrState) await hydrateRouter(router, ssrState, { deserialize: parse });
 ```
 
 `superjson`'s output shape is `{ json, meta }` — a typed envelope that's easier to inspect manually but ~20–30% larger on the wire than `devalue` for typical payloads. Both round-trip identically through real-router.

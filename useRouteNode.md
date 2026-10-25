@@ -9,9 +9,10 @@
 ## 2. Signature
 
 ```typescript
-function useRouteNode(nodeName: string): RouteContext;
+declare function useRouteNode(nodeName: string): RouteContext;
 ```
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { useRouteNode } from "@real-router/react";
 // or
@@ -94,7 +95,9 @@ Unlike `useRoute` (which is non-nullable and throws when there is no active stat
 // At route "home"
 const { route } = useRouteNode("users");
 // route === undefined (node "users" is inactive)
+```
 
+```tsx
 // At route "users.list"
 const { route } = useRouteNode("users");
 // route === { name: "users.list", ... } (node is active)

@@ -9,6 +9,7 @@
 
 ## 2. Import and Basic Usage
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 import { RouteView } from "@real-router/react";
 // or
@@ -22,7 +23,9 @@ import { RouteView } from "@real-router/svelte";
 
 // Angular
 import { RouteView, RouteMatch, RouteNotFound } from "@real-router/angular";
+```
 
+```tsx
 function App() {
   return (
     <RouteView nodeName="">
@@ -296,6 +299,7 @@ Component does not generate its own events. Route changes are handled by the rou
 
 ### Segment Matching
 
+<!-- doc-code: skip — opening tags compared line by line, not markup -->
 ```tsx
 // Route: "users.profile"
 // nodeName: ""
@@ -568,9 +572,8 @@ function Good() {
 // Don't use render props — not supported
 function Bad() {
   return (
-    <RouteView.Match segment="users">
-      {(route) => <UsersPage route={route} />}
-    </RouteView.Match>
+    // @ts-expect-error — Match takes no render-prop child
+    <RouteView.Match segment="users">{(route) => <UsersPage route={route} />}</RouteView.Match>
   );
 }
 
@@ -591,8 +594,11 @@ function UsersPage() {
 
 ```tsx
 // Don't import from legacy entry — RouteView is not available
+// @ts-expect-error — the legacy entry exports no RouteView
 import { RouteView } from "@real-router/react/legacy"; // Error!
+```
 
+```tsx
 // Use main entry point (React 19.2+)
 import { RouteView } from "@real-router/react";
 ```

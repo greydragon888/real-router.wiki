@@ -275,7 +275,7 @@ routesApi.add({ name: "x", path: "/x" });
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
 
-const router = createRouter([]);
+const router = createRouter([], {}, { auth }); // the dynamic forwardTo below reads auth
 const routesApi = getRoutesApi(router);
 
 // Adding routes and checking existence
@@ -408,6 +408,7 @@ routesApi.add({
 routesApi.add({
   name: "bad",
   path: "/bad",
+  // @ts-expect-error — a forwardTo callback answers synchronously
   forwardTo: async () => "target", // TypeError!
 });
 ```

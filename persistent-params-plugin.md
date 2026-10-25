@@ -105,6 +105,7 @@ Because removal is committed here — after guards pass and the transition commi
 
 **A committed not-found state is not a removal request.** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 disabled the plugin for the rest of the router's life: `start()` on an unmatched URL, pressing Back onto a dead link, and swapping the route set (`replace()`) while the active route is not in the new one.
 
+<!-- doc-code: skip — a plugin hook, outside the plugin object -->
 ```typescript
 onTransitionSuccess(toState) {
   // Skips a committed UNKNOWN_ROUTE state
@@ -349,9 +350,12 @@ router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
 ```typescript
 // TypeError: Invalid params configuration
+// @ts-expect-error — the config is a list or a record, not null
 persistentParamsPluginFactory(null);
 persistentParamsPluginFactory([""]); // empty string
+// @ts-expect-error — a default is a string, a number or a boolean
 persistentParamsPluginFactory({ key: null }); // null not allowed
+// @ts-expect-error — a default is a string, a number or a boolean
 persistentParamsPluginFactory({ key: [1, 2] }); // arrays not allowed
 persistentParamsPluginFactory({ "key=value": "x" }); // special chars in key
 

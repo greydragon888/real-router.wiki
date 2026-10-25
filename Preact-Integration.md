@@ -109,13 +109,13 @@ function useSyncExternalStore<T>(
 
 ### 2. `Context.Provider` Syntax
 
-Preact uses the standard `<Context.Provider value={...}>` syntax. React 19 introduced a shorthand `<Context value={...}>`. The Preact adapter uses the explicit `.Provider` form for compatibility:
+React 19 introduced a shorthand `<Context value={...}>`. Preact accepts it too — a Preact context is its own `Provider`. The Preact adapter writes the explicit `.Provider` form:
 
 ```tsx
-// React 19 shorthand (not available in Preact)
+// React 19 shorthand — Preact accepts it as well
 <RouteContext value={routeState}>...</RouteContext>
 
-// Preact — explicit Provider
+// The explicit Provider, as the Preact adapter writes it
 <RouteContext.Provider value={routeState}>...</RouteContext.Provider>
 ```
 
@@ -137,6 +137,7 @@ All are used internally. No impact on public API usage.
 
 Preact has no equivalent of React 19's `<Activity>` API. `RouteView.Match` does not accept a `keepAlive` prop — components unmount completely when navigating away:
 
+<!-- doc-code: skip — the React form beside the Preact one -->
 ```tsx
 // React — keepAlive preserves component state
 <RouteView.Match segment="users" keepAlive>
@@ -602,7 +603,9 @@ import {
     {(reviews) => <ReviewList items={reviews} />}
   </Await>
 </Streamed>
+```
 
+```tsx
 // Render-time HTTP status decision
 function NotFound() {
   return (
@@ -612,7 +615,9 @@ function NotFound() {
     </>
   );
 }
+```
 
+```tsx
 // entry-server.tsx
 import { renderToString } from "preact-render-to-string";
 

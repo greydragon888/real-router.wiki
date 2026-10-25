@@ -171,6 +171,7 @@ The `router.subscribe` callback branches: `hashChanged && !selfEmitting` → use
 
 **Detection sequence** (run at init; deferred via one-shot `router.subscribe` if the router isn't started yet):
 
+<!-- doc-code: skip — an excerpt of the spy's init: a top-level return -->
 ```ts
 const peekState = router.getState();
 if (peekState && peekState.context?.url === undefined) {
@@ -201,6 +202,10 @@ Verdict: **automatic self-healing on mount**, not "on first user scroll". Docume
 Spy emits a regular transition. Every subscriber on the bus — `router.subscribe`, `subscribeLeave`, `lifecycle-plugin` `onStay` / `onNavigate`, components via `useRoute()` / `useRouteNode()` — sees the spy's emit identically to a user-driven `<Link hash>` click. Data loaders, analytics trackers, and `document.title` syncs that should **not** fire on every scroll-tick need to filter:
 
 ```ts
+import { browserPluginFactory } from "@real-router/browser-plugin";
+
+router.usePlugin(browserPluginFactory()); // claims state.context.url, as navigation-plugin does
+
 router.subscribe(({ route }) => {
   if (route.context.url?.hashChanged) return;
   loadData(route.params);
@@ -218,13 +223,21 @@ Subscribers that need to react **only** to path/params changes filter via `if (r
 **`lifecycle-plugin` filtering** uses the same idiom inside the route's `onNavigate` callback:
 
 ```ts
-{
-  name: "users",
-  onNavigate: () => (toState) => {
-    if (toState.context.url?.hashChanged) return;
-    loadUsers(toState.params);
+import type { Route } from "@real-router/core";
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+
+const routes: Route[] = [
+  {
+    name: "users",
+    path: "/users",
+    onNavigate: () => (toState) => {
+      if (toState.context.url?.hashChanged) return;
+      loadUsers(toState.params);
+    },
   },
-}
+];
+
+router.usePlugin(lifecyclePluginFactory());
 ```
 
 For same-route same-params hash-only transitions, [`getTransitionPath`](https://github.com/greydragon888/real-router/blob/master/packages/core/src/transitionPath.ts) returns empty `toDeactivate` / `toActivate` arrays — `runGuards` is a no-op. Guards (`canActivate` / `canDeactivate`) **do not run** on spy emits. `onLeave` / `onEnter` lifecycle hooks also don't fire (different routes required). Only `onStay` + `onNavigate` fire.
@@ -268,19 +281,24 @@ Bundle cost — the platform `IntersectionObserver` is shipped, not a wrapper.
 A promotion-path candidate. Different routes may want different selectors or `rootMargin` — re-create the prop value reactively per current route. The framework's RouterProvider re-creates the spy when primitive deps change (see per-framework spec above).
 
 ```tsx
-const [routeName, setRouteName] = useState(
-  () => router.getState()?.name ?? ""
-);
+import { RouterProvider } from "@real-router/react";
+import { useEffect, useState } from "react";
 
-useEffect(() => router.subscribe(({ route }) => setRouteName(route.name)), [router]);
+export function App() {
+  const [routeName, setRouteName] = useState(
+    () => router.getState()?.name ?? ""
+  );
 
-const scrollSpyOptions = (() => {
-  if (routeName === "article") return { selector: "[id]:is(h2,h3)" };
-  if (routeName === "guide") return { selector: "[id]:is(h2):not(.no-spy)" };
-  return undefined; // disable on this route
-})();
+  useEffect(() => router.subscribe(({ route }) => setRouteName(route.name)), [router]);
 
-return <RouterProvider router={router} scrollSpy={scrollSpyOptions}>{/* … */}</RouterProvider>;
+  const scrollSpyOptions = (() => {
+    if (routeName === "article") return { selector: "[id]:is(h2,h3)" };
+    if (routeName === "guide") return { selector: "[id]:is(h2):not(.no-spy)" };
+    return undefined; // disable on this route
+  })();
+
+  return <RouterProvider router={router} scrollSpy={scrollSpyOptions}>{/* … */}</RouterProvider>;
+}
 ```
 
 Live in [`examples/web/react/hash-examples/scroll-spy/src/App.tsx`](https://github.com/greydragon888/real-router/blob/master/examples/web/react/hash-examples/scroll-spy/src/App.tsx) under the `?spy=per-route` query mode.

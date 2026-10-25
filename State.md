@@ -191,13 +191,13 @@ type SearchParams = Record<string, SearchParamValue | undefined>;
 const routes = [{ name: "catalog", path: "/catalog?q&sort" }];
 
 await router.navigate("catalog", {}, { q: "shoes", sort: "price" });
-router.getState().params; // {} — no path slots on this route
-router.getState().search; // { q: "shoes", sort: "price" }
-router.getState().path;   // "/catalog?q=shoes&sort=price"
+router.getState()?.params; // {} — no path slots on this route
+router.getState()?.search; // { q: "shoes", sort: "price" }
+router.getState()?.path;  // "/catalog?q=shoes&sort=price"
 
 await router.navigate("user", { id: "42" }); // path: "/user/:id"
-router.getState().params; // { id: "42" }
-router.getState().search; // {} — frozen, always present
+router.getState()?.params; // { id: "42" }
+router.getState()?.search; // {} — frozen, always present
 ```
 
 Values arriving **from a URL are parsed**: `/c?page=2&flag=true&tag=a&tag=b` gives `page: 2` (number), `flag: true` (boolean) and `tag: ["a", "b"]` (a repeated key becomes an array). Values passed **to `navigate` keep whatever the caller supplied**. So the same location can be described by `2` or `"2"` depending on how you arrived — comparisons (`areStatesEqual`, `isActiveRoute`) treat a value and its printed form as equal for exactly this reason.
@@ -328,9 +328,9 @@ const router = createRouter(routes);
 await router.start("/users/123");
 
 const state = router.getState();
-console.log(state.name); // "users.profile"
-console.log(state.params); // { id: "123" }
-console.log(state.path); // "/users/123"
+console.log(state?.name); // "users.profile"
+console.log(state?.params); // { id: "123" }
+console.log(state?.path); // "/users/123"
 ```
 
 ### With React

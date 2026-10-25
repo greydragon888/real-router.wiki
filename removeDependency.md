@@ -30,6 +30,7 @@ interface AppDependencies {
   apiClient: ApiClient;
   tempService: TempService;
   cache: CacheService;
+  featureFlags?: FeatureFlags; // optional — may be absent
 }
 
 const router = createRouter<AppDependencies>(
@@ -100,14 +101,14 @@ Non-existent dependency does **not** throw -- with the validation plugin it logs
 const depsApi = getDependenciesApi(router);
 
 // TypeError: not a string
-// @ts-expect-error
+// @ts-expect-error — a dependency name is a string
 depsApi.remove(123);
 // TypeError: [router.removeDependency] dependency name must be a string, got number
 
 // RouterError: disposed router
 router.dispose();
 const depsAfterDispose = getDependenciesApi(router);
-depsAfterDispose.remove("foo");
+depsAfterDispose.remove("cache");
 // RouterError: DISPOSED
 ```
 
@@ -127,8 +128,8 @@ depsAfterDispose.remove("foo");
 const depsApi = getDependenciesApi(router);
 
 // remove -- removes one dependency at a time
-depsApi.remove("service1");
-depsApi.remove("service2");
+depsApi.remove("tempService");
+depsApi.remove("cache");
 
 // reset -- removes all at once
 depsApi.reset();
@@ -141,11 +142,11 @@ const depsApi = getDependenciesApi(router);
 
 // Option 1: Safe removal (idempotent)
 // No error if it doesn't exist (a warning with the validation plugin)
-depsApi.remove("maybeNotExist");
+depsApi.remove("featureFlags");
 
 // Option 2: Check before removal (no warning)
-if (depsApi.has("maybeNotExist")) {
-  depsApi.remove("maybeNotExist");
+if (depsApi.has("featureFlags")) {
+  depsApi.remove("featureFlags");
 }
 ```
 
@@ -165,6 +166,9 @@ import { getDependenciesApi } from "@real-router/core/api";
 
 interface Deps {
   foo?: number;
+  dep1?: number;
+  dep2?: number;
+  dep3?: number;
 }
 
 const router = createRouter<Deps>([], {}, { foo: 1 });
@@ -183,6 +187,7 @@ The warnings below need `@real-router/validation-plugin` registered on `router`;
 const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
 
+// @ts-expect-error — not a declared dependency
 depsApi.remove("nonexistent");
 expect(warnSpy).toHaveBeenCalledWith(
   '[router.removeDependency] Attempted to remove non-existent dependency: "nonexistent"',
@@ -223,7 +228,7 @@ const depsApi = getDependenciesApi(router);
 const warnSpy = vi.spyOn(console, "warn");
 
 // Cleanup without existence check
-const cleanupDeps = ["dep1", "dep2", "dep3"];
+const cleanupDeps = ["dep1", "dep2", "dep3"] as const;
 
 depsApi.set("dep1", 1);
 // dep2 and dep3 don't exist

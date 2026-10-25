@@ -190,7 +190,7 @@ Core also has structural guards for the constructor (route structure, dependency
 ### `validationPlugin()`
 
 ```typescript
-function validationPlugin<
+declare function validationPlugin<
   Dependencies extends DefaultDependencies = DefaultDependencies,
 >(): PluginFactory<Dependencies>;
 ```

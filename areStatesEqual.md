@@ -30,6 +30,8 @@ interface State<
   params: P;   // path channel
   search: S;   // query channel
   path: string;
+  transition: TransitionMeta; // not compared
+  context: StateContext & Record<string, unknown>; // not compared
 }
 
 interface Params {
@@ -131,10 +133,12 @@ The method has no side effects — it's a pure function.
 
 ```typescript
 // With the validation plugin — invalid object (not State)
+// @ts-expect-error — an object that is not a State
 router.areStatesEqual({ foo: "bar" }, validState);
 // TypeError: [router.areStatesEqual] Invalid state1: object. Expected State object.
 
 // String instead of State
+// @ts-expect-error — a string is not a State
 router.areStatesEqual(validState, "invalid");
 // TypeError: [router.areStatesEqual] Invalid state2: string. Expected State object.
 
@@ -143,6 +147,7 @@ router.areStatesEqual(undefined, state);
 // TypeError: [router.areStatesEqual] Invalid state1: undefined. Expected State object.
 
 // Bare core — no throw
+// @ts-expect-error — an object that is not a State
 router.areStatesEqual({ foo: "bar" }, validState); // false
 router.areStatesEqual(undefined, state); // false
 ```
@@ -170,25 +175,27 @@ router.areStatesEqual(undefined, state); // false
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 const pluginApi = getPluginApi(router);
+let s1: State, s2: State;
+
 // true for same name and params
-const s1 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
-const s2 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
+s1 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
+s2 = pluginApi.makeState("home", { id: 1 }, undefined, "/home");
 expect(router.areStatesEqual(s1, s2)).toBe(true);
 
 // false for different names
-const s1 = pluginApi.makeState("home", {}, undefined, "/home");
-const s2 = pluginApi.makeState("admin", {}, undefined, "/admin");
+s1 = pluginApi.makeState("home", {}, undefined, "/home");
+s2 = pluginApi.makeState("admin", {}, undefined, "/admin");
 expect(router.areStatesEqual(s1, s2)).toBe(false);
 
 // false for different URL parameters
-const s1 = pluginApi.makeState("items", { id: 1 }, undefined, "/items/1");
-const s2 = pluginApi.makeState("items", { id: 2 }, undefined, "/items/2");
+s1 = pluginApi.makeState("items", { id: 1 }, undefined, "/items/1");
+s2 = pluginApi.makeState("items", { id: 2 }, undefined, "/items/2");
 expect(router.areStatesEqual(s1, s2, true)).toBe(false);
 
 // true when the differing key is not a declared path slot of the route
 // ("home" is "/home" — it declares none, so nothing is compared but the name)
-const s1 = pluginApi.makeState("home", { id: 1 });
-const s2 = pluginApi.makeState("home", { id: 2 });
+s1 = pluginApi.makeState("home", { id: 1 });
+s2 = pluginApi.makeState("home", { id: 2 });
 expect(router.areStatesEqual(s1, s2)).toBe(true);
 
 // Comparison with undefined

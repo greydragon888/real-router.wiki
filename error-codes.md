@@ -385,14 +385,14 @@ router.navigate("route").catch((error) => {
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 
-const api = getPluginApi(router);
+const pluginApi = getPluginApi(router);
 
 // ❌ This will throw PLUGIN_CONFLICT if buildUrl already exists
-api.extendRouter({ buildUrl: myBuildUrl });
+pluginApi.extendRouter({ buildUrl: myBuildUrl });
 
 // ✅ Remove previous extension first
 removeExtensions(); // from previous extendRouter() call
-api.extendRouter({ buildUrl: myBuildUrl });
+pluginApi.extendRouter({ buildUrl: myBuildUrl });
 ```
 
 See [extendRouter](./extendRouter) for full documentation.
@@ -420,21 +420,26 @@ This is the sibling of [PLUGIN_CONFLICT](#plugin_conflict) — same shape, diffe
 **How to fix**: pick a namespace unique to your plugin, and release it on teardown so a re-registered plugin can claim it again.
 
 ```typescript
-const api = getPluginApi(router);
+import type { PluginFactory } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
-// ❌ throws if another plugin already claimed "data"
-// const claim = api.claimContextNamespace("data");
+export const myPlugin: PluginFactory = (router) => {
+  const pluginApi = getPluginApi(router);
 
-// ✅ namespace your plugin's own slot, and give it back
-const claim = api.claimContextNamespace("my-plugin");
+  // ❌ throws if another plugin already claimed "data"
+  // const claim = pluginApi.claimContextNamespace("data");
 
-return {
-  onTransitionSuccess(toState) {
-    claim.write(toState, { loadedAt: Date.now() });
-  },
-  teardown() {
-    claim.release();
-  },
+  // ✅ namespace your plugin's own slot, and give it back
+  const claim = pluginApi.claimContextNamespace("my-plugin");
+
+  return {
+    onTransitionSuccess(toState) {
+      claim.write(toState, { loadedAt: Date.now() });
+    },
+    teardown() {
+      claim.release();
+    },
+  };
 };
 ```
 
@@ -494,17 +499,17 @@ See [navigate](./navigate) and [plugin-architecture](./plugin-architecture) for 
 
 It throws **synchronously and BEFORE mutating**, so the tree is untouched. Inside a handler the throw is surfaced non-fatally by the router's listener-error isolation, and the OUTER operation completes normally — so, as with its twin, the mutation is simply never made unless you look at the log.
 
-**How to fix**: defer past the current dispatch. The error says so itself since.
+**How to fix**: defer past the current dispatch. The error message says so itself.
 
 ```typescript
-const routes = getRoutesApi(router);
+const routesApi = getRoutesApi(router);
 
-routes.subscribeChanges((event) => {
+routesApi.subscribeChanges((event) => {
   // ❌ throws — the TREE_CHANGED emit is still on the stack
-  // routes.add({ name: "mirror", path: "/mirror" });
+  // routesApi.add({ name: "mirror", path: "/mirror" });
 
   // ✅
-  queueMicrotask(() => routes.add({ name: "mirror", path: "/mirror" }));
+  queueMicrotask(() => routesApi.add({ name: "mirror", path: "/mirror" }));
 });
 ```
 

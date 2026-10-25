@@ -237,6 +237,7 @@ depsApi.setAll({ baz: "new", qux: "another" });
 // values with "[router] dependencies must be a plain object" / "… cannot contain getters"
 
 // null rejected
+// @ts-expect-error — the bag is an object, not null
 expect(() => depsApi.setAll(null)).toThrowError(TypeError);
 
 // Arrays rejected
@@ -301,8 +302,13 @@ depsApi.setAll({ foo: NaN });
 expect(Number.isNaN(depsApi.get("foo"))).toBe(true);
 
 // Circular references
-const obj1 = { name: "obj1" };
-const obj2 = { name: "obj2", ref: obj1 };
+interface Linked {
+  name: string;
+  ref?: Linked;
+}
+
+const obj1: Linked = { name: "obj1" };
+const obj2: Linked = { name: "obj2", ref: obj1 };
 obj1.ref = obj2;
 depsApi.setAll({ circular: obj1 });
 expect(depsApi.get("circular").ref.ref).toBe(depsApi.get("circular"));

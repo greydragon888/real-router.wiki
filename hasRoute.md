@@ -100,7 +100,9 @@ import { getRoutesApi } from "@real-router/core/api";
 const routesApi = getRoutesApi(router);
 
 // Validation errors
+// @ts-expect-error — a route name is a string
 routesApi.has(123); // TypeError: not a string
+// @ts-expect-error — a route name is a string
 routesApi.has(null); // TypeError: not a string
 routesApi.has("   "); // TypeError: whitespace-only
 routesApi.has(".users"); // TypeError: leading dot

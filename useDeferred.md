@@ -30,7 +30,7 @@
 ## 3. Signature
 
 ```typescript
-function useDeferred<T = unknown>(key: string): Promise<T>;
+declare function useDeferred<T = unknown>(key: string): Promise<T>;
 ```
 
 | Parameter | Type     | Description                                                                                          |
@@ -44,6 +44,9 @@ function useDeferred<T = unknown>(key: string): Promise<T>;
 ### Source
 
 ```typescript
+// Svelte adapter (abridged)
+import { useRoute } from "@real-router/svelte";
+
 export function useDeferred<T = unknown>(key: string): Promise<T> {
   const { route } = useRoute();
   const context = route.current.context as DeferredContext;

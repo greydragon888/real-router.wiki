@@ -63,16 +63,19 @@ Method returns a **shallow copy**:
 
 ```typescript
 const service = { count: 0 };
-depsApi.set("service", service);
+const router = createRouter([], {}, { service });
+const depsApi = getDependenciesApi(router);
 
 const deps = depsApi.getAll();
 
 // Structure is protected
+// @ts-expect-error — not a declared dependency
 deps.newKey = "value"; // Does NOT add dependency to router
 delete deps.service; // Does NOT remove dependency from router
 
 // Contents are NOT protected (shallow copy)
-deps.service.count = 42; // CHANGES original service
+const copy = depsApi.getAll();
+if (copy.service) copy.service.count = 42; // CHANGES original service
 ```
 
 ## Related Methods
@@ -91,11 +94,13 @@ deps.service.count = 42; // CHANGES original service
 ```typescript
 // get — one dependency; ReferenceError if missing ONLY with
 // @real-router/validation-plugin. Bare core returns undefined — measured.
-const api = depsApi.get("api");
+const service = depsApi.get("service");
+```
 
+```typescript
 // getAll — all dependencies, no errors
 const deps = depsApi.getAll();
-const api = deps.api; // undefined if missing (no error)
+const service = deps.service; // undefined if missing (no error)
 ```
 
 ## Behavior

@@ -98,12 +98,22 @@ Each hook field is a **factory function** `(router, getDependency) => LifecycleH
 
 ```typescript
 // Without DI:
-onEnter: () => (toState) => { console.log("entered", toState.name); }
+{
+  name: "users",
+  path: "/users",
+  onEnter: () => (toState) => { console.log("entered", toState.name); },
+}
+```
 
+```typescript
 // With DI:
-onEnter: (router, getDependency) => (toState) => {
-  const api = getDependency("api");
-  api.trackPageView(toState.name);
+{
+  name: "users",
+  path: "/users",
+  onEnter: (router, getDependency) => (toState) => {
+    const api = getDependency("api");
+    api.trackPageView(toState.name);
+  },
 }
 ```
 

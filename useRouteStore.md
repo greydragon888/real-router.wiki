@@ -11,7 +11,7 @@
 ## 2. Signature
 
 ```typescript
-function useRouteStore(): RouteState
+declare function useRouteStore(): RouteState
 ```
 
 ```tsx
@@ -91,6 +91,8 @@ function UserProfile() {
 ### Conditional rendering
 
 ```tsx
+import { Show } from "solid-js";
+
 function Layout() {
   const state = useRouteStore();
 

@@ -59,7 +59,7 @@ function App() {
   usePageAnimator();   // page-level fade/slide via [data-route-root]
   useHeroMorph();      // products ↔ products.detail FLIP
   useListFlip();       // sort/filter list reorder + ghost exits
-  return <RouteView>...</RouteView>;
+  return <RouteView nodeName="">...</RouteView>;
 }
 ```
 
@@ -90,8 +90,8 @@ Router-coordinated via an animation library: `motion` (React/Preact), Vue's `<Tr
 ```tsx
 // React with motion
 <AnimatePresence mode="wait" onExitComplete={onExitComplete}>
-  <motion.div key={exitToken} exit={...}>
-    <RouteView>...</RouteView>
+  <motion.div key={exitToken} exit={{ opacity: 0 }}>
+    <RouteView nodeName="">...</RouteView>
   </motion.div>
 </AnimatePresence>
 ```

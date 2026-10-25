@@ -118,7 +118,9 @@ import { getRoutesApi } from "@real-router/core/api";
 const routesApi = getRoutesApi(router);
 
 // Error: invalid type
+// @ts-expect-error — a route name is a string
 routesApi.remove(null); // TypeError
+// @ts-expect-error — a route name is a string
 routesApi.remove(123); // TypeError
 
 // Warning: route doesn't exist

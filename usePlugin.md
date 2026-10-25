@@ -52,11 +52,14 @@ type Unsubscribe = () => void;
 ### Usage Examples
 
 ```typescript
+import type { PluginFactory } from "@real-router/core";
+import { analyticsPlugin, authPlugin, loggingPlugin, myPluginFactory } from "./plugins";
+
 // Simple plugin registration
 const unsubscribe = router.usePlugin(myPluginFactory);
 
 // Register multiple plugins
-const unsubscribe = router.usePlugin(
+const unsubscribeAll = router.usePlugin(
   analyticsPlugin,
   loggingPlugin,
   authPlugin,
@@ -222,7 +225,9 @@ await router.navigate("users");
 
 expect(onTransitionStart).toHaveBeenCalled();
 expect(onTransitionSuccess).toHaveBeenCalled();
+```
 
+```typescript
 // Unsubscribe calls teardown
 const teardown = vi.fn();
 const plugin = () => ({ teardown });
@@ -231,7 +236,9 @@ const unsubscribe = router.usePlugin(plugin);
 unsubscribe();
 
 expect(teardown).toHaveBeenCalled();
+```
 
+```typescript
 // After unsubscribe, events don't arrive
 const onStart = vi.fn();
 const plugin = () => ({ onStart });
@@ -298,8 +305,8 @@ const factory2 = () => ({ onStart: vi.fn() });
 router.usePlugin(factory1, factory2); // OK
 
 // Duplicate in one batch — warning, registered once
-const factory = () => ({ onStart: vi.fn() });
-const unsub = router.usePlugin(factory, factory);
+const duplicated = () => ({ onStart: vi.fn() });
+const unsub = router.usePlugin(duplicated, duplicated);
 
 // Warning: "Duplicate factory in batch, will be registered once"
 // Factory is registered only once
@@ -394,6 +401,7 @@ router.usePlugin(() => [] as any); // TypeError (array)
 router.usePlugin(() => "str" as any); // TypeError
 
 // Async factory throws TypeError
+// @ts-expect-error — a factory returns the plugin object, not a promise of one
 router.usePlugin(() => Promise.resolve({ onStart: vi.fn() }));
 // TypeError: Async plugin factories are not supported
 

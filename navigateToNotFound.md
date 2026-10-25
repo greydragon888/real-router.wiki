@@ -57,7 +57,7 @@ The most common use case. The URL is valid (route matched), but the resource beh
 ```tsx
 function ItemPage() {
   const { route } = useRouteNode("items");
-  const { data, error } = useFetch(`/api/items/${route.params.id}`);
+  const { data, error } = useFetch(`/api/items/${route?.params.id}`);
 
   if (error?.status === 404) {
     // URL stays at /items/10000 — user sees which address led to 404
@@ -87,7 +87,7 @@ import { UNKNOWN_ROUTE } from "@real-router/core";
 function App() {
   const { route } = useRouteNode("");
 
-  if (route.name === UNKNOWN_ROUTE) {
+  if (route?.name === UNKNOWN_ROUTE) {
     return (
       <NotFoundPage
         context={route.transition.from} // "items.view" — which route was active
@@ -111,7 +111,7 @@ Server returns 403 but you want to show 404 — don't reveal that the resource e
 ```tsx
 function AdminPage() {
   const { route } = useRouteNode("admin");
-  const { error } = useFetch(`/api/admin/${route.params.section}`);
+  const { error } = useFetch(`/api/admin/${route?.params.section}`);
 
   if (error?.status === 403 || error?.status === 404) {
     router.navigateToNotFound(); // Don't reveal admin routes exist

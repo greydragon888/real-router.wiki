@@ -103,7 +103,7 @@ Uses a **lazy-connection pattern**: the router subscription is created when the 
 **Signature:**
 
 ```typescript
-function createRouteSource(router: Router): RouterSource<RouteSnapshot>;
+declare function createRouteSource(router: Router): RouterSource<RouteSnapshot>;
 ```
 
 **Parameters:**
@@ -174,7 +174,7 @@ This is the key optimization primitive for nested layouts: a sidebar component o
 **Signature:**
 
 ```typescript
-function createRouteNodeSource(
+declare function createRouteNodeSource(
   router: Router,
   nodeName: string,
 ): RouterSource<RouteNodeSnapshot>;
@@ -244,7 +244,7 @@ Optimized to skip router's `isActiveRoute()` call entirely when neither the curr
 **Signature:**
 
 ```typescript
-function createActiveRouteSource(
+declare function createActiveRouteSource(
   router: Router,
   routeName: string,
   params?: Params,
@@ -329,7 +329,7 @@ Unlike `createRouteSource` (which uses lazy connection), this source subscribes 
 **Signature:**
 
 ```typescript
-function createTransitionSource(
+declare function createTransitionSource(
   router: Router,
 ): RouterSource<RouterTransitionSnapshot>;
 ```
@@ -400,7 +400,7 @@ Like `createTransitionSource`, this source subscribes to router events **immedia
 **Signature:**
 
 ```typescript
-function createErrorSource(router: Router): RouterSource<RouterErrorSnapshot>;
+declare function createErrorSource(router: Router): RouterSource<RouterErrorSnapshot>;
 ```
 
 **Parameters:**
@@ -485,7 +485,7 @@ Derived source wrapping `getErrorSource` with integrated dismissal state. Return
 **Signature:**
 
 ```typescript
-function createDismissableError(
+declare function createDismissableError(
   router: Router,
 ): RouterSource<DismissableErrorSnapshot>;
 ```
@@ -550,7 +550,7 @@ O(1) active-name selector. One shared `router.subscribe` handle services any num
 **Signature:**
 
 ```typescript
-function createActiveNameSelector(router: Router): ActiveNameSelector;
+declare function createActiveNameSelector(router: Router): ActiveNameSelector;
 
 interface ActiveNameSelector {
   subscribe(routeName: string, listener: () => void): () => void;

@@ -315,8 +315,9 @@ router.subscribe(({ route }) => {
 // React Native — animate based on direction
 import { useRoute } from "@real-router/react";
 import "@real-router/memory-plugin";
+import type { ReactNode } from "react";
 
-function ScreenTransition({ children }) {
+function ScreenTransition({ children }: { children: ReactNode }) {
   const { route } = useRoute();
   const direction = route?.context.memory?.direction;
 

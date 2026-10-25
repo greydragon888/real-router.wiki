@@ -109,8 +109,8 @@ depsApi.reset();
 const depsApi = getDependenciesApi(router);
 
 // remove -- removes one dependency at a time
-depsApi.remove("service1");
-depsApi.remove("service2");
+depsApi.remove("api");
+depsApi.remove("analytics");
 
 // reset -- removes all at once
 depsApi.reset();
@@ -130,10 +130,8 @@ depsApi.reset();
 import { createRouter } from "@real-router/core";
 import { getDependenciesApi } from "@real-router/core/api";
 
-interface Deps {
-  foo?: number;
-  bar?: string;
-}
+// The tests below set keys of every shape, so the map is open
+type Deps = Record<string, unknown>;
 
 const router = createRouter<Deps>([], {}, {});
 const depsApi = getDependenciesApi(router);

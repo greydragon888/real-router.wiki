@@ -301,7 +301,7 @@ const UserList = () => {
     }
   });
 
-  return /* ... */;
+  return <Box>{/* the list */}</Box>;
 };
 ```
 

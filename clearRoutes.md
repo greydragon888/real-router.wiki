@@ -40,7 +40,7 @@ routesApi.add([
 ]);
 
 // Hot reload configuration
-async function reloadRoutes(newRoutes) {
+async function reloadRoutes(newRoutes: Route[]) {
   router.stop();
   routesApi.clear();
   routesApi.add(newRoutes);

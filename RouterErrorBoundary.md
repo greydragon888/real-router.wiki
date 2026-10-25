@@ -11,6 +11,7 @@ Unlike React's built-in `ErrorBoundary`, `RouterErrorBoundary` catches **asynchr
 
 ## 2. Import and Basic Usage
 
+<!-- doc-code: skip — the same import from each adapter, alternatives in one fence -->
 ```tsx
 // React
 import { RouterErrorBoundary } from "@real-router/react";
@@ -95,12 +96,16 @@ No manual intervention needed for the common case.
 The `resetError` callback lets users dismiss the error without navigating:
 
 ```tsx
-fallback={(error, resetError) => (
-  <div className="alert">
-    {error.code}
-    <button onClick={resetError}>×</button>
-  </div>
-)}
+<RouterErrorBoundary
+  fallback={(error, resetError) => (
+    <div className="alert">
+      {error.code}
+      <button onClick={resetError}>×</button>
+    </div>
+  )}
+>
+  <Link routeName="protected">Go to Protected</Link>
+</RouterErrorBoundary>
 ```
 
 After dismissal, the same error type can appear again (e.g., clicking the same protected link). This works correctly even with cached error instances thanks to version-based tracking.

@@ -105,6 +105,7 @@ The Solid adapter is **not a 1:1 port** — it's designed around Solid's reactiv
 
 In React/Preact, hooks return values directly. In Solid, reactive hooks return `Accessor<T>` — a function you call to read the current value.
 
+<!-- doc-code: skip — the React form beside the Solid one -->
 ```tsx
 // React / Preact -- route is non-nullable 
 const { route, previousRoute } = useRoute();
@@ -144,7 +145,9 @@ type UserCardProps = { routeName: string; routeParams?: Params };
 function UserCard({ routeName, routeParams }: UserCardProps) {
   return <Link routeName={routeName} routeParams={routeParams} />;
 }
+```
 
+```tsx
 // CORRECT — access via props
 function UserCard(props: UserCardProps) {
   return <Link routeName={props.routeName} routeParams={props.routeParams} />;

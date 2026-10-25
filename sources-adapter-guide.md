@@ -437,18 +437,26 @@ For non-React adapters, plug in the bridge from Step 2:
 export function useRouterTransition() {
   return useRefFromSource(getTransitionSource(useRouter()));
 }
+```
 
+```ts
 // Solid
 export function useRouterTransition() {
   return createSignalFromSource(getTransitionSource(useRouter()));
 }
+```
 
+```ts
 // Svelte 5
 export function useRouterTransition() {
   return createReactiveSource(getTransitionSource(useRouter()));
 }
+```
 
+```ts
 // Angular
+import { injectRouter } from "./injectRouter";
+
 export function injectRouterTransition() {
   return sourceToSignal(getTransitionSource(injectRouter()));
 }
@@ -457,7 +465,7 @@ export function injectRouterTransition() {
 **Snapshot shape** (`RouterTransitionSnapshot`):
 
 ```typescript
-{
+interface RouterTransitionSnapshot {
   isTransitioning: boolean;     // true during TRANSITION_START or LEAVE_APPROVED
   isLeaveApproved: boolean;     // true after deactivation guards pass, before activation
   toRoute: State | null;
@@ -472,7 +480,7 @@ Use cases: loading spinners, progress bars, blocking UI during async guards.
 `@real-router/sources` ships a derived source that bundles the dismissal pattern: `createDismissableError(router)`. It wraps `getErrorSource` with integrated `dismissedVersion` state and exposes a `resetError` callback inside the snapshot:
 
 ```typescript
-{
+interface DismissableErrorSnapshot {
   error: RouterError | null;        // null while version ≤ dismissedVersion
   toRoute: State | null;
   fromRoute: State | null;
@@ -491,7 +499,24 @@ import { createDismissableError } from "@real-router/sources";
 import { useSyncExternalStore, useEffect } from "react";
 import { useRouter } from "../hooks/useRouter";
 
-export function RouterErrorBoundary({ fallback, onError, children }) {
+import type { RouterError, State } from "@real-router/core";
+import type { ReactElement, ReactNode } from "react";
+
+export interface RouterErrorBoundaryProps {
+  readonly children: ReactNode;
+  readonly fallback: (error: RouterError, resetError: () => void) => ReactNode;
+  readonly onError?: (
+    error: RouterError,
+    toRoute: State | null,
+    fromRoute: State | null,
+  ) => void;
+}
+
+export function RouterErrorBoundary({
+  fallback,
+  onError,
+  children,
+}: RouterErrorBoundaryProps): ReactElement {
   const router = useRouter();
   const source = createDismissableError(router);
 
@@ -549,6 +574,7 @@ The `Link` component is the centerpiece of every adapter. It combines three conc
 ```tsx
 // @real-router/react — Link.tsx (abbreviated)
 import { memo } from "react";
+import type { MouseEvent } from "react";
 import { useRouter } from "../hooks/useRouter";
 import { useIsActiveRoute } from "../hooks/useIsActiveRoute";
 import {
@@ -568,16 +594,21 @@ export const Link = memo<LinkProps>(function Link(props) {
     props.ignoreQueryParams,
   );
 
-  const href = buildHref(router, props.routeName, props.routeParams ?? {});
+  const href = buildHref(
+    router,
+    props.routeName,
+    props.routeParams ?? {},
+    props.routeSearch,
+  );
   const className = buildActiveClassName(
     isActive,
     props.activeClassName,
     props.className,
   );
 
-  const onClick = (evt: MouseEvent) => {
+  const onClick = (evt: MouseEvent<HTMLAnchorElement>) => {
     props.onClick?.(evt);
-    if (!shouldNavigate(evt)) return;
+    if (!shouldNavigate(evt.nativeEvent)) return;
     if (targetsAnotherContext(props.target)) return;
     evt.preventDefault();
     void router.navigate(

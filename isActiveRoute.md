@@ -164,22 +164,29 @@ The `search` slot has no row: it is never validated, with or without the plugin.
 // With @real-router/validation-plugin registered:
 
 // Invalid route name
+// @ts-expect-error — a route name is a string
 router.isActiveRoute(null);
 // TypeError: [router.isActiveRoute] name must be a string, got object
 
 // Invalid params
+// @ts-expect-error — params is a bag, not a string
 router.isActiveRoute("home", "invalid");
 // TypeError: [router.isActiveRoute] params must be a plain object, got string
+// @ts-expect-error — a function is not a param value
 router.isActiveRoute("home", { fn: () => {} });
+// @ts-expect-error — a Date is not a param value
 router.isActiveRoute("home", { date: new Date() });
 // TypeError: [router.isActiveRoute] params must be a plain object, got object
 
 // Invalid boolean parameters — note the `undefined` holding the search slot
+// @ts-expect-error — strictEquality is a boolean
 router.isActiveRoute("home", {}, undefined, 1); // TypeError: strictEquality must be a boolean
+// @ts-expect-error — ignoreQueryParams is a boolean
 router.isActiveRoute("home", {}, undefined, false, "true"); // TypeError: ignoreQueryParams must be a boolean
 
 // NOT an error — the boolean lands in the unvalidated `search` slot and the
 // call quietly answers as if strictEquality were never passed:
+// @ts-expect-error — the third slot is the search bag; only the type catches it
 router.isActiveRoute("home", {}, 1); // → true
 ```
 

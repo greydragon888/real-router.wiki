@@ -139,8 +139,9 @@ To make the status take effect, the SSR entry must:
 import { render } from "svelte/server";
 import App from "./App.svelte";
 import { createHttpStatusSink } from "@real-router/svelte/ssr";
+import type { Request, Response } from "express";
 
-export async function handler(req, res) {
+export async function handler(req: Request, res: Response) {
   const sink = createHttpStatusSink();
   const router = await setupRouter(req.url);
 
