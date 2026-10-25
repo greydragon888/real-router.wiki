@@ -63,7 +63,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - **State changes**:
   - FSM transitions to `READY` state (only on success)
   - `isActive() === true` during and after transition
-  - Sets current state via `setState()`
+  - Commits the state the start navigation produced — `getState()` returns it
 - **Event triggers** (in order of invocation on success):
   1. `ROUTER_START` — start pipeline enters the navigation (two-phase: fires **before** the transition)
   2. `TRANSITION_START` — transition begins

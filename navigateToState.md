@@ -167,7 +167,7 @@ pluginApi.navigateToState(state, opts)
        |
    canActivate guards (outermost first, signal as 3rd param)
        |
-   setState() + FSM send(COMPLETE) --> emitTransitionSuccess()
+   FSM send(COMPLETE) --> commit + emitTransitionSuccess()
        |
    Promise resolves with final State
 ```

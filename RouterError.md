@@ -25,8 +25,6 @@ interface RouterError extends Error {
 
 ## Properties
 
-| Property   | Type                  | Description                                            |
-| ---------- | --------------------- | ------------------------------------------------------ |
 | Property    | Type                        | Description                                                                                                                        |
 | ----------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `code`      | `string`                    | Error code identifier (see [Error Codes](error-codes))                                                                             |

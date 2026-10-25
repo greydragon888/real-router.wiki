@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-- **What it does**: Returns the previous router state (state before the last navigation). The state is automatically saved on each `setState()` call.
+- **What it does**: Returns the previous router state (state before the last navigation). Each commit moves the current state into this slot, and so does `stop()`.
 - **When to use**:
   - To implement "back" functionality
   - For route transition animations
@@ -80,12 +80,12 @@ The method takes no parameters and no type argument.
 
 - **Type**: `State | undefined`
 - **`undefined`**: If no navigation occurred yet or router just started
-- **`State`**: Previous state before last `setState()`
+- **`State`**: The state that was current before the last commit, or before `stop()`
 
 ### Characteristics
 
 - Returned state is **frozen**, to the depth [State › Important Notes](./State#important-notes) describes — writing to a frozen field throws in strict mode
-- This is the state that was current BEFORE the last `setState()` call
+- This is the state that was current BEFORE the last commit
 - On first router start, previous state is absent
 
 ## 5. Side Effects
