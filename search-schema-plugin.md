@@ -56,10 +56,10 @@ router.usePlugin(searchSchemaPlugin({ mode: "development" }));
 await router.start();
 
 // /users?page=abc&limit=-5&unknown=x
-// → validation strips invalid params (page, limit), merges the route defaults
-// → state.search = { page: 1, limit: 20, unknown: "x" }  (defaults restored as
-//   numbers; a failed validation strips only the keys its issues name, so the
-//   unknown key stays — with `strict: true` too)
+// → validation strips the invalid params (page, limit), restores their route
+//   defaults and validates the repaired query once more
+// → state.search = { page: 1, limit: 20, unknown: "x" }  (the schema's output;
+//   the unknown key stays because `strict` is false — `strict: true` drops it)
 // → console.error in development mode
 ```
 
@@ -104,7 +104,7 @@ router.usePlugin(
 | Option    | Type                                    | Default         | Description                                                                                             |
 | --------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips. `"production"` silently strips.    |
-| `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed when validation passes (a failed validation strips only the keys its issues name). |
+| `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed from every query the schema accepts, a repaired one included (a repaired query the schema still rejects keeps them). |
 | `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Must return clean params. No re-validation is done.    |
 
 **Validation:** Options are validated at factory call time. Invalid values throw `TypeError`:
@@ -169,14 +169,14 @@ forwardState interceptor (search-schema-plugin)
   │     │         │
   │     │         ▼
   │     │   core forwardState
-  │     │   merges defaultParams (path) and defaultSearch (query)
-  │     │   → { name: "users", params: {}, search: { page: "abc", limit: "20" } }
+  │     │   → { name: "users", params: {}, search: { page: "abc" } }
+  │     │   (the route's own defaults merge later, under the result)
   │     │         │
   │     └── injects persistent params into the query channel → search: { ..., lang: "en" }
   │
   └── runs schema.validate(queryChannel)
         ├── success → returns { name, params, search: validatedSearch }
-        └── failure → error recovery (strip / console.error / onError)
+        └── failure → error recovery (console.error / strip, restore, validate again / onError)
 ```
 
 > **Note:** The exact pipeline order depends on plugin registration order. The example above shows `persistent-params-plugin` registered before `search-schema-plugin`. See [Interaction with Other Plugins](#13-interaction-with-other-plugins) for details.
@@ -188,9 +188,11 @@ forwardState interceptor (search-schema-plugin)
 ```
 URL /users?page=abc&limit=5
   → core matchPath()
-  → core forwardState() fills defaultSearch (query) and defaultParams (path)
+  → core forwardState() resolves the state
   → search-schema forwardState interceptor validates the query channel
-  → state.search = { page: 1, limit: "5" }  (page stripped → default restored)
+  → page is rejected: restored from defaultSearch, then validated again
+  → state.search = { page: 1, limit: 5 }  (the schema's output; core merges
+    the route's defaults under it)
 ```
 
 ### State → URL (navigation)
@@ -239,6 +241,7 @@ console.error("[search-schema-plugin] Route "users": invalid search params", iss
 → extracts invalid keys from issues
 → strips them from the query channel
 → merges route's defaultSearch back in for stripped keys
+→ validates the repaired query once more
 ```
 
 ### `mode: "production"`
@@ -247,6 +250,7 @@ console.error("[search-schema-plugin] Route "users": invalid search params", iss
 → silently extracts invalid keys from issues
 → strips them from the query channel
 → merges route's defaultSearch back in for stripped keys
+→ validates the repaired query once more
 ```
 
 ### `onError` callback (overrides both)
@@ -263,19 +267,22 @@ router.usePlugin(
 );
 ```
 
-When `onError` is set, `console.error` and the built-in strip logic are **never executed**. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
+When `onError` is set, `console.error` and the built-in repair (strip, restore, second validation) are **never executed**. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
 
-### Strip + Defaults Merge Detail
+### Strip, Restore, Validate Again
 
-The built-in strip logic (used when `onError` is not set):
+The built-in repair (used when `onError` is not set):
 
-1. Collects all keys mentioned in `issues[].path` (only issues with a non-empty `path` array)
+1. Collects the top-level key (`path[0]`) of each issue with a non-empty `path`
 2. Removes those keys from the query channel
-3. If the route has `defaultSearch`, merges it on top: `{ ...defaultSearch, ...stripped }`
+3. Gives each removed key its `defaultSearch` value, if the route has one
+4. Validates that repaired query once more and writes back the schema's output
 
-This ensures stripped params fall back to their declared defaults rather than becoming `undefined`.
+So a rejected key falls back to its declared default rather than becoming `undefined`, and the keys around it keep the schema's coercion, transforms and `.default()`. The second run happens only after issues.
 
-> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case, nothing is removed and `defaultSearch` is not merged. Use `onError` callback to handle root-level validation failures explicitly.
+If the repaired query fails too, there is no output to write, and it is written back as decoded — without coercion, transforms or `.default()`, and with its undeclared keys under `strict: true` as well.
+
+> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case nothing is removed, the second run rejects the same query, and it is written back as decoded. Use `onError` callback to handle root-level validation failures explicitly.
 
 ## 9. `strict` Mode
 
@@ -283,6 +290,8 @@ This ensures stripped params fall back to their declared defaults rather than be
 | -------- | -------------------------------------------------------------------------------------- |
 | `false`  | Plugin uses `{ ...originalParams, ...validation.value }` — unknown params pass through |
 | `true`   | Plugin uses `validation.value` directly — unknown params are dropped                   |
+
+A repair follows the same table, with the repaired query as the original and the second run's output as the value. A repaired query the schema still rejects has no value, so `strict: true` drops nothing from it.
 
 `strict: false` is the default because schemas typically only declare the fields they care about. Params not mentioned in the schema pass through untouched to the rest of the application.
 
@@ -316,25 +325,28 @@ Move it to `defaultSearch`
 
 `defaultSearch` plays two roles with this plugin:
 
-**1. Filled before validation** — Core's `forwardState` merges `defaultSearch` into the query channel before the schema interceptor runs. This means `.default()` in a Zod schema only fires if the value is still `undefined` after core's merge. Measured on `start("/users")` with no query in the URL, the schema is handed `{ page: 1 }` — the default, already filled.
+**1. Merged under the schema's output** — The schema runs on the query the URL or the caller supplied; core merges `defaultSearch` under the plugin's result afterwards, for the keys still absent. So `.default()` in a Zod schema fires whenever the query omits the key, and its value wins over `defaultSearch`. Measured on `start("/users")` with no query in the URL, the schema is handed `{}`.
 
 ```typescript
 {
   name: "users",
   path: "/users?page",
-  defaultSearch: { page: 1 },       // core fills this first (number via numberFormat: "auto")
+  defaultSearch: { page: 1 },       // core merges this under the schema's output
   searchSchema: z.object({
-    page: z.number().default(1),     // only fires if core didn't fill it
+    page: z.number().default(1),     // fires whenever the query omits page
   }),
 }
 ```
 
-**2. Restored after strip** — When invalid values are stripped, the built-in strip logic merges `defaultSearch` back in for the stripped keys. This ensures navigation doesn't break even when the URL contains garbage. `defaultSearch` is the **only** source consulted here — the plugin does not mine leftovers out of `defaultParams`.
+**2. Restored after strip** — A rejected key takes its `defaultSearch` value, and the repaired query runs through the schema once more, so the restored value comes back as the schema outputs it too. This ensures navigation doesn't break even when the URL contains garbage. `defaultSearch` is the **only** source consulted here — the plugin does not mine leftovers out of `defaultParams`.
+
+Write `defaultSearch` values in the form the schema outputs (`page: 1`, not `"1"`): a restored value goes through the schema, while role 1 merges it as written. A schema that throws on a restored value refuses the navigation.
 
 ```
 URL: /users?page=abc
 → after strip: { }
-→ after the route-default merge: { page: 1 }
+→ restored: { page: 1 }
+→ validated again: { page: 1 }
 → state.search = { page: 1 }, path = "/users?page=1"
 ```
 
