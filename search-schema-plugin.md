@@ -105,7 +105,7 @@ router.usePlugin(
 | --------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips. `"production"` silently strips.    |
 | `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed from every query the schema accepts, a repaired one included (a repaired query the schema still rejects keeps them). |
-| `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Must return clean params. No re-validation is done.    |
+| `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Called once each rejected number or boolean has been [tried as text](#numbers-and-booleans-are-tried-as-text), with the query that leaves and the schema's issues on it. Must return clean params. No re-validation is done. |
 
 **Validation:** Options are validated at factory call time. Invalid values throw `TypeError`:
 - `mode`: must be `"development"`, `"production"`, or `undefined`
@@ -176,7 +176,10 @@ forwardState interceptor (search-schema-plugin)
   │
   └── runs schema.validate(queryChannel)
         ├── success → returns { name, params, search: validatedSearch }
-        └── failure → error recovery (console.error / strip, restore, validate again / onError)
+        └── failure naming a number or boolean → its text is tried, again for
+              │   each one a staged schema names next
+              ├── success → returns { name, params, search: validatedSearch }
+              └── issues left → error recovery (console.error / strip, restore, validate again / onError)
 ```
 
 > **Note:** The exact pipeline order depends on plugin registration order. The example above shows `persistent-params-plugin` registered before `search-schema-plugin`. See [Interaction with Other Plugins](#13-interaction-with-other-plugins) for details.
@@ -217,6 +220,7 @@ The plugin validates **decoded** values. Coercion from URL string to typed value
 | `z.boolean()`            | `booleanFormat: "empty-true"`          | `?compact`           | `{ compact: true }`   |
 | `z.number().int()`       | `numberFormat: "auto"` (default)       | `?page=2`            | `{ page: 2 }`         |
 | `z.string()`             | any                                    | `?q=hello`           | `{ q: "hello" }`      |
+| `z.string()`             | `numberFormat: "auto"` (default)       | `?q=17`              | `{ q: 17 }`, then [as text](#numbers-and-booleans-are-tried-as-text) `{ q: "17" }` |
 | `z.array(z.string())`    | `arrayFormat: "brackets"` (or other)   | `?tags[]=a&tags[]=b` | `{ tags: ["a","b"] }` |
 
 **Gotcha — mismatched config:** if schema declares `z.boolean()` but router is configured with `booleanFormat: "none"`, the plugin receives the string `"true"` and `z.boolean()` rejects it (silent validation failure in production, fallback to `defaultSearch`). Fix by either:
@@ -226,22 +230,57 @@ The plugin validates **decoded** values. Coercion from URL string to typed value
 
 Same applies for numbers — use `z.coerce.number()` if `numberFormat: "none"` is set.
 
-**Recommended baseline:** keep `queryParams` defaults (`booleanFormat: "auto"`, `numberFormat: "auto"`, `nullFormat: "default"`). They align naturally with typical Zod/Valibot/ArkType schemas.
+**Recommended baseline:** keep `queryParams` defaults (`booleanFormat: "auto"`, `numberFormat: "auto"`, `nullFormat: "default"`). They align naturally with typical Zod/Valibot/ArkType schemas: a numeric or boolean field gets a typed value, and a text field gets the text back when it rejects one — the exceptions are under [Numbers and booleans are tried as text](#numbers-and-booleans-are-tried-as-text).
 
 See also [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL mapping.
 
+### Numbers and booleans are tried as text
+
+Under `numberFormat` / `booleanFormat: "auto"` (the default) the router decodes `?q=17` to the number `17` and `?q=true` to `true`. When the schema rejects such a value — a key's value or an array element — the plugin runs it once more on the query with each one replaced by its text, `String(value)`: the text the URL holds. A schema that judges in stages — a discriminated union, a refinement that runs once the object parses — can name a number only once another value is text, so the plugin runs it again for each value it names next; no value is tried twice. A key whose text passes keeps it, every other key goes back as decoded, and [Error Recovery](#8-error-recovery) goes by the schema's issues on that query — not on the text, which a zod refinement stopped by a type issue never judges:
+
+```
+schema: z.object({ q: z.string().optional(), page: z.number().int().positive() })
+defaultSearch: { page: 1 }
+
+URL /products?q=17&page=0
+  → decoded { q: 17, page: 0 }       the schema rejects both
+  → as text { q: "17", page: "0" }   q passes; page's text is rejected too
+  → settled { q: "17", page: 0 }     page back as decoded, which the schema rejects
+  → recovery: page is restored from defaultSearch
+  → state.search = { q: "17", page: 1 }
+```
+
+So under the default formats a schema whose fields accept only text settles the keys it declares as it does under `"none"`; a key it does not declare passes through with its decoded value, unless `strict` removes it. A number or boolean passed to `navigate()` or `buildPath()` is tried the same way.
+
+- Only a rejection that names the number is tried. A top-level `z.union()` or `.or()` of objects rejects the query as a whole, so nothing is tried and `{ q: 17 }` stays; a field with `.catch()` never rejects, so its fallback replaces the number.
+- The repair's run is not tried as text. A `z.discriminatedUnion("view", …)` that rejects only its discriminator — missing from the URL, or a value it does not know — names no number, so nothing is tried; the repair restores `view` from `defaultSearch: { view: "list" }`, and the number its run rejects stays as decoded: `?q=17` gives `{ view: "list", q: 17 }`, while the path the router prints, `?view=list&q=17`, gives `"17"`.
+- A rule over the whole query — a `.refine()` on the object, or a `.pipe()` into a second object — judges the query the runs settle on, where each key the text did not fix holds its decoded value. zod skips such a rule after a type issue, and the second object of a `.pipe()` after any issue, so it can strip or keep a key otherwise than under `"none"`.
+- A field that takes one value or many can lose its key. `z.union([z.string(), z.array(z.string())])`, or the two joined with `.or()`, names the key itself when it holds several values and one of them is a number or a boolean (`?q=17&q=x`), and a `z.preprocess` that wraps a value in an array names an element of its own copy when the key holds one (`?q=17`). Neither is a number the query holds there, so nothing is tried and the key is removed, where under `"none"` it is kept.
+- A key without a value decodes to `null`, which is not tried. Under `booleanFormat: "empty-true"` it decodes to `true`, so a `z.string()` field keeps `"true"` and the URL prints `?q=true` — declare the field `z.boolean()` to read it as a flag.
+- A text run is a schema run like any other: a side effect in the schema runs again, and a schema that throws, or answers with a Promise, on a query that holds a text — which every run after the first can, the repair's included — refuses the navigation, and `buildPath()` throws (zod hands a throw back as a rejected Promise, which the plugin refuses as async). Report an issue instead of throwing.
+
 ## 8. Error Recovery
 
-When schema validation fails (the schema returns `{ issues }` instead of `{ value }`):
+When schema validation fails (the schema returns `{ issues }` instead of `{ value }`) and [the text runs](#numbers-and-booleans-are-tried-as-text) leave issues:
 
 ### `mode: "development"` (default)
 
 ```
-console.error("[search-schema-plugin] Route "users": invalid search params", issues)
+console.error(message, issues)
 → extracts invalid keys from issues
 → strips them from the query channel
 → merges route's defaultSearch back in for stripped keys
 → validates the repaired query once more
+```
+
+The message lists each issue with the value it is about in that query. Under a listed key the text did not fix follows what the last text run said about it, with its values as text, and each element tried as text that none of those issues names, with `no issue reported` — a rule may name only the first element it refuses, or the array as a whole. The message explains the decoding when a rejected value is a number, a boolean or `null`. A key the text fixes is listed only when an issue on that query names it. On `/users?page=abc&limit=-5&unknown=x` from [Quick Start](#3-quick-start), zod 4 reads:
+
+```text
+[search-schema-plugin] Route "users": the schema rejected these search params; each takes its default value or is removed:
+  page = "abc": Invalid input: expected number, received string
+  limit = -5 (number): Too small: expected number to be >0
+  limit as text "-5": Invalid input: expected number, received string
+The schema gets decoded values: under queryParams numberFormat / booleanFormat "auto" (the default) ?q=17 arrives as the number 17, ?q=true as true, and a key without a value as null. A rejected number or boolean — a key's value or an array element — is tried once more as its text.
 ```
 
 ### `mode: "production"`
@@ -267,7 +306,7 @@ router.usePlugin(
 );
 ```
 
-When `onError` is set, `console.error` and the built-in repair (strip, restore, second validation) are **never executed**. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
+When `onError` is set, `console.error` and the built-in repair (strip, restore, validate again) are **never executed**. The text runs still come first: `onError` is called only when issues are left, with each key the text fixed as text in `params` and every other key as decoded. The `issues` are the schema's own on those `params`. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
 
 ### Strip, Restore, Validate Again
 
@@ -278,11 +317,11 @@ The built-in repair (used when `onError` is not set):
 3. Gives each removed key its `defaultSearch` value, if the route has one
 4. Validates that repaired query once more and writes back the schema's output
 
-So a rejected key falls back to its declared default rather than becoming `undefined`, and the keys around it keep the schema's coercion, transforms and `.default()`. The second run happens only after issues.
+So a rejected key falls back to its declared default rather than becoming `undefined`, and the keys around it keep the schema's coercion, transforms and `.default()`. The repair's run happens only when issues are left.
 
-If the repaired query fails too, there is no output to write, and it is written back as decoded — without coercion, transforms or `.default()`, and with its undeclared keys under `strict: true` as well.
+If the repaired query fails too, there is no output to write, and it is written back as the repair built it — a key the text fixed as its text — without coercion, transforms or `.default()`, and with its undeclared keys under `strict: true` as well.
 
-> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case nothing is removed, the second run rejects the same query, and it is written back as decoded. Use `onError` callback to handle root-level validation failures explicitly.
+> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case nothing is removed, the repair's run rejects the same query, and it is written back without the schema's output. Use `onError` callback to handle root-level validation failures explicitly.
 
 ## 9. `strict` Mode
 
@@ -291,7 +330,7 @@ If the repaired query fails too, there is no output to write, and it is written 
 | `false`  | Plugin uses `{ ...originalParams, ...validation.value }` — unknown params pass through |
 | `true`   | Plugin uses `validation.value` directly — unknown params are dropped                   |
 
-A repair follows the same table, with the repaired query as the original and the second run's output as the value. A repaired query the schema still rejects has no value, so `strict: true` drops nothing from it.
+A repair follows the same table, with the repaired query as the original and the output of the repair's run as the value. A repaired query the schema still rejects has no value, so `strict: true` drops nothing from it.
 
 `strict: false` is the default because schemas typically only declare the fields they care about. Params not mentioned in the schema pass through untouched to the rest of the application.
 
