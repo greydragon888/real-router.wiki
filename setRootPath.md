@@ -143,6 +143,28 @@ api.matchPath(router.getState()!.path); // matches
 
 ⚠ **Only a PATH-half change does this.** Declaring query names (`setRootPath("?lang")`) moves no paths, so the committed state keeps round-tripping — which is why the restore-in-`teardown()` pattern below is unaffected, and why `@real-router/persistent-params-plugin` never meets this.
 
+### A root name belongs to no segment
+
+The root node is not a route segment, so a name the root declares — the `:tenant` slot of `"/app/:tenant"`, or a `?lang` — belongs to none. A navigation that changes only such a name re-enters nothing:
+
+```typescript
+api.setRootPath("/app/:tenant");
+await router.start("/app/a/users/1/view");
+const from = router.getState()!;
+
+const to = await router.navigate("users.view", { tenant: "b", uid: "1" });
+
+to.path; // "/app/b/users/1/view"
+to.transition.segments; // { deactivated: [], activated: [], intersection: "users.view" }
+router.shouldUpdateNode("users")(to, from); // false
+router.areStatesEqual(to, from); // true — the default compares the route's own slots
+router.areStatesEqual(to, from, false); // false
+```
+
+- **No guard runs.** A `canActivate` that refuses `users` refuses it when the navigation comes from another route, and lets `users.view` through under another `tenant`.
+- **A node between the root and the route is not told.** `useRouteNode("users")` keeps its last route; `useRoute()` sees every navigation, so read a root name from there.
+- **A route that declares the name itself re-enters.** With `/users?lang` declared on `users`, a `lang` change re-enters `users` and everything below it.
+
 ### Empty String Resets
 
 ```typescript

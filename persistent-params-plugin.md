@@ -276,6 +276,7 @@ In `NODE_ENV === 'development'`:
 - **No automatic URL sync**: Plugin doesn't read parameters from URL on start — only from configuration
 - **Plugin order**: Must be connected before browser plugin for correct operation
 - **No null support**: `null` is explicitly forbidden (use `undefined` for removal)
+- **A change re-enters no route**: the plugin declares its keys on the root ([rootPath Modification](#rootpath-modification)), and a name the root declares belongs to no segment. A navigation that changes only a persistent param — a language switch on the same page — runs no guard and does not update a parent route's `useRouteNode`; `useRoute()` sees it. A route that declares the key itself (`/users?lang`) re-enters when it changes. [`setRootPath`](setRootPath#a-root-name-belongs-to-no-segment) has the rule
 
 ## 10. Usage Examples
 

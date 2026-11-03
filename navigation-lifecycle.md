@@ -131,6 +131,16 @@ These routes share the `users` segment. The intersection is `'users'`. Only the 
 
 The `users` segment stays mounted. Only the child view swaps out.
 
+**Example 3: a name the root declares**
+
+The root is not a segment, so a name it declares — the `:tenant` slot of [`setRootPath("/app/:tenant")`](setRootPath#a-root-name-belongs-to-no-segment), or the `?lang` that [persistent-params-plugin](persistent-params-plugin) declares there — belongs to none. Changing only such a name on `users.profile`:
+
+- `toDeactivate`: `[]`
+- `toActivate`: `[]`
+- `intersection`: `'users.profile'`
+
+No guard runs, and nothing remounts. A route that declares the name itself (`/users?lang`) re-enters from its own segment down, by the rule above.
+
 ### Why deactivation runs before activation
 
 The ordering isn't arbitrary. Deactivation guards run first because the current state has the most context about whether it's safe to leave. A form component knows if there are unsaved changes. A video player knows if something is buffering. The most specific component (deepest segment) gets to veto the navigation before its parent does, because the parent can't know what the child is doing.
