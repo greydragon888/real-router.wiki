@@ -355,7 +355,7 @@ type GuardFn = (
 - A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))
 - Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
 - `encodeParams` is called when building URLs
-- `decodeParams` is called when matching URLs
+- `decodeParams` is called when matching URLs, and only then: `navigate` and `buildPath` take params in the form it returns, so it must undo `encodeParams` and add no key ([the rules](recipes#custom-parameter-serialization))
 - `encodeParams` / `decodeParams` must be functions — any other truthy value throws `TypeError` at registration, with or without the validation plugin
 
 ## Related Methods

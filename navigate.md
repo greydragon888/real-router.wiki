@@ -148,6 +148,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 - **Purpose**: Route parameters (substituted in URL)
 - **Allowed values**: Object with string keys and values: `string | number | boolean | null | array`
 - **Default value**: `{}`
+- **On a route with a codec**: values in the form its `decodeParams` returns — `navigate` does not run the decoder ([Custom Parameter Serialization](recipes#custom-parameter-serialization))
 - **Error behavior**:
   - `null`/`undefined` -> interpreted as `{}`
   - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and stores `null` in `state.params`, so the navigation resolves.

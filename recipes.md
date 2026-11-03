@@ -524,9 +524,16 @@ channels and return them: `({ params, search }) => ({ params, search })`.
 - `decodeParams` runs on `matchPath` (URL → state); `encodeParams` on
   `buildPath` (state → URL).
 
-> **Two rules.** Return **both** channels — a codec that returns only one drops
-> the other. And treat the input as read-only: build new objects
+> **Three rules.** Return **both** channels — a codec that returns only one drops
+> the other. Treat the input as read-only: build new objects
 > (`{ ...params }`, `{ ...search }`) rather than mutating what you were handed.
+> And keep the pair inverse: only the URL side runs `decodeParams` — `navigate`,
+> `buildPath` and `<Link>` take params in the form it returns — so it must turn
+> what `encodeParams` prints back into exactly what it was given, and add no
+> key. A key only the decoder writes is in `route.params` after a reload and
+> missing after a link; derive such a value in a
+> [`forwardState` interceptor](forwardState#plugin-interception-via-addinterceptor)
+> instead, which both directions run.
 
 Which channel a value lives in follows from the route path, so a codec for a
 query param touches `search` and leaves `params` alone:
