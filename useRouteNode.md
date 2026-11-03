@@ -127,7 +127,7 @@ const { route } = useRouteNode("users");
 - **Reference stability**: Returned `RouteContext` object is stable between renders if state hasn't changed
 - **Update triggers**: Component re-renders only when:
   - Navigation affects the specified node
-  - Route parameters change within the node
+  - Route parameters change within the node — path slots and declared `?query` params alike, by the rule in [Transition Path](./navigation-lifecycle#transition-path)
   - Node becomes active/inactive
   - `reload: true` option is used
 - **Memoization**: Hook automatically memoizes result

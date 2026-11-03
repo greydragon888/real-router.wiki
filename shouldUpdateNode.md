@@ -141,7 +141,7 @@ predicate({ path: "/home" }); // TypeError: toState must be valid State object (
 
 ### Test Examples
 
-The examples below run against this router. `p1`…`p4` are path slots — a change in a query param does not move the intersection.
+The examples below run against this router. `p1`…`p4` are path slots. A `?query` param a segment declares counts the same way: changing its value reactivates that segment and the segments below it, unless both values are objects — [Transition Path](./navigation-lifecycle#transition-path) has the rule.
 
 ```typescript
 import { createRouter } from "@real-router/core";

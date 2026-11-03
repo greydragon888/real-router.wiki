@@ -194,7 +194,7 @@ The returned state contains:
 }
 ```
 
-Segment parameter metadata (which params came from URL vs query for each segment) is stored internally in a WeakMap — not visible on the State object.
+Segment parameter metadata (the param names each segment declares, each name tagged `url` or `query` once) lives in the route table, keyed by route name — not on the State object.
 
 ### Frozen
 

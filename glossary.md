@@ -240,7 +240,7 @@ See: [navigation-lifecycle](./navigation-lifecycle), [core-concepts](./core-conc
 
 ### Transition Node (Intersection)
 
-The deepest common ancestor segment where two routes diverge. Segments below the intersection on the current route get deactivated; segments below it on the target route get activated. Segments at or above the intersection stay mounted.
+The deepest common ancestor segment where two routes diverge. Segments below the intersection on the current route get deactivated; segments below it on the target route get activated. Segments at or above the intersection stay mounted. A segment both routes share also diverges when a param it declares changes value — [Transition Path](./navigation-lifecycle#transition-path) gives the rule.
 
 See: [core-concepts](./core-concepts)
 

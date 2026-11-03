@@ -64,7 +64,7 @@ pluginApi.matchPath<P extends Params = Params>(
   context: {},                     // Plugin namespaces
   transition: { … },               // TransitionMeta
 }
-// Segment parameter metadata is stored internally (WeakMap), not on the State object
+// Segment parameter metadata lives in the route table, keyed by route name — not on the State object
 ```
 
 ## 3. Possible Errors

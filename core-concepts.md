@@ -138,7 +138,7 @@ graph LR
 
 ### Why this matters for views
 
-This is exactly why [useRouteNode](./useRouteNode) exists. A component subscribed to `"users"` won't re-render when navigating between `users.list` and `users.profile` — because `users` is the intersection, not a changed segment. Only components subscribed to nodes that appear in `toActivate` or `toDeactivate` will re-render.
+This is exactly why [useRouteNode](./useRouteNode) exists. A component subscribed to a node outside `users` — `"admin"`, say — won't re-render when navigating between `users.list` and `users.profile`: that node is neither a changed segment nor the intersection. Only components subscribed to the root, to the intersection (`users`, whose child view swaps) or to a node in `toActivate` or `toDeactivate` re-render — except on a `reload: true` navigation, which updates every node, `admin` included.
 
 This makes Real Router efficient by default. Deep component trees don't re-render on every navigation — only the parts that actually changed.
 

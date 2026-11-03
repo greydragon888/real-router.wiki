@@ -223,7 +223,7 @@ If **any** guard answers anything but `true`, the method immediately returns `fa
 
 ### Parity with `navigate` — shared ancestors are not re-checked
 
-`canNavigateTo` evaluates **exactly** the guard set `navigate()` would run — no more. A guard on a route segment that is a **shared ancestor** of the current route and the target is **not** re-run: that segment stays mounted across the transition, so `navigate()` never re-activates or deactivates it, and neither does the predicate.
+`canNavigateTo` evaluates **exactly** the guard set `navigate()` would run — no more. A guard on a route segment that is a **shared ancestor** of the current route and the target is **not** re-run: that segment stays mounted across the transition, so `navigate()` never re-activates or deactivates it, and neither does the predicate. A segment stays shared only while every param it declares keeps its value, by the rule in [Transition Path](./navigation-lifecycle#transition-path); when one changes, the segment re-enters, and both `navigate()` and `canNavigateTo` run its guards.
 
 ```typescript
 await router.start("/users/1"); // current: users.view (inside the `users` section)
