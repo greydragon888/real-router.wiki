@@ -579,6 +579,19 @@ type. The recipes below are those cases.
 
 ### Dates
 
+A day in the URL is the calendar day where the user is, so both halves work in
+local time:
+
+```typescript
+const toDay = (date: Date): string =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+// A date-time string without an offset parses as local time.
+const fromDay = (day: string): Date => new Date(`${day}T00:00`);
+```
+
 ```typescript
 {
   name: "events",
@@ -587,22 +600,16 @@ type. The recipes below are those cases.
     params,
     search: {
       ...search,
-      from: search.from ? new Date(search.from as string) : undefined,
-      to: search.to ? new Date(search.to as string) : undefined,
+      from: search.from ? fromDay(search.from as string) : undefined,
+      to: search.to ? fromDay(search.to as string) : undefined,
     },
   }),
   encodeParams: ({ params, search }) => ({
     params,
     search: {
       ...search,
-      from:
-        search.from instanceof Date
-          ? search.from.toISOString().slice(0, 10) // "2024-03-15"
-          : search.from,
-      to:
-        search.to instanceof Date
-          ? search.to.toISOString().slice(0, 10)
-          : search.to,
+      from: search.from instanceof Date ? toDay(search.from) : search.from,
+      to: search.to instanceof Date ? toDay(search.to) : search.to,
     },
   }),
 }
@@ -610,6 +617,12 @@ type. The recipes below are those cases.
 // navigate("events", {}, { from: new Date(2024, 2, 15), to: new Date(2024, 2, 30) })
 // URL: /events?from=2024-03-15&to=2024-03-30
 ```
+
+> **Not UTC.** `toISOString()` prints the UTC day, and east of Greenwich a local
+> midnight is still the previous day in UTC: in UTC+7, `new Date(2024, 2, 15)`
+> would print `2024-03-14`. A date-only string parses as UTC midnight, which west
+> of Greenwich is the previous local day: `new Date("2024-03-15")` is March 14 in
+> New York.
 
 ### JSON-Encoded Objects in Query Params
 
@@ -726,7 +739,7 @@ const decodeValue = (raw: unknown, type: ValueType): unknown => {
     case "boolean":
       return raw === "true";
     case "date":
-      return new Date(raw as string);
+      return fromDay(raw as string); // toDay and fromDay: see "Dates" above
     case "json":
       return JSON.parse(raw as string);
   }
@@ -738,7 +751,7 @@ const encodeValue = (value: unknown, type: ValueType): unknown => {
     case "boolean":
       return String(value);
     case "date":
-      return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+      return value instanceof Date ? toDay(value) : value;
     case "json":
       return typeof value === "object" ? JSON.stringify(value) : value;
   }
