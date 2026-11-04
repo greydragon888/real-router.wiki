@@ -185,6 +185,63 @@ for the same reason.
 Core also has structural guards for the constructor (route structure, dependency object, options shape) and plugin registration. These are not DX validation — they prevent the router from entering an invalid internal state.
 
 **Beyond these guards, core does not validate navigation arguments** (`navigate`, `buildPath`, etc.) without this plugin — invalid arguments produce native JavaScript errors or are silently accepted. In particular, this plugin additionally rejects param **values** that cannot round-trip through a URL path — `Symbol` / `BigInt`, and NUL / C0 / DEL control characters — with actionable messages. Bare core accepts a Symbol path-param silently (the raw Symbol is kept in `state.params` and the path never matches back) and percent-encodes control characters into `state.path` (`%00`).
+
+## 6b. The codec round-trip diagnostic
+
+`navigate` takes params in the form a route's `decodeParams` returns and never
+runs the decoder; a reload of the same URL does. So a link and a reload commit
+the same state only while `decodeParams` undoes `encodeParams` and adds no key —
+the third rule of [Custom Parameter Serialization](./recipes#custom-parameter-serialization).
+Bare core does not check it. This plugin does: for each state `navigate` or
+`buildNavigationState` builds on a route with a codec, it runs the route's
+`encodeParams` over the state, hands `decodeParams` what a reload would hand it,
+and compares the answer with the state, key by key.
+
+A decoder that derives a key — `({ params, search }) => ({ params: { ...params,
+kind: "car" }, search })` on `/cars/:slug` — commits `{ slug }` after a link and
+`{ slug, kind }` after a reload, and the first such `navigate` logs:
+
+```text
+[router] Route "cars": its codec adds "kind" to state.params, so a link commits
+a state without it and a reload of the same URL commits one with it. Derive
+"kind" in a forwardState interceptor instead: navigate and matchPath both run
+it.
+```
+
+- Names the **route, the channel and the key**, and what the round trip did:
+  the codec **adds** a key, **changes** a value, or **drops** a path slot or a
+  query key. A message about a changed or dropped key ends with what to change
+  in the codec.
+- **A value compares by the form it prints into the URL**, the rule
+  [`areStatesEqual`](./areStatesEqual) compares values by, so `42` and `"42"`
+  are one value. An object compares by the piece the encoder prints for it: a
+  `Date` decoded into a fresh `Date` of the same instant is not reported.
+- **The decoder gets what a reload hands it:** the path slots the URL prints,
+  the parent route's and the root's included, a number or a boolean as its
+  string, and no other params key. A decoder that rebuilds `params` from its own
+  slot alone is therefore reported on a child route:
+  `[router] Route "shop.product": its codec drops "shopId" from state.params …`.
+  A key the route declares nowhere is never reported as dropped: no URL carries
+  it (see [Route](./Route#a-key-declared-nowhere-does-not-round-trip)).
+- **Raised by the committing producers only** — `navigate` and
+  `buildNavigationState`. `buildPath`, `isActiveRoute`, `canNavigateTo` and
+  `matchPath` raise nothing.
+- **Once per route + channel + key, per router**, like §6a: a second
+  `navigate` to the route with another value says nothing; a second router, a
+  clone, or a registration after `teardown()` reports again.
+- **Goes through the router's logger**, channel `router`, so the `logger`
+  option applies to it as to any router warning: `level: "error-only"` or
+  `"none"` keeps it off the console.
+- **Never fails the navigation.** A codec that throws inside the check is
+  skipped, and the navigation commits as it would without the plugin.
+- **Blind to an encoder that drops a slot.** An `encodeParams` that rebuilds
+  `params` from its own slot alone fails earlier: `navigate` builds the URL
+  before it reaches the check and throws
+  `[router.buildPath] Missing required param 'shopId'`.
+- **The query channel reaches the decoder as `encodeParams` returned it**,
+  where a real reload hands it the URL's parse: under the default
+  `numberFormat: "auto"`, `"2"` comes back as `2`.
+
 ## 7. API
 
 ### `validationPlugin()`
