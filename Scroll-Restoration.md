@@ -4,7 +4,7 @@
 
 ## Why This Is Not a Plugin
 
-Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `window.scrollY` is a DOM concern, so scroll restoration lives in `shared/dom-utils/` alongside `createRouteAnnouncer`, not in a `@real-router/scroll-plugin`. The routing-layer inputs it needs (navigation direction, navigation type) are already published by `@real-router/navigation-plugin` via `state.context.navigation`.
+Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `window.scrollY` is a DOM concern, so scroll restoration lives in `shared/dom-utils/` alongside `createRouteAnnouncer`, not in a `@real-router/scroll-plugin`. The routing-layer inputs it needs are already published: `state.transition.replace` / `.reload` by core, and a step through history by three URL plugins, each in a namespace of its own — `state.context.navigation` (`@real-router/navigation-plugin`), `state.context.browser` (`@real-router/browser-plugin`), `state.context.memory` (`@real-router/memory-plugin`). `@real-router/hash-plugin` publishes none.
 
 This parallels the layered architecture: **routing = identity**, **view adapters = DOM**. A plugin would duplicate a channel that already exists on the public router contract.
 
@@ -66,13 +66,13 @@ interface ScrollRestorationOptions {
 | ------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
 | `mode`             | `"restore"` | `restore`: save on leave, restore on back. `top`: scroll to top on every navigation. `native`: utility is disabled, browser's built-in restore (`history.scrollRestoration === "auto"`) takes over. |
 | `anchorScrolling`  | `true`      | On push, scroll to `document.getElementById(hash)` if present. Hash is read from `state.context.url.hash` (decoded) when a URL plugin is installed, or from `globalThis.location.hash` (encoded, decoded with try/catch) otherwise. |
-| `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Evaluated once at init.                                |
+| `scrollContainer`  | `window`    | Custom scroll root for virtual scrollers. Called whenever the utility reads or writes the position; `null` falls back to `window`. |
 | `behavior`         | `"auto"`    | Forwarded to `scrollTo({ behavior })` and `scrollIntoView({ behavior })`. `"auto"` = browser default (usually instant), `"instant"` = explicit instant jump, `"smooth"` = animated transition. Smooth restore on back/traverse can feel disorienting; recommended for `mode: "top"` or anchor scroll only. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/ScrollToOptions/behavior). |
 | `storageKey`       | `"real-router:scroll"` | sessionStorage key used to persist saved scroll positions. Override only when multiple independent `RouterProvider` instances share the same document and you need to isolate their scroll stores (micro-frontends, embedded widgets, testing). For a single-app single-provider setup the default is fine. |
 
 ## Behavior Matrix
 
-Push/replace/reload disambiguation is **portable**: `state.transition.replace` and `state.transition.reload` are written by core and visible under any URL plugin (browser, hash, navigation, memory, none). Direction and `traverse` classification still come from `state.context.navigation` (published by `@real-router/navigation-plugin`).
+Push/replace/reload disambiguation is **portable**: `state.transition.replace` and `state.transition.reload` are written by core and visible under any URL plugin (browser, hash, navigation, memory, none). A step through history — the `back` / `traverse` column — is read from the URL plugin's own namespace: `state.context.navigation` (`direction === "back"` or `navigationType === "traverse"`), `state.context.browser.source === "popstate"`, or `state.context.memory.direction` (`"back"` / `"forward"`).
 
 | Mode        | `push` (forward, new entry)           | `back` / `traverse`         | `replace` | `reload` |
 | ----------- | ------------------------------------- | --------------------------- | --------- | -------- |
@@ -82,20 +82,25 @@ Push/replace/reload disambiguation is **portable**: `state.transition.replace` a
 
 The `replace` and `reload` columns work under **any URL plugin**, including `@real-router/browser-plugin` — `route.transition.replace` and `route.transition.reload` (set by core from `NavigationOptions`) drive the disambiguation. Under `@real-router/navigation-plugin` the same columns additionally trigger on `state.context.navigation.navigationType === "replace" | "reload"`, which covers events the browser classifies without a `router.navigate(...)` call (e.g. F5 priming, see below).
 
-Without `@real-router/navigation-plugin`, the `back` / `traverse` column degrades to `"top"` semantics — direction is browser-classified and there is no portable analogue today.
+Under `@real-router/hash-plugin` the `back` / `traverse` column reads as `replace`: the plugin publishes no step through history and commits a popstate as a replace, so Back and Forward leave the scroll where it was.
 
-**F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+) **and** the navigation-plugin priming: the plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition. `route.transition.reload` is **not** set on F5 (no `opts.reload` is passed), so the navigation-plugin priming is what makes F5 restoration work — `scroll-restore.ts` reads `route.transition.reload || nav?.navigationType === "reload"` to cover both paths. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. Under `@real-router/browser-plugin` there is no equivalent priming, so F5 restoration is not available today (out of scope; would require a core-level F5 priming). See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
+**F5 / cross-document reload** restoration is gated on browser support for [`navigation.activation`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation) (Baseline 2026: Chrome 123+, Firefox 147+, Safari 26.2+) **and** the navigation-plugin priming: the plugin reads `navigation.activation.navigationType` on construction and primes `state.context.navigation.navigationType = "reload"` for the first transition. `route.transition.reload` is **not** set on F5 (no `opts.reload` is passed), so the navigation-plugin priming is what makes F5 restoration work — `scroll-restore.ts` reads `route.transition.reload || nav?.navigationType === "reload"` to cover both paths. On older Chromium (102–122) the first transition reports `"replace"`, and the `"reload"` column degrades to no-op. Under `@real-router/browser-plugin` there is no equivalent priming: the first transition is a plain replace, so after F5 the scroll stays where the browser put it (out of scope; would require a core-level F5 priming). See [Navigation-Plugin#cross-document-load-priming](Navigation-Plugin#cross-document-load-priming).
 
 ### Under `browser-plugin`, `mode: "restore"` reads the portable flags
 
-`state.transition.replace` / `.reload` are written by core, so `browser-plugin` gets the same disambiguation `navigation-plugin` has:
+`state.transition.replace` / `.reload` are written by core, and the plugin marks every popstate as `state.context.browser.source === "popstate"`:
 
 | Transition (`mode: "restore"` under `browser-plugin`)                                          | Behaviour                        |
 | ---------------------------------------------------------------------------------------------- | -------------------------------- |
 | Programmatic replace (`navigate(..., { replace: true })`, OAuth callback, params canonicalization, `navigateToNotFound()`, auto-force from `UNKNOWN_ROUTE`) | **skip** (preserve scroll)       |
 | Programmatic reload (`navigate(..., { reload: true })`)                                        | **restore** from `sessionStorage`|
-| Forward push (`<Link>` without `replace`), browser back/forward (popstate), F5 cross-document  | anchor (if `#hash`) else top     |
+| Forward push (`<Link>` without `replace`)                                                      | anchor (if `#hash`) else top     |
+| Browser back / forward (popstate)                                                              | **restore** from `sessionStorage`|
+| Fragment navigation (an in-page anchor, `location.hash = …`), and Back from its entry onto the page it was made on | **skip** (the scroll stays where it is; two quick Backs: see below) |
+| F5 cross-document                                                                              | **skip** (no priming, see above) |
 | **Scroll-spy emit** (forced same-route same-channels, `replace: true`)                          | **skip** (no magnetic snap during scroll) |
+
+The plugin writes state into every history entry it commits, so a popstate onto an entry without state lands on one the plugin did not commit — a fragment navigation, or an entry other code pushed (see [Known Limitations](#known-limitations)) — rather than stepping through history. The utility reads that from the `state` of the `popstate` event. Back from an anchor's entry onto the page it was made on keeps the scroll only once the frame after the previous navigation has run: the second of two quick Backs across that entry, pressed while the landing route's async guard still holds the first, restores the page's saved position.
 
 Want a snap on every transition instead? Use `mode: "top"`.
 
@@ -110,7 +115,7 @@ When `anchorScrolling: true`, `scroll-restore.ts` resolves the target id via two
 
 Branches are kept separate to avoid double-decoding. The plugin-context value is already canonical decoded form; running `decodeURIComponent` on it would throw on a bare `%`.
 
-Under `@real-router/hash-plugin`, `state.context.url` is `undefined` (hash-plugin owns `#` as the route delimiter — see [hash-plugin](hash-plugin)), so the fallback path is used. Under `@real-router/memory-plugin` or any non-URL runtime, `globalThis.location` does not exist; `anchorScrolling` is a no-op.
+Under `@real-router/hash-plugin`, `state.context.url` is `undefined` (hash-plugin owns `#` as the route delimiter — see [hash-plugin](hash-plugin)), so the fallback path is used. Under `@real-router/memory-plugin`, which publishes no `state.context.url` either, the fallback path reads the document's own `location.hash`, which the memory router does not write.
 
 For URL-fragment routing patterns that should NOT trigger scroll (tab UIs), use `<Link hash>` without `scrollRestoration` — see [Hash](Hash) for the no-scroll pattern.
 
@@ -131,7 +136,7 @@ This choice is deliberate: `history.state.key` (Navigation API) is plugin-intern
 
 ## Virtual Scroll Recipe
 
-Pass a function that returns the scrollable element. It is called **once** at provider mount, so ensure the element is available when the provider mounts (or wrap in a lazy container).
+Pass a function that returns the scrollable element. It is called whenever the utility reads or writes the position, so an element that mounts after the provider is picked up once it exists.
 
 ```tsx
 <RouterProvider
@@ -151,13 +156,18 @@ For container DOM that mounts after the provider, keep `scrollContainer` returni
 
 - **Capture on navigate:** `router.subscribe` fires on transition success **before** the framework re-renders the new route. At that moment `window.scrollY` still reflects the old DOM. The utility reads it synchronously, keyed by `previousRoute`.
 - **Capture on reload / tab close:** a single `pagehide` listener saves the current route's position before unload.
-- **Restore:** wrapped in double `requestAnimationFrame` so the new route's DOM is mounted before the scroll call.
+- **Restore:** runs in a `requestAnimationFrame` after the commit and is re-applied on each following frame, up to ten more, until the page — or the container — is tall enough to hold the saved position; while a `scrollContainer` getter returns `null`, each frame writes to `window` and none ends the loop. A later navigation stops it, unless it is a replace on the same route that neither steps through history nor reloads, such as a scroll-spy update.
 
-No throttled scroll listener, no `setTimeout` capture loop — just two discrete event sources.
+No scroll listener and no `setTimeout` capture loop: positions are captured at the two moments above. A `popstate` listener captures nothing — it tells a fragment navigation from a step through history.
 
 ## Known Limitations
 
 - **Mobile `pagehide`:** some mobile browsers skip `pagehide` when the app is killed. Accept the degradation — saved positions simply miss one update.
+- **`@real-router/hash-plugin`:** Back and Forward do not restore — the plugin publishes no step through history (see the [Behavior Matrix](#behavior-matrix)).
+- **One position per location** ([Storage Key Strategy](#storage-key-strategy)): Back from a fragment's entry onto the page it was made on does not bring back the position the page had before the fragment navigation.
+- **History entries other code creates:** under `browser-plugin`, Back onto an entry another library pushed (a history-backed modal), or one whose state it cleared with `history.replaceState(null, …)`, reads as a fragment navigation and is not restored.
+- **Leaving during a restore:** a navigation made before the page is tall enough to hold the saved position captures the position reached so far.
+- **Scrolling during a restore:** while a restore re-applies the saved position — for at most ten frames after its first write — a scroll the user makes is pulled back.
 - **Multiple `RouterProvider`s:** the utility flips `history.scrollRestoration = "manual"` on create and restores the previous value on destroy. With overlapping providers, the last destroy restores the pre-first-create value. Uncommon in practice.
 - **Default mode is `"restore"`:** when you opt in without options, restoration is active. Use `mode: "top"` to always scroll to top, or `mode: "native"` to disable the utility and let the browser handle restore (`history.scrollRestoration === "auto"`). Note: `mode: "native"` is the **opposite** of the DOM `"manual"` value — utility's `native` keeps the browser in charge; DOM `"manual"` puts the app in charge.
 

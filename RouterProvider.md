@@ -167,7 +167,7 @@ Options:
 provideRealRouter(router, { scrollRestoration: { mode: "restore" } });
 ```
 
-See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix, virtual-scroll recipe, and trade-offs (composite route-identity key, single rAF timing).
+See [Scroll Restoration](./Scroll-Restoration) for full details, behavior matrix, virtual-scroll recipe, and trade-offs (one saved position per location, a restore re-applied for up to ten more frames).
 
 #### scrollSpy
 

@@ -467,7 +467,7 @@ const loadingPlugin: PluginFactory = () => {
 
 ## Scroll Restoration
 
-> **Builtin utility available.** Scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it handles direction tracking (via `@real-router/navigation-plugin`), `pagehide` persistence to `sessionStorage`, single-rAF timing, anchor scrolling, and custom scroll containers.
+> **Builtin utility available.** Scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it reads the step through history from the URL plugin (browser-, navigation- or memory-plugin), persists positions to `sessionStorage`, re-applies a restore for up to ten more frames, and handles anchor scrolling and custom scroll containers.
 
 ### Recommended (builtin)
 
