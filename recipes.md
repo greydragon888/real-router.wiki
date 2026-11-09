@@ -624,6 +624,12 @@ const fromDay = (day: string): Date => new Date(`${day}T00:00`);
 > of Greenwich is the previous local day: `new Date("2024-03-15")` is March 14 in
 > New York.
 
+> **Keep a link's `Date` exactly as fine as its URL.** Core compares two `Date`s
+> by their time, so a link built with a time of day — `new Date()` under this
+> day codec — commits a state a reload of its URL does not: the reload decodes
+> local midnight, and `validation-plugin` reports the key. Pass the day:
+> `new Date(2024, 2, 15)`.
+
 ### JSON-Encoded Objects in Query Params
 
 When you need to pass an object (e.g. a filter) as a single query parameter:
@@ -636,7 +642,7 @@ When you need to pass an object (e.g. a filter) as a single query parameter:
     params,
     search: {
       ...search,
-      filter: search.filter ? JSON.parse(search.filter as string) : {},
+      filter: search.filter ? JSON.parse(search.filter as string) : undefined,
     },
   }),
   encodeParams: ({ params, search }) => ({
@@ -655,6 +661,11 @@ When you need to pass an object (e.g. a filter) as a single query parameter:
 
 > **Trade-off:** JSON in a URL is compact and self-contained but produces long,
 > hard-to-read URLs. Good for internal state; poor for URLs shared with users.
+
+Core compares two plain objects by their `JSON.stringify` text, so key order
+counts: `JSON.parse` keeps the order the encoder printed, and the decoded filter
+equals the link's. A URL without `?filter` decodes to no `filter` at all — a
+decoder that filled in `{}` would add a key a link does not carry.
 
 ### Nested Objects with `qs` (Bracket Notation)
 

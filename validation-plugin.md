@@ -193,9 +193,11 @@ runs the decoder; a reload of the same URL does. So a link and a reload commit
 the same state only while `decodeParams` undoes `encodeParams` and adds no key —
 the third rule of [Custom Parameter Serialization](./recipes#custom-parameter-serialization).
 Bare core does not check it. This plugin does: for each state `navigate` or
-`buildNavigationState` builds on a route with a codec, it runs the route's
-`encodeParams` over the state, hands `decodeParams` what a reload would hand it,
-and compares the answer with the state, key by key.
+`buildNavigationState` builds on a route with a codec, it reloads the state's
+URL through the router's own `matchPath`, without the path rebuild — the
+router's query formats parse it, `decodeParams` and the `forwardState`
+interceptors run, and the route's defaults merge — and compares the answer with
+the state, key by key.
 
 A decoder that derives a key — `({ params, search }) => ({ params: { ...params,
 kind: "car" }, search })` on `/cars/:slug` — commits `{ slug }` after a link and
@@ -210,19 +212,36 @@ it.
 
 - Names the **route, the channel and the key**, and what the round trip did:
   the codec **adds** a key, **changes** a value, or **drops** a path slot or a
-  query key. A message about a changed or dropped key ends with what to change
-  in the codec.
-- **A value compares by the form it prints into the URL**, the rule
-  [`areStatesEqual`](./areStatesEqual) compares values by, so `42` and `"42"`
-  are one value. An object compares by the piece the encoder prints for it: a
-  `Date` decoded into a fresh `Date` of the same instant is not reported.
-- **The decoder gets what a reload hands it:** the path slots the URL prints,
-  the parent route's and the root's included, a number or a boolean as its
-  string, and no other params key. A decoder that rebuilds `params` from its own
-  slot alone is therefore reported on a child route:
+  query key. A message about a changed or dropped key ends with what to
+  change.
+- **A value compares by the rule [`areStatesEqual`](./areStatesEqual)
+  compares values by**, so `42` and `"42"` are one value, and a `Date` decoded
+  into a fresh `Date` of the same instant is not reported. An object comes back
+  only when the encoder also prints it as it printed the given value. One finer
+  than the piece the encoder prints for it — a `Date` with a time under a day
+  codec — is reported with a hint to pass the value `decodeParams` returns for
+  that piece; one that two reloads of the same URL never decode alike, with a
+  hint to give it a key.
+- **The reload is the URL's own.** The decoder gets the path slots the URL
+  prints, the parent route's and the root's included, each as a string, and no
+  other params key. A decoder that rebuilds `params` from its own slot alone is
+  therefore reported on a child route:
   `[router] Route "shop.product": its codec drops "shopId" from state.params …`.
   A key the route declares nowhere is never reported as dropped: no URL carries
-  it (see [Route](./Route#a-key-declared-nowhere-does-not-round-trip)).
+  it (see [Route](./Route#a-key-declared-nowhere-does-not-round-trip)). Under
+  the default `numberFormat: "auto"`, `"2"` comes back as `2`, and a value the
+  query format does not print, such as an empty array, is reported as dropped
+  whichever codec the route has.
+- **A key the `forwardState` interceptors add is theirs.** A key a reload adds
+  is not reported when the interceptors, run once more over the reload without
+  the keys it adds, give it back alike. A key an interceptor derives from one
+  the codec adds is reported beside it; deriving the codec's key in an
+  interceptor too, as the message advises, removes both warnings. Anything else
+  an interceptor does differently on a reload is reported as the codec's.
+- **The interceptors run again** on the reload, once more when it adds keys,
+  and once more when an object prints alike without comparing equal, and their
+  side effects run with them — search-schema-plugin's `onError` and its
+  development `console.error` among them.
 - **Raised by the committing producers only** — `navigate` and
   `buildNavigationState`. `buildPath`, `isActiveRoute`, `canNavigateTo` and
   `matchPath` raise nothing.
@@ -232,15 +251,21 @@ it.
 - **Goes through the router's logger**, channel `router`, so the `logger`
   option applies to it as to any router warning: `level: "error-only"` or
   `"none"` keeps it off the console.
-- **Never fails the navigation.** A codec that throws inside the check is
-  skipped, and the navigation commits as it would without the plugin.
+- **Never fails the navigation.** A codec or an interceptor that throws inside
+  the check is skipped, and the navigation commits as it would without the
+  plugin.
+- **Not judged:** a state whose URL matches no route or another route, or
+  whose reload throws.
 - **Blind to an encoder that drops a slot.** An `encodeParams` that rebuilds
   `params` from its own slot alone fails earlier: `navigate` builds the URL
   before it reaches the check and throws
   `[router.buildPath] Missing required param 'shopId'`.
-- **The query channel reaches the decoder as `encodeParams` returned it**,
-  where a real reload hands it the URL's parse: under the default
-  `numberFormat: "auto"`, `"2"` comes back as `2`.
+- **Judged before the commit.** On the navigation that removes a param an
+  interceptor carries over from the state the router is on —
+  persistent-params-plugin's included — the interceptors still carry its
+  previous value. A key the codec adds with that same value goes unreported,
+  and where the URL leaves a default out, a key can be reported though a
+  reload after the commit matches the state.
 
 ## 7. API
 

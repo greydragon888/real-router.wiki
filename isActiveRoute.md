@@ -365,7 +365,7 @@ expect(router.isActiveRoute("x", {}, { page: ["1"] }, false, false)).toBe(true);
 // A different value is still a different route target
 expect(router.isActiveRoute("users.view", { id: 124 })).toBe(false);
 
-// null / undefined / objects stay strict — they print differently
+// null / undefined stay strict — they print differently
 expect(router.isActiveRoute("users.view", { id: null })).toBe(false);
 expect(router.isActiveRoute("users.view", { id: undefined })).toBe(false);
 ```
@@ -385,7 +385,7 @@ expect(router.isActiveRoute("")).toBe(false);
 - **Invalid params**: `TypeError` for functions, circular references, class instances
 - **Object.create() params**: an object with a *custom* prototype is rejected (plugin only); a null-prototype object (`Object.create(null)`) is accepted as a plain object
 - **Non-enumerable properties**: Ignored in params
-- **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` / objects stay strict
+- **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` stay strict; two objects by a key — a `Date` by its time, a plain object by its JSON, any other object by its `toString` — and by identity without one, as [`areStatesEqual`](./areStatesEqual) compares them
 - **undefined in params**: Means "value must be undefined", not "skip check"
 
 ### Guarantees

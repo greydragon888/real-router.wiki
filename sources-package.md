@@ -233,9 +233,9 @@ const rootSource = createRouteNodeSource(router, "");
 
 Creates a source that tracks whether a specific route is currently active. Returns a `boolean` snapshot.
 
-**Per-router + canonical-args cache:** repeated calls with equivalent arguments return the same shared instance. Param key order doesn't matter — `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` hit the same cache entry via `canonicalJson`.
+**Per-router + canonical-args cache:** repeated calls with equivalent arguments return the same shared instance. The order of the bag's own keys doesn't matter — `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` hit the same cache entry via `canonicalJson`.
 
-`Symbol`/`BigInt`/circular references in params bypass the cache and produce a fresh non-cached source for that specific call (practical route params are primitives, so this fallback is rare).
+A value `canonicalJson` refuses — a `BigInt`, a circular reference, a function, a symbol, a number that is not finite, `undefined` or a hole in an array that is a bag value or an element of such an array, or an object other than a plain one, an array or a `Date` — bypasses the cache and produces a fresh non-cached source for that specific call (practical route params are primitives, Dates and plain objects, so this fallback is rare).
 
 Optimized to skip router's `isActiveRoute()` call entirely when neither the current nor previous route is related to the tracked route name.
 
@@ -643,13 +643,13 @@ normalizeActiveOptions({ strict: true }); // { strict: true, ignoreQueryParams: 
 
 #### `canonicalJson(value)`
 
-Key-order-stable JSON serialization — sorts object keys at every level before stringifying. Used internally by `createActiveRouteSource` to build a stable cache key from the `params` argument.
+Cache-key serialization — sorts the bag's own keys and spells each value as `@real-router/core` compares it: a plain object inside the bag keeps its key order (core compares it by `JSON.stringify`), and a `Date` that is a value, or an element of an array value, is spelled by its time, apart from every string. Used internally by `createActiveRouteSource` to build a stable cache key from the `params` and `search` arguments.
 
 ```typescript
 canonicalJson({ a: 1, b: 2 }) === canonicalJson({ b: 2, a: 1 }); // true
 ```
 
-Throws a `TypeError` on values that cannot be serialised without ambiguity: `BigInt`, `Map`, `Set`, `WeakMap`, `WeakSet`, `RegExp`, and circular references. (Map / Set / Weak\* / RegExp would otherwise collapse to `"{}"` and collide on cache keys; circular references would otherwise overflow the call stack.) `Symbol`-valued fields are dropped silently, matching native `JSON.stringify`. Callers (such as `createActiveRouteSource`) catch the exception and fall back to a fresh non-cached source.
+Throws a `TypeError` on values that cannot be keyed as core compares them: `BigInt`; a function, a symbol or a number that is not finite at any depth, and `undefined` in an array value, which JSON drops or spells `null`; any object other than a plain one, an array or a `Date` — `Map`, `Set`, `WeakMap`, `WeakSet`, `RegExp`, a class instance, a `Temporal` value, a `URL` — which JSON would spell by its own enumerable fields or as `"{}"`, while core compares it by its `toString` or by identity; and circular references, which would otherwise overflow the call stack. Callers (such as `createActiveRouteSource`) catch the exception and fall back to a fresh non-cached source.
 
 ---
 

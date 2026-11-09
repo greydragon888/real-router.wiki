@@ -740,7 +740,7 @@ The fast path wins on `router.subscribe` handle count (1 vs M), which matters wh
 
 ### Params stabilization
 
-Framework comparator optimizations (React `memo` + `areLinkPropsEqual`, Vue `computed`, etc.) are adapter-level concerns. The underlying cache in `@real-router/sources` is **already** key-order-insensitive via `canonicalJson(params)` — inline `<Link routeParams={{ id: "1" }} />` does not create duplicate subscriptions across re-renders.
+Framework comparator optimizations (React `memo` + `areLinkPropsEqual`, Vue `computed`, etc.) are adapter-level concerns. The underlying cache in `@real-router/sources` **already** ignores the order of the bag's keys via `canonicalJson(params)` — inline `<Link routeParams={{ id: "1" }} />` does not create duplicate subscriptions across re-renders.
 
 ---
 
