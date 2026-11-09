@@ -386,7 +386,7 @@ XSS escapes (`<`, `>`, `&` → `\u003c`, `\u003e`, `\u0026`) are inherited from 
 
 ## Reading server-side context payloads
 
-`hydrateRouter` starts the router from `state.path` and hands the parsed state to the SSR loader plugins: with `@real-router/ssr-data-plugin` registered on the client, the first start reuses the server's `state.context.data` instead of running the loader. Read the payload yourself when the data also belongs outside the router — a store, a cache:
+`hydrateRouter` starts the router from `state.path` and hands the parsed state to the SSR loader plugins: with `@real-router/ssr-data-plugin` registered on the client, the first start reuses the server's `state.context.data` instead of running the loader, when the payload describes the state the client commits ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)). Read the payload yourself when the data also belongs outside the router — a store, a cache:
 
 ```ts
 const ssrState = window.__SSR_STATE__ as

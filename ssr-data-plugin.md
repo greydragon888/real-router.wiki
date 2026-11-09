@@ -510,10 +510,12 @@ skips the loader regardless of scratchpad contents (mode wins).
 
 `hydrateRouter` starts the router at `payload.path`, so the payload's own
 `name`, `params` and `search` must agree with what matching that path
-produced. A payload that names another state is not this state's answer, and
+produced. Each value compares as [`areStatesEqual`](./areStatesEqual#comparison-logic)
+compares it: `9` agrees with `"9"`, and an object a codec decodes agrees by
+its key. A payload that names another state is not this state's answer, and
 the loader runs instead — silently, exactly as a missing `context` already
 does. The usual `serializeRouterState(state)` round trip satisfies this by
-construction; only a hand-assembled payload can fail it.
+construction for a scalar, an array of them and a plain object of JSON values.
 
 > **Contract, because no check can enforce it.** The comparison catches a
 > payload that gives itself away. It cannot catch one whose envelope is
@@ -521,6 +523,15 @@ construction; only a hand-assembled payload can fail it.
 > that caches payloads by route name, or an app that rewrites `path`/`params`
 > from the live URL and reuses cached data. **Build the payload for the state
 > you hydrate.**
+
+> **An object value whose type the serializer changes agrees only under a
+> serializer pair that revives it.** JSON gives a codec's `Date` back as its
+> ISO string, and an object never equals a string, so the client runs the
+> loader again. Pass a pair that keeps the type: `serialize` on
+> `serializeRouterState` and the matching `deserialize` on `hydrateRouter`,
+> such as `devalue.stringify` and `devalue.parse`. An object core has no key
+> for, such as a `Set`, never agrees, whatever carries the payload: core
+> compares it by identity, and the client decodes its own.
 
 ## 11. Data Storage
 

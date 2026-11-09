@@ -429,8 +429,10 @@ When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
 the parsed server-serialized state is briefly deposited on a one-shot
 internal scratchpad before `start()` runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.rsc`
-is already present for the same route name — skipping the redundant
-client-side `ReactNode` resolution on first paint.
+is already present for the state being committed — skipping the redundant
+client-side `ReactNode` resolution on first paint. The two plugins share the
+check of that state, and [`ssr-data-plugin`](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)
+documents when a payload passes it.
 
 In practice, RSC apps usually `excludeContext: ["rsc"]` from the JSON
 payload (a `ReactNode` tree contains functions/symbols and isn't
