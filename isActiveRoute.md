@@ -23,9 +23,10 @@ router.isActiveRoute(
 
 The query channel sits at **position 3**; `strictEquality` and
 `ignoreQueryParams` are the 4th and 5th arguments. Passing a boolean third —
-the pre-channel four-argument shape — is not an error: the boolean lands in the
-`search` slot, which is not validated, so the call answers the wrong question
-**silently** instead of throwing.
+the pre-channel four-argument shape — lands the boolean in the `search` slot.
+Bare core checks nothing there, so the call answers the wrong question
+**silently**; with `@real-router/validation-plugin` it throws, because that slot
+takes a bag.
 
 ### Usage Examples
 
@@ -68,7 +69,7 @@ router.isActiveRoute("search", {}, { q: "test" }, false, false);
 - **Type**: `Params`
 - **Default value**: `{}`
 - **Purpose**: Parameters to compare with active state
-- **Validation**: Must be plain object without functions, circular references, class instances
+- **Validation**: Must be a plain object. Only the bag's shape is checked at this door — a value inside it is not walked
 - **On error**: `TypeError` for invalid structure — **only under `@real-router/validation-plugin`** (see §6)
 
 ### `search` (optional)
@@ -76,7 +77,8 @@ router.isActiveRoute("search", {}, { q: "test" }, false, false);
 - **Type**: `SearchParams`
 - **Default value**: `{}`
 - **Purpose**: Query-channel values to compare with the active state's `state.search`
-- **Validation**: **none** — unlike `params`, this slot is not checked even with the validation plugin registered, so a mis-slotted argument passes through and skews the answer instead of throwing
+- **Validation**: Must be an object other than an array. Only the bag's shape is checked at this door — a value inside it is not walked
+- **On error**: `TypeError` for a primitive, `null` or an array — **only under `@real-router/validation-plugin`** (see §6); bare core checks nothing, so a mis-slotted argument skews the answer instead of throwing
 - **Consulted only when** `ignoreQueryParams` is `false`; under the default `true` the query channel is not read at all
 
 ### `strictEquality` (optional)
@@ -144,22 +146,22 @@ answers differently for it.
 ## 6. Possible Errors
 
 **Every row below requires [`@real-router/validation-plugin`](./validation-plugin).**
-Bare core runs no argument validation here — measured, all seven inputs return a
-`boolean` instead of throwing (`isActiveRoute(null)` → `false`, the rest → `true`
-against an active `home`). The predicate is called from render paths, so a
+Bare core runs no argument validation here — measured, every input below returns
+a `boolean` instead of throwing (`isActiveRoute(null)` → `false`, the rest →
+`true` against an active `home`). The predicate is called from render paths, so a
 mis-typed argument degrades the answer rather than interrupting the render.
 
-| Condition                            | Error       | Message                                                                  |
-| ------------------------------------ | ----------- | ------------------------------------------------------------------------ |
-| `name` not a string                  | `TypeError` | `[router.isActiveRoute] name must be a string, got {type}`               |
-| `params` not a plain object          | `TypeError` | `[router.isActiveRoute] params must be a plain object, got {type}`       |
-| `params` contains function           | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
-| `params` contains circular reference | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
-| `params` contains class instance     | `TypeError` | `[router.isActiveRoute] params must be a plain object, got object`       |
-| `strictEquality` not boolean         | `TypeError` | `[router.isActiveRoute] strictEquality must be a boolean, got {type}`    |
-| `ignoreQueryParams` not boolean      | `TypeError` | `[router.isActiveRoute] ignoreQueryParams must be a boolean, got {type}` |
+| Condition                        | Error       | Message                                                                  |
+| -------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `name` not a string              | `TypeError` | `[router.isActiveRoute] name must be a string, got {type}`               |
+| `params` not a plain object      | `TypeError` | `[router.isActiveRoute] params must be a plain object, got {type}`       |
+| `search` a primitive or an array | `TypeError` | `[router.isActiveRoute] search must be a plain object, got {type}`       |
+| `strictEquality` not boolean     | `TypeError` | `[router.isActiveRoute] strictEquality must be a boolean, got {type}`    |
+| `ignoreQueryParams` not boolean  | `TypeError` | `[router.isActiveRoute] ignoreQueryParams must be a boolean, got {type}` |
 
-The `search` slot has no row: it is never validated, with or without the plugin.
+Neither bag has its values walked here: the plugin asks only what each bag is,
+so a function, a cycle or a `Map` inside one answers like any other value, while
+`navigate` and `buildPath` refuse them in `params`.
 
 ```typescript
 // With @real-router/validation-plugin registered:
@@ -173,11 +175,11 @@ router.isActiveRoute(null);
 // @ts-expect-error — params is a bag, not a string
 router.isActiveRoute("home", "invalid");
 // TypeError: [router.isActiveRoute] params must be a plain object, got string
-// @ts-expect-error — a function is not a param value
-router.isActiveRoute("home", { fn: () => {} });
-// @ts-expect-error — a Date is not a param value
-router.isActiveRoute("home", { date: new Date() });
-// TypeError: [router.isActiveRoute] params must be a plain object, got object
+
+// NOT an error — a value inside the bag is not walked here:
+// @ts-expect-error — a function is not a param value; only the type catches it
+router.isActiveRoute("home", { fn: () => {} }); // → true
+router.isActiveRoute("home", { date: new Date() }); // → true — a Date is a state value
 
 // Invalid boolean parameters — note the `undefined` holding the search slot
 // @ts-expect-error — strictEquality is a boolean
@@ -185,10 +187,9 @@ router.isActiveRoute("home", {}, undefined, 1); // TypeError: strictEquality mus
 // @ts-expect-error — ignoreQueryParams is a boolean
 router.isActiveRoute("home", {}, undefined, false, "true"); // TypeError: ignoreQueryParams must be a boolean
 
-// NOT an error — the boolean lands in the unvalidated `search` slot and the
-// call quietly answers as if strictEquality were never passed:
-// @ts-expect-error — the third slot is the search bag; only the type catches it
-router.isActiveRoute("home", {}, 1); // → true
+// A boolean meant for strictEquality lands in the `search` slot:
+// @ts-expect-error — the third slot is the search bag
+router.isActiveRoute("home", {}, true); // TypeError: search must be a plain object, got boolean
 ```
 
 ## 7. Related Methods
@@ -382,7 +383,7 @@ expect(router.isActiveRoute("")).toBe(false);
 
 - **Empty string `""`**: Returns `false` with warning
 - **Router not started**: Always `false`
-- **Invalid params**: `TypeError` for functions, circular references, class instances
+- **Invalid params**: `TypeError` for a bag that is not a plain object (plugin only); a value inside it is not refused here
 - **Object.create() params**: an object with a *custom* prototype is rejected (plugin only); a null-prototype object (`Object.create(null)`) is accepted as a plain object
 - **Non-enumerable properties**: Ignored in params
 - **Value comparison**: by printed URL form (`123` ≡ `"123"`, `true` ≡ `"true"`, `["1"]` ≡ `1`); `null` / `undefined` stay strict; two objects by a key — a `Date` by its time, a plain object by its JSON, any other object by its `toString` — and by identity without one, as [`areStatesEqual`](./areStatesEqual) compares them
@@ -390,7 +391,7 @@ expect(router.isActiveRoute("")).toBe(false);
 
 ### Guarantees
 
-- Strict boolean parameter validation on slots 4 and 5 (prevents truthy/falsy bugs) — under the validation plugin; the `search` slot is unchecked
+- Strict boolean parameter validation on slots 4 and 5 (prevents truthy/falsy bugs) — under the validation plugin, which checks only the shape of the `search` slot
 - Parameter comparison is provenance-tolerant: values printing into the same URL match, regardless of whether the URL parser or your call produced them
 - defaultParams taken into account automatically
 - Hierarchical check by default (convenient for menus/navigation)

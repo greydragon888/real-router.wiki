@@ -36,7 +36,7 @@ interface State<
 }
 
 interface Params {
-  [key: string]: string | string[] | number | number[] | boolean | boolean[] | Params | Params[] | Record<string, string | number | boolean> | null | undefined;
+  [key: string]: ParamValue; // a state value — see State › Params
 }
 ```
 

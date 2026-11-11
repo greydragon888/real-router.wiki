@@ -334,7 +334,9 @@ type ResultsParams = { topic: string } & Params;
 
 function SearchPage() {
   const { route } = useRoute<ResultsParams>();
-  return <div>Topic: {route.params.topic} · query: {route.search.q}</div>;
+  // A query value is any state value (a codec may decode it into a Date or an
+  // object); name the one this route uses
+  return <div>Topic: {route.params.topic} · query: {route.search.q as string | undefined}</div>;
 }
 ```
 

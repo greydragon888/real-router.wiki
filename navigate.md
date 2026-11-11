@@ -146,7 +146,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 #### `params?: Params` (optional)
 
 - **Purpose**: Route parameters (substituted in URL)
-- **Allowed values**: Object with string keys and values: `string | number | boolean | null | array`
+- **Allowed values**: Object with string keys whose values are [state values](State#params): a JSON primitive, a `Date`, a plain object, an array of those, or `undefined`
 - **Default value**: `{}`
 - **On a route with a codec**: values in the form its `decodeParams` returns — `navigate` does not run the decoder ([Custom Parameter Serialization](recipes#custom-parameter-serialization))
 - **Error behavior**:

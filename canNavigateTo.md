@@ -28,8 +28,10 @@ router.canNavigateTo(
 ### Types
 
 ```typescript
-type Params = Record<string, string | number | boolean>;
-type SearchParams = Record<string, string | number | boolean>;
+interface Params {
+  [key: string]: ParamValue; // a state value — see State › Params
+}
+type SearchParams = Record<string, ParamValue>;
 ```
 
 Two channels, same split as `navigate` (RFC-4 M2): **path** params in slot 2,
@@ -105,14 +107,14 @@ function AdminLink() {
 
 ### `params` (optional)
 
-- **Type**: `Params` (Record<string, string | number | boolean>)
+- **Type**: `Params` — its values are [state values](State#params)
 - **Purpose**: **Path** parameters — the route's `:slot` segments
 - **Default**: `{}` (empty object)
 - **Usage**: Needed for routes with dynamic segments (e.g., `/users/:id`). Omitting a required path param makes the target unbuildable, so the predicate returns `false` (it does not throw) — supply the params to get a guard-based answer.
 
 ### `search` (optional)
 
-- **Type**: `SearchParams` (Record<string, string | number | boolean>)
+- **Type**: `SearchParams` — its values are [state values](State#params)
 - **Purpose**: **Query** parameters — the names the route declares with `?` (e.g. `/search?q&page`)
 - **Default**: `{}` (empty object)
 - **Usage**: The same channel `navigate(name, params, search)` takes. Query values belong here, not in `params`.

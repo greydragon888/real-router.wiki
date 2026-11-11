@@ -381,7 +381,10 @@ type ResultsParams = { topic: string } & Params;
 function SearchView() {
   const routeState = useRoute<ResultsParams>();
   const { topic } = routeState().route.params; // typed as string
-  const { q, sort } = routeState().route.search; // query channel
+  // Query channel: any state value (a codec may decode one into a Date or an
+  // object), so name the one this route uses
+  const q = routeState().route.search.q as string | undefined;
+  const sort = routeState().route.search.sort as string | undefined;
   return <p>{topic}: {q} ({sort})</p>;
 }
 ```

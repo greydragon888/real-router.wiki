@@ -31,7 +31,9 @@ type State<
   context: StateContext & Record<string, unknown>;
 };
 
-type Params = Record<string, unknown>;
+interface Params {
+  [key: string]: ParamValue; // a state value — see State › Params
+}
 ```
 
 ### Usage Examples

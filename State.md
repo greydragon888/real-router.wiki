@@ -143,23 +143,31 @@ function TransitionInfo() {
 
 ### Params
 
-The base type for route parameters:
+The path channel — path slots and app-level data. Its values are **state values**:
 
 ```typescript
 interface Params {
-  [key: string]:
-    | string
-    | string[]
-    | number
-    | number[]
-    | boolean
-    | boolean[]
-    | Params
-    | Params[]
-    | Record<string, string | number | boolean>
-    | null
-    | undefined;
+  [key: string]: ParamValue;
 }
+
+// A JSON primitive, a Date, a plain object of state values, an array of any of
+// those, or undefined. An array holds no undefined, which JSON would print as null.
+type ParamValue = ParamLeaf | ParamLeaf[] | undefined;
+type ParamLeaf = string | number | boolean | null | Date | Params; // not exported
+```
+
+A state value is what a route's `decodeParams` may return. A URL holds less — a
+path slot is a string, a query value a [`SearchParamValue`](#searchparams) — and
+a route codec converts between the two
+([Custom Parameter Serialization](recipes#custom-parameter-serialization));
+without one, a `Date` or an object does not survive the trip through the URL.
+
+So a value read where a `string` is expected needs a narrowing, or a cast when
+the route fixes its type:
+
+```typescript
+const q = router.getState()?.search.q;
+const text = typeof q === "string" ? q : "";
 ```
 
 **`state.params` never contains `undefined` values.** After `router.navigate(name, { a: 1, b: undefined })`, reading `state.params` gives `{ a: 1 }` — the `"b"` key is absent (`"b" in state.params === false`). This keeps `state.params` consistent with the resulting URL: if the parameter is not in the URL, it is not in `state.params` either.
@@ -177,12 +185,25 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 
 ### SearchParams
 
-The query channel — every key the route declares with `?`:
+The query channel — every key the route declares with `?`. Its values are state
+values too:
+
+```typescript
+type SearchParams = Record<string, ParamValue>;
+```
+
+What the URL parser produces for it is narrower, and it is what a route's
+`decodeParams` receives:
 
 ```typescript
 type SearchParamPrimitive = string | number | boolean | null;
 type SearchParamValue = SearchParamPrimitive | SearchParamPrimitive[];
-type SearchParams = Record<string, SearchParamValue | undefined>;
+
+// What decodeParams receives: the URL's own values
+type UrlChannels = ParamsSearch<
+  Record<string, string>, // path slots, as the matcher captured them
+  Record<string, SearchParamValue | undefined> // query values, as the parser typed them
+>;
 ```
 
 `state.search` is always present, and it is a **frozen empty object** when the route declares no query params or none were supplied:

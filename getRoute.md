@@ -114,8 +114,8 @@ const config = pluginApi.getRouteConfig("dashboard");
 | `forwardTo?`     | `string \| ForwardToCallback<Dependencies>` | Route name or callback for redirect      |
 | `defaultParams?` | `Params`                                    | Path-channel defaults                    |
 | `defaultSearch?` | `SearchParams`                              | Query-channel defaults                   |
-| `decodeParams?`  | `(channels: ParamsSearch) => ParamsSearch`  | Decoder — receives and returns `{ params, search }` |
-| `encodeParams?`  | `(channels: ParamsSearch) => ParamsSearch`  | Encoder — receives and returns `{ params, search }` |
+| `decodeParams?`  | `(channels: UrlChannels) => ParamsSearch`   | Decoder — receives the URL's `{ params, search }`, returns state values |
+| `encodeParams?`  | `(channels: ParamsSearch) => ParamsSearch`  | Encoder — receives the state's `{ params, search }`, returns what the URL prints |
 | `canActivate?`   | `GuardFnFactory<Dependencies>`              | Activation guard factory                 |
 | `canDeactivate?` | `GuardFnFactory<Dependencies>`              | Deactivation guard factory               |
 
@@ -306,7 +306,11 @@ expect(route?.children?.[0]).toStrictEqual({ name: "list", path: "/list" });
 ```typescript
 import { createRouter } from "@real-router/core";
 import { getRoutesApi } from "@real-router/core/api";
-import type { ForwardToCallback, ParamsSearch } from "@real-router/core";
+import type {
+  ForwardToCallback,
+  ParamsSearch,
+  UrlChannels,
+} from "@real-router/core";
 
 interface Deps {
   config: { target: string };
@@ -345,8 +349,9 @@ routesApi.add({
 });
 expect(routesApi.get("catalog")?.defaultSearch).toStrictEqual({ sort: "asc" });
 
-// decodeParams — receives and returns both channels
-const decoder = ({ params, search }: ParamsSearch) => ({
+// decodeParams — receives the URL's two channels (a path slot is a string) and
+// returns state values
+const decoder = ({ params, search }: UrlChannels) => ({
   params: { ...params, id: Number(params.id) },
   search,
 });
@@ -355,7 +360,7 @@ expect(
   routesApi.get("items")?.decodeParams?.({ params: { id: "42" }, search: {} }),
 ).toStrictEqual({ params: { id: 42 }, search: {} });
 
-// encodeParams — the same shape in the other direction
+// encodeParams — receives the state's two channels, returns what the URL prints
 const encoder = ({ params, search }: ParamsSearch) => ({
   params: { ...params, id: `encoded-${params.id}` },
   search,

@@ -19,17 +19,27 @@ interface Route<
   forwardTo?: string | ForwardToCallback<Dependencies>;
   children?: Route<Dependencies>[];
   encodeParams?: (channels: ParamsSearch) => ParamsSearch;
-  decodeParams?: (channels: ParamsSearch) => ParamsSearch;
+  decodeParams?: (channels: UrlChannels) => ParamsSearch;
   defaultParams?: Params;
   defaultSearch?: SearchParams;
   // Extended by @real-router/search-schema-plugin:
   searchSchema?: StandardSchemaV1;
 }
 
-interface ParamsSearch {
-  params: Params; // path slots — /users/:id
-  search: SearchParams; // query params — ?page&limit
+// The state's two channels
+interface ParamsSearch<
+  P extends Params = Params,
+  S extends SearchParams = SearchParams,
+> {
+  params: P; // path slots — /users/:id
+  search: S; // query params — ?page&limit
 }
+
+// The URL's two channels: what decodeParams receives
+type UrlChannels = ParamsSearch<
+  Record<string, string>, // path slots, as the matcher captured them
+  Record<string, SearchParamValue | undefined> // query values, as the parser typed them
+>;
 ```
 
 ## Properties
@@ -42,8 +52,8 @@ interface ParamsSearch {
 | `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard                                                                    |
 | `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic)                                                                    |
 | `children`      | `Route[]`                     | No       | Nested child routes                                                                                              |
-| `encodeParams`  | `(channels) => ParamsSearch`  | No       | State → URL. Receives and returns both channels: `{ params, search }`                                            |
-| `decodeParams`  | `(channels) => ParamsSearch`  | No       | URL → state. Receives and returns both channels: `{ params, search }`                                            |
+| `encodeParams`  | `(channels: ParamsSearch) => ParamsSearch` | No | State → URL. Receives the state's two channels `{ params, search }` and returns what the URL prints |
+| `decodeParams`  | `(channels: UrlChannels) => ParamsSearch`  | No | URL → state. Receives the URL's values — path slots as strings, query values as the parser typed them — and returns [state values](State#params): a `Date`, an object, any `ParamValue` |
 | `defaultParams` | `Params`                      | No       | Default values for this route's parameters — see **Default values and channels** below                           |
 | `defaultSearch` | `SearchParams`                | No       | Default values for the route's **query** parameters                                                              |
 | `searchSchema`  | `StandardSchemaV1`            | No       | Standard Schema V1 object for runtime search parameter validation (requires `@real-router/search-schema-plugin`) |
@@ -295,9 +305,9 @@ const routes: Route[] = [
       params: { ...params, query: (params.query as string)?.replace(/ /g, "+") },
       search,
     }),
-    // Decode + back to spaces
+    // Decode + back to spaces; a path slot arrives as a string
     decodeParams: ({ params, search }) => ({
-      params: { ...params, query: (params.query as string)?.replace(/\+/g, " ") },
+      params: { ...params, query: params.query?.replace(/\+/g, " ") },
       search,
     }),
   },

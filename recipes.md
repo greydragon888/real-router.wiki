@@ -518,6 +518,10 @@ const scrollPlugin: PluginFactory = () => ({
 Use `encodeParams` / `decodeParams` on a route to transform values between your
 application's types and their URL representation. Both receive the route's two
 channels and return them: `({ params, search }) => ({ params, search })`.
+`decodeParams` receives the URL's values — path slots as strings, query values
+as the parser typed them (`UrlChannels`) — and returns
+[state values](State#params); `encodeParams` receives state values and returns
+what the URL prints.
 
 - `params` — the path slots (`/users/:id`).
 - `search` — the query params (`?page&limit`).

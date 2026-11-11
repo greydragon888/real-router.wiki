@@ -125,7 +125,7 @@ routesApi.add({
 | `forwardTo`     | `string \| ForwardToCallback<Dependencies>` | No       | Route name or callback for redirect |
 | `defaultParams` | `Params`                                    | No       | Default parameters                  |
 | `defaultSearch` | `SearchParams`                              | No       | Default query params                |
-| `decodeParams`  | `(channels: ParamsSearch) => ParamsSearch`  | No       | URL → state, both channels          |
+| `decodeParams`  | `(channels: UrlChannels) => ParamsSearch`   | No       | URL → state, both channels          |
 | `encodeParams`  | `(channels: ParamsSearch) => ParamsSearch`  | No       | State → URL, both channels          |
 
 ### Validation

@@ -35,7 +35,7 @@ interface RouteConfigUpdate<
   forwardTo?: string | ForwardToCallback<Dependencies> | null;
   defaultParams?: Params | null;
   defaultSearch?: SearchParams | null;
-  decodeParams?: ((channels: ParamsSearch) => ParamsSearch) | null;
+  decodeParams?: ((channels: UrlChannels) => ParamsSearch) | null;
   encodeParams?: ((channels: ParamsSearch) => ParamsSearch) | null;
   canActivate?: GuardFnFactory<Dependencies> | null;
   canDeactivate?: GuardFnFactory<Dependencies> | null;
@@ -138,7 +138,7 @@ routesApi.update("dashboard", {
 | `forwardTo`     | `string \| ForwardToCallback \| null`  | Route name or callback for redirect |
 | `defaultParams` | `Params \| null`                       | Default parameters                  |
 | `defaultSearch` | `SearchParams \| null`                 | Default query params                |
-| `decodeParams`  | `((channels) => ParamsSearch) \| null` | URL → state, both channels          |
+| `decodeParams`  | `((channels: UrlChannels) => ParamsSearch) \| null` | URL → state, both channels |
 | `encodeParams`  | `((channels) => ParamsSearch) \| null` | State → URL, both channels          |
 | `canActivate`   | `GuardFnFactory<Dependencies> \| null` | Activation guard factory            |
 | `canDeactivate` | `GuardFnFactory<Dependencies> \| null` | Deactivation guard factory          |
@@ -352,11 +352,13 @@ router.buildPath("users", { id: "1" }); // "/users/1"
 ### decodeParams
 
 A codec takes and returns **both channels** — one `{ params, search }` object,
-not a bare params bag:
+not a bare params bag. A decoder receives the URL's values (`UrlChannels`: path
+slots as strings, query values as the parser typed them) and returns state
+values:
 
 ```typescript
 // Adding decoder
-const decoder = ({ params, search }: ParamsSearch) => ({
+const decoder = ({ params, search }: UrlChannels) => ({
   params: { ...params, id: Number(params.id) },
   search,
 });

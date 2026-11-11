@@ -178,9 +178,14 @@ guard never checked them.
 What it screens, and what it does not:
 
 - `params` **and** `search` are validated by value, with the same rules. A
-  function, a Symbol, a BigInt, a cycle or a class instance in either is
-  refused. A repeated query key (an array) and a bare `?flag` (`null`) are
-  accepted — that is what a real query string parses to.
+  function, a Symbol, a BigInt, a cycle or a class instance other than a `Date`
+  or an `Array` in either is refused. A repeated query key (an array) and a
+  bare `?flag` (`null`) are accepted — that is what a real query string parses
+  to.
+- A `Date` is a state value, and Back restores it as the entry holds it: the
+  history's structured clone keeps its time, but a subclass's instance — a
+  date-fns `UTCDate`, say — comes back as a plain `Date`, and the route's
+  `decodeParams` does not run.
 - `search` may be **absent**: entries written before the query channel existed
   carry none, and requiring it would break every Back to one.
 - It **answers rather than throws**. If the entry carries accessors that throw,

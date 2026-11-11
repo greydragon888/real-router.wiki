@@ -31,8 +31,8 @@ interface Route<Dependencies extends DefaultDependencies = DefaultDependencies> 
   canActivate?: GuardFnFactory<Dependencies>; // Activation guard
   canDeactivate?: GuardFnFactory<Dependencies>; // Deactivation guard (e.g., unsaved changes)
   forwardTo?: string | ForwardToCallback<Dependencies>; // Redirect to another route (static or dynamic)
-  encodeParams?: (channels: ParamsSearch) => ParamsSearch; // { params, search }
-  decodeParams?: (channels: ParamsSearch) => ParamsSearch;
+  encodeParams?: (channels: ParamsSearch) => ParamsSearch; // state → URL, { params, search }
+  decodeParams?: (channels: UrlChannels) => ParamsSearch; // URL → state
   defaultParams?: Params; // path-channel defaults
   defaultSearch?: SearchParams; // query-channel defaults
   [key: string]: unknown; // custom fields are preserved on the route

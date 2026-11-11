@@ -120,7 +120,7 @@ declare function serializeRouterState(
 | --- | --- | --- |
 | `state` | `State` | Router state to serialize |
 | `options.excludeContext` | `readonly string[]` | Plugin context namespaces to strip from the output. Use when a plugin populates `state.context.<ns>` with non-JSON-serializable values (e.g. an RSC `ReactNode` tree) |
-| `options.serialize` | `Serialize` | Custom serializer for non-JSON types in `state.params` / `state.context.<ns>` (Date/Map/Set/RegExp/BigInt). Pair with the matching `deserialize` on `hydrateRouter` |
+| `options.serialize` | `Serialize` | Custom serializer for non-JSON types in `state.params` / `state.search` / `state.context.<ns>` (Date/Map/Set/RegExp/BigInt). Pair with the matching `deserialize` on `hydrateRouter` |
 
 **Returns:** `string` — XSS-escaped JSON string. Parsing it (`JSON.parse`) yields a `SerializedRouterState`.
 
@@ -383,6 +383,11 @@ The parsed shape produced by `serializeRouterState()` after `JSON.parse`. Identi
 ```typescript
 type SerializedRouterState<P extends Params = Params> = Omit<State<P>, "transition">;
 ```
+
+Under the default serializer a `Date` in a channel comes back as its ISO string,
+and an Invalid Date as `null`. That is the parsed payload only: `hydrateRouter`
+starts the router from its `path`, so the committed state is the one that path
+decodes to.
 
 ### `RequestScope<D>`
 

@@ -91,7 +91,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 ### `params` (optional)
 
-- **Type**: `Params` (Record<string, unknown>)
+- **Type**: `Params` — its values are [state values](State#params)
 - **Purpose**: Parameters to substitute in path and query
 - **Allowed values**: Plain object or `Object.create(null)`
 - **Default**: `{}`

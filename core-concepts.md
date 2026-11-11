@@ -267,7 +267,7 @@ Beyond `name` and `path`, routes accept several configuration options:
 
 **`defaultParams` / `defaultSearch`** — Values merged in when this route is active and the caller doesn't provide them: `defaultParams` fills path slots, `defaultSearch` fills query params. The slot decides the channel — a key declared with `?` belongs in `defaultSearch`, and putting it in `defaultParams` is refused at registration. Useful for pagination defaults, filter presets, and similar cases.
 
-**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Both take and return **both channels** — `({ params, search }) => ({ params, search })` — so a codec can rewrite either side. `encodeParams` runs on the way to the URL, `decodeParams` on the way back. Useful when params carry complex types (dates, arrays, objects) that need custom URL encoding.
+**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Both take and return **both channels** — `({ params, search }) => ({ params, search })` — so a codec can rewrite either side. `decodeParams` runs on the way in: it receives the URL's values (path slots as strings, query values as the parser typed them) and returns [state values](./State#params) — a `Date`, an object, an array. `encodeParams` runs on the way out and turns them back into what the URL prints. Useful when params carry complex types (dates, arrays, objects) that need custom URL encoding.
 
 **`canActivate` / `canDeactivate`** — Guards defined inline on the route config. These are factory functions: `(router, getDependency) => (toState, fromState, signal?) => boolean | Promise<boolean>`. See [addActivateGuard](./addActivateGuard) for the full guard API.
 
