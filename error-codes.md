@@ -67,33 +67,6 @@ if (!router.isActive()) {
 
 ---
 
-### NO_START_PATH_OR_STATE
-
-| Key | Value |
-| ------------------------ | -------------------------- |
-| `NO_START_PATH_OR_STATE` | `"NO_START_PATH_OR_STATE"` |
-
-**Description**: Reserved code.
-
-**When thrown**: Core does **not** currently raise `NO_START_PATH_OR_STATE`. `start()` needs a path string: called without one, and with no URL plugin to supply it, it rejects with `TypeError: [router.start] path must be a string, got undefined`. An empty string is an ordinary path — it matches a route at `/` if there is one, and otherwise resolves to `@@router/UNKNOWN_ROUTE` (or rejects with `ROUTE_NOT_FOUND` under `allowNotFound: false`). `defaultRoute` does not stand in for an empty start path.
-
-**How to fix**: Pass the initial path, or register a URL plugin (`@real-router/browser-plugin`, `hash-plugin`, `navigation-plugin`), whose `start()` reads it from the location.
-
-```typescript
-// ❌ Rejects with a TypeError: no path, and no URL plugin to supply one
-const router = createRouter(routes);
-await router.start();
-
-// ✅ Option 1: Provide the path
-await router.start("/home");
-
-// ✅ Option 2: Let a URL plugin supply it
-router.usePlugin(browserPluginFactory());
-await router.start();
-```
-
----
-
 ### ROUTE_NOT_FOUND
 
 | Key | Value |

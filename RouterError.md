@@ -291,7 +291,6 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 | ------------------------ | --------------------------- |
 | `NOT_STARTED`            | Router hasn't been started  |
 | `ALREADY_STARTED`        | Router already started      |
-| `NO_START_PATH_OR_STATE` | Reserved — core does not raise it |
 | `ROUTE_NOT_FOUND`        | Route doesn't exist         |
 | `SAME_STATES`            | Navigating to current state |
 | `CANNOT_DEACTIVATE`      | Deactivation guard rejected |
