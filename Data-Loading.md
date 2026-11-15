@@ -8,43 +8,41 @@ This page shows how to load data on route transitions using the plugin system, f
 
 ## Architecture
 
-Data loading in a real-router application has three layers:
+Data loading involves three parts — the router, a store and the UI — and they are linked as a **triangle**, not a chain:
 
 ```
-┌───────────────────────────────────────────────────────────┐
-│  Router Plugin (plain JS — no UI, no framework)           │
-│                                                           │
-│  onTransitionSuccess(toState) {                           │
-│    const loader = getRouteConfig(toState.name)?.loadData  │
-│    if (loader) {                                          │
-│      const data = await fetcher.fetch(key, loader)        │
-│      store.set(key, data)                                 │
-│    }                                                      │
-│  }                                                        │
-└─────────────────────────┬─────────────────────────────────┘
-                          │ store.set(key, data)
-                          ▼
-┌───────────────────────────────────────────────────────────┐
-│  Store (reactive data container)                          │
-│                                                           │
-│  Holds fetched data. Notifies subscribers on change.      │
-│  nanostores / MobX / signals / any reactive primitive     │
-└─────────────────────────┬─────────────────────────────────┘
-                          │ subscribe / useStore / observer
-                          ▼
-┌───────────────────────────────────────────────────────────┐
-│  UI (React / Vue / Solid / Svelte / Preact)               │
-│                                                           │
-│  Reads from store. Renders loading / error / data states. │
-│  Never fetches — only subscribes and displays.            │
-└───────────────────────────────────────────────────────────┘
+             ┌──────────────────────────────────────────┐
+             │  Router (plain JS — no UI, no framework) │
+             │                                          │
+             │  URL → State { name, params, search }    │
+             │  lifecycle hooks: onNavigate(toState)    │
+             └──────┬─────────────────────────────┬─────┘
+     calls actions, │                             │ route state:
+   passes arguments │                             │ what is open,
+      from toState, │                             │ links, active
+   reads store data ▼                             ▼ items
+┌──────────────────────────────┐      ┌──────────────────────────────┐
+│  Store                       │      │  UI                          │
+│  (reactive data container)   │ data │  (React / Vue / Solid /      │
+│                              │─────▶│   Svelte / Preact)           │
+│  Holds fetched data and the  │      │                              │
+│  actions that load it. Keeps │      │  Renders the store's data    │
+│  no copy of the route state. │      │  for the route state it      │
+│                              │      │  reads. Never fetches.       │
+└──────────────────────────────┘      └──────────────────────────────┘
 ```
+
+- **Router → Store.** A lifecycle hook calls the store's actions and passes them arguments taken from `toState` — `params`, `search`, the id of an item. It can read the store's data too, say to skip a load the store already holds.
+- **Router → UI.** The UI reads the route state from the router — [useRouteNode](./useRouteNode), [useRoute](./useRoute) — for what is open, for links and for active items.
+- **Store → UI.** The store's data changes the UI: a component subscribes to the store and renders the data that belongs to the route state it read.
+
+A chain — router → store → UI — would carry the route state to the UI through the store, as a copy of the router's answer, and the copy can disagree with the router. What is open is the router's answer; the store holds data.
 
 **Why this separation matters:**
 
 - The **plugin** runs in the router lifecycle — plain JS, no framework context, no `useEffect` or `onMount`. It calls the fetcher imperatively.
 - The **store** is a reactive container. It needs framework-specific bridges (`useStore`, `useSyncExternalStore`, `$store`, `observer()`) so UI components re-render when data arrives.
-- The **UI** only reads and renders. It never triggers fetches — the router plugin does.
+- The **UI** only reads and renders — route state from the router, data from the store. It never triggers fetches — the router plugin does.
 
 This means your fetching solution must work **outside the UI layer**. Libraries that only expose hooks (`useSWR`, `useQuery`) don't fit here directly — you need an imperative API callable from a plugin.
 
