@@ -122,12 +122,12 @@ unsub(); // Safe
 | Condition | Error Type | Message |
 | ---------------------------------------------------- | ------------- | ---------------------------------------------------------- |
 | Router is disposed | `RouterError` | `DISPOSED` |
-| Invalid event name | `TypeError` | `[router.addEventListener] Invalid event name: {eventName}. Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error` — **needs [`@real-router/validation-plugin`](./validation-plugin)**; bare core registers the listener under the unknown name, where nothing will ever emit it |
-| Callback is not a function | `TypeError` | `[router.addEventListener] callback must be a function, got {type}` — **needs the same plugin**; bare core accepts the value and never calls it |
+| Invalid event name | `TypeError` | `[router.addEventListener] Invalid event name: {eventName}. Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error` — always on, with or without [`@real-router/validation-plugin`](./validation-plugin) |
+| Callback is not a function | `TypeError` | `[router.addEventListener] callback must be a function, got {type}` — always on, too |
 | Same callback reference registered twice for one event | `Error` | `[router] Duplicate listener for "{eventName}"` |
 | Too many listeners on one event (`maxListeners`, default 10 000) | `Error` (bare) | `[router] Listener limit (10000) reached for "{eventName}"` — a structural backstop for a listener leak |
 
-Validation order: the disposed check runs first and is always on; the event-name and callback-type checks follow **only when the validation plugin is installed**; then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()` — those two are core's own, and fire with or without the plugin (measured).
+Validation order: the disposed check, then the event-name and callback-type checks — all three always on; then the opt-in listener-count threshold, then the duplicate-reference + hard-cap checks inside `on()`, which are core's own too and fire with or without the plugin (measured). Last, the disposed check runs again, so a listener-count report that disposed the router makes the call throw `DISPOSED`.
 
 **Proactive listener-count threshold** — with `@real-router/validation-plugin` installed, a `[router.addEventListener]` `warn` (at 20 % of `maxListeners`) then `error` (at 50 %) fires **well before** the bare-`Error` hard cap, catching a listener leak early. The count is per event, so it includes the hooks plugins register, and a registration made by `usePlugin` warns as `[router.usePlugin]`. Core keeps the bare cap as the backstop — the plugin only adds the early DX signal, mirroring the plugins / lifecycle / dependencies counters.
 

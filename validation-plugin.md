@@ -52,11 +52,11 @@ await router.start("/");
 | Routes        | `buildPath`, `matchPath`, `isActiveRoute`, `shouldUpdateNode`, `addRoute`, `removeRoute`, `updateRoute`, `forwardTo` targets and cycles                                                       |
 | Options       | `limits` object shape, individual limit values; cross-field `warnListeners ≤ maxListeners`; `defaultRoute` callback return value (logger config is validated by core at construction, not here)    |
 | Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                                                            |
-| Plugins       | Plugin count vs `maxPlugins` limit, `addInterceptor` args (method enum + function type)                                                                                                       |
+| Plugins       | Plugin count vs `maxPlugins` limit, plugin hook names                                                                                                                                         |
 | Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`; warns on a guard answering neither `true` nor `false`, and on an async guard in a synchronous check                                 |
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
-| Event bus     | Event name format, listener args, listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)          |
+| Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
 | Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.
@@ -74,7 +74,6 @@ Examples:
 ```
 [router.navigate] params must be a plain object, got string
 [router.buildPath] route must be a non-empty string, got undefined
-[router.addEventListener] Invalid event name: badEvent. Must be one of: $start, $stop, $$start, $$leaveApprove, $$cancel, $$success, $$error
 [router.updateRoute] route "nonexistent" does not exist
 ```
 
