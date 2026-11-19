@@ -188,12 +188,12 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 | `onStart` | ❌ |                                                          |
 | `onStop` | ❌ |                                                          |
 | `onTransitionStart` | ❌ |                                                          |
-| `onTransitionSuccess` | ❌ |                                                          |
+| `onTransitionSuccess` | ✅ | Clears the `invalidate()` mark that a committed navigation's refresh answered |
 | `onTransitionError` | ❌ |                                                          |
 | `onTransitionCancel` | ❌ |                                                          |
-| `teardown` | ✅ | Removes `start` interceptor and releases context claim |
+| `teardown` | ✅ | Removes the `start` interceptor and the leave listener, releases the four context claims |
 
-The plugin uses an interceptor instead of lifecycle hooks for data loading. This ensures data is available **before** the `start()` promise resolves.
+The plugin loads data in its `start` interceptor and, after `invalidate()`, in its leave listener — never in a lifecycle hook. The interceptor makes the data available **before** the `start()` promise resolves; the leave listener, before `TRANSITION_SUCCESS` fires.
 
 ## 5. Router Interaction
 
@@ -381,10 +381,11 @@ between refreshes collapse to a single re-run. Survives `cloneRouter()`
 boundaries — each clone has its own flags (the registry is
 `WeakMap<Router, Map<string, number>>`).
 
-Surgical for multi-namespace routes — only `"data"` re-runs; a
-side-by-side [`@real-router/rsc-server-plugin`](./rsc-server-plugin)
-keeps its cached `state.context.rsc` unless its own `invalidate()` was
-also called.
+Surgical for multi-namespace routes — only `"data"` re-runs. Nothing is
+cached across states: `state.context` is rebuilt empty for every
+navigation, so `state.context.rsc` is absent unless
+[`@real-router/rsc-server-plugin`](./rsc-server-plugin)'s own
+`invalidate()` was also called on the same transition.
 
 ### 8a. Cancellation-aware loaders
 
@@ -502,9 +503,11 @@ await hydrateRouter(router, window.__SSR_STATE__);
 ```
 
 The skip is single-shot — only the first `start()` triggered by
-`hydrateRouter` consumes the scratchpad. Subsequent navigations run
-the loader normally. Composes with per-route mode: `"client-only"`
-skips the loader regardless of scratchpad contents (mode wins).
+`hydrateRouter` consumes the scratchpad. A later `start()` runs the
+loader again; a client navigation runs it only after
+`invalidate(router, "data")` marks the data stale. Composes with
+per-route mode: `"client-only"` skips the loader regardless of
+scratchpad contents (mode wins).
 
 ### The payload must describe the state it hydrates
 
@@ -537,16 +540,17 @@ construction for a scalar, an array of them and a plain object of JSON values.
 
 Data is stored directly on the state object at `state.context.data`:
 
-- **Written by**: `claim.write(state, data)` inside the `start` interceptor
+- **Written by**: `claim.write(state, data)` inside the `start` interceptor, and inside the leave listener on the navigation that refreshes the data after `invalidate(router, "data")` (see [§8](#8-revalidation-with-invalidaterouter-data))
 - **Value**: Whatever the loader returned
 - **Cleanup**: Automatic — when the `State` object is garbage-collected, the data goes with it
-- **No caching**: Every `start()` triggers a fresh loader call
+- **No caching**: Outside `hydrateRouter`, every `start()` that commits calls the route's loader afresh, unless the route's mode is `"client-only"`; each client navigation that commits builds a new `state.context`, so `state.context.data` never carries over from one state to the next
 
 ```typescript
 const state = await router.start(url);
 state.context.data; // loader result
 router.getState()?.context.data; // same data via current state
-// undefined if no loader matched or router has no state
+// undefined if no loader matched, the router has no state, or a client
+// navigation that ran no loader has committed since
 ```
 
 ## 12. Error Handling
@@ -556,7 +560,7 @@ router.getState()?.context.data; // same data via current state
 | Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true`. On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
 | Guard blocks `start()` | `next()` rejects before commit — loader never runs, router stays not started |
 | No matching loader | `state.context.data` is `undefined` |
-| Router disposed | `teardown` runs automatically, removes interceptor and releases claim |
+| Router disposed | `teardown` runs automatically: removes the `start` interceptor and the leave listener, releases the four context claims |
 
 ## 13. Teardown
 
@@ -564,7 +568,7 @@ router.getState()?.context.data; // same data via current state
 const unsubscribe = router.usePlugin(ssrDataPluginFactory(loaders));
 
 // Manual cleanup
-unsubscribe(); // removes start interceptor + releases "data" / "ssrDataMode" / "ssrDataDeferred" / "ssrDataDeferredKeys" namespace claims
+unsubscribe(); // removes the start interceptor and the leave listener + releases "data" / "ssrDataMode" / "ssrDataDeferred" / "ssrDataDeferredKeys" namespace claims
 
 // Or automatic via dispose
 router.dispose(); // triggers teardown for all plugins

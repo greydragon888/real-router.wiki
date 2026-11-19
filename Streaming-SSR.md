@@ -225,7 +225,7 @@ hydrateRoot(
 );
 ```
 
-`ssr-data-plugin` runs on the client too — `hydrateRouter(router, ssrState)` calls `router.start(state.path)` which triggers the loader, repopulating `state.context.data` with the same critical data the server resolved. Hydration sees identical state.
+`ssr-data-plugin` runs on the client too — `hydrateRouter(router, ssrState)` calls `router.start(state.path)`, and the plugin reuses `state.context.data` from the payload instead of running the loader, so the client holds the same critical data the server resolved. Hydration sees identical state.
 
 ---
 

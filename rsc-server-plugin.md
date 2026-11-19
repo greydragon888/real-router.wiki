@@ -236,9 +236,11 @@ or after its loader ran — or whose loader rejects all leave the flag set
 for the next attempt, and so does an `invalidate()` made after the
 loader ran. Idempotent — multiple `invalidate()` calls
 between refreshes collapse to a single re-run. Surgical for multi-namespace
-routes — only `"rsc"` re-runs; a side-by-side
-[`@real-router/ssr-data-plugin`](./ssr-data-plugin) keeps its cached
-`state.context.data` unless its own `invalidate()` was also called.
+routes — only `"rsc"` re-runs. Nothing is cached across states:
+`state.context` is rebuilt empty for every navigation, so
+`state.context.data` is absent unless
+[`@real-router/ssr-data-plugin`](./ssr-data-plugin)'s own `invalidate()`
+was also called on the same transition.
 
 **Server-side per-request flow** (separate from the CSR revalidation
 channel above) remains the canonical SSR recipe: a fresh `cloneRouter`

@@ -819,7 +819,7 @@ bootstrapApplication(AppComponent, {
 1. **Per-request `cloneRouter` isolation** — 10+ concurrent requests for `/users/:id` return distinct correct payloads with no state bleed.
 2. **Cookie-based DI through `deps` factory** — `currentUser` derived per-request from `request.headers.get("cookie")` flows into `canActivate` guards via `getDep("currentUser")`.
 3. **`@defer` lazy hydration** — Reviews component hydrates on viewport, RelatedItems on hover; each downloads its own JS chunk on demand. `withIncrementalHydration()` integrates with `provideRealRouterFactory` cleanly.
-4. **SSR-only loader contract** — `ssr-data-plugin` intercepts `router.start()`, NOT `router.navigate()`. After hydration, CSR navigations via `realLink` do NOT re-run loaders. Same contract as Vue/Solid/Svelte.
+4. **SSR-only loader contract** — `ssr-data-plugin` intercepts `router.start()`, NOT `router.navigate()`. After hydration, CSR navigations via `realLink` do NOT re-run loaders unless `invalidate(router, "data")` marked the data stale. Same contract as Vue/Solid/Svelte.
 5. **`canActivate` guard in SSR context** — guards run during `router.start(url)` server-side; rejection throws `CANNOT_ACTIVATE` → middleware catches in `server.ts` → 302 redirect.
 6. **Static path generation for SSG** — `getStaticPaths(baseRouter, entries)` enumerates leaf routes; build script boots `server.mjs` in-process on a build-only port and `fetch`-es each URL to capture HTML.
 
