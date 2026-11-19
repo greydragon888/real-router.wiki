@@ -585,13 +585,15 @@ Writing a namespace you do not hold is still possible through the direct escape 
 
 ### Timing: When Are Context Writes Visible?
 
-The timing of `claim.write()` depends on which hook or interceptor calls it:
+The timing of `claim.write()` depends on where the plugin calls it:
 
 | Write Location        | Visible in `subscribe()` callbacks? | Visible in guards? | Example Plugin                                          |
 | --------------------- | ----------------------------------- | ------------------ | ------------------------------------------------------- |
-| `onTransitionStart`   | Yes                                 | No                 | navigation-plugin (captured meta)                       |
+| `onTransitionStart`   | Yes                                 | Yes                | navigation-plugin (captured meta)                       |
 | `onTransitionSuccess` | To those registered after the write | No                 | browser-plugin, memory-plugin, persistent-params-plugin |
 | `start` interceptor   | No (fires after start resolves)     | No                 | ssr-data-plugin, rsc-server-plugin                      |
+| `subscribeLeave` listener | Yes | Activation guards only | ssr-data-plugin, rsc-server-plugin (mode marker; loader result after `invalidate()`) |
+| same-path `back()` / `forward()` / `go()`, no restore in flight | No (no transition event fires) | No | memory-plugin |
 
 **Key rule:** a write in `onTransitionSuccess` is visible to the listeners registered after the writer — plugins and `subscribe()` callbacks alike — and not to those registered before it (see [Order Between Plugins](#order-between-plugins-writers-before-readers)). Writes in a `start` interceptor happen after the transition is complete but before the `start()` promise resolves to the caller -- they are **not** visible in `subscribe()` callbacks for that navigation.
 
@@ -618,8 +620,8 @@ Six plugins ship with context support:
 | Namespace          | Plugin                   | Writes In                               | Data Shape                                                               |
 | ------------------ | ------------------------ | --------------------------------------- | ------------------------------------------------------------------------ |
 | `navigation`       | navigation-plugin        | onTransitionStart + onTransitionSuccess | `{ navigationType, userInitiated, direction, sourceElement, info? }`     |
-| `browser`          | browser-plugin           | onTransitionSuccess                     | `{ source: "popstate" \| "navigate" }`                                   |
-| `memory`           | memory-plugin            | onTransitionSuccess                     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }` |
+| `browser`          | browser-plugin           | onTransitionSuccess                     | `{ source: "popstate" \| "navigate", direction: "back" \| "forward" }`                                   |
+| `memory`           | memory-plugin            | onTransitionSuccess + same-path `back()` / `forward()` / `go()` | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }` |
 | `persistentParams` | persistent-params-plugin | onTransitionSuccess                     | `Params` (frozen snapshot of current persistent parameters)              |
 | `data`             | ssr-data-plugin          | start interceptor + leave listener after `invalidate()` | `unknown` (loader result)                                                |
 | `rsc`              | rsc-server-plugin        | start interceptor + leave listener after `invalidate()` | `ReactNode` (Server Component element, sync or async loader return)      |

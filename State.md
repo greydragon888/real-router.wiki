@@ -89,9 +89,23 @@ declare module "@real-router/core/types" {
 declare module "@real-router/core/types" {
   interface StateContext {
     data?: unknown;
+    ssrDataMode?: SsrMode;
+    ssrDataDeferred?: Record<string, Promise<unknown>>;
+    ssrDataDeferredKeys?: string[];
+  }
+}
+
+// In @real-router/rsc-server-plugin
+declare module "@real-router/core/types" {
+  interface StateContext {
+    rsc?: ReactNode;
+    rscAction?: RscActionResult;
+    ssrRscMode?: RscSsrMode;
   }
 }
 ```
+
+`browser-plugin` and `navigation-plugin` both also declare `url?: UrlContext`; they are mutually exclusive at runtime, so only one writes to this namespace.
 
 Import the plugin package to activate the augmentation -- after that, `state.context.<namespace>` is type-safe:
 
@@ -133,7 +147,7 @@ function TransitionInfo() {
 | Namespace          | Plugin                                                               | Type                                                                              | Description                                 |
 | ------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
 | `navigation`       | `@real-router/navigation-plugin`                                     | `NavigationMeta` (navigationType, userInitiated, direction, sourceElement, info?) | Navigation API metadata                     |
-| `browser`          | `@real-router/browser-plugin`                                        | `BrowserContext` ({ source: "popstate" \| "navigate" })                            | Whether navigation came from popstate or code |
+| `browser`          | `@real-router/browser-plugin`                                        | `BrowserContext` ({ source: "popstate" \| "navigate", direction: "back" \| "forward" })                            | Whether navigation came from popstate or code |
 | `url`              | `@real-router/browser-plugin` **or** `@real-router/navigation-plugin` (mutually exclusive) | `UrlContext` ({ hash, hashChanged })                                | URL fragment (decoded, no leading `#`) and hash-only-nav signal. See [Hash](Hash). |
 | `memory`           | `@real-router/memory-plugin`                                         | `MemoryContext` ({ direction, historyIndex })                                      | Memory history direction and index          |
 | `persistentParams` | `@real-router/persistent-params-plugin`                              | `Params`                                                                           | Snapshot of current persistent parameters   |

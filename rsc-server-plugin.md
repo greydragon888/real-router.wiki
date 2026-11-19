@@ -112,7 +112,7 @@ const loaders: RscLoaderFactoryMap<{ db: Db }> = {
 };
 ```
 
-Routes without a matching loader leave `state.context.rsc` as `undefined` and `getSsrRscMode(state)` falls back to `"full"`.
+Routes without a matching loader leave `state.context.rsc` as `undefined`; on a route without an entry, `getSsrRscMode(state)` falls back to `"full"`.
 
 ### 4a. Per-route SSR mode
 

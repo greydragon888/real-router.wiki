@@ -349,7 +349,7 @@ Because the rsc-server-plugin interceptor is registered on `start()` (not `navig
 
 ## Mixing with `@real-router/ssr-data-plugin`
 
-The two plugins claim different namespaces (`"data"` vs `"rsc"`) and run side-by-side on the same router. Use `ssr-data-plugin` for plain JSON state that hydrates into client React (theme, locale, feature flags); use `rsc-server-plugin` for the rendered Server Component tree.
+The two plugins claim disjoint sets of namespaces — the loader value lands in `"data"` vs `"rsc"` — and run side-by-side on the same router. Use `ssr-data-plugin` for plain JSON state that hydrates into client React (theme, locale, feature flags); use `rsc-server-plugin` for the rendered Server Component tree.
 
 ```typescript
 router.usePlugin(
