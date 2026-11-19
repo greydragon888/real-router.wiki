@@ -10,19 +10,20 @@
   - Resolving Server Component for `/users/:id` before Flight render
   - Per-route declarative dispatch from URL → `ReactNode`
   - Combining router lifecycle with RSC payload generation in a single async pipeline
-  - Side-by-side with `@real-router/ssr-data-plugin` (each plugin claims a different namespace: `data` vs `rsc`)
+  - Side-by-side with `@real-router/ssr-data-plugin` (their namespaces do not overlap — the loader value lands in `data` vs `rsc`; [§2](#2-why-a-sibling-of-ssr-data-plugin) lists both loader plugins' claims)
 
 ## 2. Why a sibling of `ssr-data-plugin`?
 
-The architecture is a one-to-one mirror of [`@real-router/ssr-data-plugin`](./ssr-data-plugin) with three differences:
+This plugin and [`@real-router/ssr-data-plugin`](./ssr-data-plugin) are thin adapters over the same shared code, and they differ in what they pass to it:
 
 | Aspect | `ssr-data-plugin` | `rsc-server-plugin` |
 | ------------------------ | ------------------------------ | -------------------------------------------- |
-| Namespace claim | `"data"` | `"rsc"` |
-| Loader return type | `Promise<unknown>` | `Promise<ReactNode> \| ReactNode` (sync ok) |
-| Generic on factory | only on `DataLoaderFactoryMap` | also on `rscServerPluginFactory<Deps>()` |
+| Namespace claims | `"data"`, `"ssrDataMode"`, `"ssrDataDeferred"`, `"ssrDataDeferredKeys"` | `"rsc"`, `"ssrRscMode"` |
+| Loader value type | `unknown` | `ReactNode` |
+| SSR modes | `"full"`, `"data-only"`, `"client-only"` | `"full"`, `"client-only"` |
+| `defer()` payload | critical data to `data`, promises to `ssrDataDeferred` | rejected with a `TypeError` |
 
-The reasoning: a plugin **is** the right layer for per-route data publication via `claim.write()`. RSC payload is per-route data; the only architectural difference is the value's type (`ReactNode` instead of plain JSON), which has knock-on effects only at serialization time (see [§5](#5-serialization)).
+The reasoning: a plugin **is** the right layer for per-route data publication via `claim.write()`. RSC payload is per-route data; its type (`ReactNode` instead of plain JSON) matters at serialization time (see [§5](#5-serialization)).
 
 ## 3. Installation and Setup
 

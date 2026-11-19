@@ -138,6 +138,12 @@ function TransitionInfo() {
 | `memory`           | `@real-router/memory-plugin`                                         | `MemoryContext` ({ direction, historyIndex })                                      | Memory history direction and index          |
 | `persistentParams` | `@real-router/persistent-params-plugin`                              | `Params`                                                                           | Snapshot of current persistent parameters   |
 | `data`             | `@real-router/ssr-data-plugin`                                       | `unknown`                                                                          | Loader result from SSR data loading         |
+| `ssrDataMode` | `@real-router/ssr-data-plugin` | `SsrMode` (`"full" \| "data-only" \| "client-only"`) | SSR mode of the route; read it with `getSsrDataMode` |
+| `ssrDataDeferred` | `@real-router/ssr-data-plugin` | `Record<string, Promise<unknown>>` | Promises of a `defer()` payload |
+| `ssrDataDeferredKeys` | `@real-router/ssr-data-plugin` | `string[]` | Keys of those promises, for client-side hydration |
+| `rsc` | `@real-router/rsc-server-plugin` | `ReactNode` | Loader result from RSC loading |
+| `ssrRscMode` | `@real-router/rsc-server-plugin` | `RscSsrMode` (`"full" \| "client-only"`) | SSR mode of the route; read it with `getSsrRscMode` |
+| `rscAction` | `@real-router/rsc-server-plugin` (`rscActionPluginFactory`) | `RscActionResult` ({ returnValue?, formState? }) | Server Action result |
 
 ## Related Types
 
@@ -434,7 +440,7 @@ See [navigateToNotFound](./navigateToNotFound) for full documentation.
 4. **Context Initialization**: `context` is set to `{}` (empty object)
 5. **Metadata**: Navigation ID and param source info are stored internally (not on the State object)
 6. **Freezing**: the state object, each channel it carries and its `transition` are frozen, to the depth [Important Notes](#important-notes) describes; `context` stays mutable, for plugins
-7. **Plugin Writes**: Plugins write to `state.context.<namespace>` during lifecycle hooks
+7. **Plugin Writes**: Plugins write to `state.context.<namespace>`
 8. **Storage**: State becomes the router's current state after successful navigation
 
 ## Important Notes

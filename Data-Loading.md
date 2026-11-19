@@ -452,7 +452,7 @@ For SSR-driven data loading (per-route fetches resolved during `start()`, before
 
 | Plugin | Namespace | Loader return | Use for |
 | --- | --- | --- | --- |
-| [@real-router/ssr-data-plugin](./ssr-data-plugin) | `state.context.data` | `Promise<unknown>` | Plain JSON data hydrated into client React (theme, locale, user data, feature flags) |
+| [@real-router/ssr-data-plugin](./ssr-data-plugin) | `state.context.data` | `Promise<unknown> \| unknown` | Plain JSON data hydrated into client React (theme, locale, user data, feature flags) |
 | [@real-router/rsc-server-plugin](./rsc-server-plugin) | `state.context.rsc` | `Promise<ReactNode> \| ReactNode` | Rendered React Server Component tree streamed via Flight |
 
 Both plugins claim distinct context namespaces and run side-by-side on the same router. For RSC applications — where the rendered Server Component tree **is** the data — see [RSC Integration](./RSC-Integration) for the end-to-end Vite + bundler setup, two-endpoint architecture, and Flight injection pattern.

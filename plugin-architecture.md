@@ -621,8 +621,8 @@ Six plugins ship with context support:
 | `browser`          | browser-plugin           | onTransitionSuccess                     | `{ source: "popstate" \| "navigate" }`                                   |
 | `memory`           | memory-plugin            | onTransitionSuccess                     | `{ direction: "back" \| "forward" \| "navigate", historyIndex: number }` |
 | `persistentParams` | persistent-params-plugin | onTransitionSuccess                     | `Params` (frozen snapshot of current persistent parameters)              |
-| `data`             | ssr-data-plugin          | start interceptor                       | `unknown` (loader result)                                                |
-| `rsc`              | rsc-server-plugin        | start interceptor                       | `ReactNode` (Server Component element, sync or async loader return)      |
+| `data`             | ssr-data-plugin          | start interceptor + leave listener after `invalidate()` | `unknown` (loader result)                                                |
+| `rsc`              | rsc-server-plugin        | start interceptor + leave listener after `invalidate()` | `ReactNode` (Server Component element, sync or async loader return)      |
 
 ## Router Extension
 

@@ -163,7 +163,7 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 | Input | Error |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `null`, `undefined`, non-object, array | `loaders must be a non-null object` |
-| Entry is not a function and not an object | `entry for route "X" must be a function or { ssr?, loader? } object` |
+| Entry is neither a function nor a non-null, non-array object | `entry for route "X" must be a function or { ssr?, loader? } object` |
 | Object-form has unknown keys (anything other than `ssr`/`loader`) | `unexpected key "Y" in route "X" config` |
 | Object-form `loader` is set but not a function | `loader for route "X" must be a function` |
 | Object-form `ssr` is not a string / boolean / function | `ssr for route "X" must be SsrMode string, boolean, or (state) => SsrMode` |
@@ -674,7 +674,7 @@ The `defer()` API is opt-in. Adapters expose `<Await>` / `useDeferred` for cross
 
 ## 15. Composition with `@real-router/rsc-server-plugin`
 
-`@real-router/ssr-data-plugin` and `@real-router/rsc-server-plugin` share the **same factory pattern** (claim-based namespace + `start()` interceptor + `subscribeLeave` revalidation listener) and are designed to run **side-by-side** on the same router. Their namespaces are distinct, so neither interferes with the other:
+`@real-router/ssr-data-plugin` and `@real-router/rsc-server-plugin` share the **same factory pattern** (claim-based namespaces + `start()` interceptor + `subscribeLeave` revalidation listener) and are designed to run **side-by-side** on the same router. Their namespaces are distinct, so neither interferes with the other:
 
 | Plugin | `state.context.*` | Payload type |
 | ---------------------------------------- | --------------------- | ---------------------------- |
@@ -708,9 +708,9 @@ const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
 const flight = renderToReadableStream(state.context.rsc); // bundler's renderer
 ```
 
-Each plugin owns its own four claims (`data` / `ssrDataMode` / `ssrDataDeferred` / `ssrDataDeferredKeys` vs `rsc` / `ssrRscMode` / `ssrRscDeferred` / `ssrRscDeferredKeys`), so:
+Each plugin owns its own claims — `data` / `ssrDataMode` / `ssrDataDeferred` / `ssrDataDeferredKeys` for `ssr-data-plugin`, `rsc` / `ssrRscMode` for `rsc-server-plugin` — so:
 
-- `invalidate(router, "data")` re-runs only `ssr-data-plugin`'s loader; the cached `rsc` payload survives until `invalidate(router, "rsc")` is called.
+- `invalidate(router, "data")` re-runs only `ssr-data-plugin`'s loader; that navigation's `state.context.rsc` stays absent unless `invalidate(router, "rsc")` was also called, because `state.context` is rebuilt empty for every navigation.
 - Teardown of one plugin doesn't touch the other's claims — independent unsubscribe lifecycle.
 - Composition is verified by `rsc-server-plugin`'s property tests (invariants 14-15) and the `composition-with-rsc.test.ts` functional anchor in `ssr-data-plugin`.
 
