@@ -229,7 +229,7 @@ await router.start("/home");
 // cb2 and cb3 are still called
 ```
 
-Both **synchronous throws** and **`async` callback rejections** are isolated. A callback registered here is typed as returning `void`, but if it is an `async` function (or otherwise returns a Promise) that rejects, the emitter routes the rejection to the same error sink — so it does **not** escape as a Node `unhandledRejection` (fatal under `--unhandled-rejections=strict`, the Node 22+ default):
+Both **synchronous throws** and **`async` callback rejections** are isolated. A callback registered here is typed as returning `void`, but if it is an `async` function (or otherwise returns a Promise) that rejects, the emitter routes the rejection to the same error sink — so it does **not** escape as a Node `unhandledRejection` (fatal under Node's default `--unhandled-rejections=throw`):
 
 ```typescript
 pluginApi.addEventListener(events.ROUTER_START, async () => {

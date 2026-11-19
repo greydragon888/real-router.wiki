@@ -99,7 +99,7 @@ useEffect(() => {
 
 **Note**: For subscription with an observer object, use `@real-router/rx`: `observable(router).subscribe(observer)`.
 
-**Async listener rejections are isolated by core** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under `--unhandled-rejections=strict`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener.
+**Async listener rejections are isolated by core** — a rejected Promise from an `async` listener is routed to the internal error sink, not leaked as a Node `unhandledRejection` (which would terminate the process under Node's default `--unhandled-rejections=throw`). The return value is still ignored (fire-and-forget); `navigate()` does not await the listener.
 
 **A synchronous reentrant `router.navigate()` from inside a listener is banned** — it throws `RouterError(REENTRANT_NAVIGATION)` synchronously. Inside a listener the throw is isolated per-listener (surfaced via the error sink, non-fatal: other listeners still run and the outer navigation commits), but the listener's own navigation does **not** happen. To navigate in reaction to a transition, defer it: use an `async` listener (navigate after the first `await`), `queueMicrotask(() => router.navigate(...))`, or `router.navigate(...).catch(...)` outside the listener body. Re-entrant emits are coalesced at the emitter; there is no depth bound.
 
