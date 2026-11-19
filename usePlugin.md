@@ -467,6 +467,8 @@ expect(teardown3).toHaveBeenCalled();
 // All plugins removed
 ```
 
+An `async` teardown is not awaited: `unsub()` does not wait for its Promise, and a rejection is logged the same way as a throw, after `unsub()` has returned.
+
 ### Edge Cases
 
 - **Empty call**: `usePlugin()` without arguments returns noop unsubscribe

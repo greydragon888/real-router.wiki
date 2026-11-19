@@ -109,7 +109,7 @@ onStart() {
 
 **`onStart` won't fire if the router is already running.** Register plugins before calling `router.start()`. If you register after, you'll get a warning and `onStart` will be skipped.
 
-**`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down. On the `dispose()` path the committed state is already gone by the time it runs — see the note on reading state below.
+**`teardown` is your cleanup hook.** Remove event listeners, cancel subscriptions, clear timers. It runs when the unsubscribe function returned by `usePlugin()` is called, and also when `router.dispose()` shuts everything down. On the `dispose()` path the committed state is already gone by the time it runs — see the note on reading state below. Nothing waits for a Promise `teardown` returns: a throw, or a rejection of that Promise, is logged through `logger.error`, the same as for a hook.
 
 ### Navigation Call Timeline
 
