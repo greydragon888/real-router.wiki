@@ -103,9 +103,9 @@ router.usePlugin(
 
 | Option    | Type                                    | Default         | Description                                                                                             |
 | --------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
-| `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips. `"production"` silently strips.    |
+| `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips, and logs the error of a schema that answers with a rejected Promise. `"production"` silently strips. |
 | `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed from every query the schema accepts, a repaired one included (a repaired query the schema still rejects keeps them). |
-| `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` entirely. Called once each rejected number or boolean has been [tried as text](#numbers-and-booleans-are-tried-as-text), with the query that leaves and the schema's issues on it. Must return clean params. No re-validation is done. |
+| `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` logging and the built-in recovery at runtime — the dev-time `defaultSearch` check still warns. Called once each rejected number or boolean has been [tried as text](#numbers-and-booleans-are-tried-as-text), with the query that leaves and the schema's issues on it. Must return clean params. No re-validation is done. |
 
 **Validation:** Options are validated at factory call time. Invalid values throw `TypeError`:
 - `mode`: must be `"development"`, `"production"`, or `undefined`
@@ -146,7 +146,7 @@ import type {
 | `SearchSchemaPluginOptions` | Plugin configuration (`mode`, `strict`, `onError`)              |
 | `StandardSchemaV1`          | Standard Schema V1 interface — use as type for `searchSchema`   |
 | `StandardSchemaV1Issue`     | Individual validation issue (`message`, optional `path`)        |
-| `StandardSchemaV1Result`    | Validation result: `{ value }` on success, `{ issues }` on fail |
+| `StandardSchemaV1Result`    | Validation result. `issues` decides: truthy — an empty array included — is a failure, which may carry `value` too, as valibot's does; otherwise `{ value }` is a success |
 
 ## 6. How It Works
 
@@ -257,11 +257,11 @@ So under the default formats a schema whose fields accept only text settles the 
 - A rule over the whole query — a `.refine()` on the object, or a `.pipe()` into a second object — judges the query the runs settle on, where each key the text did not fix holds its decoded value. zod skips such a rule after a type issue, and the second object of a `.pipe()` after any issue, so it can strip or keep a key otherwise than under `"none"`.
 - A field that takes one value or many can lose its key. `z.union([z.string(), z.array(z.string())])`, or the two joined with `.or()`, names the key itself when it holds several values and one of them is a number or a boolean (`?q=17&q=x`), and a `z.preprocess` that wraps a value in an array names an element of its own copy when the key holds one (`?q=17`). Neither is a number the query holds there, so nothing is tried and the key is removed, where under `"none"` it is kept.
 - A key without a value decodes to `null`, which is not tried. Under `booleanFormat: "empty-true"` it decodes to `true`, so a `z.string()` field keeps `"true"` and the URL prints `?q=true` — declare the field `z.boolean()` to read it as a flag.
-- A text run is a schema run like any other: a side effect in the schema runs again, and a schema that throws, or answers with a Promise, on a query that holds a text — which every run after the first can, the repair's included — refuses the navigation, and `buildPath()` throws (zod hands a throw back as a rejected Promise, which the plugin refuses as async). Report an issue instead of throwing.
+- A text run is a schema run like any other: a side effect in the schema runs again, and a schema that throws, or answers with a Promise, on a query that holds a text — which every run after the first can, the repair's included — refuses the navigation, and `buildPath()` throws (zod hands a throw back as a rejected Promise, which the plugin refuses as async, handling its rejection; mode `"development"` without `onError` logs the error). Report an issue instead of throwing.
 
 ## 8. Error Recovery
 
-When schema validation fails (the schema returns `{ issues }` instead of `{ value }`) and [the text runs](#numbers-and-booleans-are-tried-as-text) leave issues:
+When schema validation fails (the schema answers with truthy `issues` — a `value` beside them, as valibot gives one, does not make it a success) and [the text runs](#numbers-and-booleans-are-tried-as-text) leave issues:
 
 ### `mode: "development"` (default)
 
@@ -412,7 +412,7 @@ router.usePlugin(searchSchemaPlugin({ mode: "development" }));
 // defaultSearch to satisfy its searchSchema.
 ```
 
-This is a `console.warn` (not an error) — the router continues to function. The warning fires once, at plugin registration time, not on every navigation.
+This is a `console.warn` (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default through a rejected Promise, as zod does when a transform or a refinement throws, draws a `console.warn` as well, with the error. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
 
 Production mode (`mode: "production"`) skips this check entirely.
 
@@ -455,9 +455,11 @@ The subscription reacts to each mutation op after it commits:
 
 - `add` / `replace` — validates the whole added subtree (flat, full dotted names)
 - `update` — re-validates the route when its `defaultSearch` changed
-- `remove` / `clear` — no-op (routes are gone)
+- `remove` / `clear` — no-op (routes are gone); `rootPath` — no-op too (it carries no routes)
 
 This check is dev-only — `mode: "production"` registers no subscription and skips it, matching the initial tree walk.
+
+A throw out of the check — a schema that answers with neither `issues` nor a `value` — does not undo the mutation: it has committed, and core logs the error as one of a `TREE_CHANGED` listener.
 
 > **Note:** the subscription fires on `defaultSearch` changes, not on a `searchSchema` swap. Updating a route's schema via `update(name, { searchSchema })` does not re-validate its existing `defaultSearch` — custom fields don't emit a structural `TREE_CHANGED`. Keep the two consistent when patching either.
 
@@ -544,7 +546,7 @@ declare module "@real-router/core" {
 
 `searchSchema` accepts any object that implements the `StandardSchemaV1` interface — Zod schemas, Valibot schemas, ArkType types, or a hand-rolled object with a `~standard.validate()` method.
 
-> **Async schemas are not supported.** If `~standard.validate()` returns a `Promise`, the plugin throws `TypeError` immediately. `forwardState` is synchronous by design.
+> **Async schemas are not supported.** If `~standard.validate()` returns a `Promise`, the plugin throws `TypeError` immediately. `forwardState` is synchronous by design. zod answers a throw in a transform or a refinement with a rejected Promise: the plugin handles that rejection, so it never reaches `unhandledRejection`, and in mode `"development"` without `onError` logs its error. A throw in an async refinement or transform leaves one more rejected Promise, which zod abandons before it answers: the plugin never sees that one, and it stays unhandled.
 
 ## 16. Related Pages
 
