@@ -576,7 +576,7 @@ When [@real-router/validation-plugin](./validation-plugin) is installed, several
 
 | Combination | Diagnosis | Detected |
 | ----------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown | At `router.usePlugin(validationPlugin())` / `validateOptions()` call |
+| `limits.warnListeners > limits.maxListeners` (and `maxListeners > 0`) | `RangeError` thrown | At `router.usePlugin(validationPlugin())` — the retrospective pass |
 | `defaultRoute: "<name>"` pointing to a route absent in the tree | Plain `Error` thrown | At `usePlugin()` retrospective pass |
 | `defaultRoute: callback` returning a route name absent in the tree | Plain `Error` thrown | At runtime inside `resolveDefault()` — on `navigateToDefault()` |
 

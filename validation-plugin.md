@@ -114,9 +114,9 @@ The retrospective pass validates:
 - Static `defaultRoute` value resolves to a registered route
 - Cross-field `Options` constraints (see [Cross-Field Constraints](./RouterOptions#cross-field-constraints))
 
-`DefaultRouteCallback` is **not** invoked at registration time — its return value depends on dependencies that may not be set yet. Instead, the plugin installs a runtime hook (`RouterValidator.options.validateResolvedDefaultRoute`) that core calls from `resolveDefault()` — so a callback returning a non-existent route name surfaces on the first `navigateToDefault()` / `start()` fallback with an actionable error message, not a generic `ROUTE_NOT_FOUND`.
+`DefaultRouteCallback` is **not** invoked at registration time — its return value depends on dependencies that may not be set yet. Instead, the plugin registers a check at the `navigateToDefault:route` position, which core asks in `resolveDefault()` — so a callback returning a non-existent route name surfaces on the first `navigateToDefault()`, which rejects with an actionable error message rather than a generic `ROUTE_NOT_FOUND`.
 
-If the pass fails, the plugin rolls back cleanly (`ctx.validator = null`), and the error propagates to your code.
+If the pass fails, the plugin rolls back cleanly — it registers nothing, and a corrected retry is accepted — and the error propagates to your code.
 
 ## 6. Core Invariant Guards
 
@@ -131,7 +131,7 @@ Even **without** this plugin, core runs five invariant guards that always apply:
   - `navigate`, `makeState` and `buildNavigationState` **throw** a `TypeError`, synchronously, on the caller's raw argument before interceptors. The legacy single-bag form `navigate("x", { page: 2 })` is no longer accepted — pass the value in `search`: `navigate("x", {}, { page: 2 })`. The throw is synchronous even on `navigate`, which otherwise reports failure through a rejected promise: this is an argument-shape defect at the API boundary, and a `.catch()` written for navigation failures must not swallow it.
   - The **predicates** (`buildPath` / `isActiveRoute` / `canNavigateTo`) are deliberately NOT guarded: they run on every `<Link>` render, their answer is read immediately and corrupts nothing, and throwing inside a render across six adapters is not a trade this guard is worth. An explicit `search` value still beats a params-bag twin there.
 
-    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**, silently, with or without this plugin. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; `isActiveRoute("x", { page: 2 })` answers `false` against an active `/x?page=2`. No throw, no warning, just a URL missing what you passed. The producers reject this shape outright, so it survives only on the predicate path — which is exactly where an `href` is built.
+    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; against an active `/x?page=2`, `isActiveRoute("x", { page: 2 }, undefined, false, false)` — the arm that compares the query — answers `false` where the same value in `search` answers `true`. Bare core neither throws nor warns, it hands back a URL missing what you passed; with this plugin installed, `buildPath` and `isActiveRoute` log a warning naming the route and the key, once per route and key. The producers reject this shape outright, so it survives only on the predicate path — which is exactly where an `href` is built.
   - `undefined` is not a mis-channel (`navigate("x", { page: undefined })` — the documented persistent-key removal marker), and a name that occupies both a path slot and a query twin (`/items/:id?id`) stays legitimately path-owned.
 
 ## 6a. The mode gate's diagnostic
@@ -191,8 +191,8 @@ Core also has structural guards for the constructor (route structure, dependency
 runs the decoder; a reload of the same URL does. So a link and a reload commit
 the same state only while `decodeParams` undoes `encodeParams` and adds no key —
 the third rule of [Custom Parameter Serialization](./recipes#custom-parameter-serialization).
-Bare core does not check it. This plugin does: for each state `navigate` or
-`buildNavigationState` builds on a route with a codec, it reloads the state's
+Bare core does not check it. This plugin does: for each state `navigate`,
+`navigateToDefault` or `buildNavigationState` builds on a route with a codec, it reloads the state's
 URL through the router's own `matchPath`, without the path rebuild — the
 router's query formats parse it, `decodeParams` and the `forwardState`
 interceptors run, and the route's defaults merge — and compares the answer with
@@ -241,8 +241,8 @@ it.
   and once more when an object prints alike without comparing equal, and their
   side effects run with them — search-schema-plugin's `onError` and its
   development `console.error` among them.
-- **Raised by the committing producers only** — `navigate` and
-  `buildNavigationState`. `buildPath`, `isActiveRoute`, `canNavigateTo` and
+- **Raised by the committing producers only** — `navigate`,
+  `navigateToDefault` and `buildNavigationState`. `buildPath`, `isActiveRoute`, `canNavigateTo` and
   `matchPath` raise nothing.
 - **Once per route + channel + key, per router**, like §6a: a second
   `navigate` to the route with another value says nothing; a second router, a
@@ -282,7 +282,7 @@ The dependency map is a type parameter so the factory carries **your** `D` rathe
 
 Throws `RouterError("VALIDATION_PLUGIN_AFTER_START")` if the router is already active. Always register before `router.start()`.
 
-Throws `RouterError("VALIDATION_PLUGIN_ALREADY_INSTALLED")` if the router already carries a validator. A router holds exactly one: with two registrations the first `teardown` to run switches validation off while a plugin is still registered, so the second registration is refused instead of overwriting the first. Registering again **after** `teardown()` is fine — the slot is empty by then.
+Throws `RouterError("VALIDATION_PLUGIN_ALREADY_INSTALLED")` if the plugin is already installed on the router. A second installation would register every check and diagnostic kind a second time, so a call that passes would run each check twice and each warning would print once per installation. Registering again **after** `teardown()` is fine.
 
 ```typescript
 const remove = router.usePlugin(validationPlugin());
@@ -290,20 +290,12 @@ const remove = router.usePlugin(validationPlugin());
 // Throws VALIDATION_PLUGIN_ALREADY_INSTALLED
 router.usePlugin(validationPlugin());
 
-// Fine — the slot is empty again
+// Fine — after teardown the router takes an installation again
 remove();
 router.usePlugin(validationPlugin());
 ```
 
 A clone needs no registration of its own. [`cloneRouter`](./clone) re-runs the base's plugin factories, so the per-request clone an SSR scope creates arrives validated, and calling `usePlugin(validationPlugin())` on it is refused for the same reason.
-
-### `RouterValidator` type
-
-```typescript
-import type { RouterValidator } from "@real-router/validation-plugin";
-```
-
-The full validator interface that core calls into. Namespaced by concern: `routes`, `navigation`, `state`, `lifecycle`, `dependencies`, `plugins`, `options`, `eventBus`. Useful for building custom validators or testing.
 
 ## See Also
 

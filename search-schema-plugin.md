@@ -11,7 +11,7 @@
   - Logging malformed URLs in development while silently recovering in production
   - Validating feature-flag params against an allowed enum
 
-Unlike `@real-router/validation-plugin`, which checks the correctness of router API calls (dev-only), this plugin validates the _content_ of URL search parameters at runtime and runs in **both development and production**.
+Unlike `@real-router/validation-plugin`, which checks the correctness of router API calls (recommended for development), this plugin validates the _content_ of URL search parameters at runtime and runs in **both development and production**.
 
 ## 2. Installation
 
@@ -499,7 +499,7 @@ No special interaction. Browser plugin syncs state with the browser URL; search-
 
 ### `@real-router/validation-plugin`
 
-No conflict. `validation-plugin` validates router API arguments (guards against wrong argument types in `navigate()`, `buildPath()`, etc.) and is dev-only. `search-schema-plugin` validates URL content at runtime and runs in production too. They serve different purposes and can coexist.
+No conflict. `validation-plugin` validates router API arguments (guards against wrong argument types in `navigate()`, `buildPath()`, etc.) and is recommended for development. `search-schema-plugin` validates URL content at runtime and runs in production too. They serve different purposes and can coexist.
 
 ## 14. Teardown
 
