@@ -35,7 +35,8 @@ const routes: Route[] = [
     path: "/catalog?q&sort&dir",
     // `q` / `sort` / `dir` are declared with `?`, so they arrive in
     // `toState.search`, not in `toState.params`. The signal aborts this
-    // load when the next navigation commits.
+    // load when the next navigation commits; returned, its failure reaches
+    // the router's logger.
     onNavigate: () => (toState, _fromState, signal) =>
       loadServices(toState.search, { signal }),
   },
@@ -71,14 +72,14 @@ type LifecycleHook = (
   toState: State,
   fromState: State | undefined,
   signal: AbortSignal,
-) => void;
+) => void | PromiseLike<unknown>;
 type LifecycleHookFactory<Dependencies extends DefaultDependencies = DefaultDependencies> = (
   router: Router<Dependencies>,
   getDependency: <K extends keyof Dependencies>(key: K) => Dependencies[K],
 ) => LifecycleHook;
 ```
 
-Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. Return values are ignored. The third argument, `signal`, aborts when the work the hook started is no longer wanted — see [Cancelling work](#cancelling-work-signal). A hook that declares fewer parameters still type-checks; code that calls a `LifecycleHook` itself must pass a signal.
+Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. A hook returns its load, or nothing: the plugin reads a returned thenable — see [Error Handling](#error-handling). The third argument, `signal`, aborts when the work the hook started is no longer wanted — see [Cancelling work](#cancelling-work-signal). A hook that declares fewer parameters still type-checks; code that calls a `LifecycleHook` itself must pass a signal.
 
 ### Module Augmentation
 
@@ -94,7 +95,7 @@ interface Route<Dependencies extends DefaultDependencies> {
 }
 ```
 
-Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`, and the hook it returns is `(toState, fromState, signal) => void`. The factory runs once per route; the returned hook is cached and reused. When you don't need DI, omit the factory params:
+Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`, and the hook it returns is `(toState, fromState, signal) => void | PromiseLike<unknown>` — it returns its load, or nothing. The factory runs once per route; the returned hook is cached and reused. When you don't need DI, omit the factory params:
 
 ```typescript
 // Without DI:
@@ -149,8 +150,8 @@ Every signal also aborts on `router.stop()`, `router.dispose()` and when the plu
 {
   name: "chat",
   path: "/chat/:roomId",
-  onEnter: () => () => connectWebSocket(),   // entry-only setup
-  onNavigate: () => () => loadMessages(),    // every navigation (including entry)
+  onEnter: () => () => { connectWebSocket(); }, // entry-only setup
+  onNavigate: () => () => loadMessages(),       // every navigation (including entry)
 }
 // Entry:        onEnter fires, onNavigate also fires
 // Param change: onStay absent, onNavigate fires
@@ -202,7 +203,7 @@ The third argument of every hook is an `AbortSignal` that aborts when the work t
 
 A navigation that does not commit — refused by a guard, cancelled, failed, or to the current state — aborts none of them: the user stays on the route. A navigation that commits aborts the previous signals before any of its hooks runs, so a superseded load is already cancelled when the next one starts. A `replace()` that drops the active route commits too, so the route's signals abort even though its `onLeave` no longer runs.
 
-The reason is a fresh `DOMException` named `AbortError` — the value `fetch` rejects with — so `if (error.name === "AbortError") return;` keeps a cancelled load out of your error handling.
+The reason is a fresh `DOMException` named `AbortError` — the value `fetch` rejects with — so `if (error.name === "AbortError") return;` keeps a cancelled load out of your own error handling. A load the hook returns needs no such check when it rejects with that reason, as `fetch` does: the plugin does not log the hook's own abort (see [Error Handling](#error-handling)).
 
 #### Which hook for which work
 
@@ -223,11 +224,13 @@ The reason is a fresh `DOMException` named `AbortError` — the value `fetch` re
   path: "/search?q",
   onEnter: () => (toState, _fromState, signal) => {
     showSkeleton();
-    loadResults(toState.search.q, { signal });
+
+    return loadResults(toState.search.q, { signal });
   },
   onStay: () => (toState, _fromState, signal) => {
     showSpinner();
-    loadResults(toState.search.q, { signal });
+
+    return loadResults(toState.search.q, { signal });
   },
 }
 ```
@@ -245,7 +248,7 @@ The reason is a fresh `DOMException` named `AbortError` — the value `fetch` re
     showSpinner();
   },
   onNavigate: () => (toState, _fromState, signal) => {
-    loadResults(toState.search.q, { signal });
+    return loadResults(toState.search.q, { signal });
   },
 }
 ```
@@ -283,7 +286,21 @@ Hooks fire only for the **navigation target** and the **route being left** (`toS
 
 ### Error Handling
 
-Each hook is invoked with **per-hook exception isolation**: a throwing hook is caught and re-thrown **asynchronously** via `queueMicrotask`. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onLeave`, `onEnter` or `onStay` still lets the hooks after it fire, `onNavigate` among them (the orthogonality invariant). The error surfaces to global error handlers as an async uncaught error, keeping the developer signal visible without aborting hook dispatch. The isolation covers a throwing hook **factory** too — a failing DI init at compile time: the compile runs inside the same `try`, so a factory throw is re-thrown on the same async channel and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
+Each hook is invoked with **per-hook exception isolation**: a throwing hook is caught, and its error goes to the router's logger as `logger.error`, under the context `lifecycle-plugin` — the sink core sends its own listeners' errors to. The router continues operating — transitions are never blocked by hook errors — and, crucially, a throwing hook never swallows a *later* hook of the same transition: a throwing `onLeave`, `onEnter` or `onStay` still lets the hooks after it fire, `onNavigate` among them (the orthogonality invariant). The isolation covers a throwing hook **factory** too — a failing DI init at compile time: the compile runs inside the same `try`, so a factory throw takes the same sink and never swallows `onNavigate`; a failed compile is not cached, so the factory retries on each navigation.
+
+The plugin reads what a hook returns. A thenable — a promise of any realm, or any object with a callable `then` — is settled, and its rejection goes to the same sink. A rejection with the reason of the hook's own `signal`, or with that reason as its `cause`, is the hook's own abort and is not logged: `fetch` rejects with the reason, and `setTimeout` of `node:timers/promises` and `events.once` with the reason as `cause`. A reason found only at `cause.cause` is logged, and so is an abort error a client makes of its own, axios's `CanceledError` among them — catch it in the hook; for axios, `.catch((error) => { if (!axios.isCancel(error)) throw error; })` on the returned load. A load the hook starts without returning it is invisible to the plugin: its rejection is the application's to handle.
+
+The [`logger` option](./createRouter#4-logger-configuration) of `createRouter` decides where an error lands: by default it is printed to the console, and a `callback` you set receives it as well — an error tracker, say. A router clone logs with the settings of the router it was cloned from, and the `logger` option of [`cloneRouter`](./clone) is merged over them: on a server the base router's settings decide where a request's errors land, except for the keys that request's clone overrides — `callback: undefined` among them, which leaves the clone without a callback.
+
+```typescript
+const router = createRouter(routes, {
+  logger: {
+    callback: (level, context, message, ...args) => {
+      if (level === "error") trackError(context, message, args);
+    },
+  },
+});
+```
 
 ### Edge Cases
 
@@ -293,7 +310,8 @@ Each hook is invoked with **per-hook exception isolation**: a throwing hook is c
 | Non-function value in hook field      | Silently skipped (`typeof` check)         |
 | Initial `router.start()`             | `onEnter` fires with `fromState = undefined` |
 | `onLeave` on initial start           | Does not fire (no previous route)         |
-| Hook (or its factory) throws an error | Isolated and re-thrown asynchronously (`queueMicrotask`); transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
+| Hook (or its factory) throws an error | Isolated and logged as `logger.error` of the router; transition continues, sibling hooks of the same transition still fire (`onNavigate` not swallowed) |
+| A load the hook returned rejects | Logged as `logger.error` of the router, unless it rejects with its `signal`'s reason or with that reason as `cause` |
 | Navigation refused, cancelled or failed | No hook fires, `onLeave` included, and no signal aborts — the user stays on the route |
 | `navigateToNotFound()` from a route   | `onLeave` fires for the route being left, and the route's signals abort |
 | A hook (or an abort listener) stops the router or removes the plugin | The rest of that commit's hooks still run, and the signal they get is already aborted |
@@ -331,8 +349,10 @@ const routes: Route[] = [
       // Fires on entry AND on filter/sort/pagination changes.
       // Query-declared names live in `toState.search`; `toState.params`
       // carries the path slots (none on this route). The next navigation
-      // aborts this request before its own load starts.
-      loadServices(toState.search, { signal });
+      // aborts this request before its own load starts. Returned, a failed
+      // load reaches the router's logger, and one aborted with the signal's
+      // reason, as `fetch` rejects, does not.
+      return loadServices(toState.search, { signal });
     },
   },
 ];
@@ -385,7 +405,7 @@ const routes: Route[] = [
     name: "userView",
     path: "/users/:id",
     onStay: () => (toState) => {
-      userStore.loadUser(toState.params.id);
+      return userStore.loadUser(toState.params.id);
     },
   },
 ];
@@ -427,7 +447,8 @@ const routes: Route[] = [
     // every navigation, incl. entry: the next one closes this room's connection
     onNavigate: () => (toState, _fromState, signal) => {
       chatSocket.connect(toState.params.roomId, { signal });
-      loadMessages(toState.params.roomId, { signal });
+
+      return loadMessages(toState.params.roomId, { signal });
     },
   },
 ];

@@ -263,7 +263,8 @@ The key is DROPPED, not moved — it does not fall back into `state.params`.
 `?name` is dead config under `"default"` / `"strict"` — the default is dropped
 along with the key. Install
 [`@real-router/validation-plugin`](./validation-plugin) to get a one-time
-`console.warn` for both cases; bare core drops silently.
+warning for both cases through the router's `logger.warn` — `console.warn`
+under the default logger; bare core drops silently.
 
 ### queryParams
 

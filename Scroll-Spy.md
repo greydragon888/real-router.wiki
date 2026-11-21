@@ -232,7 +232,8 @@ const routes: Route[] = [
     path: "/users",
     onNavigate: () => (toState) => {
       if (toState.context.url?.hashChanged) return;
-      loadUsers(toState.params);
+
+      return loadUsers(toState.params);
     },
   },
 ];

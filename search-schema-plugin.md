@@ -60,7 +60,7 @@ await router.start();
 //   defaults and validates the repaired query once more
 // → state.search = { page: 1, limit: 20, unknown: "x" }  (the schema's output;
 //   the unknown key stays because `strict` is false — `strict: true` drops it)
-// → console.error in development mode
+// → logger.error of the router in development mode
 ```
 
 ### Alternative Schema Libraries
@@ -103,7 +103,7 @@ router.usePlugin(
 
 | Option    | Type                                    | Default         | Description                                                                                             |
 | --------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
-| `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs `console.error` + strips, and logs the error of a schema that answers with a rejected Promise. `"production"` silently strips. |
+| `mode`    | `"development" \| "production"`         | `"development"` | Error reporting mode. `"development"` logs through the router's `logger.error` + strips, and logs the error of a schema that answers with a rejected Promise. `"production"` silently strips. |
 | `strict`  | `boolean`                               | `false`         | Strip params not described in schema. `false` — unknown params pass through; `true` — unknowns removed from every query the schema accepts, a repaired one included (a repaired query the schema still rejects keeps them). |
 | `onError` | `(routeName, params, issues) => Params` | `undefined`     | Custom error handler. Overrides `mode` logging and the built-in recovery at runtime — the dev-time `defaultSearch` check still warns. Called once each rejected number or boolean has been [tried as text](#numbers-and-booleans-are-tried-as-text), with the query that leaves and the schema's issues on it. Must return clean params. No re-validation is done. |
 
@@ -179,7 +179,7 @@ forwardState interceptor (search-schema-plugin)
         └── failure naming a number or boolean → its text is tried, again for
               │   each one a staged schema names next
               ├── success → returns { name, params, search: validatedSearch }
-              └── issues left → error recovery (console.error / strip, restore, validate again / onError)
+              └── issues left → error recovery (logger.error / strip, restore, validate again / onError)
 ```
 
 > **Note:** The exact pipeline order depends on plugin registration order. The example above shows `persistent-params-plugin` registered before `search-schema-plugin`. See [Interaction with Other Plugins](#13-interaction-with-other-plugins) for details.
@@ -266,7 +266,7 @@ When schema validation fails (the schema answers with truthy `issues` — a `val
 ### `mode: "development"` (default)
 
 ```
-console.error(message, issues)
+logger.error("search-schema-plugin", message, issues)   ← the router's logger
 → extracts invalid keys from issues
 → strips them from the query channel
 → merges route's defaultSearch back in for stripped keys
@@ -306,7 +306,7 @@ router.usePlugin(
 );
 ```
 
-When `onError` is set, `console.error` and the built-in repair (strip, restore, validate again) are **never executed**. The text runs still come first: `onError` is called only when issues are left, with each key the text fixed as text in `params` and every other key as decoded. The `issues` are the schema's own on those `params`. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
+When `onError` is set, the `logger.error` report and the built-in repair (strip, restore, validate again) are **never executed**. The text runs still come first: `onError` is called only when issues are left, with each key the text fixed as text in `params` and every other key as decoded. The `issues` are the schema's own on those `params`. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
 
 ### Strip, Restore, Validate Again
 
@@ -406,13 +406,14 @@ const routes = [
 ];
 
 router.usePlugin(searchSchemaPlugin({ mode: "development" }));
-// console.warn: [search-schema-plugin] Route "users": defaultSearch does not pass
+// The router's logger warns — on the console by default:
+// [search-schema-plugin] Route "users": defaultSearch does not pass
 // searchSchema — it is trusted config and will still reach state and the URL at
 // runtime (the plugin validates user input, not config). Fix the route's
 // defaultSearch to satisfy its searchSchema.
 ```
 
-This is a `console.warn` (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default through a rejected Promise, as zod does when a transform or a refinement throws, draws a `console.warn` as well, with the error. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
+This is a `logger.warn` of the router (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default through a rejected Promise, as zod does when a transform or a refinement throws, draws a warning as well, with the error. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
 
 Production mode (`mode: "production"`) skips this check entirely.
 

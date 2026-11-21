@@ -131,7 +131,7 @@ Even **without** this plugin, core runs five invariant guards that always apply:
   - `navigate`, `makeState` and `buildNavigationState` **throw** a `TypeError`, synchronously, on the caller's raw argument before interceptors. The legacy single-bag form `navigate("x", { page: 2 })` is no longer accepted — pass the value in `search`: `navigate("x", {}, { page: 2 })`. The throw is synchronous even on `navigate`, which otherwise reports failure through a rejected promise: this is an argument-shape defect at the API boundary, and a `.catch()` written for navigation failures must not swallow it.
   - The **predicates** (`buildPath` / `isActiveRoute` / `canNavigateTo`) are deliberately NOT guarded: they run on every `<Link>` render, their answer is read immediately and corrupts nothing, and throwing inside a render across six adapters is not a trade this guard is worth. An explicit `search` value still beats a params-bag twin there.
 
-    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; against an active `/x?page=2`, `isActiveRoute("x", { page: 2 }, undefined, false, false)` — the arm that compares the query — answers `false` where the same value in `search` answers `true`. Bare core neither throws nor warns, it hands back a URL missing what you passed; with this plugin installed, `buildPath` and `isActiveRoute` log a warning naming the route and the key, once per route and key. The producers reject this shape outright, so it survives only on the predicate path — which is exactly where an `href` is built.
+    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; against an active `/x?page=2`, `isActiveRoute("x", { page: 2 }, undefined, false, false)` — the arm that compares the query — answers `false` where the same value in `search` answers `true`. Bare core neither throws nor warns, it hands back a URL missing what you passed; with this plugin installed, `buildPath` and `isActiveRoute` log a warning through the router's logger naming the route and the key, once per route and key. The producers reject this shape outright, so it survives only on the predicate path — which is exactly where an `href` is built.
   - `undefined` is not a mis-channel (`navigate("x", { page: undefined })` — the documented persistent-key removal marker), and a name that occupies both a path slot and a query twin (`/items/:id?id`) stays legitimately path-owned.
 
 ## 6a. The mode gate's diagnostic
@@ -173,6 +173,9 @@ for the same reason.
 - **Warns, never throws.** `queryParamsMode` is a serialization option, not an
   error policy; promoting it to one would give three behaviours for a single
   rule. See [RouterOptions](./RouterOptions#queryparamsmode) for the mode table.
+- **Goes through the router's logger**, channel `router`, so the `logger`
+  option applies to it as to any router warning: `level: "error-only"` or
+  `"none"` keeps it off the console.
 - **Silent under the default mode.** `queryParamsMode` defaults to `"loose"`,
   which prints undeclared keys — nothing is dropped, so the gate has nothing to
   report. Measured: under `loose` an undeclared `sort` survives into
@@ -240,7 +243,7 @@ it.
 - **The interceptors run again** on the reload, once more when it adds keys,
   and once more when an object prints alike without comparing equal, and their
   side effects run with them — search-schema-plugin's `onError` and its
-  development `console.error` among them.
+  development `logger.error` report among them.
 - **Raised by the committing producers only** — `navigate`,
   `navigateToDefault` and `buildNavigationState`. `buildPath`, `isActiveRoute`, `canNavigateTo` and
   `matchPath` raise nothing.
