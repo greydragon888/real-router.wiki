@@ -1,12 +1,12 @@
 # @real-router/ssr-utils
 
-Router-level SSR/SSG/hydration helpers. Serialize state for transport across the server/client boundary, hydrate a fresh router from that transport, enumerate static paths for SSG pre-rendering, and isolate per-request router clones.
+Router-level SSR/SSG/hydration helpers. Serialize state for transport across the server/client boundary, hydrate a fresh router from that transport, enumerate static paths for SSG pre-rendering, isolate per-request router clones, and give loaders typed errors and a deadline.
 
 ## Overview
 
 `@real-router/ssr-utils` holds the router-level SSR, SSG and hydration helpers. Core is a pure router with no SSR-specific code, so the SSR surface lives outside it in two places: this package, published standalone, and `shared/ssr` — plugin-level scaffolding inlined into `@real-router/ssr-data-plugin` / `@real-router/rsc-server-plugin`.
 
-Five functions, all isomorphic (no platform-specific globals):
+Its functions are all isomorphic (no platform-specific globals):
 
 | Function | Side | Purpose |
 | --- | --- | --- |
@@ -15,6 +15,9 @@ Five functions, all isomorphic (no platform-specific globals):
 | `hydrateRouter(router, source, opts?)` | client | Hydrate a fresh router from server-serialized state |
 | `getStaticPaths(router, entries?)` | build | Enumerate leaf routes and build URLs for SSG pre-rendering |
 | `createRequestScope(request, base, deps?)` | server | Per-request SSR isolation via a cloned router |
+| `withTimeout(routeName, ms, loader, opts?)` | server | Race a loader against a deadline; rejects with `LoaderTimeout` |
+
+It also exports three loader error classes — `LoaderNotFound`, `LoaderRedirect` and `LoaderTimeout` — which a server handler maps to 404, 30x and 504. See [Loader errors and `withTimeout`](#loader-errors-and-withtimeoutroutename-ms-loader-options).
 
 ---
 
@@ -38,6 +41,10 @@ import {
   getHydrationState,
   getStaticPaths,
   createRequestScope,
+  withTimeout,
+  LoaderNotFound,
+  LoaderRedirect,
+  LoaderTimeout,
 } from "@real-router/ssr-utils";
 
 import type {
@@ -372,6 +379,53 @@ async function handler(request: Request) {
 
 The signal is injected into the router clone under `abortSignal`, so existing loaders that read `getDep("abortSignal")` and pass it to `fetch`/`withTimeout` keep working without changes.
 
+### Loader errors and `withTimeout(routeName, ms, loader, options?)`
+
+A loader throws `LoaderNotFound` or `LoaderRedirect`, and `withTimeout` rejects with `LoaderTimeout` once the deadline passes; the server's handler maps each to an HTTP status. `@real-router/ssr-data-plugin/errors` and `@real-router/rsc-server-plugin/errors` re-export the same four names.
+
+| Export | Kind | Fields / signature |
+| --- | --- | --- |
+| `LoaderNotFound` | class | `resource: string`; `code: "LOADER_NOT_FOUND"` |
+| `LoaderRedirect` | class | `target: string`, `status: 301 \| 302 \| 307 \| 308` (default `302`); `code: "LOADER_REDIRECT"` |
+| `LoaderTimeout` | class | `route: string`, `ms: number`; `code: "LOADER_TIMEOUT"` |
+| `withTimeout` | function | `(routeName, ms, loader, options?) => Promise<T>` — passes the loader a `signal` that aborts on the deadline or on `options.upstreamSignal`, whichever comes first |
+
+```typescript
+import {
+  LoaderNotFound,
+  LoaderRedirect,
+  LoaderTimeout,
+  withTimeout,
+} from "@real-router/ssr-utils";
+
+// A loader: the deadline and the request's signal both abort `signal`.
+async function loadUser(id: string, upstreamSignal: AbortSignal) {
+  const user = await withTimeout(
+    "users.profile",
+    250,
+    ({ signal }) => fetchUser(id, { signal }),
+    { upstreamSignal },
+  );
+
+  if (!user) throw new LoaderNotFound(`user:${id}`);
+
+  return { user };
+}
+
+// The handler: each loader error is an HTTP status.
+function statusOf(error: unknown): number {
+  if (error instanceof LoaderNotFound) return 404;
+  if (error instanceof LoaderRedirect) return error.status;
+  if (error instanceof LoaderTimeout) return 504;
+
+  return 500;
+}
+```
+
+**`instanceof` holds across copies of the package and across its two builds.** An error made by another copy of `@real-router/ssr-utils` — the one a plugin keeps when the application's own `ssr-utils` leaves the plugin's range — or by the CommonJS build while the handler imports the ES module one is still an instance: each class admits a value that carries its mark, as well as what its prototype chain admits. An application's subclass reads its own prototype chain alone, so `instanceof ProductNotFound` admits no plain `LoaderNotFound`. The `code` field tells the errors apart as well, without importing the classes.
+
+[SSR Cancellation](./SSR-Cancellation) describes how `withTimeout` composes the deadline with the request's signal.
+
 ---
 
 ## Types
@@ -474,5 +528,6 @@ for (const path of paths) {
 - [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading, composes with the hydration scratchpad
 - [@real-router/rsc-server-plugin](./rsc-server-plugin) — Per-route RSC (`ReactNode`) loading, same composition
 - [SSR Overview](./ssr) — Server-side rendering guide
+- [SSR Cancellation](./SSR-Cancellation) — `withTimeout` and the request's signal
 - [SSR Hydration](./SSR-Hydration) — Hydration lifecycle and gotchas
 - [Streaming SSR](./Streaming-SSR) — Streaming responses

@@ -180,7 +180,7 @@ The `{#if sink}` makes the provider server-only. Svelte 5's hydration walker acc
 - **Last write wins.** Multiple `<HttpStatusCode />` in the same render set the sink in template order; the last one wins. Doesn't usually matter (typical case: one component per route) but worth knowing for conditional renders.
 - **Valid code range.** Node's `res.end()` throws "Invalid status code" on `NaN`, `0`, negative numbers, or values `> 999`. Pass a real HTTP status integer.
 - **No mid-render updates.** The sink is written once at component init. Changing `code` reactively doesn't update the sink — remount the component (via `{#key}`) to push a new value.
-- **Loader-driven 404/30x is preferred** when the data dictates the status. Use `ssr-data-plugin`'s `LoaderNotFound` / `LoaderRedirect` for those cases; `<HttpStatusCode>` is for render-time decisions only.
+- **Loader-driven 404/30x is preferred** when the data dictates the status. Use `LoaderNotFound` / `LoaderRedirect` from `@real-router/ssr-utils` — the SSR plugins' `/errors` subpaths re-export them — for those cases; `<HttpStatusCode>` is for render-time decisions only.
 
 ## 8. Dependencies
 
@@ -193,4 +193,4 @@ The `{#if sink}` makes the provider server-only. Svelte 5's hydration walker acc
 - [HttpStatusProvider](./HttpStatusProvider) — context provider that wires the sink
 - [Svelte Integration Guide](./Svelte-Integration) — overview of the SSR surface
 - [Server-Side Rendering](./ssr) — full SSR setup guide
-- `@real-router/ssr-data-plugin` — for loader-driven `LoaderNotFound` / `LoaderRedirect`
+- [@real-router/ssr-utils](./ssr-utils) — `LoaderNotFound` / `LoaderRedirect` for loader-driven statuses

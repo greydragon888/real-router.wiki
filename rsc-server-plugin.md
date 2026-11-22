@@ -368,11 +368,12 @@ default" (the implementation uses `=== undefined` rather than `??`).
 
 The plugin is HTTP-agnostic — it only awaits the loader and writes the
 resulting `ReactNode` to `state.context.rsc`. To bridge loader failures
-to HTTP semantics (404, 30x, 504), import typed error classes from the
-`/errors` subpath and let your handler catch them. Same shape and
-structural `code` discriminator as the
-[`@real-router/ssr-data-plugin/errors`](./ssr-data-plugin) counterparts
-(shared source under `shared/ssr/errors.ts`):
+to HTTP semantics (404, 30x, 504), throw typed errors from the loader and
+let your handler catch them. The `/errors` subpath re-exports the error
+classes and `withTimeout` of
+[`@real-router/ssr-utils`](./ssr-utils#loader-errors-and-withtimeoutroutename-ms-loader-options),
+their home, as
+[`@real-router/ssr-data-plugin/errors`](./ssr-data-plugin) does:
 
 ```typescript
 import {
@@ -421,10 +422,15 @@ export async function handler(pathname: string) {
 }
 ```
 
-`withTimeout` races the loader against a deadline and passes a composed
-`AbortSignal` so the loader can cancel cooperatively. `options.upstreamSignal`
-composes via `AbortSignal.any` (Node 20.3+) — typically the request-scoped
-signal threaded through `cloneRouter(base, { abortSignal })`.
+The `code` field is the discriminator. `instanceof` holds as well, for an
+error from another copy of `@real-router/ssr-utils` and from its other
+build, ESM or CJS.
+
+`withTimeout` races the loader against a deadline and passes it an
+`AbortSignal` that aborts on the deadline, so the loader can cancel
+cooperatively. `options.upstreamSignal` joins it via `AbortSignal.any`
+(Node 20.3+) — typically the request-scoped signal threaded through
+`cloneRouter(base, { abortSignal })`.
 
 ## 11. Post-hydration loader skip
 

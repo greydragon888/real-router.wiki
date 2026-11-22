@@ -55,7 +55,7 @@ import {
   ssrDataPluginFactory,
   type DataLoaderFactoryMap,
 } from "@real-router/ssr-data-plugin";
-import { withTimeout } from "@real-router/ssr-data-plugin/errors";
+import { withTimeout } from "@real-router/ssr-utils";
 import type * as express from "express";
 
 // One base router at module load.
@@ -168,13 +168,14 @@ Availability depends on the build as well as the runtime, and one toolchain is o
 
 `withTimeout(routeName, ms, loader, { upstreamSignal })` builds a composed `AbortSignal` using `AbortSignal.any([upstreamSignal, internalDeadlineSignal])` (Node 20.3+, Bun, Deno, all evergreen browsers). Inside the loader, `ctx.signal` aborts on the **first** of:
 
-1. The deadline timer firing (`ms` ms after `withTimeout` was called) — the race rejects with `LoaderTimeout`.
-2. `upstreamSignal` aborting (client disconnect) — the race rejects with `upstreamSignal.reason` (or a fresh `AbortError` if `.reason` is undefined).
-3. The loader resolving normally — the timer is cleared via `.finally()`, no leak.
+1. The deadline timer firing (`setTimeout` with `ms`; Node replaces a delay below 1, above 2147483647 or `NaN` with 1 ms) — the race rejects with `LoaderTimeout`.
+2. `upstreamSignal` aborting (client disconnect) — `signal` aborts with `upstreamSignal.reason`. The race does not listen to it and settles as the loader does, unless the deadline fires first: a loader that honours `signal` rejects (`fetch` rejects with that reason), and one that ignores it settles as it would have without the abort.
+
+When the loader settles first, the timer is cleared via `.finally()`, so the deadline never aborts `ctx.signal` and no timer leaks.
 
 **Pre-abort short-circuit.** If `upstreamSignal` is *already* aborted at the call site, `withTimeout` rejects synchronously **without** invoking the loader and **without** starting the timer. So a request that disconnects before the loader runs costs zero work.
 
-**Cancellation is cooperative.** If the loader's I/O doesn't propagate `signal`, the loader runs to completion in the background — the race result is unaffected, but resources aren't freed early. Always thread `signal` into `fetch`, the DB driver, and any other awaitable I/O.
+**Cancellation is cooperative.** A loader whose I/O doesn't take `signal` runs on after the deadline or a disconnect and frees nothing early. Always thread `signal` into `fetch`, the DB driver, and any other awaitable I/O.
 
 ## Robust loaders check `signal.aborted` upfront
 
@@ -214,7 +215,7 @@ import type {
   LoaderNotFound,
   LoaderRedirect,
   LoaderTimeout,
-} from "@real-router/ssr-data-plugin/errors";
+} from "@real-router/ssr-utils";
 import type * as express from "express";
 
 export async function render(url: string, res: express.Response) {
@@ -233,11 +234,12 @@ export async function render(url: string, res: express.Response) {
 }
 ```
 
-The structural `error.code` discriminator avoids `instanceof` coupling across realms / bundle boundaries — match by `.code` and propagate the right HTTP status.
+`withTimeout` and the error classes live in [`@real-router/ssr-utils`](./ssr-utils#loader-errors-and-withtimeoutroutename-ms-loader-options); `@real-router/ssr-data-plugin/errors` and `@real-router/rsc-server-plugin/errors` re-export them. The `code` field is the discriminator and needs no import of the classes; `instanceof` holds as well, for an error from another copy of `@real-router/ssr-utils` and from its other build, ESM or CJS.
 
 ## See Also
 
-- [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading and `withTimeout`
+- [@real-router/ssr-utils](./ssr-utils) — `withTimeout`, the loader errors and `createRequestScope`
+- [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading
 - [Streaming SSR](./Streaming-SSR) — `defer()` + `injectDeferredScripts` for progressive HTTP-flush
 - [SSR Hydration](./SSR-Hydration) — `serializeRouterState` + `hydrateRouter` round-trip
 - [cloneRouter](./clone) — Per-request router cloning with dependency injection

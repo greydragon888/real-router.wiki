@@ -423,11 +423,12 @@ just doesn't observe cancellation.
 
 The plugin is HTTP-agnostic — it only awaits the loader and writes the
 result to `state.context.data`. To bridge loader failures to HTTP
-semantics (404, 30x, 504), import typed error classes from the
-`/errors` subpath and let your handler catch them. The error classes are
-**shared** with `@real-router/rsc-server-plugin/errors` (same source
-under `shared/ssr/errors.ts`), so RSC apps don't need this package's
-dependency just to throw `LoaderNotFound`:
+semantics (404, 30x, 504), throw typed errors from the loader and let
+your handler catch them. The error classes and `withTimeout` live in
+[`@real-router/ssr-utils`](./ssr-utils#loader-errors-and-withtimeoutroutename-ms-loader-options);
+this package's `/errors` subpath re-exports them, and so does
+`@real-router/rsc-server-plugin/errors`, so RSC apps don't need this
+package's dependency just to throw `LoaderNotFound`:
 
 ```typescript
 import {
@@ -477,12 +478,13 @@ export async function handler(url: string, res: express.Response) {
 }
 ```
 
-Discriminator is the structural `code` field — match without `instanceof`,
-so consumers can identify errors across realms or bundle boundaries.
-`withTimeout` races the loader against a deadline and passes a composed
-`AbortSignal`. `options.upstreamSignal` composes via `AbortSignal.any`
-(Node 20.3+) — typically the request-scoped signal threaded through
-`cloneRouter(base, { abortSignal })`.
+The `code` field is the discriminator. `instanceof` holds as well, for an
+error from another copy of `@real-router/ssr-utils` and from its other
+build, ESM or CJS.
+`withTimeout` races the loader against a deadline and passes it an
+`AbortSignal` that aborts on the deadline. `options.upstreamSignal` joins it
+via `AbortSignal.any` (Node 20.3+) — typically the request-scoped signal
+threaded through `cloneRouter(base, { abortSignal })`.
 
 ## 10. Post-hydration loader skip
 
