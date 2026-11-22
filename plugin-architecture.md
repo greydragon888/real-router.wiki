@@ -336,6 +336,14 @@ const pageTrackingPlugin: PluginFactory<{ tracker: Tracker }> = (
 };
 ```
 
+### Checklist
+
+Before you ship a plugin, check it against three rules:
+
+1. **One contract, one executor.** On a router, a route-config field, a `state.context` namespace and a router extension belong to the plugin that declares them: only that plugin runs the field, writes the namespace or defines the extension, and other plugins may read them. The router refuses a second claim of a namespace and a second `extendRouter` of a key. It does not stop a direct write to `state.context` or a run of another plugin's route-config field, so write a namespace only through your claim and run only the fields your plugin declares.
+2. **Isomorphic by default.** A plugin works the same in every environment — a browser, a server, a terminal app — and reads none of it: no `window`, `document`, `process` or `console`. What depends on the environment — whether anyone waits for the work, what is serialized, where an error lands — belongs to the application's entry point. Rather than decide it in the plugin, hand the entry point a handle it can act on, such as a promise it can await: the one `router.start()` returns when your [`start` interceptor](#intercepting-start) awaits the work, or one you expose with `extendRouter`. Write diagnostics to the router's logger — `getPluginApi(router).logger.warn("my-plugin", message)` — so that the router's [`logger` option](./RouterOptions#logger) decides where they go. The exception is an environment-specific plugin, whose work is an environment API — the URL and its history, DOM events, the host console — or server rendering and hydration. Where such a plugin needs a capability of its environment, it checks the capability itself and decides what to do without it: it stays empty, works through a stand-in, or refuses with an error.
+3. **The start phase is an explicit fact.** A start that hydrates is the one `hydrateRouter` runs. To tell it apart, call [`getHydrationState(router)`](./ssr-utils#gethydrationstaterouter) in your [`start` interceptor](#intercepting-start) — it returns `null` outside a hydration — rather than reading the environment.
+
 ## Built-in Plugins
 
 Three plugins ship with real-router, each demonstrating a different use of the lifecycle hooks:
