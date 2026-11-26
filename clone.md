@@ -102,7 +102,7 @@ const clonedRouter = cloneRouter(router);
 | Route custom fields  | Yes    | Shallow copy — per-route field objects shared by reference     |
 | canActivate guards   | Yes    | Re-registered, preserving origin; when a route has both, the **external** guard is effective (external-wins), so the clone runs the same guard as the base |
 | canDeactivate guards | Yes    | Re-registered, preserving origin; external-wins when a route has both (clone matches the base) |
-| Plugin factories     | Yes    | Re-registered via `usePlugin` (factories re-run on the clone) — so do **not** register the base's plugins again on the clone; [`validation-plugin`](./validation-plugin) refuses it outright |
+| Plugin factories     | Yes    | Re-registered via `usePlugin` (factories re-run on the clone) — so do **not** register the base's plugins again on the clone: every `@real-router/*` plugin refuses it, and [Repeat Registration](./usePlugin#repeat-registration) says what another plugin does |
 
 > **Shallow-copy caveat.** `Dependencies`, `defaultParams`, and `Route custom fields` are copied **by reference at the top level** — a nested object (a `Map`/`Set`/class instance in deps, a per-route param or custom-field object) is the **same instance** in the clone. Mutating one is visible in the original and in every sibling clone. This is intentional (see [SSR multi-tenancy](#ssr-multi-tenancy--dependency-reference-sharing) below) — place per-request mutable state in the `dependencies` override, not in the base.
 

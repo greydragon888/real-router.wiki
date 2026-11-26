@@ -336,6 +336,41 @@ const pageTrackingPlugin: PluginFactory<{ tracker: Tracker }> = (
 };
 ```
 
+**Refusing a second registration** is the plugin's own job. The router does not recognize a second instance of your plugin as a repeat — a plugin has no name, so to the router it is another plugin — and accepts it unless the first instance already holds what the router gives one owner only: a `state.context` namespace, a router property, the same hook function, a route name. Otherwise both instances run, and their hooks fire twice. A clone is where this goes unseen: [`cloneRouter`](./clone) re-runs the base router's plugin factories, so a clone already carries every plugin of its base, and a `usePlugin` of one of them on the clone is that repeat. Every `@real-router/*` plugin refuses it with a mark of the routers it is registered on, and yours can do the same: check the mark in the factory before anything is registered, add the router after the last call that may throw, and delete it in `teardown`.
+
+```typescript
+import type { PluginFactory } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
+
+const REGISTERED = new WeakSet<object>();
+
+export const auditPluginFactory = (): PluginFactory => (router) => {
+  // Before anything is registered, so a refused repeat leaves nothing behind
+  if (REGISTERED.has(router)) {
+    throw new Error(
+      "[audit-plugin] already runs on this router — a clone carries the plugins of its base router",
+    );
+  }
+
+  // Throws when another plugin holds the namespace
+  const claim = getPluginApi(router).claimContextNamespace("audit");
+
+  // After the last call that may throw, so a throw in the factory leaves no mark
+  REGISTERED.add(router);
+
+  return {
+    onTransitionSuccess(toState) {
+      claim.write(toState, { at: Date.now() });
+    },
+    teardown() {
+      claim.release();
+      // After an unsubscribe, the router takes the plugin again
+      REGISTERED.delete(router);
+    },
+  };
+};
+```
+
 ### Checklist
 
 Before you ship a plugin, check it against three rules:

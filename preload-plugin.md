@@ -249,7 +249,7 @@ Works in all frameworks via prop pass-through:
 | Save-Data enabled / 2G connection         | All preloading disabled                                   |
 | No `navigator.connection` API             | Preloading works normally                                 |
 | `browser-plugin` not registered           | `matchUrl` is `undefined` → graceful no-op                |
-| SSR (no `document`)                       | Factory returns empty plugin `{}`                         |
+| SSR (no `document`)                       | Factory returns a plugin with a `teardown` alone — no listener, no router method; a second registration on the router is still refused |
 | `networkAware: false`                     | Network checks bypassed                                   |
 | Same anchor hovered repeatedly            | Timer not restarted (dedup by tracking `currentAnchor`)   |
 | Non-Element event target (text node, etc) | `closest` guard skips safely                              |

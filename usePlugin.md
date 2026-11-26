@@ -121,8 +121,8 @@ unsub(); // Plugin removed, teardown called
   - `TypeError` if factory returns Promise (async factory)
   - With [`@real-router/validation-plugin`](./validation-plugin) registered, also:
     - `TypeError` if plugin contains unknown properties
-    - `Error` on re-registration of same factory
     - `RangeError` when exceeding limit (50 plugins)
+  - `Error` from a `@real-router/*` plugin the router already carries — see [Repeat Registration](#repeat-registration)
 
 #### Falsy entries are skipped
 
@@ -181,6 +181,7 @@ Factory function must:
   - 25 plugins: `console.error`
   - more than 50: throws `RangeError`
 - **Duplicates**: a factory repeated in one batch is registered once — with a warning when `@real-router/validation-plugin` is registered
+- **Repeat registration**: core does not look for a factory an earlier call registered, with `@real-router/validation-plugin` or without it — a second call runs it again (see [Repeat Registration](#repeat-registration))
 - **Warning on onStart after start**: If router already started, warning that `onStart` won't be called
 
 ## 6. Possible Errors
@@ -191,11 +192,11 @@ Factory function must:
 | Factory returns non-object       | `TypeError` | `[router.usePlugin] Plugin factory must return an object, got {type}` |
 | Factory returns Promise          | `TypeError` | `[router.usePlugin] Async plugin factories are not supported…` |
 | Plugin contains unknown property | `TypeError` | `[router.usePlugin] Unknown property '{name}'. Plugin must only contain event handlers and optional teardown.` |
-| Duplicate factory                | `Error`     | `[router.usePlugin] Plugin factory already registered…` |
+| A `@real-router/*` plugin the router already carries | `Error` | The plugin's own — see [Repeat Registration](#repeat-registration) |
 | Limit exceeded (50)              | `RangeError` | `[router.usePlugin] Plugin limit exceeded ({max})…` |
 | Factory throws error             | `Error`     | Original factory error                                   |
 
-> **The unknown-property, duplicate and limit rows need [`@real-router/validation-plugin`](./validation-plugin).** Bare core accepts an unknown property, registers a factory again on a second `usePlugin` call, and sets no plugin limit. `false`, `null` and `undefined` are not errors in either mode — they are skipped.
+> **The unknown-property and limit rows need [`@real-router/validation-plugin`](./validation-plugin).** Bare core accepts an unknown property and sets no plugin limit. `false`, `null` and `undefined` are not errors in either mode — they are skipped.
 
 ## 7. Related Methods
 
@@ -283,21 +284,34 @@ expect(() => {
 expect(teardown1).toHaveBeenCalled(); // Cleanup was performed
 ```
 
-### Duplicate Protection
+### Repeat Registration
+
+Core does not recognize a second instance of a plugin as a repeat: a plugin has no name, so to core it is another plugin. A second `usePlugin` of it is accepted unless the plugin refuses it or the first instance already holds what core gives one owner only — a `state.context` namespace, a router property, the same hook function, a route name. Otherwise both instances run: hooks, subscriptions and interceptors fire twice, and the second instance's guards and dependencies replace the first one's.
+
+Every `@real-router/*` plugin refuses that repeat itself, before it registers anything, with `@real-router/validation-plugin` or without it — on the router it is registered on and on a [clone](./clone), which re-runs the base router's factories and so already carries its plugins. The refusal is an `Error` with no `code`, under the plugin's own head; `validation-plugin` throws its `RouterError` with the code `VALIDATION_PLUGIN_ALREADY_INSTALLED`. After an unsubscribe, the router takes the plugin again.
 
 ```typescript
-// With @real-router/validation-plugin registered — bare core accepts the
-// re-registration and warns about nothing
-// Re-registration of same factory is forbidden
-const factory = () => ({ onStart: vi.fn() });
+import { cloneRouter } from "@real-router/core/api";
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
 
-router.usePlugin(factory);
+const unsubscribe = router.usePlugin(lifecyclePluginFactory());
 
 expect(() => {
-  router.usePlugin(factory);
-}).toThrowError("Plugin factory already registered");
+  router.usePlugin(lifecyclePluginFactory());
+}).toThrowError(
+  "[@real-router/lifecycle-plugin] is already registered on this router — a clone already carries the plugins of its base router",
+);
 
-// Original plugin remains registered
+// A clone already carries the plugins of its base router
+const clone = cloneRouter(router);
+
+expect(() => {
+  clone.usePlugin(lifecyclePluginFactory());
+}).toThrowError("is already registered on this router");
+
+// After an unsubscribe, the router takes the plugin again
+unsubscribe();
+router.usePlugin(lifecyclePluginFactory()); // OK
 
 // Different factory references are allowed
 const factory1 = () => ({ onStart: vi.fn() });
@@ -306,6 +320,7 @@ const factory2 = () => ({ onStart: vi.fn() });
 router.usePlugin(factory1, factory2); // OK
 
 // Duplicate in one batch — warning, registered once
+// (the warning comes from @real-router/validation-plugin)
 const duplicated = () => ({ onStart: vi.fn() });
 const unsub = router.usePlugin(duplicated, duplicated);
 
@@ -483,7 +498,7 @@ An `async` teardown is not awaited: `unsub()` does not wait for its Promise, and
 - Plugins subscribe to events in registration order
 - Each unsubscribe is isolated
 - Limits protect from memory leaks
-- Duplicates detected and handled
+- A factory repeated in one call is registered once
 - On factory error — full rollback with teardown calls
 - Errors in teardown don't interrupt cleanup of other plugins
 - Unsubscribe is idempotent — safe for multiple calls

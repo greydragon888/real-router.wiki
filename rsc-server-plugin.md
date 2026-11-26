@@ -333,8 +333,9 @@ const flight = renderToReadableStream(buildRscPayload(state));
     without JS) via `decodeAction(formData)` + `decodeFormState(...)`.
 - Coexists with `rscServerPluginFactory` on the same router (distinct
   namespaces). Plugin order does not affect outcome.
-- Double-registration on the same router throws
-  `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
+- A second registration on a router that already carries it — a clone
+  included, which re-runs the base's factories — throws
+  `Error: [@real-router/rsc-server-plugin] is already registered on this router — a clone already carries the plugins of its base router`.
 
 ### 9a. `buildRscPayload(state, rootOverride?)` — wire-format helper
 
@@ -471,7 +472,7 @@ JSON-serializing `state.context.rsc` will crash or produce garbage (functions, s
 
 ### One `rscServerPluginFactory` (and one `rscActionPluginFactory`) per router
 
-Both `"rsc"` and `"rscAction"` namespaces are exclusive (collision detection in `claimContextNamespace`). Registering two plugins of the same kind on the same router throws `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
+Each plugin refuses a second registration on a router that already carries it — a clone included, which re-runs the base's factories — before it claims anything: `Error: [@real-router/rsc-server-plugin] is already registered on this router — a clone already carries the plugins of its base router`. Each keeps a mark of its own, so one router takes both, and `ssr-data-plugin` beside them. Another plugin that holds the `"rsc"` or `"rscAction"` namespace still meets core's `RouterError(CONTEXT_NAMESPACE_ALREADY_CLAIMED)`.
 
 ### `getResult` is validated at factory time
 

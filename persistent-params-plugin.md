@@ -87,7 +87,7 @@ The plugin implements the following hooks:
 | `onTransitionSuccess` | ✅ | Updates persistent parameters from new state |
 | `onTransitionError` | ❌ | |
 | `onTransitionCancel` | ❌ | |
-| `teardown` | ✅ | Removes interceptors, releases context claim, restores rootPath |
+| `teardown` | ✅ | Removes interceptors, releases context claim, restores rootPath, lets the router take the plugin again |
 
 ### Hook Implementation Details
 
@@ -118,9 +118,10 @@ onTransitionSuccess(toState) {
 
 On plugin detachment:
 
-1. Calls the unsubscribe function returned by `addInterceptor("forwardState", fn)`
-2. Releases the `persistentParams` context-namespace claim
-3. Restores original `rootPath` via `api.setRootPath()` (swallows the `DISPOSED` throw during `router.dispose()`)
+1. Takes the router out of the plugin's mark, so a later registration on it is accepted
+2. Calls the unsubscribe function returned by `addInterceptor("forwardState", fn)`
+3. Releases the `persistentParams` context-namespace claim
+4. Restores original `rootPath` via `api.setRootPath()` (swallows the `DISPOSED` throw during `router.dispose()`)
 
 ## 5. Router Interaction
 
@@ -192,7 +193,7 @@ router.subscribe(({ route }) => {
 
 - Registers a `forwardState` interceptor via `api.addInterceptor("forwardState", fn)`
 - Modifies router's `rootPath`
-- Adds Symbol marker for double initialization protection
+- Records the router in a `WeakSet` of the plugin's module — not on the router itself — so a second registration on it is refused
 
 ## 7. Integration with Other Plugins
 
@@ -228,9 +229,9 @@ Prefer the recommended order so persistent params are validated together with ro
 
 ### Edge Cases
 
-- **Empty configuration**: `[]` or `{}` — plugin returns empty object, does nothing
+- **Empty configuration**: `[]` or `{}` — the plugin registers no interceptor and leaves `rootPath` alone; a second registration is still refused
 - **Invalid configuration**: `TypeError` thrown with error description
-- **Double initialization**: `Error` thrown — must unsubscribe first
+- **Double initialization**: a registration on a router that already carries the plugin — under any config, and on a [clone](./clone), which re-runs the base's factories — throws `Error: [@real-router/persistent-params-plugin] is already registered on this router — a clone already carries the plugins of its base router`; after an unsubscribe the router takes it again
 - **The prototype chain, both directions** (the WRITE half ships with
   `@real-router/core` 0.100.0): reads go through
   `Object.hasOwn` / `extractOwnParams`, so an inherited key on your bag is never
@@ -360,9 +361,9 @@ persistentParamsPluginFactory({ key: null }); // null not allowed
 persistentParamsPluginFactory({ key: [1, 2] }); // arrays not allowed
 persistentParamsPluginFactory({ "key=value": "x" }); // special chars in key
 
-// Error: Plugin already initialized
+// Error: [@real-router/persistent-params-plugin] is already registered on this router — a clone already carries the plugins of its base router
 const unsub = router.usePlugin(persistentParamsPluginFactory(["a"]));
 router.usePlugin(persistentParamsPluginFactory(["b"])); // Error!
-unsub(); // Unsubscribe first
+unsub(); // the router takes the plugin again
 router.usePlugin(persistentParamsPluginFactory(["b"])); // OK
 ```
