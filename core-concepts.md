@@ -173,7 +173,7 @@ stateDiagram-v2
 
 > **A transition never goes straight to `IDLE`.** `stop()` and `dispose()` first cancel whatever is in flight — the machine returns to `READY` on the current route — and only then leave it. So a `stop()` during a navigation is two steps, not one edge, and the navigation rejects with `CANCELLED`.
 >
-> `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects. The direct `STARTING → DISPOSED` edge is the safety net that lets `dispose()` terminate the router even if a start interceptor threw and left the machine mid-initialization.
+> `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects with `CANCELLED` — as does any `start()` whose router is stopped before its promise settles: after the commit while a start interceptor still runs, from a listener of that commit, or right after a `start()` whose chain committed synchronously. The direct `STARTING → DISPOSED` edge is the safety net that lets `dispose()` terminate the router even if a start interceptor threw and left the machine mid-initialization.
 
 ### What each state means for you
 

@@ -462,11 +462,16 @@ const loaders: DataLoaderFactoryMap = {
 };
 
 // In the handler:
-export async function handler(url: string, res: express.Response) {
+export async function handler(
+  url: string,
+  req: express.Request,
+  res: express.Response,
+) {
   try {
     const state = await router.start(url);
     return renderHtml(state);
   } catch (error) {
+    if (req.signal.aborted) return; // a closed request: neither a page nor an error
     // `error` is `unknown`; each class's literal `code` narrows the union
     const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
 
@@ -559,7 +564,7 @@ router.getState()?.context.data; // same data via current state
 
 | Scenario | Behavior |
 | ---------------------- | ---------------------------------------------------------------------------- |
-| Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true`. On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
+| Loader throws (on `start()`) | Error propagates through `start()` promise — caller's `try/catch` handles it. The loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true`. If the router is stopped while the loader runs — `createRequestScope` stops it when the request closes — `start()` rejects with `CANCELLED` instead and the router is stopped ([`start()`](start#edge-cases)). On SSR the per-request router is discarded; on the client it stays consistent with the observed success. |
 | Guard blocks `start()` | `next()` rejects before commit — loader never runs, router stays not started |
 | No matching loader | `state.context.data` is `undefined` |
 | Router disposed | `teardown` runs automatically: removes the `start` interceptor and the leave listener, releases the four context claims |

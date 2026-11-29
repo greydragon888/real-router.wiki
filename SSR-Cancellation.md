@@ -8,7 +8,8 @@
 // Web runtime — request already carries `request.signal`:
 const router = cloneRouter(base, { abortSignal: request.signal });
 router.usePlugin(ssrDataPluginFactory(loaders));
-const state = await router.start(request.url);
+const { pathname, search } = new URL(request.url);
+const state = await router.start(pathname + search);
 ```
 
 ```typescript
@@ -16,8 +17,9 @@ const state = await router.start(request.url);
 import { createRequestScope } from "@real-router/ssr-utils";
 const scope = createRequestScope(request, baseRouter, { db });
 scope.router.usePlugin(ssrDataPluginFactory(loaders));
-const state = await scope.router.start(request.url);
-await scope.dispose(); // unhooks the close listener, disposes the cloned router
+const { pathname, search } = new URL(request.url);
+const state = await scope.router.start(pathname + search);
+await scope.dispose(); // removes the scope's listener from the request's signal and disposes the cloned router
 ```
 
 ## Why cancellation matters in SSR
@@ -46,7 +48,7 @@ Use them together. The recommended pattern is:
 
 ## Manual wiring with `cloneRouter`
 
-For platforms where the request object isn't directly compatible with `createRequestScope`, wire the signal yourself:
+`createRequestScope` takes any request whose `signal` is an `AbortSignal`. Wired by hand, the same parts are the request's signal as `abortSignal`, a stop of the router when it aborts, and the router's disposal:
 
 ```typescript
 import { createRouter } from "@real-router/core";
@@ -86,21 +88,28 @@ const loaders: DataLoaderFactoryMap = {
 
 // Per-request handler (Express-style):
 export async function render(req: express.Request, res: express.Response) {
-  const controller = new AbortController();
+  const router = cloneRouter(baseRouter, { abortSignal: req.signal });
+  const stop = () => {
+    router.stop();
+  };
 
-  req.on("close", () => {
-    controller.abort();
-  });
-
-  const router = cloneRouter(baseRouter, { abortSignal: controller.signal });
+  req.signal.addEventListener("abort", stop, { once: true });
   router.usePlugin(ssrDataPluginFactory(loaders));
 
   try {
+    // An aborted signal sends no `abort` event, and `stop()` before `start()`
+    // does nothing — so a request closed already is not started.
+    if (req.signal.aborted) return;
+
     const state = await router.start(req.url);
 
     res.write(renderToString(<App router={router} state={state} />));
     res.end();
+  } catch (error) {
+    if (req.signal.aborted) return; // closed: neither a page nor an error
+    throw error;
   } finally {
+    req.signal.removeEventListener("abort", stop);
     router.dispose();
   }
 }
@@ -121,25 +130,32 @@ async function handler(request: Request) {
 
   try {
     scope.router.usePlugin(ssrDataPluginFactory(loaders));
-    const state = await scope.router.start(request.url);
+    const { pathname, search } = new URL(request.url);
+    await scope.router.start(pathname + search);
 
     return new Response(renderToString(<App />), {
       headers: { "Content-Type": "text/html" },
     });
+  } catch (error) {
+    if (request.signal.aborted) return new Response(null); // closed: neither a page nor an error
+    throw error;
   } finally {
     await scope.dispose();
   }
 }
 
-// Node.js (IncomingMessage — `createRequestScope` wires `req.on("close")`):
+// Node.js (`IncomingMessage` — `createRequestScope` reads `req.signal`):
 export async function render(req: express.Request, res: express.Response) {
   const scope = createRequestScope(req, baseRouter, { currentUser });
 
   try {
     scope.router.usePlugin(ssrDataPluginFactory(loaders));
-    const state = await scope.router.start(req.url);
+    await scope.router.start(req.url);
 
     res.end(renderToString(<App />));
+  } catch (error) {
+    if (req.signal.aborted) return; // closed: neither a page nor an error
+    throw error;
   } finally {
     await scope.dispose();
   }
@@ -148,17 +164,26 @@ export async function render(req: express.Request, res: express.Response) {
 
 `createRequestScope` returns `{ router, signal, dispose }`, plus an async-disposal member for `await using`:
 
-- `router` — cloned router with `abortSignal: request.signal` already injected as a dependency.
-- `signal` — the same `AbortSignal` (handy for piping into `renderToReadableStream({ signal })`).
-- `dispose()` — detaches the `req.on("close")` listener (Node path) and calls `router.dispose()`.
+- `router` — cloned router with `abortSignal: request.signal` already injected as a dependency; it stops when that signal aborts.
+- `signal` — the request's own `AbortSignal` (handy for piping into `renderToReadableStream({ signal })`).
+- `dispose()` — removes the scope's `abort` listener from the request's signal and calls `router.dispose()`. `scope.router.dispose()` alone leaves the listener on the signal, and its abort then stops nothing.
 
-Where the `await using` syntax is available, the shorter form works:
+A request is closed when its `signal` aborts, and only then. A `start()` still running then rejects with `CANCELLED`, before the commit and after it, and so does a `start()` of a request closed before it, once its interceptor chain reaches the scope's own start interceptor — one added after the scope that settles before it calls `next()` keeps its own outcome. So the entries above ask `signal.aborted` in their `catch`, not the code of the rejection: a closed request whose `start()` or render rejects gets neither a page nor an error. If the request closes while the render runs and the render resolves, the entry returns that page to a client that is gone. [ssr-utils](./ssr-utils#createrequestscoperequest-base-deps) names the Node versions on which `req.signal` aborts only when the client goes away, and what to pass on the others.
+
+Where the `await using` syntax is available, it takes the place of `finally`:
 
 ```typescript
 async function render(request: Request) {
   await using scope = createRequestScope(request, baseRouter, { db });
   scope.router.usePlugin(ssrDataPluginFactory(loaders));
-  return await renderShell(scope.router, request.url);
+  try {
+    const { pathname, search } = new URL(request.url);
+    await scope.router.start(pathname + search);
+    return await renderShell(scope.router);
+  } catch (error) {
+    if (request.signal.aborted) return new Response(null); // closed: neither a page nor an error
+    throw error;
+  }
 }
 ```
 
@@ -218,11 +243,16 @@ import type {
 } from "@real-router/ssr-utils";
 import type * as express from "express";
 
-export async function render(url: string, res: express.Response) {
+export async function render(
+  url: string,
+  req: express.Request,
+  res: express.Response,
+) {
   try {
     const state = await router.start(url);
     return renderHtml(state);
   } catch (error) {
+    if (req.signal.aborted) return; // closed: neither a page nor an error
     // `error` is `unknown`; each class's literal `code` narrows the union
     const failure = error as LoaderTimeout | LoaderNotFound | LoaderRedirect;
 

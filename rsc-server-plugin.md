@@ -407,11 +407,12 @@ const loaders: RscLoaderFactoryMap = {
 };
 
 // In the RSC fetch handler:
-export async function handler(pathname: string) {
+export async function handler(pathname: string, request: Request) {
   try {
     const state = await router.start(pathname);
     return new Response(renderToReadableStream(buildRscPayload(state)));
   } catch (error) {
+    if (request.signal.aborted) return new Response(null); // a closed request: neither a page nor an error
     // `error` is `unknown`; each class's literal `code` narrows the union
     const failure = error as LoaderNotFound | LoaderRedirect | LoaderTimeout;
 
@@ -480,7 +481,7 @@ Each plugin refuses a second registration on a router that already carries it �
 
 ### Loader errors propagate
 
-If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. On the `start()` path the loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true` — on SSR the per-request router is discarded, on the client it stays consistent with the observed success. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
+If a loader throws (sync or async), the error propagates through the `start()` promise — caller's `try/catch` handles it. Same for `getResult` in `rscActionPluginFactory`. On the `start()` path the loader runs *after* the state commits and `TRANSITION_SUCCESS` fires, so the rejection does **not** un-start the router: the committed state stands and `isActive()` stays `true`. If the router is stopped while the loader runs — `createRequestScope` stops it when the request closes — `start()` rejects with `CANCELLED` instead and the router is stopped ([`start()`](start#edge-cases)). On SSR the per-request router is discarded, on the client it stays consistent with the observed success. With `invalidate(...)`, a loader rejection on the next navigation rejects that `navigate()` promise and **leaves the stale flag set** so a retry re-runs the loader. See [§10](#10-typed-loader-errors-and-withtimeout) for HTTP-status mapping via the typed errors.
 
 ### `invalidate(router, "rsc")` is fire-and-forget
 

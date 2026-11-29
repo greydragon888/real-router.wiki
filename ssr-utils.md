@@ -56,8 +56,6 @@ import type {
   Serialize,
   StaticPathEntries,
   RequestScope,
-  RequestScopeSource,
-  IncomingMessageLike,
   RequestLike,
 } from "@real-router/ssr-utils";
 ```
@@ -311,13 +309,13 @@ page that would silently go missing:
 
 ### `createRequestScope(request, base, deps?)`
 
-Builds a per-request router scope: clones `base` (via `cloneRouter`), attaches an `AbortSignal` tied to the request's lifetime, and exposes `dispose()` plus an async-disposal member for `await using`. Replaces the four-step boilerplate every server entry otherwise repeats (new `AbortController`, listen for close, `cloneRouter` with the signal injected, `try/finally` disposal).
+Builds a per-request router scope: clones `base` (via `cloneRouter`) with the request's `signal` as its `abortSignal` dependency, stops the clone when that signal aborts, and exposes `dispose()` plus an async-disposal member for `await using`.
 
 **Signature:**
 
 ```typescript
 declare function createRequestScope<D extends DefaultDependencies = DefaultDependencies>(
-  request: RequestScopeSource,
+  request: RequestLike,
   base: Router<D>,
   deps?: Partial<D>,
 ): RequestScope<D>;
@@ -327,16 +325,20 @@ declare function createRequestScope<D extends DefaultDependencies = DefaultDepen
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `request` | `IncomingMessageLike \| RequestLike` | Node's `http.IncomingMessage` (or anything with `.on("close", …)`), or a Web `Request` (or anything carrying an `AbortSignal`) |
+| `request` | `RequestLike` | Anything whose `signal` is an `AbortSignal`: a Web `Request`, or Node's `http.IncomingMessage` through its `req.signal` |
 | `base` | `Router<D>` | The base/template router to clone per request |
-| `deps` | `Partial<D>` | Per-request dependency overrides, merged over `base`'s dependencies. `abortSignal` is injected automatically and wins over any caller-supplied value |
+| `deps` | `Partial<D>` | Per-request dependency overrides, merged over `base`'s dependencies. The request's `signal` is injected as `abortSignal` and wins over any caller-supplied value |
 
 **Returns:** `RequestScope<D>` — `{ router, signal, dispose }`, plus an
 async-disposal member holding the same function as `dispose`. Its key is a
 symbol on every runtime, never a stray string key; how it is chosen is in the
 `createRequestScope` JSDoc.
 
-**Example — explicit dispose (works on every runtime):**
+**When the request closes.** A request is closed when its `signal` aborts, and only then. The scope then stops `scope.router`: the signals of a guard still running and of `lifecycle-plugin`'s hooks abort, and a `start()` still running rejects with `CANCELLED` — before the commit, and after it while a start interceptor such as an SSR loader still works. A `start()` of a request closed before it rejects the same way once its interceptor chain reaches the scope's own start interceptor: one added after the scope runs first, and if it settles before it calls `next()`, its outcome stands. The start interceptors of this repository's plugins call `next()` before they wait on anything. A React render started after the close throws on `useRoute`, since the stopped router has no active route. So the entries below ask `req.signal.aborted` in their `catch`, not the code of a rejection: a closed request whose `start()` or render rejects gets neither a page nor an error. If the request closes while the render runs and the render resolves, the entry returns that page to a client that is gone.
+
+> ⚠ A Node request's `req.signal` aborts only when the client goes away from Node 24.20.0 on the 24 line and 26.7.0 on the 26 line. On 24.16–24.19 and 26.1–26.6 it also aborts once the request message completes normally, so there the scope stops `scope.router` at that moment, while the client may still wait for its response. On 26.0, before 24.16 and on Node 22 a request has no `signal`, and `createRequestScope(req)` throws a `TypeError`. On all of these versions, pass an object whose `signal` aborts only when the client goes away.
+
+**Example — explicit dispose (works with every toolchain):**
 
 ```typescript
 import { createRequestScope } from "@real-router/ssr-utils";
@@ -345,7 +347,11 @@ export async function render(url: string, req: IncomingMessage) {
   const scope = createRequestScope(req, baseRouter, { currentUser });
   try {
     scope.router.usePlugin(ssrDataPluginFactory(loaders));
-    return await renderShell(scope.router, url);
+    await scope.router.start(url);
+    return await renderShell(scope.router);
+  } catch (error) {
+    if (req.signal.aborted) return undefined; // closed: neither a page nor an error
+    throw error;
   } finally {
     await scope.dispose();
   }
@@ -359,18 +365,29 @@ JSDoc names the one toolchain it does not):**
 export async function render(url: string, req: IncomingMessage) {
   await using scope = createRequestScope(req, baseRouter, { currentUser });
   scope.router.usePlugin(ssrDataPluginFactory(loaders));
-  return await renderShell(scope.router, url);
+  try {
+    await scope.router.start(url);
+    return await renderShell(scope.router);
+  } catch (error) {
+    if (req.signal.aborted) return undefined; // closed: neither a page nor an error
+    throw error;
+  }
 }
 ```
 
-**Example — Web runtime (signal already on the request):**
+**Example — Web runtime (the signal is on the request):**
 
 ```typescript
 async function handler(request: Request) {
   const scope = createRequestScope(request, baseRouter, { db });
   try {
     scope.router.usePlugin(rscServerPluginFactory(loaders));
-    return await renderShell(scope.router, request.url);
+    const { pathname, search } = new URL(request.url);
+    await scope.router.start(pathname + search);
+    return await renderShell(scope.router);
+  } catch (error) {
+    if (request.signal.aborted) return new Response(null); // closed: neither a page nor an error
+    throw error;
   } finally {
     await scope.dispose();
   }
@@ -454,16 +471,9 @@ interface RequestScope<D extends DefaultDependencies = DefaultDependencies>
 }
 ```
 
-### `RequestScopeSource`
+### `RequestLike`
 
 ```typescript
-type RequestScopeSource = IncomingMessageLike | RequestLike;
-
-interface IncomingMessageLike {
-  on: (event: "close", listener: () => void) => unknown;
-  removeListener?: (event: "close", listener: () => void) => unknown;
-}
-
 interface RequestLike {
   signal: AbortSignal;
 }
