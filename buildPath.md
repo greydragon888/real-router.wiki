@@ -150,7 +150,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 
 Method has no side effects — it's a pure function.
 
-**Note**: The encoder receives a live copy — not frozen, and a write into it does not throw: it lands in the URL this call prints (see the encoder examples below). The caller's own bag is not touched.
+**Note**: The encoder receives a live copy — not frozen, and a write into it does not throw: it lands in the URL this call prints (see the encoder examples below). Writing its keys does not touch the caller's own bag; a nested value is still the caller's.
 
 ### Interceptor Pipeline
 
@@ -450,7 +450,7 @@ router.buildPath("user", inheriting); // "/user/42" (not "inherited")
 ### Guarantees
 
 - Pure function without side effects
-- The encoder gets a copy, so the caller's params are not mutated (the copy itself is not frozen)
+- The encoder gets a shallow copy, so writing its keys does not mutate the caller's params, while a nested value it edits in place is still the caller's (the copy itself is not frozen)
 - URL encoding for special characters and Unicode
 - defaultParams merged with params; defaultSearch merged into the query channel
 - The URL matches what `navigate` commits for the same intent — including when no query channel is named

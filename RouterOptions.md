@@ -422,6 +422,8 @@ router.usePlugin(() => ({
 
 When `true` (the default), `matchPath()` returns `state.path` rebuilt via `buildPath()` — applying `forwardTo` aliases, encoders, `defaultParams` merging, and trailing-slash normalization per `trailingSlash`. When `false`, `state.path` is the original URL verbatim.
 
+Under `true` the encoder works on a shallow copy of the matched values, and a rebuild that throws keeps the original URL, as `false` does. See [matchPath — Path Normalization](./matchPath#path-normalization).
+
 See [`trailingSlash: "preserve"`](#trailingslash) for how these two options interact (the source path's trailing-slash choice wins).
 
 ### logger

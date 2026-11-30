@@ -73,6 +73,7 @@ pluginApi.matchPath<P extends Params = Params>(
 | ------------------- | ----------------------------------------------------------------- |
 | `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}` |
 | Decoder throws      | Error propagated (not suppressed)                                 |
+| Encoder throws, or what it returns cannot be printed (`rewritePathOnMatch: true`) | Not thrown — the match keeps the source path, as under `rewritePathOnMatch: false` |
 | A matched route has a dynamic `forwardTo` | the four refusals of [forwardState](./forwardState) propagate — `matchPath` resolves the forward, and they throw synchronously out of it |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
@@ -154,6 +155,8 @@ const state = api.matchPath("/user/123/");
 ```
 
 The `"preserve"` case is honoured even though the matcher builds the canonical path without a trailing slash: the source path's trailing-slash choice is re-attached afterwards. See [RouterOptions — trailingSlash](./RouterOptions#trailingslash).
+
+The encoder works on a shallow copy of each channel, as at [`buildPath`](./buildPath): writing a channel's keys does not reach the returned `params` or `search`, though a nested value it edits in place still does. A rebuild that throws keeps the source path, as `rewritePathOnMatch: false` does: an encoder that cannot print what its decoder made of a URL — an Invalid Date from `/day/garbage` — does not fail the match.
 
 ### Router Options That Affect Matching
 
