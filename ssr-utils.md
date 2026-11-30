@@ -298,7 +298,14 @@ page that would silently go missing:
 - **A supplied key that cannot reach the URL** — a name the route declares with
   `?` handed in `params`, or one it declares nowhere that the active
   `queryParamsMode` will not print. Every entry differing only in that key would
-  generate the same file.
+  generate the same file. A key whose value prints as nothing throws as well —
+  `null` under `nullFormat: "hidden"`, or a value the route's `encodeParams`
+  leaves out — unless the route's `defaultSearch` or `decodeParams` gives it
+  back: the check cannot tell it from a key that never prints, so leave the key
+  out of that entry. So does a key the route's `decodeParams` drops, or one the
+  URL loses to another route: `/:slug` given `about` builds `/about`, which a
+  static `/about` takes. An empty array in `search` counts as absence, as
+  `undefined` does, so `{ search: { tags: [] } }` builds the URL without `tags`.
 - **An enumerated leaf that declares `forwardTo` whose target the manifest
   lacks** — a `<Link>` renders where the click lands, so the href names the
   target's URL. An entry supplied for the source alone writes a file nobody
