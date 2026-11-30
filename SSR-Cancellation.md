@@ -8,8 +8,13 @@
 // Web runtime — request already carries `request.signal`:
 const router = cloneRouter(base, { abortSignal: request.signal });
 router.usePlugin(ssrDataPluginFactory(loaders));
-const { pathname, search } = new URL(request.url);
-const state = await router.start(pathname + search);
+try {
+  const { pathname, search } = new URL(request.url);
+  const state = await router.start(pathname + search);
+  // … render the page from `state`
+} finally {
+  router.dispose();
+}
 ```
 
 ```typescript
@@ -17,9 +22,13 @@ const state = await router.start(pathname + search);
 import { createRequestScope } from "@real-router/ssr-utils";
 const scope = createRequestScope(request, baseRouter, { db });
 scope.router.usePlugin(ssrDataPluginFactory(loaders));
-const { pathname, search } = new URL(request.url);
-const state = await scope.router.start(pathname + search);
-await scope.dispose(); // removes the scope's listener from the request's signal and disposes the cloned router
+try {
+  const { pathname, search } = new URL(request.url);
+  const state = await scope.router.start(pathname + search);
+  // … render the page from `state`
+} finally {
+  await scope.dispose(); // removes the scope's listener from the request's signal and disposes the cloned router
+}
 ```
 
 ## Why cancellation matters in SSR

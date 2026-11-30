@@ -55,19 +55,21 @@ const loaders: RscLoaderFactoryMap = {
 const router = cloneRouter(baseRouter, requestDeps);
 router.usePlugin(rscServerPluginFactory(loaders));
 
-const state = await router.start(req.url);
-// state.context.rsc — ReactNode | undefined
+try {
+  const state = await router.start(req.url);
+  // state.context.rsc — ReactNode | undefined
 
-// 1) Pipe Flight payload (renderer is YOURS)
-if (state.context.rsc) {
-  const flightStream = renderToReadableStream(state.context.rsc);
-  // … write to HTTP response or inject inline into HTML
+  // 1) Pipe Flight payload (renderer is YOURS)
+  if (state.context.rsc) {
+    const flightStream = renderToReadableStream(state.context.rsc);
+    // … write to HTTP response or inject inline into HTML
+  }
+
+  // 2) Serialize state for client hydration — strip "rsc" (not JSON-serializable)
+  const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
+} finally {
+  router.dispose();
 }
-
-// 2) Serialize state for client hydration — strip "rsc" (not JSON-serializable)
-const ssrJson = serializeRouterState(state, { excludeContext: ["rsc"] });
-
-router.dispose();
 ```
 
 ## 4. Configuration

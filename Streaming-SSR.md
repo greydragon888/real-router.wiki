@@ -123,39 +123,47 @@ export async function render(url: string) {
   const router = cloneRouter(baseRouter);
   router.usePlugin(ssrDataPluginFactory(loaders));
 
-  const state = await router.start(url);
-  const reactStream = await renderToReadableStream(
-    <RouterProvider router={router}>
-      <App />
-    </RouterProvider>,
-  );
+  // The server gets `cleanup` only from a resolved render(), so a throw from
+  // anything below disposes of the router here.
+  try {
+    const state = await router.start(url);
+    const reactStream = await renderToReadableStream(
+      <RouterProvider router={router}>
+        <App />
+      </RouterProvider>,
+    );
 
-  const deferred =
-    (state.context as { ssrDataDeferred?: Record<string, Promise<unknown>> })
-      .ssrDataDeferred ?? {};
+    const deferred =
+      (state.context as { ssrDataDeferred?: Record<string, Promise<unknown>> })
+        .ssrDataDeferred ?? {};
 
-  // Wrap the React stream — settle scripts ride the same chunked transfer,
-  // interleaved with React's body chunks in promise-resolution order.
-  const stream = injectDeferredScripts(reactStream, deferred, {
-    bootstrap: false, // emit bootstrap separately into <head> for clean React hydration
-  });
+    // Wrap the React stream — settle scripts ride the same chunked transfer,
+    // interleaved with React's body chunks in promise-resolution order.
+    const stream = injectDeferredScripts(reactStream, deferred, {
+      bootstrap: false, // emit bootstrap separately into <head> for clean React hydration
+    });
 
-  // Strip live promises from the JSON state — only the keys list ships in
-  // __SSR_STATE__; the client plugin reconstructs registry-backed promises
-  // from the keys (and the inline settle scripts resolve them).
-  const ssrJson = serializeRouterState(state, {
-    excludeContext: ["ssrDataDeferred"],
-  });
+    // Strip live promises from the JSON state — only the keys list ships in
+    // __SSR_STATE__; the client plugin reconstructs registry-backed promises
+    // from the keys (and the inline settle scripts resolve them).
+    const ssrJson = serializeRouterState(state, {
+      excludeContext: ["ssrDataDeferred"],
+    });
 
-  return {
-    stream,
-    ssrJson,
-    statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
-    deferBootstrap: Object.keys(deferred).length > 0
-      ? `<script>${getDeferBootstrapScript()}</script>`
-      : "",
-    cleanup: () => router.dispose(),
-  };
+    return {
+      stream,
+      ssrJson,
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+      deferBootstrap: Object.keys(deferred).length > 0
+        ? `<script>${getDeferBootstrapScript()}</script>`
+        : "",
+      cleanup: () => router.dispose(),
+    };
+  } catch (error) {
+    router.dispose();
+
+    throw error;
+  }
 }
 ```
 
@@ -165,34 +173,46 @@ export async function render(url: string) {
 
 ```typescript
 app.get("/{*path}", async (req, res) => {
-  const { stream, ssrJson, statusCode, deferBootstrap, cleanup } =
-    await module.render(req.originalUrl);
+  let cleanup: (() => void) | undefined;
 
-  const ssrScript = `<script>window.__SSR_STATE__=${ssrJson}</script>`;
-  const templateWithState = template
-    .replace("<!--defer-bootstrap-->", deferBootstrap)   // installs __rrDeferRegistry__ in <head>
-    .replace("<!--ssr-state-->", ssrScript);
-  const [headPart, footerPart] = templateWithState.split("<!--ssr-outlet-->");
+  try {
+    const result = await module.render(req.originalUrl);
 
-  res.status(statusCode);
-  res.set("Content-Type", "text/html; charset=utf-8");
-  res.set("Transfer-Encoding", "chunked");
-  res.write(headPart);
+    cleanup = result.cleanup;
 
-  const reader = stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    res.write(Buffer.from(value));
+    const { stream, ssrJson, statusCode, deferBootstrap } = result;
+
+    const ssrScript = `<script>window.__SSR_STATE__=${ssrJson}</script>`;
+    const templateWithState = template
+      .replace("<!--defer-bootstrap-->", deferBootstrap)   // installs __rrDeferRegistry__ in <head>
+      .replace("<!--ssr-state-->", ssrScript);
+    const [headPart, footerPart] = templateWithState.split("<!--ssr-outlet-->");
+
+    res.status(statusCode);
+    res.set("Content-Type", "text/html; charset=utf-8");
+    res.set("Transfer-Encoding", "chunked");
+    res.write(headPart);
+
+    const reader = stream.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(Buffer.from(value));
+    }
+
+    res.write(footerPart);
+    res.end();
+  } finally {
+    // Dispose of the router once render() has resolved, whether the pump
+    // ends or throws.
+    cleanup?.();
   }
-
-  res.write(footerPart);
-  res.end();
-  cleanup();
 });
 ```
 
 The server splits the HTML template at `<!--ssr-outlet-->`, writes the head immediately (including the defer-registry bootstrap), pipes React's streamed chunks **plus** the inline settle scripts into the body, then writes the footer. The bootstrap defines `__rrDefer__`/`__rrDeferError__` global functions on `globalThis` before any settle script runs, so each settle resolves its registry entry deterministically. Browsers begin parsing as bytes arrive.
+
+`cleanup()` sits in `finally`, so a stream that errors mid-pump disposes of the router too. The server receives `cleanup` only from a resolved `render()`, which is why `render()` disposes of the router itself when a step inside its `try` throws.
 
 Note `index.html` needs a placeholder in `<head>`:
 

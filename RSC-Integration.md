@@ -173,27 +173,31 @@ export async function renderHTML(
   // Lightweight router instance for <RouterProvider> — no plugin, no DI.
   // The actual rendered tree comes from `payload`, not from the router state.
   const router = createAppRouter();
-  await hydrateRouter(router, ssrState);
 
-  const clientBootstrap =
-    await import.meta.viteRsc.loadBootstrapScriptContent("index");
+  // Disposed in `finally`, so a shell render that rejects disposes of it too.
+  try {
+    await hydrateRouter(router, ssrState);
 
-  const htmlStream = await renderToReadableStream(
-    <App router={router} payload={payload} />,
-    {
-      // __SSR_STATE__ travels alongside the bootstrap import — both inline.
-      bootstrapScriptContent: `window.__SSR_STATE__=${ssrState};\n${clientBootstrap}`,
-    },
-  );
+    const clientBootstrap =
+      await import.meta.viteRsc.loadBootstrapScriptContent("index");
 
-  const finalStream = htmlStream.pipeThrough(injectRSCPayload(flightForBrowser));
+    const htmlStream = await renderToReadableStream(
+      <App router={router} payload={payload} />,
+      {
+        // __SSR_STATE__ travels alongside the bootstrap import — both inline.
+        bootstrapScriptContent: `window.__SSR_STATE__=${ssrState};\n${clientBootstrap}`,
+      },
+    );
 
-  router.dispose();
+    const finalStream = htmlStream.pipeThrough(injectRSCPayload(flightForBrowser));
 
-  return new Response(finalStream, {
-    status: statusCode,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
+    return new Response(finalStream, {
+      status: statusCode,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  } finally {
+    router.dispose();
+  }
 }
 ```
 
@@ -202,7 +206,7 @@ A few non-obvious details:
 - **`rscStream.tee()`** — split once on the server. The plugin-rsc `/ssr` flavor of `createFromReadableStream` desuspends Server Components for the HTML pass; the other branch streams chunks for inline injection so the client doesn't have to round-trip for them.
 - **`React.use(payload)` is in `App.tsx`** — see below. `entry.ssr.tsx` only sets up the streams and renders `<App>`; `App` itself owns the Flight desuspend.
 - **`loadBootstrapScriptContent("index")`** — resolves the client entry's hashed asset path (`/assets/index-XXX.js`) in production; in dev it returns the source path. Without it, you'd hard-code `/src/entry.browser.tsx` which only exists in dev.
-- **`router.dispose()` after `await renderToReadableStream`** — safe because `renderToReadableStream` waits for the shell to be ready (which, with `use(payload)` at the App level, means the entire Server Component tree has desuspended).
+- **`router.dispose()` in `finally`** — it runs once `renderToReadableStream` has the shell ready (which, with `use(payload)` at the App level, means the entire Server Component tree has desuspended), and also when the shell render rejects.
 
 ---
 
@@ -442,18 +446,20 @@ export async function handleRsc(request: Request): Promise<Response> {
     rscActionPluginFactory(() => actionResult),  // closure-captures live mutation
   );
 
-  const state = await router.start(new URL(request.url).pathname);
+  try {
+    const state = await router.start(new URL(request.url).pathname);
 
-  // buildRscPayload reads state.context.rsc + state.context.rscAction
-  // and omits returnValue/formState when undefined — type-safe under
-  // exactOptionalPropertyTypes.
-  const flight = renderToReadableStream(buildRscPayload(state));
+    // buildRscPayload reads state.context.rsc + state.context.rscAction
+    // and omits returnValue/formState when undefined — type-safe under
+    // exactOptionalPropertyTypes.
+    const flight = renderToReadableStream(buildRscPayload(state));
 
-  router.dispose();
-
-  return new Response(flight, {
-    headers: { "Content-Type": "text/x-component" },
-  });
+    return new Response(flight, {
+      headers: { "Content-Type": "text/x-component" },
+    });
+  } finally {
+    router.dispose();
+  }
 }
 ```
 
