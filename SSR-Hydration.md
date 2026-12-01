@@ -8,11 +8,12 @@ In SSR, the server resolves a URL into a State (running `matchPath`, `forwardSta
 
 The canonical URL — `state.path` — is the source of truth. Real-router's `start(path)` deterministically reproduces the server's State on the client, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router.
 
-This page covers two helpers in `@real-router/ssr-utils` for the SSR transport layer:
+This page covers three helpers of `@real-router/ssr-utils` for the SSR transport layer:
 
 | Helper                                            | Purpose                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
 | `serializeRouterState(state, options?)`           | XSS-safe JSON of State, strips per-navigation `transition` meta. `options.serialize` plugs a custom serializer (`devalue.stringify` / `superjson.stringify`) for non-JSON types — see [Non-JSON types](#non-json-types-via-devalue--superjson). |
+| `serializeState(data, options?)`                  | XSS-safe JSON of data for a `<script>` — a store's snapshot, say ([Data in a Store](#data-in-a-store)). `options.serialize` plugs a custom serializer the same way. |
 | `hydrateRouter(router, source, options?)`         | Convenience: parses JSON (if string), calls `router.start(state.path)`. `options.deserialize` matches the custom serializer (`devalue.parse` / `superjson.parse`). |
 
 ## Quick Start
@@ -399,7 +400,230 @@ const initialData = ssrState?.context?.data;
 if (ssrState) await hydrateRouter(router, ssrState);
 ```
 
-Outside the SSR loader plugins the router does not carry `state.context` across hydration — plugins write context on the client during their own lifecycle hooks. For server-rendered data that lives outside the router, manage it at the data layer (TanStack Query `dehydrate`/`hydrate`, store rehydration, or a plugin's own initial-data option).
+Outside the SSR loader plugins the router does not carry `state.context` across hydration — plugins write context on the client during their own lifecycle hooks. For server-rendered data that lives outside the router, manage it at the data layer (TanStack Query `dehydrate`/`hydrate`, store rehydration, or a plugin's own initial-data option); [Data in a Store](#data-in-a-store) shows a store.
+
+## Data in a Store
+
+When the data lives in a store and the route hooks load it — [Data Loading § Server-Rendered Data](./Data-Loading#server-rendered-data) — the page carries two payloads: the router state and the store's snapshot. The client puts the snapshot into its store before the router starts.
+
+The server waits for the request's store, renders one snapshot of it, and writes that snapshot into the page next to `serializeRouterState(state)`; `serializeState` escapes it the same way:
+
+```tsx
+import { UNKNOWN_ROUTE } from "@real-router/core";
+import { RouterProvider } from "@real-router/react";
+import {
+  LoaderTimeout,
+  createRequestScope,
+  serializeRouterState,
+  serializeState,
+  withTimeout,
+} from "@real-router/ssr-utils";
+import { renderToString } from "react-dom/server";
+
+import { App } from "./App";
+import { catalog } from "./catalog";
+import { createAppRouter } from "./router/createAppRouter";
+import { StoreProvider } from "./StoreProvider";
+import { createStore } from "./store";
+
+import type { Store } from "./store";
+import type { State } from "@real-router/core";
+import type { RequestLike } from "@real-router/ssr-utils";
+
+/** How long a request waits for its store before the page goes out without what is missing. */
+export const STORE_BUDGET_MS = 1000;
+
+/** Never started: each request runs on a clone of it, made by `createRequestScope`. */
+const baseRouter = createAppRouter({ api: catalog });
+
+export interface RenderResult {
+  html: string;
+  /** The router state and the store snapshot, as a `<script>` for the client entry. */
+  state: string;
+  statusCode: number;
+}
+
+async function waitForStore(store: Store, routeName: string): Promise<void> {
+  try {
+    await withTimeout(routeName, STORE_BUDGET_MS, () => store.settled());
+  } catch (error) {
+    // Past the budget the page goes out with what the store holds; the
+    // browser loads the rest when the hooks run on hydration.
+    if (!(error instanceof LoaderTimeout)) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Renders `url` for `request`, or resolves `undefined` when the request is
+ * closed — when its `signal` aborts: the client went away, and a closed
+ * request gets neither a page nor an error.
+ */
+export async function render(
+  url: string,
+  request: RequestLike,
+): Promise<RenderResult | undefined> {
+  // A store of the request's own: one shared by the requests would put one
+  // request's data into another's snapshot.
+  const store = createStore();
+  const scope = createRequestScope(request, baseRouter, { store });
+
+  try {
+    let state: State;
+
+    try {
+      // `start()` commits the route and runs its `onNavigate` hook, which
+      // starts the load into the store.
+      state = await scope.router.start(url);
+    } catch (error) {
+      // Closed already: `start()` rejects with `CANCELLED`.
+      if (request.signal.aborted) {
+        return undefined;
+      }
+
+      throw error;
+    }
+
+    await waitForStore(store, state.name);
+
+    // Closed while the store waited: the request's router is stopped, and
+    // the page is not rendered.
+    if (request.signal.aborted) {
+      return undefined;
+    }
+
+    // One snapshot for what the page renders and what it carries for the
+    // client's store, so the two cannot differ.
+    const snapshot = store.snapshot();
+    const html = renderToString(
+      <StoreProvider store={store} serverSnapshot={snapshot}>
+        <RouterProvider router={scope.router}>
+          <App />
+        </RouterProvider>
+      </StoreProvider>,
+    );
+
+    return {
+      html,
+      state: `<script>window.__SSR_STATE__=${serializeRouterState(state)};window.__STORE_STATE__=${serializeState(snapshot)}</script>`,
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    await scope.dispose();
+  }
+}
+```
+
+The client builds its store from the snapshot, then calls `hydrateRouter`. The hooks run on that start as on any other: they find the server's data in the store and load only what the server did not send — a route that missed the server's deadline, say:
+
+```tsx
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { RouterProvider } from "@real-router/react";
+import { hydrateRouter } from "@real-router/ssr-utils";
+import { hydrateRoot } from "react-dom/client";
+
+import { App } from "./App";
+import { clientApi } from "./client-api";
+import { createAppRouter } from "./router/createAppRouter";
+import { StoreProvider } from "./StoreProvider";
+import { createStore } from "./store";
+
+import type { SerializedRouterState } from "@real-router/ssr-utils";
+
+declare global {
+  var __SSR_STATE__: SerializedRouterState | undefined;
+
+  var __STORE_STATE__: Record<string, unknown> | undefined;
+}
+
+// The snapshot goes into the store before the router starts: the hooks that
+// run on hydration find the server's data there and load only what the
+// server did not send.
+const serverSnapshot = globalThis.__STORE_STATE__ ?? {};
+const store = createStore(serverSnapshot);
+const router = createAppRouter({ api: clientApi, store });
+
+router.usePlugin(browserPluginFactory());
+
+const ssrState = globalThis.__SSR_STATE__;
+
+await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+
+const rootElement = document.querySelector("#root");
+
+if (rootElement) {
+  hydrateRoot(
+    rootElement,
+    <StoreProvider store={store} serverSnapshot={serverSnapshot}>
+      <RouterProvider router={router}>
+        <App />
+      </RouterProvider>
+    </StoreProvider>,
+  );
+}
+```
+
+React hydrates from the snapshot too. A load can land in the store before `hydrateRoot` renders — one that a client-side cache answers at once, say — and a page that read the live store would then render other markup than the server sent. The third argument of `useSyncExternalStore` reads the server's snapshot: React calls it while it hydrates and reads the store after:
+
+```tsx
+import { createContext, use, useMemo, useSyncExternalStore } from "react";
+
+import type { Store } from "./store";
+import type { JSX, ReactNode } from "react";
+
+interface StoreContextValue {
+  store: Store;
+  serverSnapshot: Record<string, unknown>;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+/**
+ * Hands the pages the store of this render — on the server the request's own,
+ * in the browser the one made from the server's snapshot — and that snapshot.
+ */
+export function StoreProvider({
+  store,
+  serverSnapshot,
+  children,
+}: {
+  store: Store;
+  /** The data the server rendered the page with. */
+  serverSnapshot: Record<string, unknown>;
+  children: ReactNode;
+}): JSX.Element {
+  const value = useMemo(
+    () => ({ store, serverSnapshot }),
+    [store, serverSnapshot],
+  );
+
+  return <StoreContext value={value}>{children}</StoreContext>;
+}
+
+/**
+ * Reads `key` from the store, and renders again when the store changes.
+ * Hydration reads it from the server's snapshot instead, so a load that lands
+ * before hydration does not change what hydration renders.
+ */
+export function useStoreValue(key: string): unknown {
+  const context = use(StoreContext);
+
+  if (!context) {
+    throw new Error("useStoreValue must be used within a StoreProvider");
+  }
+
+  const { store, serverSnapshot } = context;
+
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.get(key),
+    () => serverSnapshot[key],
+  );
+}
+```
+
+The [`ssr-store` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) holds the rest of the app.
 
 ## Non-JSON types via devalue / superjson
 
@@ -517,3 +741,4 @@ Bypassing those interceptors on the client (an alternative considered and reject
 - [@real-router/ssr-data-plugin](./ssr-data-plugin) — Per-route data loading on `start()`
 - [@real-router/rsc-server-plugin](./rsc-server-plugin) — Per-route ReactNode (RSC payload) loading on `start()`
 - [Server-Side Rendering](./ssr) — Full SSR overview
+- [Data Loading § Server-Rendered Data](./Data-Loading#server-rendered-data) — Data in a store, loaded by the route hooks on the server and in the browser

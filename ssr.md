@@ -172,6 +172,8 @@ The interceptor wraps `start()`: after route resolution, it calls the matching l
 
 See [ssr-data-plugin](./ssr-data-plugin) for full API and configuration.
 
+Data that lives in a store loads in the route hooks of [`lifecycle-plugin`](./lifecycle-plugin) instead, on the server as in the browser, and the server waits for the store before it renders: [Data Loading § Store-Backed Data](./Data-Loading#store-backed-data).
+
 ---
 
 ## State Serialization

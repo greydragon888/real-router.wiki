@@ -448,6 +448,354 @@ The plugin system gives you the hook (`onTransitionSuccess`). What you put insid
 
 ## Server-Rendered Data
 
+A server-rendered page needs its data before its HTML renders. How the server waits for the data depends on where it lives:
+
+- **In a store** — the [architecture](#architecture) of this page. The route hooks load on the server as they do in the browser, and the server waits for the store: [Store-Backed Data](#store-backed-data).
+- **In `state.context`** — data the route itself carries, which a loader plugin resolves during `start()`: [Loader Plugins](#loader-plugins).
+
+Keep each piece of data on one path. An `onNavigate` hook that loads what a loader also loads repeats that load on `start()`: next to the loader on a server whose router carries `lifecycle-plugin`, and on hydration, where the loader is skipped.
+
+### Store-Backed Data
+
+The router, the store and the UI keep their roles on the server; what changes is who waits. The server waits for its store before it renders, and the browser starts from what the server sent. The [`ssr-store` example](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) (React) runs this path in its end-to-end tests, and the blocks below come from it and from the examples' shared store, [`examples/shared/store.ts`](https://github.com/greydragon888/real-router/blob/master/examples/shared/store.ts).
+
+**The store tracks what it loads.** Besides reading and writing, it counts each load it is handed as pending until the load settles, tells when none is pending, and gives its data as a plain object — the snapshot the server sends:
+
+```typescript
+export interface Store {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+  subscribe: (listener: () => void) => () => void;
+  clear: () => void;
+  /** Counts `work` as pending until it settles, whatever its outcome. */
+  track: (work: PromiseLike<unknown>) => void;
+  /** Resolves once no tracked work is pending, work tracked meanwhile included. */
+  settled: () => Promise<void>;
+  /** The data as a plain object — what a server sends for the client's store. */
+  snapshot: () => Record<string, unknown>;
+}
+
+/**
+ * A store of its own, filled from `initial`: one per server request, or the
+ * client's, made from the snapshot the server sent.
+ */
+export function createStore(initial: Record<string, unknown> = {}): Store {
+  const data = new Map<string, unknown>(Object.entries(initial));
+  const listeners = new Set<() => void>();
+  const pending = new Set<Promise<void>>();
+
+  const notify = (): void => {
+    listeners.forEach((listener) => {
+      listener();
+    });
+  };
+
+  return {
+    get: (key) => data.get(key),
+    set: (key, value) => {
+      data.set(key, value);
+      notify();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+
+      return (): void => {
+        listeners.delete(listener);
+      };
+    },
+    clear: () => {
+      data.clear();
+      notify();
+    },
+    track: (work) => {
+      const done = Promise.resolve(work).then(
+        () => {
+          pending.delete(done);
+        },
+        () => {
+          pending.delete(done);
+        },
+      );
+
+      pending.add(done);
+    },
+    settled: async () => {
+      while (pending.size > 0) {
+        await Promise.all(pending);
+      }
+    },
+    snapshot: () => Object.fromEntries(data),
+  };
+}
+```
+
+**The hooks load into the store they get as a dependency.** A load skips a key the store already holds, the store tracks it, and the hook returns it, so `lifecycle-plugin` reports a failed load to the router's logger:
+
+```typescript
+/**
+ * Where the data comes from. The server entry reads the catalog in process
+ * (`src/catalog.ts`); the client entry calls the server's JSON API
+ * (`src/client-api.ts`). Every method rejects with `signal.reason` once
+ * `signal` aborts.
+ */
+export interface CatalogApi {
+  products: (signal: AbortSignal) => Promise<readonly Product[]>;
+  product: (id: string, signal: AbortSignal) => Promise<Product | null>;
+  report: (period: Period, signal: AbortSignal) => Promise<SalesReport>;
+}
+
+/** The router's dependencies: what the route hooks read through `getDependency`. */
+export interface AppDependencies {
+  api: CatalogApi;
+  store: Store;
+}
+```
+
+```typescript
+/**
+ * Loads `key` into `store`, unless the store already holds it: on the client
+ * after hydration it holds what the server's snapshot carried, and after an
+ * earlier visit what that visit loaded.
+ *
+ * The store tracks the load, so the server's `settled()` waits for it. The
+ * route hook returns it, so `lifecycle-plugin` reports a failed load to the
+ * router's logger and leaves out the hook's own abort.
+ */
+export function load(
+  store: Store,
+  key: string,
+  fetchValue: () => Promise<unknown>,
+): Promise<void> | undefined {
+  if (store.get(key) !== undefined) {
+    return undefined;
+  }
+
+  const work = fetchValue().then((value) => {
+    // `null` keeps a missing product in the store and in its snapshot,
+    // where `undefined` would drop out of the JSON.
+    store.set(key, value ?? null);
+  });
+
+  store.track(work);
+
+  return work;
+}
+```
+
+```typescript
+import type { Route } from "@real-router/core";
+
+/**
+ * Each route that shows data loads it in `onNavigate`, into the store it gets
+ * from the router's dependencies. The hook runs on the server, where the
+ * request's store waits for it, and in the browser, where the store starts
+ * from what the server sent.
+ */
+export const routes: Route<AppDependencies>[] = [
+  { name: "home", path: "/" },
+  {
+    name: "product",
+    path: "/products/:id",
+    onNavigate: (_router, getDependency) => (toState, _fromState, signal) => {
+      const id = productId(toState.params);
+
+      return load(getDependency("store"), productKey(id), () =>
+        getDependency("api").product(id, signal),
+      );
+    },
+  },
+];
+```
+
+**`lifecycle-plugin` is registered once, in the router factory both entries import.** The server runs each request on a clone of a base router this factory builds, and a clone carries the plugins of its base, so the server entry registers nothing for the hooks:
+
+```typescript
+import { createRouter } from "@real-router/core";
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+
+import type { Router } from "@real-router/core";
+
+/**
+ * The router factory both entries import. `lifecycle-plugin` is registered
+ * here and nowhere else: the server's request router is a clone of the base
+ * router built by this factory, and a clone carries the plugins of its base.
+ *
+ * The server's base router gets `api` alone; each request's scope adds that
+ * request's `store`. The client's router gets both.
+ */
+export function createAppRouter(
+  dependencies: Partial<AppDependencies>,
+): Router<AppDependencies> {
+  const router = createRouter<AppDependencies>(
+    routes,
+    { defaultRoute: "home", allowNotFound: true },
+    dependencies as AppDependencies,
+  );
+
+  router.usePlugin(lifecyclePluginFactory());
+
+  return router;
+}
+```
+
+**The server** gives each request a store of its own and a clone of the base router — [`createRequestScope`](./ssr-utils#createrequestscoperequest-base-deps) merges the store into the clone's dependencies — starts the clone, and waits for the store under a deadline, with `withTimeout` and `LoaderTimeout` of `@real-router/ssr-utils`. It renders one snapshot of the store and sends that snapshot next to the router state:
+
+```tsx
+import { UNKNOWN_ROUTE } from "@real-router/core";
+import { RouterProvider } from "@real-router/react";
+import {
+  LoaderTimeout,
+  createRequestScope,
+  serializeRouterState,
+  serializeState,
+  withTimeout,
+} from "@real-router/ssr-utils";
+import { renderToString } from "react-dom/server";
+
+import type { State } from "@real-router/core";
+import type { RequestLike } from "@real-router/ssr-utils";
+
+/** How long a request waits for its store before the page goes out without what is missing. */
+export const STORE_BUDGET_MS = 1000;
+
+/** Never started: each request runs on a clone of it, made by `createRequestScope`. */
+const baseRouter = createAppRouter({ api: catalog });
+
+export interface RenderResult {
+  html: string;
+  /** The router state and the store snapshot, as a `<script>` for the client entry. */
+  state: string;
+  statusCode: number;
+}
+
+async function waitForStore(store: Store, routeName: string): Promise<void> {
+  try {
+    await withTimeout(routeName, STORE_BUDGET_MS, () => store.settled());
+  } catch (error) {
+    // Past the budget the page goes out with what the store holds; the
+    // browser loads the rest when the hooks run on hydration.
+    if (!(error instanceof LoaderTimeout)) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Renders `url` for `request`, or resolves `undefined` when the request is
+ * closed — when its `signal` aborts: the client went away, and a closed
+ * request gets neither a page nor an error.
+ */
+export async function render(
+  url: string,
+  request: RequestLike,
+): Promise<RenderResult | undefined> {
+  // A store of the request's own: one shared by the requests would put one
+  // request's data into another's snapshot.
+  const store = createStore();
+  const scope = createRequestScope(request, baseRouter, { store });
+
+  try {
+    let state: State;
+
+    try {
+      // `start()` commits the route and runs its `onNavigate` hook, which
+      // starts the load into the store.
+      state = await scope.router.start(url);
+    } catch (error) {
+      // Closed already: `start()` rejects with `CANCELLED`.
+      if (request.signal.aborted) {
+        return undefined;
+      }
+
+      throw error;
+    }
+
+    await waitForStore(store, state.name);
+
+    // Closed while the store waited: the request's router is stopped, and
+    // the page is not rendered.
+    if (request.signal.aborted) {
+      return undefined;
+    }
+
+    // One snapshot for what the page renders and what it carries for the
+    // client's store, so the two cannot differ.
+    const snapshot = store.snapshot();
+    const html = renderToString(
+      <StoreProvider store={store} serverSnapshot={snapshot}>
+        <RouterProvider router={scope.router}>
+          <App />
+        </RouterProvider>
+      </StoreProvider>,
+    );
+
+    return {
+      html,
+      state: `<script>window.__SSR_STATE__=${serializeRouterState(state)};window.__STORE_STATE__=${serializeState(snapshot)}</script>`,
+      statusCode: state.name === UNKNOWN_ROUTE ? 404 : 200,
+    };
+  } finally {
+    await scope.dispose();
+  }
+}
+```
+
+**The browser** puts the snapshot into its store before `hydrateRouter`. The hooks run on that start as on any other: they find the server's data in the store and load only what the server did not send.
+
+```tsx
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { RouterProvider } from "@real-router/react";
+import { hydrateRouter } from "@real-router/ssr-utils";
+import { hydrateRoot } from "react-dom/client";
+
+import type { SerializedRouterState } from "@real-router/ssr-utils";
+
+declare global {
+  var __SSR_STATE__: SerializedRouterState | undefined;
+
+  var __STORE_STATE__: Record<string, unknown> | undefined;
+}
+
+// The snapshot goes into the store before the router starts: the hooks that
+// run on hydration find the server's data there and load only what the
+// server did not send.
+const serverSnapshot = globalThis.__STORE_STATE__ ?? {};
+const store = createStore(serverSnapshot);
+const router = createAppRouter({ api: clientApi, store });
+
+router.usePlugin(browserPluginFactory());
+
+const ssrState = globalThis.__SSR_STATE__;
+
+await (ssrState ? hydrateRouter(router, ssrState) : router.start());
+
+const rootElement = document.querySelector("#root");
+
+if (rootElement) {
+  hydrateRoot(
+    rootElement,
+    <StoreProvider store={store} serverSnapshot={serverSnapshot}>
+      <RouterProvider router={router}>
+        <App />
+      </RouterProvider>
+    </StoreProvider>,
+  );
+}
+```
+
+`App`, `catalog`, `clientApi`, `productId`, `productKey` and the types `Product`, `Period` and `SalesReport` are the app's own. `StoreProvider` hands the pages the store and the server's snapshot, and React hydrates from that snapshot — [SSR Hydration § Data in a Store](./SSR-Hydration#data-in-a-store).
+
+On the server, this path gives:
+
+- **A closed request stops its loads.** A request is closed when its `signal` aborts — the client went away. `createRequestScope` then stops the request's router, and `stop()` aborts the hooks' signals: a load that observes its signal stops, and the wait for the store ends; a load that ignores it keeps the wait going until it settles or the deadline passes. The entry answers a closed request with neither a page nor an error and asks `request.signal.aborted` twice: in the `catch` around `start()`, which rejects with `CANCELLED` when the request closes before it settles, and before the render, for a request closed while the store waited.
+- **A hook that throws does not stop the server.** Its error, and the rejection of a load it returned, go to the router's logger as `logger.error`, under the context `lifecycle-plugin` — all but the hook's own abort, which a closed request and `scope.dispose()` cause ([Error Handling](./lifecycle-plugin#error-handling)). The navigation commits, and the server goes on answering requests. A load the hook starts without returning it is the application's to handle: unhandled, its rejection still ends the process under Node's default handler.
+- **A route that misses the deadline renders without its data.** The page goes out with what the store holds, the hooks run again on hydration, and the browser loads the rest. A late load that observes its signal stops when `scope.dispose()` aborts it; the page renders the snapshot taken when the wait ended, so a late answer reaches neither the HTML nor the snapshot the page carries.
+- **Each request has its own store.** A store shared by the requests — cleared at the start of each one or not — puts one request's data into another's snapshot when their loads overlap.
+
+> ⚠ **The request router already carries the base router's plugins**, so only the plugins of the request are registered on `scope.router`. `scope.router.usePlugin(lifecyclePluginFactory())` throws `[@real-router/lifecycle-plugin] is already registered on this router — a clone already carries the plugins of its base router`, as every `@real-router/*` plugin refuses its own second registration. Core does not recognize the repeat of a third-party plugin as a repeat: a plugin has no name, so to core the second instance is a different plugin. The repeat is refused only by the plugin itself — with a mark of the routers it runs on, as [Writing a Custom Plugin](./plugin-architecture#writing-a-custom-plugin) shows — or by core, when the first instance already holds what core gives one owner only: a `state.context` namespace, a router property, the same hook function (`[router] Duplicate listener`), a route name. Otherwise the repeat is accepted: hooks, subscriptions and interceptors run twice, and the second instance's guards and dependencies replace the first one's ([Repeat Registration](./usePlugin#repeat-registration)).
+
+### Loader Plugins
+
 For SSR-driven data loading (per-route fetches resolved during `start()`, before HTML render), real-router ships two purpose-built plugins:
 
 | Plugin | Namespace | Loader return | Use for |
@@ -468,5 +816,7 @@ The [data-loading examples](https://github.com/greydragon888/real-router/tree/ma
 | React                                                                                                | Preact                                                                                                | Solid                                                                                                | Vue                                                                                                | Svelte                                                                                                |
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/data-loading) | [data-loading](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/data-loading) |
+
+Server-rendered with a store: [ssr-store](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) (React) — [Store-Backed Data](#store-backed-data) above.
 
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
