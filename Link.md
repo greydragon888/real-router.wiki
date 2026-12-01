@@ -391,7 +391,7 @@ function ReplaceNavigation() {
 
 ### Hash Fragment Navigation
 
-The `hash` prop is hash-aware in every adapter — only the matching variant lights up with the default `activeClassName="active"`. Tri-state semantics: `undefined` (default) preserves the current hash on click, `""` clears, a value sets. Click handler routes through `navigateWithHash`, which auto-bypasses `SAME_STATES` on same-route different-hash navigation.
+The `hash` prop is hash-aware in every adapter — only the matching variant lights up with the default `activeClassName="active"`. Tri-state semantics: `undefined` (default) preserves the current hash on click, `""` clears, a value sets. Click handler routes through `navigateWithHash`, which bypasses `SAME_STATES` when the link points at the page the router shows and asks for another fragment — see [Hash](Hash#navigatewithhash-helper).
 
 **React / Preact:**
 
