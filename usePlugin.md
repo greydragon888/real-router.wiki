@@ -256,6 +256,8 @@ expect(onStart).not.toHaveBeenCalled();
 
 ### Atomicity
 
+A failed call tears down the plugins it started before the failing one, not what the failing plugin registered itself — the hooks core subscribed before refusing it (`[router] Duplicate listener`), and its `PluginApi` registrations — so a router whose `usePlugin` threw is not supported for further use: fix the configuration and create the router again.
+
 ```typescript
 // On batch error — no plugin registered
 const validPlugin1 = () => ({ onStart: vi.fn() });
@@ -499,6 +501,6 @@ An `async` teardown is not awaited: `unsub()` does not wait for its Promise, and
 - Each unsubscribe is isolated
 - Limits protect from memory leaks
 - A factory repeated in one call is registered once
-- On factory error — full rollback with teardown calls
+- On a failed call — the plugins it started before the failing one are torn down
 - Errors in teardown don't interrupt cleanup of other plugins
 - Unsubscribe is idempotent — safe for multiple calls
