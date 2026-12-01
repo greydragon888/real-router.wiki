@@ -234,13 +234,15 @@ const count = router.getRouteVisitCount("products.view");
 
 #### `traverseToLast`
 
-Jump directly to the last time the user was on a given route. Skips intermediate entries without stepping through them one by one:
+Jump directly to the last history entry of a given route. Skips intermediate entries without stepping through them one by one:
 
 ```typescript
 await router.traverseToLast("users.list");
 ```
 
-The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params` — the committed state and the address bar describe the same location after a traverse.
+The committed state carries the destination entry's **query** as well as its path — traversing back onto `/users/list?tab=a&sort=z` restores `state.search`, not just `state.params`. An entry whose URL is not the path the router builds for it — `/users/view/1/`, whose trailing slash `trailingSlash: "preserve"` keeps — leaves the two apart: the router commits the path it builds, and the address bar keeps the entry's URL.
+
+Besides the current entry, `traverseToLast` skips every entry whose navigation would build the path of the page the router shows — the page with another fragment, or the same URL visited earlier — a navigation the router refuses as `SAME_STATES`. From `/users/view/2#reviews`, `traverseToLast("users.view")` reaches `/users/view/1`, past the `/users/view/2` entry before the fragment. When the route has no other entry, the promise rejects with `No history entry for route "<name>"` ([#3048](https://github.com/greydragon888/real-router/issues/3048)). A page whose URL keeps a trailing slash under `trailingSlash: "preserve"` is not at the path its navigation builds — `/users/view/2/` builds `/users/view/2` — so an earlier entry at its URL is still a destination. `canGoBackTo(name)` compares route names only, so it can answer `true` where this call rejects.
 
 The returned promise rejects when the navigation it starts is refused, and the refusal leaves nothing behind: the staged traverse is dropped, so the next, unrelated `navigate()` goes where it was asked to and carries its own metadata. The same holds when another navigation supersedes it while its guards are still running — Back, `navigation.navigate()`, `history.pushState()`, `router.navigate()`: the promise rejects with `TRANSITION_CANCELLED`, and the newer navigation lands where it was asked, because the browser traverses only for the transition `traverseToLast()` started ([#2754](https://github.com/greydragon888/real-router/issues/2754)). This matters for the natural spelling — calling `traverseToLast` from a `router.subscribe` listener, which the router refuses as a nested navigation:
 
