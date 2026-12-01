@@ -394,7 +394,10 @@ See the [SSG Example](https://github.com/greydragon888/real-router/tree/master/e
   - [Streaming SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-streaming) — React 19 `renderToReadableStream` with out-of-order `<Suspense>` placeholders
   - [SSG](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssg) — build-time `renderToString` per route, `getStaticPaths`, `sitemap.xml`
   - [RSC](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-rsc) — React Server Components via `@vitejs/plugin-rsc`
+  - [Mixed SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-mixed) — the per-route `ssr` config of `ssr-data-plugin`: full, client-only, data-only and the function form on one server entry
+  - [Store-backed SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) — `lifecycle-plugin` hooks load into a store of the request's own, and the server waits for it under `withTimeout`
 - Vue examples (Vue 3 ports of the same patterns, zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`):
   - [SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr) — Vue `renderToString` with the same auth + nested-loader matrix as the React example
   - [Streaming SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-streaming) — Vue 3 `renderToWebStream` + `<Suspense>` + `async setup()` (blocking Suspense — see [Streaming SSR](./Streaming-SSR) for the differences)
   - [SSG](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) — same `getStaticPaths` + `meta.ts` + `sitemap.xml` flow with Vue
+  - [Mixed SSR](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-mixed) — the same per-route `ssr` config as the React example

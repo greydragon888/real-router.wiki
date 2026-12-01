@@ -930,7 +930,7 @@ See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interce
 
 ## Runnable Examples
 
-133 standalone example apps demonstrating every feature across all 6 frameworks:
+138 standalone example apps demonstrating every feature across all 6 frameworks:
 
 | Feature                        | React                                                                | Preact                                                                | Solid                                                                | Vue                                                                | Svelte                                                                | Angular                                                              |
 | ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
