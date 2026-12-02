@@ -57,7 +57,7 @@ await router.start("/");
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
 | Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
-| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, dependency store structure, limits consistency, static `defaultRoute` resolves to an existing route           |
+| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.
 
@@ -109,7 +109,7 @@ The retrospective pass validates:
 - Existing route tree integrity (structure; duplicates are core's job, see above)
 - `forwardTo` target existence and param compatibility
 - Decoder/encoder types (must be sync functions)
-- Dependency store structure
+- Resolved limits are integers
 - Limits consistency
 - Static `defaultRoute` value resolves to a registered route
 - Cross-field `Options` constraints (see [Cross-Field Constraints](./RouterOptions#cross-field-constraints))
@@ -196,10 +196,11 @@ the same state only while `decodeParams` undoes `encodeParams` and adds no key �
 the third rule of [Custom Parameter Serialization](./recipes#custom-parameter-serialization).
 Bare core does not check it. This plugin does: for each state `navigate`,
 `navigateToDefault` or `buildNavigationState` builds on a route with a codec, it reloads the state's
-URL through the router's own `matchPath`, without the path rebuild — the
-router's query formats parse it, `decodeParams` and the `forwardState`
-interceptors run, and the route's defaults merge — and compares the answer with
-the state, key by key.
+URL through `matchPath`, under the router's own options — the router's query
+formats parse it, `decodeParams` and the `forwardState` interceptors run, the
+route's defaults merge, and under the default `rewritePathOnMatch` the path is
+rebuilt, so `encodeParams` runs too — and compares the answer with the state,
+key by key.
 
 A decoder that derives a key — `({ params, search }) => ({ params: { ...params,
 kind: "car" }, search })` on `/cars/:slug` — commits `{ slug }` after a link and
@@ -253,11 +254,22 @@ it.
 - **Goes through the router's logger**, channel `router`, so the `logger`
   option applies to it as to any router warning: `level: "error-only"` or
   `"none"` keeps it off the console.
-- **Never fails the navigation.** A codec or an interceptor that throws inside
-  the check is skipped, and the navigation commits as it would without the
+- **A reload that throws is reported**, once per route, under the route of
+  the link, with what it threw as the warning's argument. The decoder can throw
+  there, an interceptor can, and so can a check that refuses what they return,
+  this plugin's included. Nothing else of that state is judged. A route `day`
+  whose decoder refuses what its encoder prints logs:
+
+  ```text
+  [router] Route "day": a reload of the URL a link builds throws. The reload
+  runs decodeParams and the forwardState interceptors over that URL; the error
+  follows.
+  ```
+
+- **Never fails the navigation.** A codec or an interceptor that throws later
+  in the check is skipped, and the navigation commits as it would without the
   plugin.
-- **Not judged:** a state whose URL matches no route or another route, or
-  whose reload throws.
+- **Not judged:** a state whose URL matches no route or another route.
 - **Blind to an encoder that drops a slot.** An `encodeParams` that rebuilds
   `params` from its own slot alone fails earlier: `navigate` builds the URL
   before it reaches the check and throws
@@ -266,8 +278,9 @@ it.
   interceptor carries over from the state the router is on —
   persistent-params-plugin's included — the interceptors still carry its
   previous value. A key the codec adds with that same value goes unreported,
-  and where the URL leaves a default out, a key can be reported though a
-  reload after the commit matches the state.
+  where the URL leaves a default out, a key can be reported though a reload
+  after the commit matches the state, and the reload can throw on the value
+  the navigation removes.
 
 ## 7. API
 
