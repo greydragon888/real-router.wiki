@@ -130,6 +130,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - `TRANSITION_ERROR` is emitted for ALL error types
 - A start-**interceptor** rejection **after** the navigation committed does not un-start the router — the committed state stands and the observed `TRANSITION_SUCCESS` is not retracted; the rejection only surfaces the interceptor error, unless `stop()` ran during the start — then `start()` rejects with `CANCELLED`
 - An unexpected fire-and-forget `start()` rejection (e.g. a post-commit interceptor throw) is logged under the **`router.start`** logger category — not under the bare `router` channel, where an unexpected navigation rejection logs — so operators can filter start failures distinctly from navigation failures
+- A rejection the caller handles is not logged. Whatever subscribes to the promise before the calling code yields — an `await`, `.then()`, `.catch()`, `.finally()` or a `Promise` combinator — owns the error, as with any promise, so an SSR server that maps a loader's `LoaderNotFound` to a 404 writes nothing to the router's logger, and a `.then()` without a rejection handler leaves the error to the platform as an unhandled rejection. A subscription made after the line was written does not take it back. The navigate family logs an unexpected rejection whether or not the caller catches it
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
