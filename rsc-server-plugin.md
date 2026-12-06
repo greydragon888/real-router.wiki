@@ -436,6 +436,11 @@ cooperatively. `options.upstreamSignal` joins it via `AbortSignal.any`
 (Node 20.3+) — typically the request-scoped signal threaded through
 `cloneRouter(base, { abortSignal })`.
 
+When a loader misses its deadline, it can return what arrived instead of
+rejecting:
+[Render what arrived instead of answering 504](./ssr-utils#render-what-arrived-instead-of-answering-504)
+on the `ssr-utils` page shows the pattern.
+
 ## 11. Post-hydration loader skip
 
 When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,

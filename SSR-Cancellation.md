@@ -275,6 +275,8 @@ export async function render(
 
 `withTimeout` and the error classes live in [`@real-router/ssr-utils`](./ssr-utils#loader-errors-and-withtimeoutroutename-ms-loader-options); `@real-router/ssr-data-plugin/errors` and `@real-router/rsc-server-plugin/errors` re-export them. The `code` field is the discriminator and needs no import of the classes; `instanceof` holds as well, for an error from another copy of `@real-router/ssr-utils` and from its other build, ESM or CJS.
 
+A 504 is one of two outcomes after a deadline. The loader can instead catch `LoaderTimeout` and return what arrived, and the page renders with what it has: [Render what arrived instead of answering 504](./ssr-utils#render-what-arrived-instead-of-answering-504) shows how.
+
 ## See Also
 
 - [@real-router/ssr-utils](./ssr-utils) — `withTimeout`, the loader errors and `createRequestScope`

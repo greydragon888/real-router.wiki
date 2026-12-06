@@ -486,10 +486,16 @@ export async function handler(
 The `code` field is the discriminator. `instanceof` holds as well, for an
 error from another copy of `@real-router/ssr-utils` and from its other
 build, ESM or CJS.
+
 `withTimeout` races the loader against a deadline and passes it an
 `AbortSignal` that aborts on the deadline. `options.upstreamSignal` joins it
 via `AbortSignal.any` (Node 20.3+) — typically the request-scoped signal
 threaded through `cloneRouter(base, { abortSignal })`.
+
+A missed deadline does not have to fail the request: instead of answering
+504, the loader can catch `LoaderTimeout` and return what arrived.
+[Render what arrived instead of answering 504](./ssr-utils#render-what-arrived-instead-of-answering-504)
+shows how.
 
 ## 10. Post-hydration loader skip
 
