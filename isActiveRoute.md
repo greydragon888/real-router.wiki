@@ -318,8 +318,8 @@ The ancestor-match branch answers on the same terms as the exact-match branch:
 
 A query default belongs in **`defaultSearch`**, not `defaultParams` — the two
 channels are separate, and `addRoute` rejects a query key placed in the path
-channel outright (`TypeError: [router.addRoute] Route "products" declares
-'sort' as a query param, but it was given in this route's 'defaultParams'`).
+channel outright (`` TypeError: [router.addRoute] Route "products" declares
+`sort` as a query param, but it was given in this route's `defaultParams` ``).
 
 ```typescript
 // Route tree:

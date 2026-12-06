@@ -46,6 +46,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  blankCode,
+  blankFences,
+  codeSpans,
+  unpairedRuns,
+} from "./markdown.mjs";
+
 const WIKI = path.dirname(fileURLToPath(import.meta.url));
 const QUIET = process.argv.includes("--quiet");
 const SELFTEST = process.argv.includes("--selftest");
@@ -854,10 +861,6 @@ function doorVerdict(ts) {
 
 // ---- the wiki side ----------------------------------------------------------
 
-/** Fenced blocks are blanked, not dropped, so line numbers stay honest. */
-const blankFences = (text) =>
-  text.replaceAll(/```[\s\S]*?```/gu, (m) => m.replaceAll(/[^\n]/gu, " "));
-
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
 /**
@@ -867,31 +870,28 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length;
  */
 const ERROR_NAME = /^(?:[A-Z][A-Za-z]*)?Error: /u;
 
-/** Backticked spans long enough and sentence-like enough to be a message. */
+/** Code spans long enough and sentence-like enough to be a message. */
 function quotedSpans(text) {
   const spans = [];
 
-  for (const m of text.matchAll(/`([^`\n]{12,320})`/gu)) {
-    const shape = shapeOf(m[1]).replace(ERROR_NAME, "");
+  for (const { content, index } of codeSpans(text)) {
+    // A span shorter than an anchor shares no anchor with any message, so no
+    // message could judge it.
+    if (content.length < ANCHOR) continue;
+
+    const shape = shapeOf(content).replace(ERROR_NAME, "");
     const sentenceLike = /\s/u.test(shape) && /[a-z]{3}\s/u.test(shape);
-    // ⚠ A markdown table puts ` | ` BETWEEN two spans, so the regex pairs one
-    // closing delimiter with the next opening one and hands back a slice of the
-    // separator or of the prose around it. Measured: of 3005 raw spans only 536
-    // survive this line, and the 2469 it drops took 7 findings with them. A slice
-    // always begins or ends mid-word, which is the only signature needed —
-    // filtering on markup (`**`, `->`) as well was measured to add nothing.
-    const proseSlice = /^\s|\s$/u.test(m[1]);
     // ⚠ A CALL, not a quote. A page showing `TypeError("[router.x] …")` is
     // quoting the constructor a reader will see in a stack, not the message the
     // door prints, and reading it as one reported the page for dropping a prefix
     // it never carried. `await` and `new` open a call as well: `await start()`,
     // `new TypeError("[router.x] …")`.
     const callExpression = /^(?:(?:await|new)\s+)?[A-Za-z][A-Za-z0-9_.]*\(/u.test(
-      m[1],
+      content,
     );
 
-    if (!proseSlice && !callExpression && (PREFIX.test(shape) || sentenceLike)) {
-      spans.push({ raw: m[1], shape, line: lineOf(text, m.index) });
+    if (!callExpression && (PREFIX.test(shape) || sentenceLike)) {
+      spans.push({ raw: content, shape, line: lineOf(text, index) });
     }
   }
 
@@ -928,14 +928,11 @@ function channelQuotes(text) {
  * ⚠ Removing a line also reds this — the same ratchet `table-vacuity-authority`
  * uses in the monorepo, and for the same reason: slack of exactly one row is how a
  * finding disappears in silence.
+ *
+ * ⚠ A row is keyed by `file:line`, so it hides every finding on its line, a
+ * real quote's among them.
  */
-const KNOWN = new Set([
-  // ⚠ Prose, not a quote: the sentence names the error FAMILY in a
-  // parenthetical, and the same page's table carries both members with
-  // `[router]` three rows above. Prefixing a family name would read as a message
-  // that exists in that exact form.
-  "updateRoute.md:200",
-]);
+const KNOWN = new Set([]);
 
 // ---- the checks -------------------------------------------------------------
 
@@ -1163,30 +1160,85 @@ if (SELFTEST) {
     // quote is another message, not this one cut short.
     ["missing-prefix", '`No history entry for route "x"`'],
     // 20 — a quote that opens with the name a console prints is judged by the
-    // head after the name.
+    // head after the name, and stays a quote when a call follows the name.
     [undefined, "`TypeError: [router.clear] Cannot clear routes while a state is committed`"],
     ["wrong-door", "`Error: [router.removeRoute] Cannot clear routes while a state is committed`"],
     ["missing-prefix", "`TypeError: Cannot clear routes while a state is committed`"],
+    ["missing-prefix", "`TypeError: clear() Cannot clear routes while a state is committed`"],
     // 21 — a call behind `await` or `new` is code, not a quote.
     ["unjudged", "`await start()`"],
     ["unjudged", '`new TypeError("[router.clear] Cannot clear routes while a state is committed")`'],
+    // 22 — a run of backticks closes on the next run of the same length, so a
+    // short span leaves the quote after it whole (#2571), a quote that holds a
+    // backtick is read inside a run of two, and a run of another length closes
+    // nothing.
+    ["wrong-door", "Under `{ parent }` it is refused as `[router.removeRoute] Cannot clear routes while a state is committed`."],
+    ["wrong-door", "``[router.removeRoute] Cannot `clear` routes while a state is committed``"],
+    ["unjudged", "``[router.removeRoute] Cannot clear routes while a state is committed`"],
+    ["unjudged", "`[router.removeRoute] Cannot clear routes while a state is committed``"],
+    // 23 — a span goes on past a line break inside a paragraph, and is reported
+    // on the line it opens on. A list marker is `-`, `*`, `+` or a number with
+    // `.` or `)`, and a space or tab follows it, so a line that opens with `-1`,
+    // `0.1`, `. x`, `**` or the closing backtick goes on the paragraph. The
+    // spaces that pad a span inside its backticks are not what it holds.
+    ["wrong-door", "Refused as\n`[router.removeRoute] Cannot clear routes\nwhile a state is committed`.", 2],
+    ["wrong-door", "Refused as `\n[router.removeRoute] Cannot clear routes while a state is committed`.", 1],
+    ...["-1", "0.113", ". x", "**/*.ts"].map((opening) => [
+      "wrong-door",
+      `Refused as \`[router.removeRoute] Cannot clear routes while a state is committed for\n${opening}\` here.`,
+    ]),
+    ["wrong-door", "Refused as `[router.removeRoute] Cannot clear routes while a state is committed\n` here."],
+    ["unjudged", '`` new TypeError("[router.clear] Cannot clear `routes` while a state is committed") ``'],
+    // 24 — a blank line (a fence leaves its lines blank), a table row, a
+    // heading, a quote or a list item opens a block of its own: a run left open
+    // before it is text, and the quote in the block is read.
+    ...["\n", "   \n", "```ts\nconst x = 1;\n```\n", "| ", "### ", "> ", "- ", "-\t", "   - ", "\t- ", "* ", "+ ", "1. ", "1.\t", "10. ", "1) "].map(
+      (block) => [
+        "wrong-door",
+        `a \` b\n${block}\`[router.removeRoute] Cannot clear routes while a state is committed\``,
+        block.split("\n").length + 1,
+      ],
+    ),
+    // 25 — a table row, indented as in a list item or inside a quote too, is
+    // read cell by cell: a run left open in one cell is text in it, and an
+    // escaped `|` stays in its cell. On a line of prose, `|` cuts nothing.
+    ...["  ", "> "].map((lead) => [
+      "wrong-door",
+      `${lead}| Condition | Message |\n${lead}| --- | --- |\n${lead}| \`clear during a commit | \`[router.removeRoute] Cannot clear routes while a state is committed\` |`,
+      3,
+    ]),
+    ["wrong-door", "| `[router.removeRoute] Cannot clear routes while a state is committed \\| x` |"],
+    ["wrong-door", "Takes `string | undefined`, refused as `[router.removeRoute] Cannot clear routes while a state is committed`."],
+    // 26 — a quote is read at any length, from an anchor of twelve characters up.
+    ["missing-prefix", "`is not found`"],
+    ["wrong-door", "`[router.removeRoute] Cannot clear routes while a state is committed" + ", and the page goes on".repeat(60) + "`"],
+    // 27 — a span that opens with a head is read when it is not a sentence.
+    ["wrong-door", "`[router.addRoute] forwardTo target`"],
   ];
 
   let failed = 0;
 
   // A clean row must be JUDGED: a quote no code message is about reads as clean
   // too, so it answers `unjudged`, and a row expecting no finding fails when the
-  // shape it is judged against goes away.
-  for (const [expected, line] of cases) {
-    const { findings, judged } = check([["selftest.md", line]], shapes);
+  // shape it is judged against goes away. A row that names a line holds the
+  // line its finding reports as well. A row goes through `blankFences` as a page
+  // does, and reports one finding at most.
+  for (const [expected, line, atLine] of cases) {
+    const { findings, judged } = check([["selftest.md", blankFences(line)]], shapes);
     const got = findings[0]?.kind ?? (judged === 0 ? "unjudged" : undefined);
+    const gotLine = findings[0]?.line;
+    const shown = line.replaceAll("\n", "⏎").slice(0, 64);
 
-    if (got === expected) {
-      console.log(`  ok   ${expected ?? "clean"} :: ${line.slice(0, 64)}`);
+    if (
+      got === expected &&
+      findings.length <= 1 &&
+      (atLine === undefined || gotLine === atLine)
+    ) {
+      console.log(`  ok   ${expected ?? "clean"} :: ${shown}`);
     } else {
       failed++;
       console.log(
-        `  FAIL expected ${expected ?? "no finding"}, got ${got ?? "no finding"} :: ${line.slice(0, 64)}`,
+        `  FAIL expected ${expected ?? "no finding"}, got ${got ?? "no finding"}${gotLine === undefined ? "" : ` at line ${gotLine}`}${findings.length > 1 ? ` and ${findings.length - 1} more` : ""} :: ${shown}`,
       );
     }
   }
@@ -1221,7 +1273,59 @@ if (SELFTEST) {
     }
   }
 
-  const total = cases.length + channelCases.length;
+  // The readers of `markdown.mjs`, which `check-links.mjs` shares. A `fences`
+  // or `code` row names the text its reader leaves, whitespace collapsed; an
+  // `unpaired` row names the lines of the runs no span takes. Every reader
+  // keeps the text's length.
+  const readerCases = [
+    ["fences", "~~~\n`x`\n~~~\nafter", "after"],
+    ["fences", "````\n```\n`x`\n````\nafter", "after"],
+    ["fences", "> ```\n> `x`\n> ```\nafter", "after"],
+    ["fences", "\t```\n`x`\n\t```\nafter", "after"],
+    ["fences", "```\nopen to the end", ""],
+    ["fences", "~~~\nkept open\n```\nby a backtick fence", ""],
+    ["fences", "```\n``` ts\nafter", ""],
+    ["fences", "```a`b\nnot a fence", "```a`b not a fence"],
+    ["fences", "use ```ts fences\nhere", "use ```ts fences here"],
+    ["fences", "``\n~~\n`x`", "`` ~~ `x`"],
+    ["code", "``[a](b) `c` d`` [e](f)", "[e](f)"],
+    ["code", "`x` [a](b)", "[a](b)"],
+    ["code", "```\n[a](b)\n```\n`x` [c](d)", "[c](d)"],
+    ["code", "| `a | b` [c](d) |", "| `a | b` [c](d) |"],
+    ["code", "`x\n```\n`\n```\n[a](b)", "`x [a](b)"],
+    ["unpaired", "A ` stray.", "1"],
+    ["unpaired", "A `` stray.", "1"],
+    ["unpaired", "``a ` b`` and `c`", ""],
+    ["unpaired", "~~~\na ` b\n~~~", ""],
+    ["unpaired", "x\n| `a | b` |", "2,2"],
+  ];
+  const readers = {
+    fences: (text) => blankFences(text).replaceAll(/\s+/gu, " ").trim(),
+    code: (text) => blankCode(text).replaceAll(/\s+/gu, " ").trim(),
+    unpaired: (text) =>
+      unpairedRuns(blankFences(text))
+        .map((index) => lineOf(text, index))
+        .join(","),
+  };
+
+  for (const [reader, input, expected] of readerCases) {
+    const got = readers[reader](input);
+    const kept =
+      blankFences(input).length === input.length &&
+      blankCode(input).length === input.length;
+    const shown = input.replaceAll("\n", "⏎").slice(0, 64);
+
+    if (got === expected && kept) {
+      console.log(`  ok   ${reader} :: ${shown}`);
+    } else {
+      failed++;
+      console.log(
+        `  FAIL ${reader} expected ${JSON.stringify(expected)}, got ${JSON.stringify(got)}${kept ? "" : ", length changed"} :: ${shown}`,
+      );
+    }
+  }
+
+  const total = cases.length + channelCases.length + readerCases.length;
 
   console.log(
     failed
@@ -1296,7 +1400,17 @@ const channelRun = checkChannels(
   channels,
 );
 const messageRun = check(pagesText, shapes);
-const all = [...messageRun.findings, ...channelRun.findings];
+// A run of backticks no span takes: GitHub shows it as text, and the quote it
+// was meant to open or close goes unjudged.
+const strays = pagesText.flatMap(([file, text]) =>
+  unpairedRuns(text).map((index) => ({
+    kind: "unpaired-backtick",
+    file,
+    line: lineOf(text, index),
+    message: "a run of backticks that pairs with none — GitHub shows it as text",
+  })),
+);
+const all = [...messageRun.findings, ...channelRun.findings, ...strays];
 const inspected = messageRun.inspected;
 
 const at = (f) => `${f.file}:${f.line}`;
@@ -1318,6 +1432,7 @@ const KINDS = {
   "wrong-door": "quotes that name the wrong door",
   "missing-prefix": "quotes that dropped the prefix the code prints",
   "unknown-channel": "quoted logger channels no call passes",
+  "unpaired-backtick": "runs of backticks that pair with none",
   "stale-backlog": "backlog rows the checker no longer finds",
 };
 

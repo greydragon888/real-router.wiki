@@ -20,6 +20,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { blankCode, blankFences } from "./markdown.mjs";
+
 const WIKI = path.dirname(fileURLToPath(import.meta.url));
 const QUIET = process.argv.includes("--quiet");
 
@@ -38,18 +40,13 @@ const pages = fs
   .sort();
 const pageNames = new Set(pages.map((f) => f.slice(0, -3)));
 
-// Blanked, not dropped, so line numbers stay honest.
-//
-// A fenced block is sample text: a `#` inside it is a shell comment, not a heading.
-const blankFences = (text) =>
-  text.replace(/```[\s\S]*?```/g, (m) => m.replace(/[^\n]/g, " "));
-
-// Inline spans go too when hunting for links — `['subscribe'](listener)` inside backticks
-// is a snippet, and reading it as a link is a false positive that never goes away.
-// Headings must NOT be blanked this way: half of them carry backticked identifiers, and
+// `blankFences` and `blankCode` come from `markdown.mjs`, which blanks rather
+// than drops, so line numbers stay honest. A fenced block is sample text: a `#`
+// inside it is a shell comment, not a heading. Inline spans go too when hunting
+// for links — `['subscribe'](listener)` inside backticks is a snippet, and
+// reading it as a link is a false positive that never goes away. Headings must
+// NOT be blanked that way: half of them carry backticked identifiers, and
 // slug() already strips the backticks itself.
-const blankCode = (text) =>
-  blankFences(text).replace(/`[^`\n]*`/g, (m) => " ".repeat(m.length));
 
 // GitHub's heading slug: strip everything that is not word/space/hyphen, lowercase,
 // then turn each remaining space into one hyphen. Spaces are NOT collapsed — a heading
