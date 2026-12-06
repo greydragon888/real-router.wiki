@@ -93,13 +93,13 @@ lifecycle.addActivateGuard("dashboard", () => {
 - **Type**: `string`
 - **Purpose**: Route name for which the guard is registered
 - **Allowed values**:
-  - Empty string `""` (root route)
   - Dot-separated names (`"users.profile"`)
   - Each segment must start with a letter or underscore, followed by letters, numbers, underscores, or hyphens
   - System routes with `@@` prefix (`"@@router/UNKNOWN_ROUTE"`)
   - Maximum 10,000 characters
 - **Throws `TypeError`**:
   - Non-strings (`null`, `undefined`, numbers, objects)
+  - The empty string `""` — the root node, which no navigation activates, so a guard there would never run
   - Invalid names (spaces, `/`, Unicode, `.route`, `route.`, `route..name`)
   - Names exceeding maximum length
 
@@ -130,12 +130,13 @@ lifecycle.addActivateGuard("dashboard", () => {
 | ------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | Router is disposed              | `RouterError` | `DISPOSED`                                                                      |
 | `name` is not a string          | `TypeError`   | `[router.addActivateGuard] Route name must be a string, got {type}`                                             |
+| `name` is `""` (the root node)  | `TypeError`   | `[router.addActivateGuard] A guard on the root node "" never runs: no navigation activates or deactivates the root` |
 | Invalid route name format       | `TypeError`   | `[router.addActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...` |
 | Name is whitespace only         | `TypeError`   | `[router.addActivateGuard] Route name cannot contain only whitespace`                                           |
 | Name exceeds 10,000 chars       | `TypeError`   | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...`                            |
 | Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
 
-Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
+Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
 
 ## Related Methods
 
@@ -249,7 +250,7 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
 
 ### Validation
 
-Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds). Measured on bare core: a non-string `name` throws `[router.addActivateGuard] Route name must be a string, got object`, and an invalid HANDLER throws `TypeError: factory is not a function` at the registration call — an external guard is compiled there, not on first navigation.
+Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds). Measured on bare core: a non-string `name` throws `[router.addActivateGuard] Route name must be a string, got object`, and an invalid HANDLER throws `TypeError: factory is not a function` at the registration call — an external guard is compiled there, not on first navigation.
 
 ### Disposed Router
 

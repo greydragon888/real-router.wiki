@@ -80,13 +80,13 @@ lifecycle.addDeactivateGuard("document", (router) => {
 - **Type**: `string`
 - **Purpose**: Route name for which the guard is registered
 - **Allowed values**:
-  - Empty string `""` (root route)
   - Dot-separated names (`"users.profile"`)
   - ASCII letters, digits, `_`, `-`
   - System routes with `@@` prefix (`"@@notFound"`)
   - Maximum 10,000 characters
 - **On error**:
   - `TypeError` for non-strings (`null`, `undefined`, numbers, objects)
+  - `TypeError` for the empty string `""` — the root node, which no navigation deactivates, so a guard there would never run
   - `TypeError` for invalid names (spaces, `/`, Unicode, `.route`, `route.`, `route..name`)
   - `TypeError` for names with null-bytes (injection protection)
 
@@ -121,6 +121,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | ---------------------------- | ------------- | --------------------------------------------------------------------------------------- |
 | Router disposed              | `RouterError` | `DISPOSED`                                                                       |
 | `name` not a string          | `TypeError`   | `[router.addDeactivateGuard] Route name must be a string, got {type}`                                               |
+| `name` is `""` (the root node) | `TypeError` | `[router.addDeactivateGuard] A guard on the root node "" never runs: no navigation activates or deactivates the root` |
 | Invalid route name           | `TypeError`   | `[router.addDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                                                               |
 | Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
@@ -186,23 +187,23 @@ expect(state.name).toBe("home"); // Passes
 
 ### Edge Cases
 
-- **Empty string**: Valid name for root route
+- **Empty string**: refused with a `TypeError` — `""` is the root node, which no navigation deactivates
 - **Non-existent route**: Guard is registered without error (just not called)
 - **Boolean shorthand**: `true`/`false` are converted to functions
 - **Guards cannot redirect**: Returning a State object does not redirect — it is not `true`, so the navigation is refused with `CANNOT_DEACTIVATE`
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
-- **Validation**: Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
+- **Validation**: Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 
 ### Route Name Validation
 
 ```typescript
 // Valid
-lifecycle.addDeactivateGuard("", true); // Root route
 lifecycle.addDeactivateGuard("users", true); // Simple name
 lifecycle.addDeactivateGuard("users.list", true); // Nested route
 lifecycle.addDeactivateGuard("@@notFound", true); // System route
 
 // Invalid
+lifecycle.addDeactivateGuard("", true); // TypeError: the root node never deactivates
 lifecycle.addDeactivateGuard("   ", true); // TypeError: whitespace only
 lifecycle.addDeactivateGuard("route name", true); // TypeError: space in name
 lifecycle.addDeactivateGuard("route.", true); // TypeError: ends with dot

@@ -49,7 +49,7 @@ lifecycle.addDeactivateGuard("form", newGuardFactory);
 - **Type**: `string`
 - **Purpose**: Route name for which the guard should be removed
 - **Allowed values**:
-  - Empty string `""` (root route)
+  - Empty string `""` — accepted and a no-op: [`addDeactivateGuard`](addDeactivateGuard) refuses the root node, so the external guard this method clears is never there
   - Dot-separated names (`"users.profile"`)
   - ASCII letters, digits, `_`, `-`
   - System routes with `@@` prefix (`"@@router/UNKNOWN_ROUTE"`)
@@ -125,7 +125,7 @@ await router.navigate("home"); // Passes with new guard
 
 ### Edge Cases
 
-- **Empty string**: Valid name for root route
+- **Empty string**: accepted and a no-op — [`addDeactivateGuard`](addDeactivateGuard) refuses the root node `""`
 - **Non-existent route**: No error thrown, operation is silent
 - **Non-existent guard**: No error thrown, operation is silent
 - **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe. Storage is `Map`-based, and
@@ -143,7 +143,7 @@ await router.navigate("home"); // Passes with new guard
 const lifecycle = getLifecycleApi(router);
 
 // Valid
-lifecycle.removeDeactivateGuard(""); // Root route
+lifecycle.removeDeactivateGuard(""); // Root node: a no-op, nothing is registered there
 lifecycle.removeDeactivateGuard("users"); // Simple name
 lifecycle.removeDeactivateGuard("users.list"); // Nested route
 lifecycle.removeDeactivateGuard("@@router/UNKNOWN_ROUTE"); // System route
