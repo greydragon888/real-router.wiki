@@ -131,7 +131,7 @@ const myPlugin: PluginFactory = (router) => {
 };
 ```
 
-This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugin` evict route-keyed compiled caches, and how `@real-router/search-schema-plugin` re-validates `defaultParams` on `add`/`update`/`replace`. See [Plugin Architecture](./plugin-architecture) for the plugin-side mechanics.
+This mirrors how `@real-router/preload-plugin` and `@real-router/lifecycle-plugin` evict route-keyed compiled caches, and how `@real-router/search-schema-plugin` re-validates `defaultSearch` on `add`/`update`/`replace`. See [Plugin Architecture](./plugin-architecture) for the plugin-side mechanics.
 
 ## 4. Guarantees
 
