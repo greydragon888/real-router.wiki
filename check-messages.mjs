@@ -860,12 +860,19 @@ const blankFences = (text) =>
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
+/**
+ * The name a console prints before a thrown error's message. A page quoting
+ * `TypeError: [router.matchPath] …` quotes `String(error)`, so the message and
+ * its head start after the name. The name itself is not compared.
+ */
+const ERROR_NAME = /^(?:[A-Z][A-Za-z]*)?Error: /u;
+
 /** Backticked spans long enough and sentence-like enough to be a message. */
 function quotedSpans(text) {
   const spans = [];
 
   for (const m of text.matchAll(/`([^`\n]{12,320})`/gu)) {
-    const shape = shapeOf(m[1]);
+    const shape = shapeOf(m[1]).replace(ERROR_NAME, "");
     const sentenceLike = /\s/u.test(shape) && /[a-z]{3}\s/u.test(shape);
     // ⚠ A markdown table puts ` | ` BETWEEN two spans, so the regex pairs one
     // closing delimiter with the next opening one and hands back a slice of the
@@ -877,8 +884,11 @@ function quotedSpans(text) {
     // ⚠ A CALL, not a quote. A page showing `TypeError("[router.x] …")` is
     // quoting the constructor a reader will see in a stack, not the message the
     // door prints, and reading it as one reported the page for dropping a prefix
-    // it never carried.
-    const callExpression = /^[A-Za-z][A-Za-z0-9_.]*\(/u.test(m[1]);
+    // it never carried. `await` and `new` open a call as well: `await start()`,
+    // `new TypeError("[router.x] …")`.
+    const callExpression = /^(?:(?:await|new)\s+)?[A-Za-z][A-Za-z0-9_.]*\(/u.test(
+      m[1],
+    );
 
     if (!proseSlice && !callExpression && (PREFIX.test(shape) || sentenceLike)) {
       spans.push({ raw: m[1], shape, line: lineOf(text, m.index) });
@@ -1082,6 +1092,8 @@ if (SELFTEST) {
     // that opens with a bracketed substitution and shares a run with it.
     "`[@real-router/navigation-plugin] No history entry for route \"${routeName}\"`",
     "`[${LOGGER_CONTEXT}] entry for route \"${route}\" must be a function or { ssr?, loader? } object`",
+    // Row 21: a refusal whose run a call on a page repeats.
+    "`[router] cannot commit before the start navigation does — the boot would overwrite it; await start() first`",
   ].map(shapeOf);
 
   const cases = [
@@ -1150,6 +1162,14 @@ if (SELFTEST) {
     // or one in its place: before `entry for route` stands `No history`, so the
     // quote is another message, not this one cut short.
     ["missing-prefix", '`No history entry for route "x"`'],
+    // 20 — a quote that opens with the name a console prints is judged by the
+    // head after the name.
+    [undefined, "`TypeError: [router.clear] Cannot clear routes while a state is committed`"],
+    ["wrong-door", "`Error: [router.removeRoute] Cannot clear routes while a state is committed`"],
+    ["missing-prefix", "`TypeError: Cannot clear routes while a state is committed`"],
+    // 21 — a call behind `await` or `new` is code, not a quote.
+    ["unjudged", "`await start()`"],
+    ["unjudged", '`new TypeError("[router.clear] Cannot clear routes while a state is committed")`'],
   ];
 
   let failed = 0;
