@@ -473,6 +473,8 @@ const router = createRouter(routes, {
 });
 ```
 
+> **Note — a `start()` rejection your code handles reaches neither the console nor `callback`.** The router logs a `start()` rejection only when nothing subscribed to the promise `start()` returned, as in `void router.start(path)`: an `await` in a `try`, a `.catch()` or a `.then(_, onRejected)` owns the error, and the router writes nothing for it. A server that catches it reports it there, to the tracker as well. The navigate family logs an unexpected rejection whether or not the caller catches it.
+
 ## Usage Examples
 
 ### Basic Configuration
@@ -529,6 +531,8 @@ const router = createRouter(routes, {
   },
 });
 ```
+
+> A `start()` rejection your code handles does not reach `callback`: report it where you catch it ([logger](#logger)).
 
 ---
 
