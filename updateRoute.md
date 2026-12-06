@@ -179,7 +179,7 @@ routesApi.update("dashboard", {
 | `name` not string                              | `TypeError`      | `[router.updateRoute] Route name must be a string, got {type}` — **bare core too**, identical message |
 | `name` whitespace-only                         | `TypeError`      | `must not be whitespace-only`                                                                 |
 | `name` doesn't match pattern                   | `TypeError`      | `does not match pattern`                                                                      |
-| `name` > 10000 characters                      | `TypeError`      | `exceeds maximum length`                                                                      |
+| `name` > 10000 characters                      | `TypeError`      | `[router.updateRoute] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | `name` is empty string                         | `ReferenceError` | `[router.updateRoute] Invalid name: empty string. Cannot update root node.`                   |
 | Route doesn't exist                            | `ReferenceError` | `[router.updateRoute] route "X" does not exist`                                               |
 | `updates` is `null`                            | `TypeError`      | `[router.updateRoute] updates must be an object, got null`                                    |

@@ -72,7 +72,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 | ------------------------ | ------------- | ----------------------------------------- |
 | `name` not a string      | `TypeError`   | `[router.removeActivateGuard] Route name must be a string, got {type}` |
 | Invalid route name       | `TypeError`   | `[router.removeActivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                 |
-| Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
+| Name > 10,000 characters | `TypeError`   | `[router.removeActivateGuard] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Router is disposed       | `RouterError` | `DISPOSED`                         |
 
 ## 6. Related Methods

@@ -37,9 +37,10 @@
 // $REAL_ROUTER_ROOT, then at ../real-router next to this checkout; when either is
 // missing the run SAYS no checks ran rather than passing silently.
 //
-// Before reading a page the run checks its own extractor against the monorepo's
-// raiser-head fixture (#2537), and refuses the same way when the answer is wrong
-// or the fixture is gone — see `FIXTURE`.
+// Before judging a page the run checks its own extractor against the monorepo's
+// raiser-head fixture (#2537), and its door reader against a planted control,
+// and refuses the same way when an answer is wrong or the fixture is gone — see
+// `FIXTURE` and `doorVerdict`.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -133,12 +134,15 @@ function headMatches(codeHead, quoteHead) {
   );
 }
 
+/** How long a literal run must be to identify a message. */
+const ANCHOR = 12;
+
 /** Literal runs between substitutions, long enough to identify a message. */
 const anchorsOf = (body) =>
   body
     .split(HOLE)
     .map((part) => part.trim())
-    .filter((part) => part.length >= 12);
+    .filter((part) => part.length >= ANCHOR);
 
 /**
  * Do two bodies share an anchor?
@@ -156,6 +160,89 @@ function shareAnchor(codeBody, quoteBody) {
   }
 
   return undefined;
+}
+
+/**
+ * A substitution a body opens with: a head (`${ERROR_PREFIX} `, `[${X}] `,
+ * `[@real-router/${X}] `) or a value (`${count} `). `carriesMessage` tells the
+ * two apart by what the quote holds in its place.
+ */
+const SUBSTITUTED_HEAD = /^(?:\u{1}|\[[^\]\s]*\u{1}[^\]\s]*\])\s*/u;
+
+/** A head written out that `PREFIX` does not read: `[cloneRouter] `, `[real-router] `. */
+const WRITTEN_HEAD = /^\[[^\]\s\u{1}]+\]\s/u;
+
+/**
+ * Does the quote carry this bare code message?
+ *
+ * A shared anchor says which messages a quote is about; an exemption needs the
+ * message itself. The literal runs of the code body must stand in the quote in
+ * their order, so a message that shares one phrase with it and differs elsewhere
+ * is another message — the plugin's `Option "context" must be a non-empty
+ * string` is not core's `namespace must be a non-empty string, got …` (#2854).
+ * What the page writes where the code substitutes is free, a value glued to a
+ * literal included.
+ *
+ * A body that opens with a head of its own is a message the code prints whole,
+ * so the page may stop early: inside a run, or after the value that precedes
+ * it, and nothing follows. A head written out (`[real-router] `) is part of the
+ * first run. A substitution the body opens with is a head only where the quote
+ * holds nothing before the message, or text ending in `]` (a head written
+ * there); anything else there is a value, and the body has no head. A body with
+ * no head may be a factory's, printed after the head its caller adds, and a
+ * fragment of it is not that message.
+ *
+ * ⚠ What the quote keeps must still identify the message: a run of `ANCHOR`
+ * characters. `Route {}: its codec` has none, and a quote carrying its runs
+ * proves nothing.
+ */
+function carriesMessage(codeBody, quoteBody) {
+  const head = SUBSTITUTED_HEAD.exec(codeBody)?.[0] ?? "";
+  // Trimmed, so a run counts toward `ANCHOR` as `anchorsOf` counts it.
+  const parts = codeBody
+    .slice(head.length)
+    .split(HOLE)
+    .map((part) => part.trim());
+  const start = quoteBody.indexOf(parts[0]);
+  let at =
+    start === -1 ? quoteBody.length - opening(parts[0], quoteBody) : start;
+  const lead = quoteBody.slice(0, at).trim();
+  const mayCut =
+    WRITTEN_HEAD.test(codeBody) ||
+    (head !== "" && (lead === "" || lead.endsWith("]")));
+  let kept = 0;
+
+  for (const part of parts) {
+    const found = quoteBody.indexOf(part, at);
+
+    if (found === -1) {
+      if (!mayCut) return false;
+
+      // The page stopped here: one value at most after the last run, then an
+      // opening of this one.
+      const cut = opening(part, quoteBody);
+
+      if (/\s/u.test(quoteBody.slice(at, quoteBody.length - cut).trim())) {
+        return false;
+      }
+
+      return Math.max(kept, cut) >= ANCHOR;
+    }
+
+    at = found + part.length;
+    kept = Math.max(kept, part.length);
+  }
+
+  return kept >= ANCHOR;
+}
+
+/** How many characters of `part`, from its start, the quote ends with. */
+function opening(part, quoteBody) {
+  let cut = part.length;
+
+  while (cut > 0 && !quoteBody.endsWith(part.slice(0, cut))) cut--;
+
+  return cut;
 }
 
 // ---- the code side ----------------------------------------------------------
@@ -232,19 +319,58 @@ function filesUnder(roots) {
 }
 
 function messagesUnder(ts, roots) {
+  return messagesIn(
+    ts,
+    filesUnder(roots).map((file) => [file, fs.readFileSync(file, "utf8")]),
+  );
+}
+
+/** The shapes of sources already read, as `[file, text]` pairs. */
+function messagesIn(ts, sources) {
   const shapes = new Set();
 
-  for (const file of filesUnder(roots)) {
+  for (const [file, text] of sources) {
     const source = ts.createSourceFile(
       file,
-      fs.readFileSync(file, "utf8"),
+      text,
       ts.ScriptTarget.Latest,
       /* setParentNodes */ true,
       ts.ScriptKind.TS,
     );
 
-    /** The head one `raiser(...)` call builds. */
-    const headOfRaiserCall = (call) => {
+    /**
+     * Is `door` a parameter its function declares able to be absent: optional,
+     * or with `undefined` in its type?
+     */
+    const mayBeAbsent = (door) => {
+      for (let scope = door.parent; scope !== undefined; scope = scope.parent) {
+        if (!ts.isFunctionLike(scope)) continue;
+
+        const param = scope.parameters.find(
+          (p) => ts.isIdentifier(p.name) && p.name.text === door.text,
+        );
+
+        if (param === undefined) continue;
+
+        return (
+          param.questionToken !== undefined ||
+          (param.type !== undefined &&
+            ts.isUnionTypeNode(param.type) &&
+            param.type.types.some(
+              (type) => type.kind === ts.SyntaxKind.UndefinedKeyword,
+            ))
+        );
+      }
+
+      return false;
+    };
+
+    /**
+     * The heads one `raiser(...)` call prints. `raiser` prints the receiver
+     * alone when the door is absent, so a door that may be absent heads the
+     * message both ways.
+     */
+    const headsOfRaiserCall = (call) => {
       const receiver = call.arguments.at(0);
 
       if (receiver === undefined || !ts.isStringLiteral(receiver)) {
@@ -254,16 +380,20 @@ function messagesUnder(ts, roots) {
       const door = call.arguments.at(1);
 
       if (door === undefined) {
-        return `[${receiver.text}] `;
+        return [`[${receiver.text}] `];
       }
 
-      return ts.isStringLiteral(door)
-        ? `[${receiver.text}.${door.text}] `
-        : `[${receiver.text}.${"$"}{door}] `;
+      if (ts.isStringLiteral(door)) {
+        return [`[${receiver.text}.${door.text}] `];
+      }
+
+      const dynamic = `[${receiver.text}.${"$"}{door}] `;
+
+      return mayBeAbsent(door) ? [dynamic, `[${receiver.text}] `] : [dynamic];
     };
 
     /**
-     * The head the binding `name` builds AT `node`, by LEXICAL SCOPE.
+     * The heads the binding `name` builds AT `node`, by LEXICAL SCOPE.
      *
      * ⚠ Not a file-wide map keyed by name: `validation-plugin` calls every
      * per-call binding `at`, and a flat map hands the last one to every site.
@@ -283,7 +413,7 @@ function messagesUnder(ts, roots) {
               ts.isCallExpression(d.initializer) &&
               d.initializer.expression.getText() === "raiser"
             ) {
-              return headOfRaiserCall(d.initializer);
+              return headsOfRaiserCall(d.initializer);
             }
           }
         }
@@ -349,9 +479,7 @@ function messagesUnder(ts, roots) {
           ts.isPropertyAccessExpression(member) &&
           ts.isIdentifier(member.expression)
         ) {
-          const head = raiserHeadAt(node, member.expression.text);
-
-          if (head !== undefined) {
+          for (const head of raiserHeadAt(node, member.expression.text) ?? []) {
             const shape = shapeOf(head + node.template.getText(source));
 
             if (keep(shape)) shapes.add(shape);
@@ -666,6 +794,64 @@ function fixtureVerdict(ts) {
   };
 }
 
+/**
+ * The door reader's own control, run before any page is judged. `raiser` prints
+ * the receiver alone when the door is absent, so a message whose door may be
+ * absent is handed over under both heads, and one whose door is required under
+ * one. Read as required, a door turns a correct `[router]` quote into a
+ * wrong-door finding; read as optional, it lets a stale one pass.
+ *
+ * The reader goes by what a parameter declares, so a door read off an object or
+ * destructured, or a parameter with neither `?` nor a type of its own, is read
+ * as present.
+ */
+function doorVerdict(ts) {
+  const planted = [
+    "function optional(methodName?: string) {",
+    '  const at = raiser("router", methodName);',
+    "  throw at.type`an optional door prints the receiver alone too`;",
+    "}",
+    "function widened(methodName: string | undefined) {",
+    "  const nested = () => {",
+    '    const at = raiser("router", methodName);',
+    "    throw at.type`a door typed with undefined does so from a nested function`;",
+    "  };",
+    "}",
+    "function required(methodName: string) {",
+    '  const at = raiser("router", methodName);',
+    "  throw at.type`a required door always prints itself`;",
+    "}",
+    "function property(opts: { door: string }, { extra }: { extra: string } | undefined) {",
+    '  const at = raiser("router", opts.door);',
+    "  throw at.type`a door read off an object is read as present`;",
+    "}",
+    "function callback(doors: string[]) {",
+    "  doors.forEach((methodName) => {",
+    '    const at = raiser("router", methodName);',
+    "    throw at.type`a door with no type of its own is read as present`;",
+    "  });",
+    "}",
+  ].join("\n");
+  const got = messagesIn(ts, [["control.ts", planted]]).map(readable).sort();
+  const expected = [
+    "[router.{}] an optional door prints the receiver alone too",
+    "[router] an optional door prints the receiver alone too",
+    "[router.{}] a door typed with undefined does so from a nested function",
+    "[router] a door typed with undefined does so from a nested function",
+    "[router.{}] a required door always prints itself",
+    "[router.{}] a door read off an object is read as present",
+    "[router.{}] a door with no type of its own is read as present",
+  ].sort();
+
+  if (JSON.stringify(got) === JSON.stringify(expected)) {
+    return { refusal: undefined };
+  }
+
+  return {
+    refusal: `the door reader answers its control wrongly — ${JSON.stringify(got)}`,
+  };
+}
+
 // ---- the wiki side ----------------------------------------------------------
 
 /** Fenced blocks are blanked, not dropped, so line numbers stay honest. */
@@ -750,6 +936,7 @@ function check(pagesText, shapes) {
   const bare = parsed.filter((entry) => entry.prefix === undefined);
 
   let inspected = 0;
+  let judged = 0;
 
   for (const [file, text] of pagesText) {
     for (const span of quotedSpans(text)) {
@@ -762,11 +949,14 @@ function check(pagesText, shapes) {
 
       if (sameBody.length === 0) continue;
 
+      judged++;
+
       if (prefix === undefined) {
-        // Legitimate when the code raises it bare too: several refusals exist
-        // twice, core without a prefix and the plugin with one, and a row marked
-        // "bare core" quotes the copy that fires without the plugin (#2456).
-        if (bare.some((entry) => shareAnchor(entry.body, body))) continue;
+        // A message the code holds with no head it can read exempts the quote:
+        // one raised bare, a factory body whose caller adds the head, or one
+        // under a head this checker cannot read. Only the message itself
+        // counts (`carriesMessage`).
+        if (bare.some((entry) => carriesMessage(entry.body, body))) continue;
 
         findings.push({
           kind: "missing-prefix",
@@ -781,10 +971,13 @@ function check(pagesText, shapes) {
 
       // ⚠ A BARE body in the source may be a factory argument whose head the
       // CALL SITE supplies — `createRouterError(methodName, "Route path must be
-      // a string, got …")` is ten sites in core. The door such a message ends up
-      // naming is not in the literal, so it cannot be judged here. Measured: the
-      // two rows this exempts were the checker's last false positives.
-      if (bare.some((entry) => shareAnchor(entry.body, body))) continue;
+      // a string, got …")` in core's route validation. The door such a message
+      // ends up naming is not in the literal, so it cannot be judged here. A
+      // message under a head that is a substitution (`${ERROR_PREFIX} …`, or the
+      // parameter of a shared factory) reads as bare as well, and the same holds.
+      // Only the message itself exempts (`carriesMessage`): a bare one that
+      // shares a phrase with the quote is another message (#2854).
+      if (bare.some((entry) => carriesMessage(entry.body, body))) continue;
 
       findings.push({
         kind: "wrong-door",
@@ -798,7 +991,7 @@ function check(pagesText, shapes) {
     }
   }
 
-  return { findings, inspected };
+  return { findings, inspected, judged };
 }
 
 /**
@@ -858,6 +1051,37 @@ if (SELFTEST) {
     // would have gone on printing "all as expected" while both checks were blind.
     "`[router.clear] Cannot clear routes while a state is committed`",
     "`[router.subscribeLeave] Expected a function`",
+    // #2854: a message the checker reads as bare — a plugin's under a
+    // substituted head, a factory body — exempts a quote only when the quote
+    // carries the message, not when the two share one run.
+    "`[router.claimContextNamespace] namespace must be a non-empty string, got ${type}`",
+    "`${ERROR_PREFIX} Option \"context\" must be a non-empty string`",
+    "`[router.${methodName}] Route name exceeds maximum length of ${MAX} characters`",
+    "`Route name exceeds maximum length of ${MAX} characters. This is a technical safety limit.`",
+    "`[router.${methodName}] Route \"${routeName}\" ${field} must be a function`",
+    // As `codeMessages` hands it over when the door may be absent.
+    "`[router] Route \"${routeName}\" ${field} must be a function`",
+    "`${ERROR_PREFIX} Option \"callback\" must be a function, got ${type}`",
+    "`[router.navigate] Route \"${name}\": its codec drops \"${key}\" from state.params`",
+    "`Route \"${name}\": its codec`",
+    "`[@real-router/preload-plugin] is already registered on this router — a clone already carries the plugins of its base router`",
+    "`[@real-router/${LOGGER_CONTEXT}] is already registered on this router — a clone already carries the plugins of its base router`",
+    "`[router.buildPath] '${name}' is not defined`",
+    "`[real-router] Route \"${routeName}\" is not defined. The element will render without an href attribute.`",
+    "`[router.${methodName}] Invalid \"allowNotFound\": expected boolean, got ${type}`",
+    "`${ERROR_PREFIX} Invalid strict option: expected boolean, got ${type}.`",
+    "`[router.matchPath] ${path} is not found`",
+    // Rows 15–17: core refusals that open like a message the checker reads as
+    // bare (`[router.navigate] Invalid type for …` stands in for one), and a
+    // factory body that opens with a value.
+    "`[router.navigate] Invalid type for '${key}': a navigation param cannot hold a function`",
+    "`[${loggerContext}] Invalid type for '${key}': expected ${expected}, got ${actual}`",
+    "`[router.${methodName}] Route must not have getters or setters`",
+    "`${field} must be a function of the params, got ${type}`",
+    // Row 19: a plugin's refusal under a head the checker reads, and a message
+    // that opens with a bracketed substitution and shares a run with it.
+    "`[@real-router/navigation-plugin] No history entry for route \"${routeName}\"`",
+    "`[${LOGGER_CONTEXT}] entry for route \"${route}\" must be a function or { ssr?, loader? } object`",
   ].map(shapeOf);
 
   const cases = [
@@ -878,14 +1102,64 @@ if (SELFTEST) {
     // 5 — bare is legitimate where the code itself raises it bare.
     [undefined, '`forwardTo must be a string or function for route "{name}", got {type}`'],
     // 6 — prose that is not a message at all.
-    [undefined, "`the router resolves it lazily`"],
+    ["unjudged", "`the router resolves it lazily`"],
+    // 7 — a bare message sharing one run is another message (#2854), in both
+    // branches: the plugin's `Option "context" …` does not exempt core's refusal.
+    ["missing-prefix", "`namespace must be a non-empty string, got …`"],
+    ["wrong-door", "`[router.usePlugin] namespace must be a non-empty string, got …`"],
+    // 8 — a fragment of a factory body is not that body.
+    ["missing-prefix", "`Route name exceeds maximum length`"],
+    // 9 — `[router]` is a head of its own: the code holds a message under it,
+    // beside the door, where the door may be absent, and no other door answers
+    // for it.
+    [undefined, '`[router] Route "x" decodeParams must be a function`'],
+    [undefined, '`[router.addRoute] Route "x" decodeParams must be a function`'],
+    ["wrong-door", '`[RouterError] Route "x" decodeParams must be a function`'],
+    ["wrong-door", "`[router] Cannot clear routes while a state is committed`"],
+    ["wrong-door", "`[router] Route name exceeds maximum length of 10000 characters`"],
+    // 10 — a value the page fills in beside a literal is still the message.
+    [undefined, '`[@real-router/logger-plugin] Option "callback" must be a function, got string`'],
+    // 11 — a bare message too short to identify, `Route {}: its codec`, exempts
+    // nothing even when the quote carries every run of it.
+    ["missing-prefix", '`Route "shop.product": its codec drops "shopId" from state.params`'],
+    // 12 — a message under a head the checker cannot read is printed whole, so
+    // the page may quote it whole or cut it short: past a run, inside the first
+    // one, or by its final period. The head is substituted or written out.
+    [undefined, '`[@real-router/logger-plugin] Option "context" must be a non-empty string`'],
+    [undefined, "`[@real-router/lifecycle-plugin] is already registered on this router — a clone already carries the plugins of its base router`"],
+    [undefined, '`[@real-router/logger-plugin] Option "callback" must be a function…`'],
+    [undefined, "`[@real-router/lifecycle-plugin] is already registered on this router…`"],
+    [undefined, "`[search-schema-plugin] Invalid strict option: expected boolean, got string`"],
+    [undefined, '`[real-router] Route "users" is not defined. The element will render without an href attribute`'],
+    // 13 — the runs stand in the quote in the message's order.
+    ["wrong-door", '`[@real-router/logger-plugin] must be a function, got string: Option "callback"`'],
+    // 14 — twelve characters identify a message: `is not found` does.
+    ["wrong-door", "`[router.match] /users is not found`"],
+    // 15 — a message printed whole stops early, but nothing follows the cut: a
+    // quote going on past a plugin's opening run is another message.
+    ["missing-prefix", "`Invalid type for 'x': a navigation param cannot hold a function`"],
+    // 16 — a head written out is part of the first run, and the run is not the
+    // message: the adapters' `[real-router] Route` on a core refusal.
+    ["missing-prefix", "`[real-router] Route must not have getters or setters`"],
+    // 17 — a value where the quote shows no head: the body opens with a value,
+    // has no head of its own, and a fragment of it is not the message.
+    ["missing-prefix", "`decodeParams must be a function…`"],
+    // 18 — a page that drops a head written out does not carry the message.
+    ["missing-prefix", '`Route "users" is not defined. The element will render without an href attribute`'],
+    // 19 — a bracketed substitution is a head only where the quote holds none
+    // or one in its place: before `entry for route` stands `No history`, so the
+    // quote is another message, not this one cut short.
+    ["missing-prefix", '`No history entry for route "x"`'],
   ];
 
   let failed = 0;
 
+  // A clean row must be JUDGED: a quote no code message is about reads as clean
+  // too, so it answers `unjudged`, and a row expecting no finding fails when the
+  // shape it is judged against goes away.
   for (const [expected, line] of cases) {
-    const { findings } = check([["selftest.md", line]], shapes);
-    const got = findings[0]?.kind;
+    const { findings, judged } = check([["selftest.md", line]], shapes);
+    const got = findings[0]?.kind ?? (judged === 0 ? "unjudged" : undefined);
 
     if (got === expected) {
       console.log(`  ok   ${expected ?? "clean"} :: ${line.slice(0, 64)}`);
@@ -972,6 +1246,13 @@ const fixture = fixtureVerdict(ts);
 
 if (fixture.refusal !== undefined) {
   console.log(`no checks run — ${pages.length} pages; ${fixture.refusal}`);
+  process.exit(1);
+}
+
+const doorControl = doorVerdict(ts);
+
+if (doorControl.refusal !== undefined) {
+  console.log(`no checks run — ${pages.length} pages; ${doorControl.refusal}`);
   process.exit(1);
 }
 

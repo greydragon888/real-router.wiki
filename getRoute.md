@@ -200,7 +200,7 @@ pluginApi.getRouteConfig("nonexistent"); // undefined
 | `name` not string         | `TypeError` | Route name must be a string     |
 | Whitespace-only           | `TypeError` | must not be whitespace-only     |
 | Doesn't match pattern     | `TypeError` | does not match pattern          |
-| Exceeds 10000 characters  | `TypeError` | exceeds maximum length          |
+| Exceeds 10000 characters  | `TypeError` | `[router.getRoute] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Segment starts with digit | `TypeError` | segment cannot start with digit |
 | Unicode characters        | `TypeError` | does not match pattern          |
 | Leading/trailing dot      | `TypeError` | does not match pattern          |

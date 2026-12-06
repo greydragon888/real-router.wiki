@@ -76,7 +76,7 @@ lifecycle.addDeactivateGuard("form", newGuardFactory);
 | ------------------------ | ------------- | ----------------------------------------- |
 | `name` not a string      | `TypeError`   | `[router.removeDeactivateGuard] Route name must be a string, got {type}` |
 | Invalid route name       | `TypeError`   | `[router.removeDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                 |
-| Name > 10,000 characters | `TypeError`   | `Route name exceeds maximum length`       |
+| Name > 10,000 characters | `TypeError`   | `[router.removeDeactivateGuard] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Router is disposed       | `RouterError` | `DISPOSED`                         |
 
 ## 7. Related Methods

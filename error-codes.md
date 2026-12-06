@@ -388,7 +388,7 @@ See [extendRouter](./extendRouter) for full documentation.
 
 This is the sibling of [PLUGIN_CONFLICT](#plugin_conflict) — same shape, different surface: that one guards the router INSTANCE against two plugins adding the same method, this one guards the STATE against two plugins writing the same namespace.
 
-**The same call has a second, different failure**, and it is not this code: a namespace that is not a string, or is the empty string, throws a plain `TypeError` (`namespace must be a non-empty string, got …`) — an argument-shape defect, so it never becomes a `RouterError`. Branching on `error.code` will not see it.
+**The same call has a second, different failure**, and it is not this code: a namespace that is not a string, or is the empty string, throws a plain `TypeError` (`[router.claimContextNamespace] namespace must be a non-empty string, got …`) — an argument-shape defect, so it never becomes a `RouterError`. Branching on `error.code` will not see it.
 
 **How to fix**: pick a namespace unique to your plugin, and release it on teardown so a re-registered plugin can claim it again.
 

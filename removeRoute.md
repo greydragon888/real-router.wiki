@@ -98,7 +98,7 @@ routesApi.add({ name: "old-route", path: "/new-path" });
 | `name` is not a string          | `TypeError`   | `[router.removeRoute] Route name must be a string, got {type}` — **bare core too**, identical message |
 | `name` is whitespace-only       | `TypeError`   | must not be whitespace-only |
 | `name` doesn't match pattern    | `TypeError`   | does not match pattern      |
-| `name` exceeds 10000 characters | `TypeError`   | exceeds maximum length      |
+| `name` exceeds 10000 characters | `TypeError`   | `[router.removeRoute] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Unicode characters              | `TypeError`   | does not match pattern      |
 | Router is disposed              | `RouterError` | `DISPOSED`           |
 

@@ -123,7 +123,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | `name` not a string          | `TypeError`   | `[router.addDeactivateGuard] Route name must be a string, got {type}`                                               |
 | `name` is `""` (the root node) | `TypeError` | `[router.addDeactivateGuard] A guard on the root node "" never runs: no navigation activates or deactivates the root` |
 | Invalid route name           | `TypeError`   | `[router.addDeactivateGuard] Invalid route name "{name}". Each segment must start with a letter or underscore...`                                                               |
-| Name > 10,000 characters     | `TypeError`   | `Route name exceeds maximum length`                                                     |
+| Name > 10,000 characters     | `TypeError`   | `[router.addDeactivateGuard] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
 | Factory returns non-function | `TypeError`   | `[router.canDeactivate] Factory must return a function, got {type}` — the prefix names the guard KIND, not this door |
 | Factory throws error         | `Error`       | Original factory error                                                                  |
