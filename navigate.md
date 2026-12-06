@@ -170,7 +170,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 
 - **Purpose**: Query parameters — the channel printed after `?`. A route declares them with `?name` in its path (`/list?page`).
 - **Default value**: none (no query string)
-- **Channel discipline**: a key the route declares as a query param must be passed here, **not** in `params`. Doing otherwise throws a `TypeError` synchronously — in bare core, before any transition starts — naming the route, the key and the remedy: ``Route "list" declares `page` as a query param, but it was given in the `params` argument — the path channel. Pass it in `search` instead``
+- **Channel discipline**: a key the route declares as a query param must be passed here, **not** in `params`. Doing otherwise throws a `TypeError` synchronously — in bare core, before any transition starts — naming the route, the key and the remedy: ``[router.navigate] Route "list" declares `page` as a query param, but it was given in the `params` argument — the path channel. Pass it in `search` instead``
 
 #### `opts?: NavigationOptions` (optional)
 
