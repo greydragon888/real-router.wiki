@@ -166,7 +166,7 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 | Entry is neither a function nor a non-null, non-array object | `entry for route "X" must be a function or { ssr?, loader? } object` |
 | Object-form has unknown keys (anything other than `ssr`/`loader`) | `unexpected key "Y" in route "X" config` |
 | Object-form `loader` is set but not a function | `loader for route "X" must be a function` |
-| Object-form `ssr` is not a string / boolean / function | `ssr for route "X" must be SsrMode string, boolean, or (state) => SsrMode` |
+| Object-form `ssr` is not a string / boolean / function | `ssr for route "X" must be an SsrMode string, a boolean, or a resolver returning an SsrMode string` |
 | Object-form `ssr` is a string outside the allowed mode set | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only` |
 
 **Plugin-registration-time** (during `usePlugin()`):
@@ -179,7 +179,8 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 
 | Input | Error |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Function-form `ssr(state)` returns a value outside the allowed modes | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only` |
+| Function-form `ssr(state)` returns a boolean | `` the `ssr` resolver for route "X" returned false. A resolver must return an SsrMode string (full, data-only, client-only); booleans are a shorthand for the static slot — write `ssr: false` instead. `` |
+| Function-form `ssr(state)` returns any other value outside the allowed modes | `mode "Y" is not allowed for route "X". Allowed: full, data-only, client-only` |
 
 ## 4. Lifecycle Hooks
 
