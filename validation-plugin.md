@@ -232,9 +232,12 @@ it.
   `[router] Route "shop.product": its codec drops "shopId" from state.params …`.
   A key the route declares nowhere is never reported as dropped: no URL carries
   it (see [Route](./Route#a-key-declared-nowhere-does-not-round-trip)). Under
-  the default `numberFormat: "auto"`, `"2"` comes back as `2`, and a value the
-  query format does not print, such as an empty array, is reported as dropped
-  whichever codec the route has.
+  the default `numberFormat: "auto"`, `"2"` comes back as `2`. A value the
+  query format prints as no key, such as an empty array or `null` under
+  `nullFormat: "hidden"`, is reported as the format's loss, not the codec's,
+  unless `decodeParams` or `defaultSearch` gives it back. A list holding `null`
+  beside a value comes back without the `null` under `nullFormat: "hidden"` or
+  `arrayFormat: "comma"`, and that is still reported as the codec's.
 - **A key the `forwardState` interceptors add is theirs.** A key a reload adds
   is not reported when the interceptors, run once more over the reload without
   the keys it adds, give it back alike. A key an interceptor derives from one
