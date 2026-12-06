@@ -98,7 +98,7 @@ import type {
 
 Creates a source for the full router state. Emits on **every** successful navigation.
 
-Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode, where components mount/unmount/remount during development.
+Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode, where components mount/unmount/remount during development. While it has no listener, `getSnapshot()` still answers from the router: a read before the first subscribe, or between the last unsubscribe and the next subscribe, shows the router's current state, with `previousRoute: undefined` after a navigation the source missed.
 
 **Signature:**
 
@@ -165,7 +165,7 @@ Creates a source scoped to a specific route node. Only emits when the specified 
 
 **Per-router + per-nodeName cache:** repeated calls with the same `(router, nodeName)` return the same shared instance. `N` consumers of `createRouteNodeSource(r, "users")` produce one router subscription, not `N`.
 
-Uses a **lazy-connection pattern** internally: the shared source subscribes to the router on the first listener and disconnects when the last listener unsubscribes. This makes it compatible with React's Strict Mode and `<Activity>` (keepAlive) — no subscription leaks on mount/unmount cycles. On reconnection the snapshot is reconciled with the current router state.
+Uses a **lazy-connection pattern** internally: the shared source subscribes to the router on the first listener and disconnects when the last listener unsubscribes. This makes it compatible with React's Strict Mode and `<Activity>` (keepAlive) — no subscription leaks on mount/unmount cycles. A read made while it has no listener, and the first subscribe after one, reconcile the snapshot with the current router state; after a navigation the source missed, `previousRoute` is `undefined`.
 
 `destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
@@ -705,7 +705,7 @@ interface RouteNodeSnapshot<P extends Params = Params> {
 ```
 
 - `route` — current state if the observed node is active, otherwise `undefined`
-- `previousRoute` — state before the last navigation that affected this node
+- `previousRoute` — state before the last navigation that affected this node, or `undefined`: before the source takes such a navigation, and after one it missed while it had no listener
 
 **Note:** `route` is `undefined` when the current route is outside the observed node's subtree. For example, if you observe `"users"` and the current route is `"settings"`, `route` will be `undefined`.
 

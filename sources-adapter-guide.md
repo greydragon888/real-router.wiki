@@ -110,7 +110,7 @@ export const RouterProvider: FC<{ router: Router; children: ReactNode }> = ({
 
 **Key points:**
 
-1. `createRouteSource` uses a lazy-connection pattern — it subscribes to the router only when the first listener attaches. In React, `useSyncExternalStore` manages this automatically.
+1. `createRouteSource` uses a lazy-connection pattern — it subscribes to the router only when the first listener attaches. In React, `useSyncExternalStore` manages this automatically. Before that, `getSnapshot()` answers from the router, so the read `useSyncExternalStore` makes during render, before it subscribes, already shows the current route.
 2. The source is created via `useMemo` with `[router]` as dependency. If the router instance changes, a new source is created.
 3. `getSnapshot` is passed as both the client and server snapshot — the router returns the same state on both sides.
 
@@ -243,7 +243,7 @@ export function sourceToSignal<T>(source: RouterSource<T>): Signal<T> {
 
 ### Bridge-authoring rules
 
-1. **Always call `source.subscribe()` first, THEN read `source.getSnapshot()` inside the listener** — mirrors the `useSyncExternalStore` contract. If your framework reads the initial value eagerly, use `source.getSnapshot()` directly as the initial state and reconcile on the first callback.
+1. **Always call `source.subscribe()` first, THEN read `source.getSnapshot()` inside the listener** — mirrors the `useSyncExternalStore` contract. If your framework reads the initial value eagerly, use `source.getSnapshot()` directly as the initial state: a lazy source with no listener answers that read from the router, and a change between the read and the subscribe reaches the listener as its first callback.
 
 2. **Call `unsubscribe()` in your framework's cleanup hook** (`onCleanup`, `onScopeDispose`, `DestroyRef.onDestroy`). This is non-negotiable — cached sources survive, but without `unsubscribe()` the listener itself leaks in the source's `#listeners` Set.
 
@@ -321,7 +321,7 @@ export function useRouteNode(nodeName: string): RouteContext {
 
 1. `createRouteNodeSource` caches per `(router, nodeName)` inside `@real-router/sources`. Multiple components observing the same node share one router subscription.
 2. The cached source uses a **lazy-connection pattern** internally — it connects to the router on the first listener and disconnects when the last listener unsubscribes. `useSyncExternalStore` handles the lifecycle.
-3. On reconnection (e.g., after Activity hide/show), the snapshot is reconciled with the current router state.
+3. A read made while the source has no listener, and the first subscribe after one (e.g., after Activity hide/show), reconcile the snapshot with the current router state; after a navigation the source missed, `previousRoute` is `undefined`.
 4. `destroy()` on the returned source is a no-op — the shared instance lives with the router. No manual teardown needed.
 
 ### Why `route` can be `undefined`
@@ -815,7 +815,9 @@ source.destroy();
 
 `createRouteNodeSource` and `createActiveRouteSource` guarantee referential stability — `getSnapshot()` returns the same object reference until the state actually changes (via `Object.is()` checks before updating the internal snapshot). This is critical for frameworks that use reference equality to detect changes (React, Solid).
 
-`createRouteSource` does **not** guarantee referential stability — it creates a new snapshot object on every router transition. This is acceptable because it updates on every navigation by design, so the snapshot always represents a genuine change.
+`createRouteSource` runs `route` and `previousRoute` through `stabilizeState` (see [Snapshot deduplication](#snapshot-deduplication)): the snapshot keeps its reference across a non-reload navigation that changes the path and hash of neither, and every other navigation produces a new snapshot object.
+
+A read made while a lazy source has no listener keeps the same guarantee: repeated with no navigation in between, it returns the same snapshot.
 
 ---
 
@@ -1070,9 +1072,11 @@ export function createLinkActiveSelector(router: Router) {
 
 All route-state sources implement deduplication via `stabilizeState` — they only notify listeners when the snapshot actually changes:
 
-- `createRouteSource` — preserves reference identity for `route`/`previousRoute` when `path` (and `state.context.url.hash`) are equal. A same-path non-reload transition does not produce a new snapshot and does not notify listeners. Reload navigations bypass the dedup (via `state.transition.reload`), so a forced reload always emits.
+- `createRouteSource` — preserves reference identity for `route`/`previousRoute` when `path` (and `state.context.url.hash`) are equal. A non-reload transition after which both keep their path does not produce a new snapshot and does not notify listeners — a same-path one whose `previousRoute` changes path still does. Reload navigations bypass the dedup (via `state.transition.reload`), so a forced reload always emits.
 - `createRouteNodeSource` — returns the same snapshot reference if neither `route` nor `previousRoute` (post-stabilization) changed (`computeSnapshot` checks reference equality, plus `Object.is()` guard)
 - `createActiveRouteSource` — only notifies when the boolean value changes (`Object.is()` comparison)
+
+These rules cover the navigations a connected source takes. A navigation a lazy source missed while it had no listener is caught up on its next read or first subscribe without `stabilizeState`: route and node sources take the router's own state object, with `previousRoute: undefined`, a same-path navigation included.
 
 The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRoute` hook stability. The formal statement is the source-stability invariant: a source may only skip an emit when the snapshot it would publish is reference-identical to the last one.
 
