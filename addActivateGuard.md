@@ -135,6 +135,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 | Name is whitespace only         | `TypeError`   | `[router.addActivateGuard] Route name cannot contain only whitespace`                                           |
 | Name exceeds 10,000 chars       | `TypeError`   | `[router.addActivateGuard] Route name exceeds maximum length of 10000 characters...`                            |
 | Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
+| Factory returns a thenable — an `async` guard passed where the factory goes | `TypeError` | `[router.canActivate] Async guard factories are not supported: the factory returned a thenable. A guard factory returns its guard function synchronously; an async guard is the function it returns.` — core's own, with or without the plugin; the prefix names the guard KIND, not this door; the promise is consumed |
 
 Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
 

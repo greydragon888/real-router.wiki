@@ -72,9 +72,9 @@ pluginApi.matchPath<P extends Params = Params>(
 | Condition           | Error                                                             |
 | ------------------- | ----------------------------------------------------------------- |
 | `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}` |
-| Decoder throws      | Error propagated (not suppressed)                                 |
-| Encoder throws, or what it returns cannot be printed (`rewritePathOnMatch: true`) | Not thrown — the match keeps the source path, as under `rewritePathOnMatch: false` |
-| A matched route has a dynamic `forwardTo` | the four refusals of [forwardState](./forwardState) propagate — `matchPath` resolves the forward, and they throw synchronously out of it |
+| Decoder throws, or returns a thenable | Error propagated (not suppressed); a thenable is refused with `TypeError: [router] Async codecs are not supported: decodeParams of route "{name}" returned a thenable. …` |
+| Encoder throws or returns a thenable, or what it returns cannot be printed (`rewritePathOnMatch: true`) | Not thrown — the match keeps the source path, as under `rewritePathOnMatch: false` |
+| A matched route has a dynamic `forwardTo` | the forward-resolution refusals of [forwardState](./forwardState) propagate — `matchPath` resolves the forward, and they throw synchronously out of it |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
 

@@ -559,7 +559,7 @@ const unsubscribe = pluginApi.addInterceptor("start", (next, path) =>
 
 When multiple interceptors are registered for the same method, they compose into a chain. Each `next` call invokes the previous interceptor (or the original method if at the bottom of the chain). An interceptor can short-circuit by not calling `next`, or transform both inputs and outputs.
 
-A short-circuiting interceptor must still return a value of the method's own type. For the **async `start`** method that is a `Promise<State>` (its own, or the one `next(...)` returns): a `start` interceptor that returns without calling `next()` and without returning a thenable (e.g. `undefined`) is a misuse — `router.start()` rejects with an actionable `TypeError` rather than crashing.
+A short-circuiting interceptor must still return a value of the method's own type. For the **async `start`** method that is a `Promise<State>` (its own, or the one `next(...)` returns): a `start` interceptor that returns without calling `next()` and without returning a thenable (e.g. `undefined`) is a misuse — `router.start()` rejects with an actionable `TypeError` rather than crashing. A **`forwardState`** interceptor is synchronous: one that returns a thenable is refused with `TypeError: [router] Async forwardState interceptors are not supported: …`, and its promise is consumed. The call that reached the seam ends as the interceptor's own throw would — `navigate` rejects, `buildPath` and `matchPath` throw, `canNavigateTo` answers `false`.
 
 The [persistent-params-plugin](./persistent-params-plugin) uses the `forwardState` interceptor to inject persistent params — one registration, and it covers navigation and URL building alike.
 
@@ -772,9 +772,10 @@ A plugin that calls application code — a hook from route config, a loader, a
 schema — gets back whatever that code returns, and it may be a thenable whatever
 its type declares. Its rejection is the callback failing, so it belongs where the
 callback's synchronous throw goes. Core takes such a value through one function
-wherever it waits for or isolates what a callback returns — listeners, hooks, the
-logger's callback, guards, the `start` interceptor, checks, teardowns and the
-plugin factory — and publishes it:
+wherever it waits for, isolates or refuses what a callback returns — listeners,
+hooks, the logger's callback, guards and guard factories, the `start` and
+`forwardState` interceptors, checks, teardowns, the plugin factory, option
+callbacks, codecs and `forwardTo` callbacks — and publishes it:
 
 ```typescript
 import { adoptThenable } from "@real-router/core/utils";

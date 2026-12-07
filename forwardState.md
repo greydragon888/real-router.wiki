@@ -102,9 +102,11 @@ interface SimpleState<P extends Params = Params, S extends SearchParams = Search
 | a dynamic `forwardTo` callback names a route the table does not hold | `Error: [router] Route "{name}" does not exist` |
 | a dynamic `forwardTo` chain closes a cycle | `Error: [router] Circular forwardTo: {chain}` |
 | a dynamic `forwardTo` callback returns a non-string | `TypeError: [router] forwardTo callback must return a string, got {type}` |
+| a dynamic `forwardTo` callback returns a thenable | `TypeError: [router] Async forwardTo callbacks are not supported: the forwardTo of route "{name}" returned a thenable. A forwardTo callback returns a route name synchronously.` |
 | a dynamic `forwardTo` chain is longer than 100 hops | `Error: [router] forwardTo exceeds maximum depth of 100` |
+| a `forwardState` interceptor returns a thenable | `TypeError: [router] Async forwardState interceptors are not supported: an interceptor returned a thenable. A forwardState interceptor returns its state synchronously.` |
 
-**ARGUMENT** validation requires [@real-router/validation-plugin](./validation-plugin) — without it the two rows above do not fire, and a bad argument reaches the matcher instead. The four **forward-resolution** rows are core's own and fire either way: resolving a callback `forwardTo` is what this method does, so a callback that returns cleanly but names a ghost route, closes a cycle or hands back a non-string is refused here, with or without the plugin ([#2456](https://github.com/greydragon888/real-router/issues/2456)).
+**ARGUMENT** validation requires [@real-router/validation-plugin](./validation-plugin) — without it the two rows above do not fire, and a bad argument reaches the matcher instead. The **forward-resolution** rows and the interceptor row are core's own and fire either way: resolving a callback `forwardTo` is what this method does, so a callback that returns cleanly but names a ghost route, closes a cycle or hands back a non-string or a thenable is refused here, with or without the plugin ([#2456](https://github.com/greydragon888/real-router/issues/2456)). A thenable's promise is consumed ([#3111](https://github.com/greydragon888/real-router/issues/3111)).
 
 **Note**: `forwardState` does NOT check disposed state. It can be called even after `router.dispose()`.
 

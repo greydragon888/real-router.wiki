@@ -70,7 +70,9 @@ await router.start(""); // navigates to "admin.dashboard"
 
 > **Note:** `start()` does NOT consult `defaultRoute` — measured, it calls the option zero times, for an empty path, an unmatched path and `/` alike. An unmatched start raises `ROUTE_NOT_FOUND`, or commits `UNKNOWN_ROUTE` under `allowNotFound: true`. `navigateToDefault()` is the only reader.
 >
-> Callbacks are never cached — they are re-evaluated on every `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value. A callback returning a non-string is refused: `navigateToDefault()` rejects with `ROUTE_NOT_FOUND` and the reason `defaultRoute did not resolve to a route name`, without ever reading the value as a route name.
+> Callbacks are never cached — they are re-evaluated on every `navigateToDefault()` call. `getOptions().defaultRoute` returns the function reference, not the resolved value. A callback returning a non-string other than a thenable is refused: `navigateToDefault()` rejects with `ROUTE_NOT_FOUND` and the message `[router.navigateToDefault] defaultRoute resolved to {type}, which cannot name a route`, without ever reading the value as a route name.
+>
+> A callback answers synchronously — this one, `defaultParams` and `defaultSearch` alike. One that returns a thenable (an `async` callback) is refused: `navigateToDefault()` rejects with `TypeError: [router.navigateToDefault] Async option callbacks are not supported: {option} returned a thenable. …`, which has no `code`, and the options after it are not resolved. The promise is consumed.
 
 ### defaultParams
 

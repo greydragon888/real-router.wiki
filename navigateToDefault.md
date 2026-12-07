@@ -87,6 +87,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 - **Unsuccessful result**: Promise rejects with `RouterError`
 - **Special cases**:
   - If `defaultRoute` is not set, Promise rejects with `ROUTE_NOT_FOUND`
+  - If a `defaultRoute`, `defaultParams` or `defaultSearch` callback returns a thenable, Promise rejects with a `TypeError` that has no `code` (see §6)
   - Starting a new navigation cancels the in-progress one; `stop()` or `dispose()` also cancel
 
 ## 5. Side Effects
@@ -105,6 +106,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 | -------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `defaultRoute` not set | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Check `getPluginApi(router).getOptions().defaultRoute` before calling |
 | `defaultRoute` route doesn't exist | Promise rejects with `RouterError` with code `ROUTE_NOT_FOUND` | Ensure route is added to router |
+| An option callback (`defaultRoute`, `defaultParams`, `defaultSearch`) returns a thenable | Promise rejects with `TypeError: [router.navigateToDefault] Async option callbacks are not supported: {option} returned a thenable. …` (no `code`), logged as `Unexpected navigation error`; the options after it are not resolved, and the promise is consumed | Return the value synchronously — load what the callback needs into a dependency before the call |
 | Router not started | Promise rejects with `RouterError` with code `NOT_STARTED` | Call only after `router.start()` |
 | Called from a plugin's `onStart` or a `$start` listener | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
 | Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |

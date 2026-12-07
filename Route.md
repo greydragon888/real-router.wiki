@@ -360,12 +360,13 @@ type GuardFn = (
 - `forwardTo` creates URL aliases, not redirect chains
 - `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
 - `forwardTo` must be a string or a function — any other truthy value throws `TypeError` at registration, with or without the validation plugin
-- Dynamic `forwardTo` callbacks must be synchronous (async throws `TypeError`)
+- Dynamic `forwardTo` callbacks must be synchronous: an `async` one throws `TypeError` at registration, and one that returns a thenable throws it at its call (`[router] Async forwardTo callbacks are not supported`)
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
 - A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))
 - Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
 - `encodeParams` is called whenever a URL is built — `buildPath`, every navigation, and the path `matchPath` rebuilds under the default `rewritePathOnMatch` — so it runs more than once over the same values. It receives copies of the two bags, not of the values in them: return new arrays and objects (`[...ids].sort()`) instead of changing the ones it is handed
 - `decodeParams` is called when matching URLs, and only then: `navigate` and `buildPath` take params in the form it returns, so it must undo `encodeParams` and add no key ([the rules](recipes#custom-parameter-serialization))
+- `encodeParams` and `decodeParams` answer synchronously. A thenable answer is refused with `TypeError: [router] Async codecs are not supported: …` and its promise is consumed; a door that swallows the codec's own throw — `canNavigateTo`, the path `matchPath` rebuilds — swallows the refusal too
 - `encodeParams` / `decodeParams` must be functions — any other truthy value throws `TypeError` at registration, with or without the validation plugin
 
 ## Related Methods

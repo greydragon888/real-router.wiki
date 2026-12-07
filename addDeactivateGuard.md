@@ -126,6 +126,7 @@ lifecycle.addDeactivateGuard("document", (router) => {
 | Name > 10,000 characters     | `TypeError`   | `[router.addDeactivateGuard] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | Handler not boolean/function | `TypeError`   | `[router.addDeactivateGuard] Handler must be a boolean or factory function, got {type}` |
 | Factory returns non-function | `TypeError`   | `[router.canDeactivate] Factory must return a function, got {type}` — the prefix names the guard KIND, not this door |
+| Factory returns a thenable — an `async` guard passed where the factory goes | `TypeError` | `[router.canDeactivate] Async guard factories are not supported: the factory returned a thenable. A guard factory returns its guard function synchronously; an async guard is the function it returns.` — core's own, with or without the plugin; the promise is consumed |
 | Factory throws error         | `Error`       | Original factory error                                                                  |
 | Self-modification attempt    | `Error`       | `Cannot modify route "{name}" during its own registration`                              |
 | Limit exceeded (200)         | `RangeError`  | `[router.canDeactivate] Lifecycle handler limit exceeded (200). This indicates too many routes with individual handlers…` — the count is **routes that have a handler**, not handlers on one route: 201 guards on a single route do not reach it, one guard on each of 201 routes does |
