@@ -259,7 +259,7 @@ routesApi.add({ name: "x", path: "/x" });
 | [`getRoutesApi().get`](getRoute)       | Get route information      |
 | [`getRoutesApi().has`](hasRoute)       | Check if route exists      |
 | [`getRoutesApi().update`](updateRoute) | Update route configuration |
-| [`getRoutesApi().subscribeChanges`](Routes-Mutation-Event) | Observe route-tree mutations (add/remove/update/replace/clear) |
+| [`getRoutesApi().subscribeChanges`](Routes-Mutation-Event) | Observe route-tree mutations (add/remove/update/replace/clear) and root-path moves |
 
 ## 8. Behavior
 
@@ -367,7 +367,7 @@ routesApi.add(
 );
 ```
 
-Under `{ parent }`, a batch route `item` is the table's `home.item`, and `forwardTo` names it that way, as it names every route. `@real-router/validation-plugin` checks the batch's forwards by those full names ([#2566](https://github.com/greydragon888/real-router/issues/2566)): a short `forwardTo: "item"` is refused as `[router.addRoute] forwardTo target "item" does not exist for route "home.list"`.
+Under `{ parent }`, a batch route `item` is the table's `home.item`, and `forwardTo` names it that way, as it names every route. `@real-router/validation-plugin` checks the batch's forwards by those full names: a short `forwardTo: "item"` is refused as `[router.addRoute] forwardTo target "item" does not exist for route "home.list"`.
 
 ### Atomicity
 

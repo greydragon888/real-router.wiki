@@ -58,7 +58,7 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 
 ## 4. Return Value
 
-- **Type**: `boolean` — whether the change **applied**. `false` means it was refused because a navigation is in flight and the root's PATH half would move (#1755).
+- **Type**: `boolean` — whether the change **applied**. `false` means it was refused because a navigation is in flight and the root's PATH half would move.
 - Every caller may ignore it except a plugin's `teardown()`: a teardown cannot wait for the navigation to settle, so a refused restore is permanent and the return value is the only way to notice.
 
 ## 5. Possible Errors
@@ -84,7 +84,7 @@ getRoutesApi(router).subscribeChanges(() => {
 
 Note the order: on a router being disposed you still get `DISPOSED` — the disposed check runs first.
 
-It is also **refused while a navigation is in progress if it changes the root's PATH** — a logged no-op, like [`replace()`](./replaceRoutes) in the same window. ([`clear()`](./clearRoutes) is refused there too, but it *throws* `ROUTER_NOT_STOPPED`, and for a different reason: it refuses whenever a state is committed at all, navigation or none.) It rebuilds the tree *and* the matcher from the same definitions, so every route name survives while every route **path** moves: called from an activation guard it used to move the URL out from under that guard's own navigation, which then committed a state naming a route the tree no longer routed that path to — with the URL already in the address bar. Changing only the `?`-declared query names is **allowed** in that window: those declare params on every route but move no paths, and refusing them would break the restore-in-`teardown()` pattern below — `@real-router/persistent-params-plugin` uses exactly that shape. A log rather than a throw because the condition clears by itself; the reentrancy ban above throws because a `TREE_CHANGED` dispatch cannot be waited out from inside it. When both apply, the ban wins.
+It is also **refused while a navigation is in progress if it changes the root's PATH** — a logged no-op, like [`replace()`](./replaceRoutes) in the same window. ([`clear()`](./clearRoutes) is refused there too, but it *throws* `ROUTER_NOT_STOPPED`, and for a different reason: it refuses whenever a state is committed at all, navigation or none.) It rebuilds the tree *and* the matcher from the same definitions, so every route name survives while every route **path** moves: called from an activation guard, it would move the URL out from under that guard's own navigation, which would then commit a state naming a route the tree no longer routes that path to — with the URL already in the address bar. Changing only the `?`-declared query names is **allowed** in that window: those declare params on every route but move no paths, and refusing them would break the restore-in-`teardown()` pattern below — `@real-router/persistent-params-plugin` uses exactly that shape. A log rather than a throw because the condition clears by itself; the reentrancy ban above throws because a `TREE_CHANGED` dispatch cannot be waited out from inside it. When both apply, the ban wins.
 
 ## 6. Related Methods
 
@@ -104,6 +104,8 @@ api.setRootPath("/new-base");
 // Route tree is reconstructed with new root
 // All subsequent buildPath/matchPath use new base
 ```
+
+A move is announced to [`subscribeChanges`](./Routes-Mutation-Event) handlers as `{ op: "rootPath", previous, next }`. Setting the root the router already has announces nothing.
 
 ### Immediate Effect
 

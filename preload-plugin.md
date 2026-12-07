@@ -371,7 +371,7 @@ When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` 
 
 ### Single-use semantics
 
-`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot. Any structural route mutation (`add`/`update`/`remove`/`replace`/`clear`) also clears the cache wholesale, so a snapshot can never outlive the config it was minted under — an `update` that changes `forwardTo`/`defaultParams`, or an `add` that intercepts the href, invalidates it.
+`router.getPreloadedState(href)` deletes the cached entry on read. Re-hover repopulates. Consumers never re-use a stale snapshot. Any structural route mutation (`add`/`update`/`remove`/`replace`/`clear`, or a root-path move through [`setRootPath`](./setRootPath)) also clears the cache wholesale, so a snapshot can never outlive the config it was minted under — an `update` that changes `forwardTo`/`defaultParams`, an `add` that intercepts the href, or a root move that sends every route to a new URL invalidates it.
 
 ### When NOT to use the cached State
 
