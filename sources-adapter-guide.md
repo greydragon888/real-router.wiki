@@ -682,9 +682,9 @@ const isActive = useFastPath
     ));
 ```
 
-> **Pass the raw `routeParams` (possibly `undefined`) into `createActiveRouteSource`, never an `EMPTY_PARAMS` (`{}`) default.** The source keys params as `params === undefined ? "" : canonicalJson(params)`, so a no-params `<Link routeName="x">` that defaulted to `{}` would key `"{}"` and split into a second cached source — and a second eager router subscription — from a manual `useIsActiveRoute("x")` / `createActiveRouteSource(router, "x")` (key `""`) asking the same question. Default to `EMPTY_PARAMS` only at the navigation / `buildHref` call sites that need a concrete object. All six adapters follow this rule.
+> **Pass the raw `routeParams` (possibly `undefined`) into `createActiveRouteSource`, never an `EMPTY_PARAMS` (`{}`) default.** The source keys params as `params === undefined ? "" : canonicalJson(params)`, so a no-params `<Link routeName="x">` that defaulted to `{}` would key `"{}"` and split into a second cached source — and a second router subscription — from a `createActiveRouteSource(router, "x")` (key `""`) asking the same question. Routed through `createActiveSource`, it would also miss the shared selector, whose fast path asks for `params === undefined`. Default to `EMPTY_PARAMS` only at the navigation / `buildHref` call sites that need a concrete object. All six adapters follow this rule.
 
-React/Preact/Vue/Svelte/Angular currently use only the slow path — every Link creates a cached `createActiveRouteSource`. This is fine because the source itself is cached per-(router, canonical args): N Links to `"users.profile"` share ONE subscription, not N. Opting into `createActiveNameSelector` for the common case is an available optimization that replaces `N` subscriptions with a single shared one — worth considering for Link-heavy UIs.
+React, Preact, Vue, Svelte and Angular take both paths through `createActiveSource(router, routeName, params, search, strict, ignoreQueryParams, hash)` from `@real-router/sources`: a default-options Link shares the per-router selector, any other gets a cached `createActiveRouteSource`, so N Links to `"users.profile"` with the same arguments share ONE subscription, not N. A third-party adapter can call it rather than carry its own copy of the decision.
 
 #### When to migrate a Link component to the fast path
 

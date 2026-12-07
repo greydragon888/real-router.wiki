@@ -241,13 +241,14 @@ In both cases the plugin forwards `{ force: true, hashChange: true, hash }` to `
 
 `@real-router/sources` exposes `ActiveRouteSourceOptions.hash`. When set, the source is active iff route matches AND `state.context.url.hash` equals expected. The cache key includes `hash` — sibling tab Links with the same `routeName` are isolated.
 
-Used internally by `useIsActiveRoute` in every adapter — you typically don't call this API directly. The `<Link hash>` prop wires it up automatically.
+Every adapter's hash-aware link — `<Link hash>`, and Angular's `<a realLink [hash]>` — builds such a source for you, so you typically don't call this API directly: React, Preact, Vue, Svelte and Angular through `createActiveSource`, Solid in its `Link`.
 
 ```ts
-// Internal usage by Link adapters:
-const source = createActiveRouteSource(router, "settings", {}, undefined, {
-  hash: "profile",
+// What `<Link routeName="settings" hash="profile">` resolves to:
+const source = createActiveRouteSource(router, "settings", undefined, undefined, {
+  strict: false,
   ignoreQueryParams: true,
+  hash: "profile",
 });
 ```
 
