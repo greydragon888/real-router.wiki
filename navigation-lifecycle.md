@@ -51,7 +51,7 @@ flowchart TD
 
 **3. ForwardTo resolution.** If the target route has a `forwardTo` configuration, the router resolves the actual destination before doing anything else. Guards on the source route are skipped entirely. See [ForwardTo Redirects](#forwardto-redirects) below.
 
-**4. Same-state check.** If the resolved target state equals the current state (same name and params), the router rejects with `SAME_STATES` unless you pass `reload: true` or `force: true`.
+**4. Same-state check.** If the resolved target state has the current state's `path`, query string included, the router rejects with `SAME_STATES` unless you pass `reload: true` or `force: true`. A key that prints nowhere, such as a `params` key the route does not declare, makes no difference.
 
 **5. FSM transition.** The router's internal state machine moves from READY to TRANSITION_STARTED. This is what prevents two navigations from running simultaneously.
 
@@ -162,7 +162,7 @@ Navigation can fail at several points. Each failure produces a specific error co
 | Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Navigation cancelled                | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 | A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`, or an `AbortError` in a guard) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
-| A guard holds the cancellation the router created for another navigation — what it aborted that navigation's signal with, or that navigation's rejection ([#2796](https://github.com/greydragon888/real-router/issues/2796)) | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
+| A guard holds the cancellation the router created for another navigation — what it aborted that navigation's signal with, or that navigation's rejection | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
 
 **NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 

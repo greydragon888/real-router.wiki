@@ -79,15 +79,15 @@ if (!router.isActive()) {
 
 - When navigating to a non-existent route name
 - When matching a path that doesn't correspond to any route
-- When the route a navigation is heading for is removed during it — on the synchronous and the asynchronous guard walk alike, as `onTransitionError` reports it ([#2788](https://github.com/greydragon888/real-router/issues/2788))
+- When the route a navigation is heading for is removed during it — on the synchronous and the asynchronous guard walk alike, as `onTransitionError` reports it
 - **Strict-mode entry points** (`allowNotFound: false`) — all three surface this code consistently for the navigations they take:
   - `router.start(path)` rejects its Promise
-  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state ([#2740](https://github.com/greydragon888/real-router/issues/2740))
-  - `navigation-plugin` navigate handler emits `$$error`, takes the browser back to the entry the navigation started from and rejects `event.intercept()` for a navigation that stays in the document ([#2740](https://github.com/greydragon888/real-router/issues/2740)). A navigation that would load a new document is left to the browser and raises nothing ([#2724](https://github.com/greydragon888/real-router/issues/2724))
+  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state
+  - `navigation-plugin` navigate handler emits `$$error`, takes the browser back to the entry the navigation started from and rejects `event.intercept()` for a navigation that stays in the document. A navigation that would load a new document is left to the browser and raises nothing
 
 **How to fix / observe**: Ensure the route exists, enable `allowNotFound`, or subscribe to `onTransitionError` for strict-mode entry-point failures.
 
-⚠ **`allowNotFound` does not reach a dynamic `forwardTo` naming a route that does not exist.** That case is refused upstream of the not-found fallback with `[router] Route "{name}" does not exist` — a plain `Error` with **no `code`**, so it is not this code at all. Measured: identical with the option on and off ([#2456](https://github.com/greydragon888/real-router/issues/2456)).
+⚠ **`allowNotFound` does not reach a dynamic `forwardTo` naming a route that does not exist.** That case is refused upstream of the not-found fallback with `[router] Route "{name}" does not exist` — a plain `Error` with **no `code`**, so it is not this code at all. Measured: identical with the option on and off.
 
 ```typescript
 // ❌ Rejects with ROUTE_NOT_FOUND — no route by that name
@@ -124,7 +124,7 @@ router.usePlugin(() => ({
 | --------------- | ----------------- |
 | `WRONG_CHANNEL` | `"WRONG_CHANNEL"` |
 
-**Description**: A key the route declares as a **query** param (`?name`) was supplied in the **path** bag (`params`) instead of `search`. The two channels are separate since RFC-4 M2 and the router never moves a key between them, so this is reported rather than repaired.
+**Description**: A key the route declares as a **query** param (`?name`) was supplied in the **path** bag (`params`) instead of `search`. The two channels are separate and the router never moves a key between them, so this is reported rather than repaired.
 
 **Two reactions, and which one you get depends on the door** — this is the part worth reading before writing a `catch`:
 
@@ -161,9 +161,9 @@ See [navigate](./navigate) and [search-schema-plugin](./search-schema-plugin) fo
 | ------------- | --------------- |
 | `SAME_STATES` | `"SAME_STATES"` |
 
-**Description**: Attempting to navigate to the current route without reload option.
+**Description**: Attempting to navigate to the current path without the `reload` or `force` option.
 
-**When thrown**: When navigating to the exact same route and parameters that are currently active.
+**When thrown**: When the target resolves to the current `state.path`, query string included. A key that prints nowhere, such as a `params` key the route does not declare, makes no difference; a different query string is a different path.
 
 **How to fix**: Use `reload: true` or `force: true` option if intentional.
 
@@ -311,9 +311,9 @@ router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not d
 - External `AbortSignal` was aborted (via `opts.signal`)
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - `AbortError` thrown in a guard (e.g., from `fetch()` with signal) — auto-converted
-- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does ([#2787](https://github.com/greydragon888/real-router/issues/2787)). The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard or a `subscribeLeave` listener holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead — a listener's with `CANNOT_DEACTIVATE` ([#2796](https://github.com/greydragon888/real-router/issues/2796), [#2786](https://github.com/greydragon888/real-router/issues/2786))
+- A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does. The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard or a `subscribeLeave` listener holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead — a listener's with `CANNOT_DEACTIVATE`
 - A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. Includes the guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`), whether or not an async guard holds the redirect's target ([#2788](https://github.com/greydragon888/real-router/issues/2788)).
-- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — a guard's refusal or error that arrives after its navigation was cancelled. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks ([#2788](https://github.com/greydragon888/real-router/issues/2788)). Classify on `reason` when the cause of a cancellation matters.
+- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — a guard's refusal or error that arrives after its navigation was cancelled. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks. Classify on `reason` when the cause of a cancellation matters.
 
 **How to fix**: This is often intentional; handle gracefully.
 
