@@ -235,7 +235,7 @@ function useRefFromSource<T>(source: RouterSource<T>): ShallowRef<T> {
 
 Uses `shallowRef` because source snapshots are frozen immutable objects — Vue won't try to proxy their properties. Uses `onScopeDispose` for automatic cleanup when the component unmounts.
 
-This is the building block used internally by `useRoute`, `useRouteNode`, `useRouterTransition`, and `useIsActiveRoute`.
+`useRouteNode`, `useRouterTransition` and `RouterErrorBoundary` build on it. `useRoute` does not: it injects the route that `RouterProvider` (or `createRouterPlugin`) provides, kept in two `shallowRef`s over one `createRouteSource` subscription.
 
 ---
 
