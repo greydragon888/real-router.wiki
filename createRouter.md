@@ -249,7 +249,7 @@ const router = createRouter(routes, {
 
 | Condition                       | Error Type  | Message                                                     |
 | ------------------------------- | ----------- | ----------------------------------------------------------- |
-| Duplicate route names           | `Error`     | Route name already exists                                   |
+| Duplicate route names           | `Error`     | `[router.addRoute] Duplicate route "{name}" in batch`       |
 | Same paths for different routes | `Error`     | Routes share the same path                                  |
 | Route `name` is not a string    | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` |
 | Reserved `@@` route name        | `Error`     | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
