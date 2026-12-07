@@ -46,6 +46,7 @@ type TreeStructuralPatch = Pick<
 ```
 
 - Route arrays are **flat** and use **full dotted names** (`"users.profile"`), with descendants included.
+- For `replace`, `removed` and `added` compare the two tables **by full name**: `removed` holds the routes whose names the new table lacks, `added` those whose names the old one lacked. A route declared again under a name it had — as an HMR update declares its routes — is in neither list, even when its definition changed. A cache derived from route definitions is therefore rebuilt on `replace`, as on `clear`, unless it re-reads the definition on every access.
 - For `remove`, `removedSubtree` names **exactly what left the tree** — the route plus the routes nested under it — and nothing that survived. A payload entry is therefore always safe to treat as gone — `has()` will agree.
 - `parent` is present on `add` only when you added under a parent (`add(routes, { parent })`).
 
@@ -65,10 +66,7 @@ const unsubscribe = routes.subscribeChanges((event) => {
     case "update":
       if (event.patch.defaultParams) revalidate(event.name);
       break;
-    case "replace":
-      event.removed.forEach((r) => cache.delete(r.name));
-      event.added.forEach((r) => register(r));
-      break;
+    case "replace": // a route declared again under its name is in neither list
     case "clear":
       cache.clear();
       break;
@@ -120,6 +118,7 @@ const myPlugin: PluginFactory = (router) => {
       case "remove":
         event.removedSubtree.forEach((r) => cache.delete(r.name));
         break;
+      case "replace":
       case "clear":
         cache.clear();
         break;

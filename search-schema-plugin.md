@@ -124,7 +124,7 @@ Returns a `PluginFactory` to pass to `router.usePlugin()`. Options are validated
 
 The factory is registered with the router at `usePlugin()` time. On registration, it:
 
-1. Validates `defaultSearch` of all existing routes (development mode only, one-shot)
+1. Validates `defaultSearch` of all existing routes (development mode only)
 2. Registers a `forwardState` interceptor for runtime param validation
 3. Subscribes to route-tree changes via `getRoutesApi(router).subscribeChanges()` for dev-time re-validation of `defaultSearch` on dynamically added / replaced / updated routes (development mode only)
 
@@ -454,7 +454,8 @@ getRoutesApi(router).add([
 
 The subscription reacts to each mutation op after it commits:
 
-- `add` / `replace` — validates the whole added subtree (flat, full dotted names)
+- `add` — validates the whole added subtree (flat, full dotted names)
+- `replace` — validates the whole new table, as registration does: a route declared again under a name the old table had, as an HMR update declares its routes, is checked too, and a default its schema rejects is warned about on every `replace()`
 - `update` — re-validates the route when its `defaultSearch` changed
 - `remove` / `clear` — no-op (routes are gone); `rootPath` — no-op too (it carries no routes)
 
