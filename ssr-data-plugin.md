@@ -85,7 +85,7 @@ const loaders: DataLoaderFactoryMap = {
     loader: () => async ({ params }) => fetchUser(params.id),
   },
   "docs.detail": { // function-form resolver, per-navigation
-    ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
+    ssr: (state) => state.search.format === "pdf" ? "client-only": "full",
     loader: () => async ({ params }) => fetchDoc(params.id),
   },
 };
@@ -116,9 +116,9 @@ export function renderPage(state: State) {
 }
 ```
 
-The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrDataMode`. Branch on `state.params`, `state.path`, or `state.name` instead.
+The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrDataMode`. Branch on `state.params`, `state.search`, `state.path`, or `state.name` instead.
 
-The marker is written on **every** navigation, not only on `start()` (#1915), so the client-side branch above answers the same for a route whether it was started or navigated to. Only a route with no plugin entry falls back to `"full"` — which is what that fallback means.
+The marker is written on **every** navigation, not only on `start()`, so the client-side branch above answers the same for a route whether it was started or navigated to. Only a route with no plugin entry falls back to `"full"` — which is what that fallback means.
 
 ### Examples
 
@@ -203,7 +203,7 @@ The plugin loads data in its `start` interceptor and, after `invalidate()`, in i
 | Interception | What It Does |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `addInterceptor("start", fn)` | SSR boot path. After `start()` resolves a state, calls matching loader and writes critical / mode / deferred / keys to `state.context.{data,ssrDataMode,ssrDataDeferred,ssrDataDeferredKeys}`. |
-| `router.subscribeLeave(fn)` | Two things, on **every** navigation. **(1)** Publishes the destination route's SSR mode to `state.context.ssrDataMode` when that route has an entry (#1915) — a `Map.get`, a `claim.write`, and, for the function form, the resolver call. Without it `getSsrDataMode` would answer `"full"` for an `ssr: false` route after any client navigation. **(2)** The CSR revalidation channel: peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase, and when stale + the destination has a loader entry, re-runs the loader and writes the fresh payload **before** `TRANSITION_SUCCESS` fires. That half stays `WeakMap.get → Map.get → return` when no flag is set. The flag is cleared by `onTransitionSuccess` when the navigation that carries the refresh commits. |
+| `router.subscribeLeave(fn)` | Two things, on **every** navigation. **(1)** Publishes the destination route's SSR mode to `state.context.ssrDataMode` when that route has an entry — a `Map.get`, a `claim.write`, and, for the function form, the resolver call. Without it `getSsrDataMode` would answer `"full"` for an `ssr: false` route after any client navigation. **(2)** The CSR revalidation channel: peeks the per-router stale flag set by `invalidate(router, "data")` in the awaited `LEAVE_APPROVE` phase, and when stale + the destination has a loader entry, re-runs the loader and writes the fresh payload **before** `TRANSITION_SUCCESS` fires. That half stays `WeakMap.get → Map.get → return` when no flag is set. The flag is cleared by `onTransitionSuccess` when the navigation that carries the refresh commits. |
 
 ### State Context: `state.context.data`
 
@@ -357,9 +357,9 @@ invalidate(router, "data");
 // Explicit await — pair with a same-route reload.
 invalidate(router, "data");
 
-// Options sit at slot 4 since RFC-4 M2 (#1548) — slot 3 is the query channel,
-// so the pre-M2 three-argument spelling puts `{ reload: true }` in `search`:
-// the reload never happens and the URL is rebuilt without the page's own query.
+// Options sit at slot 4 — slot 3 is the query channel, so a three-argument
+// spelling puts `{ reload: true }` in `search`: the reload never happens and
+// the URL is rebuilt without the page's own query.
 const current = router.getState();
 
 if (current) {

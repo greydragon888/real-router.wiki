@@ -129,7 +129,7 @@ const loaders: RscLoaderFactoryMap = {
     loader: () => async ({ params }) => <UserProfile user={await fetchUser(params.id)} />,
   },
   "docs.detail": { // function-form resolver, per-navigation
-    ssr: (state) => state.params.format === "pdf" ? "client-only": "full",
+    ssr: (state) => state.search.format === "pdf" ? "client-only": "full",
     loader: () => () => <Doc />,
   },
 };
@@ -156,7 +156,7 @@ if (mode === "full") {
 // client requests the Flight stream over a separate /__rsc endpoint.
 ```
 
-The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrRscMode`. Branch on `state.params`, `state.path`, or `state.name` instead.
+The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrRscMode`. Branch on `state.params`, `state.search`, `state.path`, or `state.name` instead.
 
 ## 5. Serialization
 
@@ -217,9 +217,9 @@ invalidate(router, "rsc");
 // Explicit await — pair with a same-route reload.
 invalidate(router, "rsc");
 
-// Options sit at slot 4 since RFC-4 M2 (#1548) — slot 3 is the query channel,
-// so the pre-M2 three-argument spelling puts `{ reload: true }` in `search`:
-// the reload never happens and the URL is rebuilt without the page's own query.
+// Options sit at slot 4 — slot 3 is the query channel, so a three-argument
+// spelling puts `{ reload: true }` in `search`: the reload never happens and
+// the URL is rebuilt without the page's own query.
 const current = router.getState();
 
 if (current) {
