@@ -415,9 +415,9 @@ router.isActiveRoute("users");      // true — via the literal (ancestor) match
 ```
 
 The fallback resolves the whole `forwardTo` chain and layers every hop's
-`defaultParams` into the destination's channels, so it works for dynamic
-(`forwardTo: () => "…"`) chains too, and for a default the destination declares
-as a query param.
+defaults, each slot in its own channel — `defaultParams` the path channel,
+`defaultSearch` the query channel — so it works for dynamic
+(`forwardTo: () => "…"`) chains too.
 
 ⚑ On a dynamic chain the callback and the destination it is compared against
 come from **one read** of the params bag, taken before the callback runs. That
