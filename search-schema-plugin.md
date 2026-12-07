@@ -413,7 +413,7 @@ router.usePlugin(searchSchemaPlugin({ mode: "development" }));
 // defaultSearch to satisfy its searchSchema.
 ```
 
-This is a `logger.warn` of the router (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default through a rejected Promise, as zod does when a transform or a refinement throws, draws a warning as well, with the error. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
+This is a `logger.warn` of the router (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default draws a warning as well, with the error, whether it throws synchronously or through a rejected Promise, as zod does when a transform or a refinement throws; the check goes on to the other routes. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
 
 Production mode (`mode: "production"`) skips this check entirely.
 
