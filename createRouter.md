@@ -250,13 +250,13 @@ const router = createRouter(routes, {
 | Condition                       | Error Type  | Message                                                     |
 | ------------------------------- | ----------- | ----------------------------------------------------------- |
 | Duplicate route names           | `Error`     | `[router.addRoute] Duplicate route "{name}" in batch`       |
-| Same paths for different routes | `Error`     | Routes share the same path                                  |
+| Same paths for different routes | `Error`     | `[router] Duplicate route path: routes "{earlier}" and "{later}" resolve to the same URL` |
 | Route `name` is not a string    | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` |
 | Reserved `@@` route name        | `Error`     | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
 | Circular `forwardTo` in the initial routes | `Error` | `[router] Circular forwardTo: {chain}` |
 | `forwardTo` chain longer than the cap | `Error` | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}` |
 
-> **All four run bare-core**, and for the constructor that is the only layer
+> **All six run bare-core**, and for the constructor that is the only layer
 > there is: `@real-router/validation-plugin` installs through `router.usePlugin()`,
 > i.e. **after** the initial route array has already been built, so it never sees
 > it. The non-string message is the plugin's own wording, so a route table
