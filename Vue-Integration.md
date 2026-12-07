@@ -531,6 +531,18 @@ onDeactivated(() => {
 </script>
 ```
 
+### Handler Errors
+
+A `<Link>` `@click` handler, the `useRouteEnter` handler and `RouterErrorBoundary`'s `onError` are called by the adapter, not by Vue. A synchronous throw and a rejected promise from any of them go to Vue's error pipeline — an ancestor's `onErrorCaptured`, then `app.config.errorHandler` — as if Vue had called the handler. The info string is the one Vue passes for the same error code — in a development build `"native event handler"` for `<Link>` and `"watcher callback"` for the other two — and the instance is the `Link`, the component that called `useRouteEnter`, or the `RouterErrorBoundary`.
+
+A failing `@click` handler does not stop the click: the other handlers of an array still run, and the Link navigates. Its error is reported after that, and an `errorHandler` can tell:
+
+- one that navigates to an error page has the last word, but a target without async guards has already committed, so history keeps an entry for it;
+- `router.getState()` may already return the Link's target;
+- from Vue 3.5.45 on, an `onErrorCaptured` in a page that the navigation has unmounted is skipped, while a boundary above `RouteView` still sees the error.
+
+With no `errorHandler`, a development build logs a failing `@click` handler — Vue's warning, then `console.error` — and does not rethrow it, while `useRouteEnter` and `onError` get Vue's default for a watch callback: the warning, then a rethrow.
+
 ---
 
 ## Server-Side Rendering
