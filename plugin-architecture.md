@@ -271,9 +271,10 @@ const routeReactionsPlugin: PluginFactory = (router) => {
     onTransitionLeaveApprove(toState, fromState) {
       // Departure approved, still tentative — run leave side-effects that
       // are safe to repeat.
-      // toState.transition.segments is filled in only at commit, so the
-      // segments being left are derived from the names here (a param change
-      // on a segment that stays is not a departure in this sketch), innermost
+      // toState carries the default transition, whose segments are empty —
+      // the real ones arrive on the state the commit builds. So the segments
+      // being left are derived from the names here (a param change on a
+      // segment that stays is not a departure in this sketch), innermost
       // first like transition.segments.deactivated.
       const staying = new Set(segmentsOf(toState.name));
       const deactivated = fromState
