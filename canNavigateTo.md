@@ -156,9 +156,9 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **No side effects**: Method does NOT modify router state or trigger any events
 - **No navigation**: Does not perform actual navigation
 - **No state change**: Current route remains unchanged
-- **Async-guard diagnostic**: An async guard on the path resolves to `false`. Core itself stays **silent** — a warning is logged **only** when `@real-router/validation-plugin` is registered. This is by design: async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin
+- **Async-guard diagnostic**: An async guard on the path resolves to `false`. The warning that the guard is async is logged **only** when `@real-router/validation-plugin` is registered — async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin. A guard whose promise **rejects** is a crashed guard, and core logs it as it logs a throw (below), once the promise rejects — after `canNavigateTo` has returned `false`
 - **Non-boolean diagnostic**: A guard that answers neither a boolean nor a promise — a string, an object, `undefined` — resolves to `false`, the answer `navigate()` gives it too (it refuses the navigation). Core stays **silent**; `@real-router/validation-plugin` names the guard and the type of its answer: `[router.canNavigateTo] Guard for "admin" must answer true or false, got string — read as a refusal.`
-- **Throwing-guard diagnostic**: A guard that _throws_ — or answers a value whose `then` throws on read — resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
+- **Throwing-guard diagnostic**: A guard that _throws_ — or answers a value whose `then` throws on read — resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. A guard whose promise rejects, or whose `then` throws when called, gets the same `logger.warn` once the promise settles. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
 - **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because resolution walks them to split path from query, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render — and an ABSENT bag counts, in both spellings: `canNavigateTo(name, null)` answers exactly what `canNavigateTo(name, undefined)` answers, on a route that declares query params as much as on one that does not
 
 ## 6. Possible Errors
@@ -169,7 +169,7 @@ every crash in user code it runs while answering, comes back as `false`:
 - Non-existent route → `false`
 - Missing required path param (target path can't be built) → `false`
 - Declared query key handed in the `params` bag → `false`
-- Async guard encountered → `false` (warning logged only under `@real-router/validation-plugin`; core is silent)
+- Async guard encountered → `false` (the async warning is logged only under `@real-router/validation-plugin`; core logs a rejection of its promise, as it logs a throw)
 - Guard answers neither a boolean nor a promise → `false`, as `navigate()` refuses it (warning logged only under `@real-router/validation-plugin`; core is silent)
 - Guard throws error, or its answer's `then` throws on read → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
 - A dynamic `forwardTo`, a `forwardState` interceptor, or an argument bag that throws on read → `false` + `logger.warn`
@@ -207,7 +207,7 @@ than a `false`.
 - **Non-existent route**: Returns `false`
 - **Before `start()`**: Activation guards still run (returns their verdict) — only deactivation is skipped, since there is no current route to leave
 - **Same route (current)**: Returns `true`
-- **Async guard**: Returns `false` (warning only under `@real-router/validation-plugin`; core is silent)
+- **Async guard**: Returns `false` (the async warning only under `@real-router/validation-plugin`; core logs a rejection of its promise)
 - **Non-boolean guard answer** (not a promise): Returns `false`, as `navigate()` refuses it (warning only under `@real-router/validation-plugin`; core is silent)
 
 ### Guard Execution Order
@@ -293,12 +293,15 @@ lifecycle.addActivateGuard("premium", () => async () => {
   return hasAccess;
 });
 
-// Async guard cannot be evaluated synchronously → returns false; its promise is
-// consumed, so a later rejection is not an unhandled one (#2797)
+// Async guard cannot be evaluated synchronously → returns false; core adopts its
+// promise, so a later rejection is logged rather than left unhandled (#2797, #3110)
 expect(router.canNavigateTo("premium")).toBe(false);
-// Core emits NO console output. With @real-router/validation-plugin registered, logs:
+// With @real-router/validation-plugin registered, logs:
 //   [router.canNavigateTo] Guard for "premium" returned a Promise.
 //   Sync check cannot resolve async guards — returning false.
+// If checkPremiumAccess() rejects, core logs once it does:
+//   [router.canNavigateTo] Guard for "premium" threw — treated as
+//   navigation-blocking (returned false)   Error: …
 ```
 
 **Migration path**: Pre-load authorization data and use synchronous guards:
@@ -471,7 +474,7 @@ function handleNavigation(routeName: string) {
 
 ## Notes
 
-- **Synchronous only**: Async guards return `false` (a warning is emitted only under `@real-router/validation-plugin`; core is silent)
+- **Synchronous only**: Async guards return `false` (the async warning is emitted only under `@real-router/validation-plugin`; core logs a rejection of the guard's promise, as it logs a throw)
 - **No caching**: Result is not cached (guards may depend on external state that changes)
 - **Parity with `navigate`**: Checks the same guards `navigate` would run for nested routes — ancestors shared with the current route are trimmed (not re-checked), exactly as `navigate` leaves them mounted
 - **Forwarding resolved**: Forwarded routes are resolved before checking guards

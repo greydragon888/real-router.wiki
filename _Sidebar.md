@@ -112,6 +112,7 @@
 - [addEventListener](./addEventListener)
 - [getRouteConfig](./plugin-architecture#getrouteconfig)
 - [putField / copyFields](./plugin-architecture#storing-a-callers-params-in-a-record-of-your-own)
+- [adoptThenable](./plugin-architecture#taking-what-application-code-returns)
 - [getOptions](./getOptions)
 - [extendRouter](./extendRouter)
 - [getTree](./getTree)

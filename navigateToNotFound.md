@@ -38,7 +38,7 @@ router.navigateToNotFound(path: string): State;
   - Plugins receive `onTransitionSuccess(toState, fromState, opts)` where `opts.replace === true`
   - Subscribers (`router.subscribe`) see the same intent via `state.transition.replace === true` on the resulting state — symmetric with plugin visibility. Portable across URL plugins (browser, hash, navigation, memory, none).
 - **Browser history**: Always uses `replaceState` — the not-found entry replaces the current history entry
-- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards). It is asked synchronously: an async guard counts as a refusal, and its promise is consumed. It cannot redirect: a navigation it starts throws `REENTRANT_NAVIGATION`, and its own answer then decides ([#2786](https://github.com/greydragon888/real-router/issues/2786))
+- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards). It is asked synchronously: an async guard counts as a refusal, and a rejection of its promise is logged as a throw is. It cannot redirect: a navigation it starts throws `REENTRANT_NAVIGATION`, and its own answer then decides ([#2786](https://github.com/greydragon888/real-router/issues/2786))
 
 ## 6. Possible Errors
 

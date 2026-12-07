@@ -766,6 +766,37 @@ half of the rule, and there the router's contract is **own enumerable properties
 only** — use `Object.entries` / `Object.keys`, and never `hasOwn` with a key the
 caller chose.
 
+## Taking What Application Code Returns
+
+A plugin that calls application code — a hook from route config, a loader, a
+schema — gets back whatever that code returns, and it may be a thenable whatever
+its type declares. Its rejection is the callback failing, so it belongs where the
+callback's synchronous throw goes. Core takes such a value through one function
+wherever it waits for or isolates what a callback returns — listeners, hooks, the
+logger's callback, guards, the `start` interceptor, checks, teardowns and the
+plugin factory — and publishes it:
+
+```typescript
+import { adoptThenable } from "@real-router/core/utils";
+
+try {
+  // a thenable becomes a promise you hold; any other value answers undefined
+  adoptThenable(hook(state))?.catch(report);
+} catch (error) {
+  report(error); // the hook threw, or reading its `then` did
+}
+```
+
+`adoptThenable(value)` answers `undefined` for a value that is not an object or a
+function, or whose `then` is not callable. Otherwise it reads `then` once, calls
+the function it read before it returns, and hands back a promise that settles as
+the thenable does; a `then` that throws before it calls `resolve` or `reject`
+rejects it. A read of `then` that throws — a
+getter, a `Proxy` trap — throws out of the call.
+
+⚠ Read `then` once. A second read is a second question to application code, and a
+`then` that answers it differently is judged on one value and run on another.
+
 ## Plugins vs Guards
 
 The distinction matters when you're deciding where to put logic.

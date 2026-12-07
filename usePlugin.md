@@ -190,7 +190,7 @@ Factory function must:
 | -------------------------------- | ----------- | -------------------------------------------------------- |
 | Factory is a truthy non-function | `TypeError` | The engine's own "… is not a function" — core calls the value |
 | Factory returns non-object       | `TypeError` | `[router.usePlugin] Plugin factory must return an object, got {type}` |
-| Factory returns Promise          | `TypeError` | `[router.usePlugin] Async plugin factories are not supported…` |
+| Factory returns Promise          | `TypeError` | `[router.usePlugin] Async plugin factories are not supported…` — core consumes the promise, so its rejection is not an unhandled one |
 | Plugin contains unknown property | `TypeError` | `[router.usePlugin] Unknown property '{name}'. Plugin must only contain event handlers and optional teardown.` |
 | A `@real-router/*` plugin the router already carries | `Error` | The plugin's own — see [Repeat Registration](#repeat-registration) |
 | Limit exceeded (50)              | `RangeError` | `[router.usePlugin] Plugin limit exceeded ({max})…` |
