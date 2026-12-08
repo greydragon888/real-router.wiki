@@ -89,16 +89,37 @@ class FormComponent {
 }
 ```
 
-### Vue `<KeepAlive>` — a deactivated page's exit does not run
+### Vue `<KeepAlive>` — a sleeping page's exit does not run
 
 Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
-navigate away, and its effect scope stays alive. `useRouteExit` gates on
-`onDeactivated` / `onActivated`, so a **sleeping** (deactivated) page does NOT run
-its exit handler on unrelated navigations. This matters most for an **async**
-exit: without the gate a sleeping page's slow autosave would be spliced into every
-navigation's leave cycle (see §5 below) and throttle the whole app. A genuine exit
-— the navigation that leaves (and deactivates) the page — still fires, because the
-page is still active when its own leave window runs.
+navigate away, and its effect scope stays alive. `useRouteExit` runs its handler
+only once the component's own `onMounted` has run, and while it is awake: every
+`<KeepAlive>` above it shows its branch and Vue has not marked the component or an
+ancestor deactivated. So a **sleeping** page does NOT run its exit handler on
+unrelated navigations. This matters most for an **async** exit: without the gate a
+sleeping page's slow autosave would be spliced into every navigation's leave cycle
+(see §5 below) and throttle the whole app. The navigation that leaves a shown page
+runs its exit; a redirect that lands in the same flush, before Vue marks the page
+deactivated, does not run it a second time.
+
+A page left before its own `onMounted` has run runs nothing: while a `<Suspense>`
+holds its mount back, or in the flush that mounts it, from a post-flush watcher or
+an `onMounted` that runs first (a child's, a sibling's that Vue mounts first, or its
+own registered before the `useRouteExit` call). Nor does a kept-alive page left in
+the flush that wakes it, before its `onActivated` runs. React's `useRouteExit`,
+which subscribes in an effect, does the same for a page left before that effect
+runs. In the cases that the ⚠ in
+[`useRouteEnter`](./useRouteEnter#vue-keepalive--a-sleeping-page-does-not-fire)
+names, Vue itself skips `onMounted`, and neither hook runs while the component
+stays mounted.
+
+### Solid `<Suspense>` — a page left before its `onMount` runs nothing
+
+Solid's `useRouteExit` subscribes in `onMount` and unsubscribes in `onCleanup`, so a
+page left before its `onMount` runs no handler. Solid holds `onMount` back while the
+nearest `<Suspense>` above the component shows its fallback; a resolved
+`<Suspense>` under one that still waits does not hold it, so such a page can be
+left.
 
 ## 5. Promise-Blocking Semantics
 

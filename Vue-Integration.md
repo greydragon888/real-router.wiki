@@ -233,7 +233,7 @@ function useRefFromSource<T>(source: RouterSource<T>): ShallowRef<T> {
 }
 ```
 
-Uses `shallowRef` because source snapshots are frozen immutable objects — Vue won't try to proxy their properties. Uses `onScopeDispose` for automatic cleanup when the component unmounts.
+Uses `shallowRef`, which tracks only the reference: `.value` stays the source's own snapshot, never a reactive proxy of it. Uses `onScopeDispose` for automatic cleanup when the component unmounts.
 
 `useRouteNode`, `useRouterTransition` and `RouterErrorBoundary` build on it. `useRoute` does not: it injects the route that `RouterProvider` (or `createRouterPlugin`) provides, kept in two `shallowRef`s over one `createRouteSource` subscription.
 
@@ -533,7 +533,7 @@ onDeactivated(() => {
 
 ### Handler Errors
 
-A `<Link>` `@click` handler, the `useRouteEnter` handler and `RouterErrorBoundary`'s `onError` are called by the adapter, not by Vue. A synchronous throw and a rejected promise from any of them go to Vue's error pipeline — an ancestor's `onErrorCaptured`, then `app.config.errorHandler` — as if Vue had called the handler. The info string is the one Vue passes for the same error code — in a development build `"native event handler"` for `<Link>` and `"watcher callback"` for the other two — and the instance is the `Link`, the component that called `useRouteEnter`, or the `RouterErrorBoundary`.
+A `<Link>` `@click` handler, the `useRouteEnter` handler and `RouterErrorBoundary`'s `onError` are called by the adapter, not by Vue. A synchronous throw and a rejected promise from any of them go to Vue's error pipeline — an ancestor's `onErrorCaptured`, then `app.config.errorHandler` — as if Vue had called the handler. The info string is the one Vue passes for the same error code — in a development build `"native event handler"` for `<Link>`, `"watcher callback"` for `onError`, and for `useRouteEnter` `"mounted hook"` at mount, `"activated hook"` when a component that mounted asleep fires as its kept-alive branch first wakes, and `"watcher callback"` after that — and the instance is the `Link`, the component that called `useRouteEnter`, or the `RouterErrorBoundary`.
 
 A failing `@click` handler does not stop the click: the other handlers of an array still run, and the Link navigates. Its error is reported after that, and an `errorHandler` can tell:
 
@@ -541,7 +541,7 @@ A failing `@click` handler does not stop the click: the other handlers of an arr
 - `router.getState()` may already return the Link's target;
 - from Vue 3.5.45 on, an `onErrorCaptured` in a page that the navigation has unmounted is skipped, while a boundary above `RouteView` still sees the error.
 
-With no `errorHandler`, a development build logs a failing `@click` handler — Vue's warning, then `console.error` — and does not rethrow it, while `useRouteEnter` and `onError` get Vue's default for a watch callback: the warning, then a rethrow.
+With no `errorHandler`, a development build logs a failing `@click` handler — Vue's warning, then `console.error` — and does not rethrow it, while `useRouteEnter` and `onError` get Vue's default for a hook or a watch callback: the warning, then a rethrow.
 
 ---
 
@@ -704,7 +704,7 @@ const app = createApp(App);
 app.use(createRouterPlugin(router));
 ```
 
-All composables, the `v-link` directive, and `<RouteView>` work identically — `app.provide()` resolves the same way as component-level `provide()`. `<RouterProvider>` remains available for advanced cases (multiple routers, scoped routing, testing).
+All composables, the `v-link` directive, and `<RouteView>` work the same way — `app.provide()` resolves the same way as component-level `provide()` — with one difference: the plugin subscribes at `app.use()`, so a navigation made between `app.use()` and `app.mount()` is the one the first render's `useRouteEnter` fires for, while `<RouterProvider>` subscribes in its own `setup()`, gives that render no `previousRoute`, and nothing fires. `<RouterProvider>` remains available for advanced cases (multiple routers, scoped routing, testing).
 
 ---
 

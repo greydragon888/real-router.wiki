@@ -48,7 +48,7 @@ What the hook covers that ad-hoc `useEffect` over `useRoute()` doesn't:
 
 | Built-in guard | Behaviour |
 | --- | --- |
-| **Skip-initial** | Handler is skipped on the first-load mount. The gate refuses on two separate counts: a state with no `route.transition.from` (only the very first state `router.start()` commits) and a missing `previousRoute`. Most consumers want side effects on real navigations, not on hydration. |
+| **Skip-initial** | Handler is skipped for the first state. The gate refuses on two separate counts: a state with no `route.transition.from` (only the very first state `router.start()` commits) and a missing `previousRoute`. Most consumers want side effects on real navigations, not on hydration. |
 | **Same-route skip** (default `true`) | Handler is skipped when `route.transition.from === route.name`. Sort/filter/query-only navigations re-run the effect (because `route` reference changes), but they aren't "entries" in the animation/analytics sense — the component instance has stayed mounted throughout. Opt out with `{ skipSameRoute: false }`. |
 | **Re-run immunity** (all adapters) | The gate remembers the last handled `route` reference and answers `null` for a second pass over the same one — so a re-running effect fires the handler once. This is what makes React's StrictMode double-mount harmless in dev, and it is not React-specific: the dedupe lives in the shared `createRouteEnterGate`, which every adapter holds across effect re-runs. |
 | **Latest-handler ref** (React / Preact) | Handler can change identity on every render without re-running the effect. |
@@ -64,15 +64,33 @@ This is the reason we read mount-time context from `useRoute()` instead of subsc
 
 Same as [`useRouteExit`](./useRouteExit#4-handler-reactivity-caveat-solid--vue--svelte--angular). Pass a stable function and read varying state inside the handler body. React/Preact track the latest handler via `useLayoutEffect`.
 
-### Vue `<KeepAlive>` — a deactivated page does not re-enter
+### Vue `<KeepAlive>` — a sleeping page does not fire
 
 Under Vue's native `<KeepAlive>` a page is *deactivated* (not unmounted) when you
-navigate away, and its effect scope stays alive. `useRouteEnter` gates on
-`onDeactivated` / `onActivated`, so a **sleeping** (deactivated) page does NOT fire
-the handler on unrelated navigations. **Waking** a kept-alive page (navigating back
+navigate away, and its effect scope stays alive. `useRouteEnter` runs its handler
+only while the component is mounted and awake: every `<KeepAlive>` above it shows
+its branch — under a `<Suspense>` root, its fallback once mounted, else the page it
+is loading or shows — and Vue has not marked the component or an ancestor
+deactivated. So a **sleeping** page does NOT fire on unrelated navigations, nor for
+the navigation that puts it to sleep. **Waking** a kept-alive page (navigating back
 to it) does NOT re-fire either — it was never unmounted, so reactivation is not a
 mount. Use Vue's native `onActivated` if you want a "re-run each time the page is
 shown" hook.
+
+A component that mounts while its branch sleeps — local state renders it into a
+hidden tab, a lazy chunk arrives after the user left — fires once, when the branch
+first wakes: for the navigation that wakes it or, when local state wakes it, for
+the last navigation that landed. A navigation that a default (pre-flush) `watch`
+undoes before Vue renders it puts nothing to sleep: the page fires for the
+navigation that brought it back.
+
+⚠ Vue can skip the `onMounted` of a component that mounts inside a `<Suspense>`
+while the `<Suspense>` waits for a page to load, or, with `<KeepAlive>` around the
+`<Suspense>` under `<Transition mode="out-in">`, while the leave in front of its
+page runs, when a navigation makes the `<Suspense>` render a different component
+before that load or leave ends. A component that stays mounted after that, because
+its page is the one shown or `<KeepAlive>` keeps it, runs neither `useRouteEnter`
+nor `useRouteExit` while it stays mounted.
 
 ## 6. Common Recipes
 
@@ -182,7 +200,7 @@ useRouteEnter handler runs
 | React | `useEffect` + `createRouteEnterGate` (held via `useState`) | StrictMode-immune (dedupe lives in the shared gate) |
 | Preact | `useEffect` + `createRouteEnterGate` (held via `useState`) | Same as React, no StrictMode in Preact |
 | Solid | `createEffect` + `createRouteEnterGate` | Handler captured at hook call |
-| Vue | `watch(route, ...)` (default `immediate: false` → skip-initial) | Handler captured at `setup()` |
+| Vue | `onMounted` / `onActivated` + a post-flush `watch` over `useRoute()` | Handler captured at `setup()`; runs only while mounted and awake |
 | Svelte | `$effect(() => { … route.current })` | `.svelte.ts` extension required |
 | Angular | `effect(() => routeSignals.routeState())` | Handler captured at injection-context construction |
 

@@ -346,7 +346,7 @@ below.
 | `UseRouteExitOptions` | Options bag for `useRouteExit` (`skipSameRoute?`) |
 | `RouteEnterContext` | Argument shape passed to `useRouteEnter` handler |
 | `RouteEnterHandler` | Function signature for `useRouteEnter` handler — fire-and-forget |
-| `UseRouteEnterOptions` | Options bag for `useRouteEnter` (`skipSameRoute?`, `skipInitial?`) |
+| `UseRouteEnterOptions` | Options bag for `useRouteEnter` (`skipSameRoute?`) |
 | `Navigator` | Re-exported from `@real-router/core` |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources` — includes `isLeaveApproved` field |
 
