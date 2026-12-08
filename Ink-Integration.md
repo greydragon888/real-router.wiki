@@ -191,7 +191,7 @@ Focusable text link. Integrates with Ink's focus manager and keyboard input:
 | `focusInverse`      | `boolean`           | —       | Inverse-video when focused                                                    |
 | `id`                | `string`            | —       | Passed to `useFocus({ id })` for explicit focus targeting                     |
 | `autoFocus`         | `boolean`           | —       | Passed to `useFocus({ autoFocus })` — first link gets initial focus           |
-| `onSelect`          | `() => void`        | —       | Fires on Enter **before** `router.navigate()` (telemetry, local UI reactions). A throw is caught + logged via `console.error`; navigation still proceeds and the CLI does not crash |
+| `onSelect`          | `() => unknown`     | —       | Fires on Enter **before** `router.navigate()` (telemetry, local UI reactions). A throw, or the rejection of a promise it returns, is logged via `console.error`; navigation still proceeds and the CLI does not crash. The navigation does not wait for the promise. Typed `() => unknown`, so typed lint accepts an `async` function here |
 | `children`          | `ReactNode`         | —       | Link content — typically a `string`, `<Text>`, or composed `<Box>`            |
 
 ### Styling Precedence
@@ -209,7 +209,7 @@ Same rule for `inverse` / `activeInverse` / `focusInverse`. This lets you specif
 ### Keyboard Contract
 
 - **Tab / Shift+Tab** — moves focus between `InkLink`s (Ink focus ring).
-- **Enter** — calls `onSelect?.()`, then `router.navigate(routeName, routeParams, routeSearch, routeOptions)`. A throwing `onSelect` is caught and logged via `console.error`, and navigation still proceeds — the throw neither swallows the navigation nor escapes into ink's stdin handler (which would surface as an `uncaughtException` and crash a real CLI: unlike the browser, Node has no event-listener safety net). Navigate rejections are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-activation handling.
+- **Enter** — calls `onSelect?.()`, then `router.navigate(routeName, routeParams, routeSearch, routeOptions)`. A throwing `onSelect` is caught and logged via `console.error`, and navigation still proceeds — the throw neither swallows the navigation nor escapes into ink's stdin handler (which would surface as an `uncaughtException` and crash a real CLI: unlike the browser, Node has no event-listener safety net). A promise `onSelect` returns is not awaited — the navigation starts at once — and its rejection is logged with the same message, rather than ending the process as an unhandled rejection. A promise `onSelect` drops itself (`void work()`) never reaches `InkLink`. A synchronous throw of `router.navigate` itself — a disposed router, a declared query key passed in `routeParams`, a `validation-plugin` refusal — is a programmer error and is not caught: like any exception in a `useInput` handler, it ends the CLI. Navigate rejections are swallowed (fire-and-forget); use `RouterErrorBoundary` or call `router.navigate()` directly for per-activation handling.
 - **Everything else** — passes through to your own `useInput` handlers.
 
 ### Example
