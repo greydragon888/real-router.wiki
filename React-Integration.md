@@ -152,7 +152,7 @@ Nested objects in params are not deep-compared — stabilize via `useMemo` if ne
 
 ### Hook caching via `@real-router/sources`
 
-`useRouteNode`, `useIsActiveRoute`, `useRouterTransition`, `RouterErrorBoundary` all use cached factories from `@real-router/sources`. N consumers of the same `nodeName` share **one** router subscription, not N. Cache is per-router `WeakMap` — auto-evicts on router GC.
+`useRouteNode`, `useRouterTransition`, `RouterErrorBoundary` and the active state of `Link` all use cached factories from `@real-router/sources`. N consumers of the same `nodeName` share **one** router subscription, not N. Cache is per-router `WeakMap` — auto-evicts on router GC.
 
 ---
 
@@ -499,7 +499,7 @@ See the [`examples/web/react/ssr-examples/ssr`](https://github.com/greydragon888
 - `useRouteNode` uses cached `createRouteNodeSource` from `@real-router/sources` — one subscription per `(router, nodeName)` shared across all consumers.
 - `useRouterTransition` uses `getTransitionSource` — shared eager source per router.
 - `RouterErrorBoundary` uses `createDismissableError` — shared error source with integrated dismissal state.
-- `useIsActiveRoute` goes through `createActiveSource`: default options share the per-router `createActiveNameSelector`, anything else takes a cached `createActiveRouteSource` — params hashed via `canonicalJson` (the bag's key order ignored).
+- The active state of `Link` and `InkLink` goes through `createActiveSource`: default options share the per-router `createActiveNameSelector`, anything else takes a cached `createActiveRouteSource` — params hashed via `canonicalJson` (the bag's key order ignored).
 - `Link` uses `memo()` with custom `areLinkPropsEqual` — primitive compare + `shallowEqual` for `routeParams`/`routeOptions`.
 - All WeakMap caches live in `@real-router/sources` — auto-evicted on router GC.
 

@@ -44,7 +44,7 @@ function Navigation() {
 | Prop                | Type                | Required | Default    | Description                                   |
 | ------------------- | ------------------- | -------- | ---------- | --------------------------------------------- |
 | `routeName`         | `string`            | Yes      | —          | Target route name                             |
-| `routeParams`       | `Params`            | No       | `undefined`| Route parameters. Omitted → `undefined`, so a no-params `<Link>` shares one cached active-route source / router subscription with `useIsActiveRoute(name)` instead of keying `"{}"` |
+| `routeParams`       | `Params`            | No       | `undefined`| Route parameters. Omitted → `undefined`, so a no-params `<Link>` shares one active-state router subscription with the links asking the same question |
 | `routeSearch`       | `SearchParams`      | No       | `undefined`| Query parameters of the target — the `?name` channel, parallel to `routeParams`. Feeds the `href`'s query string and, with `ignoreQueryParams={false}`, the active-state check |
 | `to`                | `NavigationTarget`  | No       | `undefined`| Descriptor form — `{ name, params?, search? }` in one prop. **Mutually exclusive** with `routeName` / `routeParams` / `routeSearch` |
 | `routeOptions`      | `NavigationOptions` | No       | `{}`       | Navigation options (e.g. `{ replace: true }`) |
