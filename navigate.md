@@ -151,7 +151,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 - **On a route with a codec**: values in the form its `decodeParams` returns — `navigate` does not run the decoder ([Custom Parameter Serialization](recipes#custom-parameter-serialization))
 - **Error behavior**:
   - `null`/`undefined` -> interpreted as `{}`
-  - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and stores `null` in `state.params`, so the navigation resolves.
+  - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and keeps the raw value in `state.params`, so the navigation resolves.
 
 **`undefined` values in params are stripped.** `router.navigate("x", { a: 1, b: undefined })` produces the same URL and `state.params` as `router.navigate("x", { a: 1 })` — the `b` key is absent from both. This contract is guaranteed by `@real-router/core` itself (not by the query-string engine), so it also holds when plugins inject `undefined` via `forwardState` interceptors.
 
@@ -230,7 +230,7 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | Query key passed in the `params` bag                                         | —                      | **Throws a `TypeError` synchronously**, always — before any transition exists                                  | Move the key to the `search` slot; the message names the route and the key                                                                                               |
 | Invalid `name` (null/undefined/number)                                       | `ROUTE_NOT_FOUND`      | Promise rejects; **with `@real-router/validation-plugin`** a `TypeError` naming the type instead               | Validate input data                                                                                                                                                      |
 | Invalid `opts` (not object)                                                  | —                      | **Only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. Bare core ignores the object | Add the validation plugin                                                                                                                                                |
-| Invalid params (NaN/Infinity)                                                | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, stores `null`)          | Add the validation plugin; use finite numbers                                                                                                                            |
+| Invalid params (NaN/Infinity)                                                | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, keeps the raw value)          | Add the validation plugin; use finite numbers                                                                                                                            |
 
 For declarative error handling without `try/catch`, see [RouterErrorBoundary](./RouterErrorBoundary).
 

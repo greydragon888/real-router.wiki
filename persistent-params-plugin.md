@@ -67,13 +67,13 @@ Parameter names cannot contain special characters: `= & ? # % / \` and whitespac
 
 ### Value Restrictions
 
-Only primitive types are allowed:
+A tracked parameter's value must be a primitive:
 
 - `string`
 - `number` (except `NaN` and `Infinity`)
 - `boolean`
 
-Objects, arrays and `null` are not supported.
+Objects, arrays and `null` are not supported as its value. Nothing else is checked: a route's path slots and the app data in `params` may hold any state value, a `Date` or an object included.
 
 ## 4. Lifecycle Hooks
 
@@ -97,7 +97,7 @@ On successful navigation:
 
 1. Returns early on a committed **not-found** state, publishing the snapshot unchanged ( — see below)
 2. Iterates through all tracked parameters
-3. If parameter is present in `toState.search` — updates internal state. `search` is the canonical channel for persisted (query) values since RFC-4 M2; `toState.params` is read only as a fallback for a hand-built state committed via `navigateToState`
+3. If parameter is present in `toState.search` — updates internal state. `search` is the only channel a persisted value is read from: a path slot named like a tracked parameter (`/orgs/:org`) is the route's own value and is never stored
 4. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site)
 5. Creates new frozen object only when changes exist
 
@@ -109,7 +109,7 @@ Because removal is committed here — after guards pass and the transition commi
 ```typescript
 onTransitionSuccess(toState) {
   // Skips a committed UNKNOWN_ROUTE state
-  // Updates persistentParams from toState.search (params as fallback)
+  // Updates persistentParams from toState.search
   // Uses Object.freeze for immutability
 }
 ```
@@ -185,7 +185,7 @@ router.subscribe(({ route }) => {
 ## 6. Side Effects
 
 - **Browser APIs**: No direct usage
-- **Console**: Logging via native `console` (errors and warnings)
+- **Console**: none of its own — invalid input throws a `TypeError`
 - **Network**: None
 - **DOM**: None
 
@@ -250,31 +250,22 @@ Prefer the recommended order so persistent params are validated together with ro
   `Object.prototype`, the other eleven — `toString`, `constructor`, the
   `__define*__` / `__lookup*__` accessors and the rest — are accepted and
   print `/page?<name>=V` exactly as any other name
-- **Null values**: Forbidden — `TypeError` thrown
-- **Arrays/objects as values**: Forbidden — `TypeError` thrown
+- **Null values**: Forbidden for a tracked parameter — `TypeError` thrown
+- **Arrays/objects as values**: Forbidden for a tracked parameter — `TypeError` thrown
 - **NaN/Infinity**: Forbidden — don't pass `isPrimitiveValue` validation
 
 ### Guarantees
 
 - **Immutability**: Internal state is always `Object.freeze()`
-- **Type safety**: Only primitive values (string, number, boolean)
+- **Type safety**: Only primitive values (string, number, boolean) are persisted
 - **Security**: neither an inherited key on a caller's bag nor an ambient
   accessor on the destination's chain can change what the plugin stores
 - **Full teardown**: Every interception (the `forwardState` interceptor, rootPath) is reversible
 - **Reinitialization**: After `teardown` plugin can be connected again
 
-### Development Mode
-
-In `NODE_ENV === 'development'`:
-
-- Tracks timestamp of last change for each parameter
-- Outputs warning if parameter changes more than once per second
-- Helps detect accidental update cycles
-
 ## 9. Limitations and Known Issues
 
-- **Primitives only**: Arrays and objects not supported as parameter values
-- **No automatic URL sync**: Plugin doesn't read parameters from URL on start — only from configuration
+- **Primitives only**: Arrays and objects not supported as persisted values
 - **Plugin order**: Must be connected before browser plugin for correct operation
 - **No null support**: `null` is explicitly forbidden (use `undefined` for removal)
 - **A change re-enters no route**: the plugin declares its keys on the root ([rootPath Modification](#rootpath-modification)), and a name the root declares belongs to no segment. A navigation that changes only a persistent param — a language switch on the same page — runs no guard and does not update a parent route's `useRouteNode`; `useRoute()` sees it. A route that declares the key itself (`/users?lang`) re-enters when it changes. [`setRootPath`](setRootPath#a-root-name-belongs-to-no-segment) has the rule
@@ -325,7 +316,9 @@ await router.navigate("home");
 
 > **Removal only commits on a successful navigation.** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
 >
-> **Only an explicit `undefined` removes.** Landing on a not-found route removes nothing: the tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
+> **A not-found route removes nothing.** The tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
+>
+> **A path slot under the parameter's name is the route's own value** (`/docs/:lang` while `lang` is tracked): it is never persisted. When the slot has a default, `{ lang: undefined }` in the path bag resets it to that default and leaves the stored value in place. Spell a removal in the query argument: `router.navigate("docs", params, { lang: undefined })`.
 
 ### Advanced Example with Unsubscription
 

@@ -350,7 +350,7 @@ await router.start();
 // URL will be: #!/users?lang=en&theme=dark&page=1
 // Query values ride the third argument — `page` is declared with `?` on the
 // route, `lang`/`theme` are persistent keys. Passing them in the second
-// (path) bag still works but logs a channel warning.
+// (path) bag throws a `TypeError`.
 await router.navigate("users", {}, { page: "1", lang: "en", theme: "dark" });
 
 // Replace history without navigation
