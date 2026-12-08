@@ -95,13 +95,14 @@ api.makeState<
 
 ## 4. Possible Errors
 
-| Condition                                      | Error                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| `name` is not a string                         | `TypeError: [router.makeState] Invalid name: {type}. Expected string.`         |
-| `params` is not a plain object (when provided) | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
-| `path` is not a string (when provided)         | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
+| Condition                                                    | Error                                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `name` is not a string                                       | `TypeError: [router.makeState] Invalid name: {type}. Expected string.`         |
+| `params` is not a plain object (when provided)               | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
+| `search` is a non-object, `null` or an array (when provided) | `TypeError: [router.makeState] search must be a plain object, got {type}`      |
+| `path` is not a string (when provided)                       | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, no argument validation is performed.
+These four require [@real-router/validation-plugin](./validation-plugin). One more `TypeError` needs **no plugin** — the always-on channel guard, raised when the `params` bag names a key the route declares as a query param: in bare core, `makeState("users", { page: "2" })` on `/users?page` throws. [error-codes](./error-codes) § `WRONG_CHANNEL` lists the doors that throw it.
 
 ## 5. Related Methods
 
