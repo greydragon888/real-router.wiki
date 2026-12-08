@@ -444,7 +444,7 @@ router.buildPath("user", inheriting); // "/user/42" (not "inherited")
 
 - **Empty string param**: Error (doesn't match default pattern)
 - **Whitespace-only**: URL-encoded (`"   "` → `"%20%20%20"`)
-- **Extra params**: Added as query params
+- **Extra params**: a key in `params` that names no path slot is not printed — query params go in the third argument, where an undeclared one prints only under `queryParamsMode: "loose"`
 - **Route name validation**: Only ASCII, underscores, hyphens, dots
 
 ### Guarantees

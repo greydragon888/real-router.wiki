@@ -173,10 +173,11 @@ pluginApi.buildNavigationState(
 // Pass it in `search` instead.
 ```
 
-So this entry point cannot express the collision at all. The
-`explicit search > params twin` precedence is only observable on the
-**predicates** (`isActiveRoute` / `buildPath` / `canNavigateTo`), which are not
-guarded — they answer instead of throwing.
+So this entry point cannot express the collision at all. The **predicates**
+(`isActiveRoute` / `buildPath` / `canNavigateTo`) are not guarded — they answer
+instead of throwing — and none of them reads the params-bag key as a query
+value either: `buildPath` and `isActiveRoute` treat it as no query value, and
+`canNavigateTo` answers `false`, since `navigate` would throw.
 
 Omitting `search` (or passing `undefined`) is fine: a two-argument call is
 unaffected as long as the keys it passes are path slots.
