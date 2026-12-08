@@ -89,10 +89,12 @@ type PreloadFnFactory<Dependencies extends DefaultDependencies = DefaultDependen
 ) => PreloadFn;
 ```
 
-The factory runs on first invocation for that route, and the function it
-returns is cached per route. A factory that throws, or answers a thenable as an
-`async` function written in its place does, is not cached and preloads nothing;
-the plugin calls it again on the next hover or touch.
+The factory runs on the first hover or touch on a link to the route, and the
+function it returns is cached per route. The entry goes when the route leaves
+the tree or loses its `preload`, and a replaced `preload` is compiled on the
+next hover or touch. A factory that throws, or answers a thenable as an `async`
+function written in its place does, is not cached and preloads nothing; the
+plugin calls it again on the next hover or touch.
 
 ### Module Augmentation
 
@@ -147,7 +149,7 @@ declare module "@real-router/core" {
 2. event.target → closest <a href="...">
 3. router.matchUrl(anchor.href) → State | undefined
 4. api.getRouteConfig(state.name)?.preload → factory | undefined
-   → fn = factory(router, getDependency), compiled once per route and cached
+   → fn = the fn cached from this factory, or factory(router, getDependency), then cached
 5. setTimeout(delay) → fn({ params: state.params, search: state.search })
 ```
 
@@ -159,7 +161,7 @@ Route definition: { name: "users", path: "/users/:id", preload: factory }
     ├── Core extracts custom fields → routeCustomFields["users"] = { preload: factory }
     │
     └── Plugin reads via api.getRouteConfig("users")?.preload
-        ├── typeof === "function" → run the FACTORY once: factory(router, getDependency)
+        ├── typeof === "function" → reuse the fn cached from this factory, or run the FACTORY: factory(router, getDependency)
         ├── cache the returned fn for this route
         └── schedule fn({ params: state.params, search: state.search })
 ```
