@@ -178,7 +178,7 @@ declare function hydrateRouter(
 | --- | --- | --- |
 | `router` | `Router` | A fresh, unstarted router instance |
 | `source` | `string \| { path: string }` | Serialized state (JSON string) or an already-parsed state-shaped object |
-| `options.deserialize` | `(json: string) => unknown` | Custom deserializer matching the `serialize` passed to `serializeRouterState`. Defaults to `JSON.parse`. Ignored when `source` is already an object |
+| `options.deserialize` | `(json: string) => unknown` | Custom deserializer matching the `serialize` passed to `serializeRouterState`. Defaults to `JSON.parse`. Ignored when `source` is already an object. May be async — a parser loaded on demand: a promise or another thenable it returns is awaited before the router starts, and its rejection rejects the call |
 
 **Returns:** `Promise<State>` — resolves to the committed state (same as `router.start()`).
 
