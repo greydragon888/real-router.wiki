@@ -123,7 +123,7 @@ For URL-fragment routing patterns that should NOT trigger scroll (tab UIs), use 
 
 ## Storage Key Strategy
 
-The utility keys saved positions by **location** — `state.path`, the form the router prints the current URL in — not per history-entry UUID. Both channels take part, because both are in the path: paginated and filtered views keep their own positions, so on `/list/:cat?page&sort` the buckets are `/list/shoes?page=1` and `/list/shoes?page=2`. The router prints the query in a canonical order, so the bucket does not depend on the order you passed the params in.
+The utility keys saved positions by **location** — `state.path`, the form the router prints the current URL in — not per history-entry UUID. Both channels take part, because both are in the path: paginated and filtered views keep their own positions, so on `/list/:cat?page&sort` the buckets are `/list/shoes?page=1` and `/list/shoes?page=2`. The router prints declared query keys in the order the route declares them, so the bucket does not depend on the order you passed them in. An undeclared key, which the default `queryParamsMode: "loose"` prints, follows the order of your bag, and two orders are two buckets.
 
 Reading the printed path rather than rebuilding a key from the bags is what makes the bucket stable across the two ways of reaching a location (#1923). A `<Link routeSearch={{ page: "2" }}>` click hands the router the string `"2"`; the same URL typed into the address bar parses to the number `2` under the default `numberFormat: "auto"`. A key built from the bags would put those in different buckets and restore `0` on the way back — silently, because "nothing saved" and "saved at the top" are the same reading.
 
