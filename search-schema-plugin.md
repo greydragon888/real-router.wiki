@@ -413,7 +413,7 @@ router.usePlugin(searchSchemaPlugin({ mode: "development" }));
 // defaultSearch to satisfy its searchSchema.
 ```
 
-This is a `logger.warn` of the router (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default draws a warning as well, with the error, whether it throws synchronously or through a rejected Promise, as zod does when a transform or a refinement throws; the check goes on to the other routes. A schema that answers with neither `issues` nor a `value` is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
+This is a `logger.warn` of the router (not an error) — the router continues to function. It fires at plugin registration, and again when a route is added, replaced or has its `defaultSearch` updated ([Dynamic Routes](#12-dynamic-routes)) — never on a navigation. A schema that throws on the default draws a warning as well, with the error, whether it throws synchronously — an answer whose `then` throws on its read included — or through a rejected Promise of any realm or any other thenable, as zod does when a transform or a refinement throws; the check goes on to the other routes. A schema that answers with neither `issues` nor a `value`, nor a callable `then`, is not a Standard Schema result: `usePlugin()` throws a `TypeError`.
 
 Production mode (`mode: "production"`) skips this check entirely.
 
@@ -461,7 +461,7 @@ The subscription reacts to each mutation op after it commits:
 
 This check is dev-only — `mode: "production"` registers no subscription and skips it, matching the initial tree walk.
 
-A throw out of the check — a schema that answers with neither `issues` nor a `value` — does not undo the mutation: it has committed, and core logs the error as one of a `TREE_CHANGED` listener.
+A throw out of the check — a schema that answers with neither `issues` nor a `value`, nor a callable `then` — does not undo the mutation: it has committed, and core logs the error as one of a `TREE_CHANGED` listener.
 
 > **Note:** the subscription fires on `defaultSearch` changes, not on a `searchSchema` swap. Updating a route's schema via `update(name, { searchSchema })` does not re-validate its existing `defaultSearch` — custom fields don't emit a structural `TREE_CHANGED`. Keep the two consistent when patching either.
 
@@ -548,7 +548,7 @@ declare module "@real-router/core" {
 
 `searchSchema` accepts any object that implements the `StandardSchemaV1` interface — Zod schemas, Valibot schemas, ArkType types, or a hand-rolled object with a `~standard.validate()` method.
 
-> **Async schemas are not supported.** If `~standard.validate()` returns a `Promise`, the plugin throws `TypeError` immediately. `forwardState` is synchronous by design. zod answers a throw in a transform or a refinement with a rejected Promise: the plugin handles that rejection, so it never reaches `unhandledRejection`, and in mode `"development"` without `onError` logs its error. A throw in an async refinement or transform leaves one more rejected Promise, which zod abandons before it answers: the plugin never sees that one, and it stays unhandled.
+> **Async schemas are not supported.** If `~standard.validate()` returns a `Promise` of any realm, or any other thenable, the plugin throws `TypeError` immediately; a result object that carries a callable `then` counts as one. `forwardState` is synchronous by design. zod answers a throw in a transform or a refinement with a rejected Promise: the plugin handles that rejection, so it never reaches `unhandledRejection`, and in mode `"development"` without `onError` logs its error. A throw in an async refinement or transform leaves one more rejected Promise, which zod abandons before it answers: the plugin never sees that one, and it stays unhandled.
 
 ## 16. Related Pages
 

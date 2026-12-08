@@ -89,8 +89,10 @@ type PreloadFnFactory<Dependencies extends DefaultDependencies = DefaultDependen
 ) => PreloadFn;
 ```
 
-The factory runs once, on first invocation for that route, and the function it
-returns is cached per route.
+The factory runs on first invocation for that route, and the function it
+returns is cached per route. A factory that throws, or answers a thenable as an
+`async` function written in its place does, is not cached and preloads nothing;
+the plugin calls it again on the next hover or touch.
 
 ### Module Augmentation
 

@@ -173,7 +173,8 @@ Validation runs at **three** layers, all throwing `TypeError` with the
 
 | Input | Error |
 | ------------------------------------ | ------------------------------------------------ |
-| Factory returns non-function | `[@real-router/ssr-data-plugin] factory for route "X" must return a function` |
+| Factory returns a thenable — an `async` function written in place of the factory; the thenable is consumed | `[@real-router/ssr-data-plugin] Async loader factories are not supported: the factory for route "X" returned a thenable. A loader factory returns its loader synchronously; an async loader is the function it returns.` |
+| Factory returns any other non-function | `[@real-router/ssr-data-plugin] factory for route "X" must return a function` |
 
 **Runtime** (per-navigation, function-form `ssr` resolver):
 
@@ -649,7 +650,7 @@ const stream = injectDeferredScripts(reactStream, deferred, {
 const deferBootstrap = `<script>${getDeferBootstrapScript()}</script>`;
 ```
 
-`injectDeferredScripts` returns a new `ReadableStream<Uint8Array>` that forwards every byte of the input HTML stream and interleaves settle scripts as each promise resolves. The combined stream stays open until **both** the HTML stream is exhausted AND every deferred promise has settled. Consumer cancellation propagates upstream. `Promise.resolve(thenable)` adopts duck-typed thenables safely; synchronous `.then` throws are converted to error settle scripts (`__rrDeferError__`) instead of crashing the stream.
+`injectDeferredScripts` returns a new `ReadableStream<Uint8Array>` that forwards every byte of the input HTML stream and interleaves settle scripts as each promise resolves. The combined stream stays open until **both** the HTML stream is exhausted AND every deferred promise has settled. Consumer cancellation propagates upstream. Each deferred value is adopted by core's `adoptThenable`, so a duck-typed thenable settles as a promise does; a `then` that throws, on its read or on its call, becomes an error settle script (`__rrDeferError__`) instead of crashing the stream, and so does a promise whose `constructor` getter throws.
 
 ### Wire format and serialization
 
