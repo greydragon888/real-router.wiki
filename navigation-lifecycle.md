@@ -161,7 +161,7 @@ Navigation can fail at several points. Each failure produces a specific error co
 | Deactivation guard blocked or threw | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
 | Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Navigation cancelled                | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
-| A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`, or an `AbortError` in a guard) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
+| A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 | A guard holds the cancellation the router created for another navigation — what it aborted that navigation's signal with, or that navigation's rejection | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
 
 **NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
@@ -247,7 +247,7 @@ lifecycle.addActivateGuard(
 );
 ```
 
-If `fetch` throws an `AbortError` because the signal fired, the router automatically converts it to `CANCELLED`. You don't need to catch it in the guard.
+If the signal fires, the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch` rejects with. You don't need to catch it in the guard. An `AbortError` from a controller of the guard's own is another matter: on a navigation still running it is a guard failure, `CANNOT_ACTIVATE`.
 
 If you pass a signal that's already aborted, the navigation rejects immediately without starting a transition at all.
 

@@ -224,7 +224,8 @@ lifecycle.addActivateGuard(
 );
 ```
 
-- If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), `fetch()` throws `AbortError`, which the router auto-converts to `CANCELLED`.
+- If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch()` rejects with.
+- An `AbortError` from a controller of the guard's own — a timer of its own that calls `abort()`, say — fails a navigation still running with `CANNOT_ACTIVATE`, as any other error does. To cancel quietly instead, throw `new RouterError(errorCodes.TRANSITION_CANCELLED)`.
 - Guards that don't use the signal continue to work as before — the parameter is optional.
 
 ### External guards win over config guards

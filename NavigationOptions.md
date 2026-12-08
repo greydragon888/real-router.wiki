@@ -179,7 +179,7 @@ lifecycle.addActivateGuard(
 
 **Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
 
-**AbortError auto-conversion**: `DOMException("AbortError")` thrown in guards (e.g., from `fetch()`) is automatically converted to `CANCELLED`.
+**A guard's rejection after the abort**: once the signal aborts, the navigation ends with `CANCELLED` whatever its guard throws or rejects with — a `fetch()` on the guard's `signal` included. An `AbortError` from a controller of the guard's own, on a navigation still running, is a guard failure: `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`.
 
 ## Usage Examples
 
