@@ -87,7 +87,7 @@ The plugin implements the following hooks:
 | `onTransitionSuccess` | ✅ | Updates persistent parameters from new state |
 | `onTransitionError` | ❌ | |
 | `onTransitionCancel` | ❌ | |
-| `teardown` | ✅ | Removes interceptors, releases context claim, restores rootPath, lets the router take the plugin again |
+| `teardown` | ✅ | Removes the interceptor, releases context claim, restores rootPath, lets the router take the plugin again |
 
 ### Hook Implementation Details
 
@@ -95,15 +95,15 @@ The plugin implements the following hooks:
 
 On successful navigation:
 
-1. Returns early on a committed **not-found** state, publishing the snapshot unchanged ( — see below)
+1. Returns early on a committed **not-found** state, publishing the snapshot unchanged (see below)
 2. Iterates through all tracked parameters
 3. If parameter is present in `toState.search` — updates internal state. `search` is the only channel a persisted value is read from: a path slot named like a tracked parameter (`/orgs/:org`) is the route's own value and is never stored
-4. If parameter is `undefined` or absent — **permanently removes** it from both the snapshot and the tracked-name set (this is the primary removal site)
+4. If parameter is `undefined` or absent — **clears** its stored value from the snapshot (this is the primary removal site). The parameter stays tracked, so a later commit that carries it stores it again
 5. Creates new frozen object only when changes exist
 
-Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptors only inject params and record the pending removal for the current transition; they do not mutate the persisted state before the transition commits.
+Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptor injects params, refuses a value the plugin cannot persist, and drops a removed one from the current transition; it does not mutate the persisted state before the transition commits.
 
-**A committed not-found state is not a removal request.** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 disabled the plugin for the rest of the router's life: `start()` on an unmatched URL, pressing Back onto a dead link, and swapping the route set (`replace()`) while the active route is not in the new one.
+**A committed not-found state is not a removal request.** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 would clear the stored values — among them `start()` on an unmatched URL, pressing Back onto a dead link, a direct `router.navigateToNotFound()` call, and swapping the route set (`replace()`) while the active route is not in the new one.
 
 <!-- doc-code: skip — a plugin hook, outside the plugin object -->
 ```typescript
@@ -224,7 +224,7 @@ Prefer the recommended order so persistent params are validated together with ro
 - **Multiple parameters**: Any number of parameters supported
 - **Array configuration**: `['lang', 'mode']` — values initially `undefined`
 - **Object configuration**: `{ lang: 'en' }` — default values
-- **Parameter removal**: Passing `undefined` removes parameter from persistent state
+- **Parameter removal**: Passing `undefined` clears the parameter's stored value; the parameter stays tracked
 - **All navigate overloads**: All `navigate()` call variants supported
 
 ### Edge Cases
@@ -307,16 +307,25 @@ router.usePlugin(persistentParamsPluginFactory(["mode", "debug"]));
 await router.navigate("home", {}, { mode: "dev", debug: true });
 // URL: /?mode=dev&debug=true
 
-await router.navigate("users", { debug: undefined });
-// URL: /users?mode=dev (debug removed from persistent parameters)
+await router.navigate("users", {}, { debug: undefined });
+// URL: /users?mode=dev (the stored debug value is cleared)
 
 await router.navigate("home");
 // URL: /?mode=dev (debug no longer added)
+
+await router.navigate("users", {}, { debug: false });
+// URL: /users?mode=dev&debug=false (debug is still tracked, so it is stored again)
 ```
 
-> **Removal only commits on a successful navigation.** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride) and `state.path`; it is re-persisted for **later** navigations only when the removal did not commit.
+> **Removal only commits on a successful navigation.** If the `navigate({ key: undefined })` is rejected by a guard or superseded by a concurrent navigate, the removal rolls back and the param stays persisted. The param is still absent from the current transition's `state.search` (the channel persisted values ride) and `state.path`. A removal that commits clears the stored value and leaves the param tracked: the next navigation that passes it stores it again.
 >
-> **A not-found route removes nothing.** The tracked params survive a dead link, a `start()` on an unmatched URL, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
+> **Back and Forward restore the entry as it was recorded.** Under `browser-plugin`, `hash-plugin` and `memory-plugin`, a step onto an entry recorded without the param clears the stored value, and a step onto an entry that carries it stores that value. `navigation-plugin` matches the entry's URL again on a traversal, so the stored value is added to an entry recorded without it.
+>
+> **To stop persisting a param for good**, unsubscribe the plugin and register it again without the param; the new registration starts from its own config.
+>
+> **A route whose `defaultSearch` names the param** commits that default, and the plugin stores it — on the navigation that removes the param too.
+>
+> **A not-found route removes nothing.** The tracked params survive a dead link, a `start()` on an unmatched URL, a `router.navigateToNotFound()` call, and a `replace()` that drops the active route, and are injected again by the next navigation that matches a route.
 >
 > **A path slot under the parameter's name is the route's own value** (`/docs/:lang` while `lang` is tracked): it is never persisted. When the slot has a default, `{ lang: undefined }` in the path bag resets it to that default and leaves the stored value in place. Spell a removal in the query argument: `router.navigate("docs", params, { lang: undefined })`.
 
