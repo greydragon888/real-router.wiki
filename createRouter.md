@@ -60,7 +60,8 @@ interface LoggerConfig {
     level: "log" | "warn" | "error",
     context: string,
     message: string,
-  ) => void;
+    ...args: unknown[]
+  ) => unknown;
   callbackIgnoresLevel?: boolean; // Default: false
 }
 ```
@@ -168,7 +169,7 @@ Every router builds its own isomorphic logger, which works in the browser, in No
 | Option                 | Type                                              | Default | Description                                    |
 | ---------------------- | ------------------------------------------------- | ------- | ---------------------------------------------- |
 | `level`                | `"all" \| "warn-error" \| "error-only" \| "none"` | `"all"` | Log level threshold                            |
-| `callback`             | `(level, context, message) => void`               | —       | Custom callback for log processing             |
+| `callback`             | `(level, context, message, ...args) => unknown`   | —       | Custom callback for log processing             |
 | `callbackIgnoresLevel` | `boolean`                                         | `false` | Callback receives all logs regardless of level |
 
 ### Level Thresholds

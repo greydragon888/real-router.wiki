@@ -443,10 +443,13 @@ interface LoggerConfig {
     level: "log" | "warn" | "error",
     context: string,
     message: string,
-) => void;
+    ...args: unknown[]
+) => unknown;
   callbackIgnoresLevel?: boolean;
 }
 ```
+
+> **Note — `callback` may be `async`.** Nothing waits for it. A rejection of the promise it returns goes to `console.error` as `[router] Error in async callback:`, as a synchronous throw goes there as `[router] Error in callback:`, so neither escapes as an `unhandledRejection`.
 
 > **Note — `context` names the call, so you can filter on it.** Every log the router itself emits opens with either `router`, where several calls reach one message, or `router.<call>` for one of them — `"router.start"`, `"router.usePlugin"`, `"router.replace"`. The console rendering is `[context] message`, and `callback` receives that same string verbatim as its second argument, so `if (context === "router.start")` is a usable filter. Navigation's own messages — an unexpected rejection, a navigation cancelled by a newer one — come under bare `router`, because several navigating calls reach each of them. The set is **not** closed: a plugin logging through the router picks its own context.
 

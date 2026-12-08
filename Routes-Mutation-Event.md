@@ -19,7 +19,7 @@ import { getRoutesApi } from "@real-router/core/api";
 const routesApi = getRoutesApi(router);
 
 routesApi.subscribeChanges(
-  handler: (event: TreeChangedEvent) => void
+  handler: (event: TreeChangedEvent) => unknown
 ): Unsubscribe;
 ```
 

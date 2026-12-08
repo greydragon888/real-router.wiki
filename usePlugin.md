@@ -29,22 +29,22 @@ type PluginFactory<
 ) => Plugin;
 
 interface Plugin {
-  onStart?: () => void;
-  onStop?: () => void;
-  onTransitionStart?: (toState: State, fromState?: State) => void;
-  onTransitionLeaveApprove?: (toState: State, fromState?: State) => void;
-  onTransitionCancel?: (toState: State, fromState?: State) => void;
+  onStart?: () => unknown;
+  onStop?: () => unknown;
+  onTransitionStart?: (toState: State, fromState?: State) => unknown;
+  onTransitionLeaveApprove?: (toState: State, fromState?: State) => unknown;
+  onTransitionCancel?: (toState: State, fromState?: State) => unknown;
   onTransitionError?: (
     toState: State | undefined,
     fromState: State | undefined,
     err: RouterError,
-  ) => void;
+  ) => unknown;
   onTransitionSuccess?: (
     toState: State,
     fromState: State | undefined,
     opts: NavigationOptions,
-  ) => void;
-  teardown?: () => void;
+  ) => unknown;
+  teardown?: () => unknown;
 }
 
 type Unsubscribe = () => void;
@@ -149,15 +149,18 @@ Factory function must:
 
 ### Allowed Plugin Properties
 
-| Property              | Type                                | Description                |
-| --------------------- | ----------------------------------- | -------------------------- |
-| `onStart`             | `() => void`                        | Called on `router.start()` |
-| `onStop`              | `() => void`                        | Called on `router.stop()`  |
-| `onTransitionStart`   | `(toState, fromState) => void`      | Transition start           |
-| `onTransitionSuccess` | `(toState, fromState) => void`      | Successful transition      |
-| `onTransitionError`   | `(toState, fromState, err) => void` | Transition error           |
-| `onTransitionCancel`  | `(toState, fromState) => void`      | Transition cancelled       |
-| `teardown`            | `() => void`                        | Called on unsubscribe      |
+| Property                   | Type                                    | Description                |
+| -------------------------- | --------------------------------------- | -------------------------- |
+| `onStart`                  | `() => unknown`                         | Called on `router.start()` |
+| `onStop`                   | `() => unknown`                         | Called on `router.stop()`  |
+| `onTransitionStart`        | `(toState, fromState) => unknown`       | Transition start           |
+| `onTransitionLeaveApprove` | `(toState, fromState) => unknown`       | Leave approved             |
+| `onTransitionSuccess`      | `(toState, fromState, opts) => unknown` | Successful transition      |
+| `onTransitionError`        | `(toState, fromState, err) => unknown`  | Transition error           |
+| `onTransitionCancel`       | `(toState, fromState) => unknown`       | Transition cancelled       |
+| `teardown`                 | `() => unknown`                         | Called on unsubscribe      |
+
+A hook may be `async`. Nothing waits for its promise, and a rejection is logged as a throw is.
 
 ## 4. Return Value
 

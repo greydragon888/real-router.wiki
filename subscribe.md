@@ -21,8 +21,8 @@ subscribe(listener: SubscribeFn): Unsubscribe
 ```typescript
 type SubscribeFn = (state: {
   route: State;
-  previousRoute: State | undefined;
-}) => void;
+  previousRoute?: State | undefined;
+}) => unknown;
 type Unsubscribe = () => void;
 ```
 
@@ -261,7 +261,7 @@ observable(router).subscribe({
 | Event | TRANSITION_SUCCESS | TRANSITION_LEAVE_APPROVE |
 | Timing | After state changes | Before state changes |
 | `router.getState()` | New route | Still current route |
-| Async support | No (fire-and-forget) | Yes — `Promise<void>` blocks pipeline |
+| Async listener | Not awaited; a rejection is logged | Awaited — `Promise<void>` blocks pipeline |
 | AbortSignal | No | Yes — `signal` in callback state |
 | Use for | Arrival side-effects | Departure side-effects, exit animations |
 
