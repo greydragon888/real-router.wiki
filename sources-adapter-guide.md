@@ -883,10 +883,10 @@ Three patterns, each catches a different class of regression:
 | Pattern | Setup | Catches |
 | --- | --- | --- |
 | **A — Transition ×1000** | Mount/unmount one component using `useRouterTransition` × 1000 | Leak in `getTransitionSource` cache or bridge cleanup |
-| **B — RouteNode ×1000 + nav** | 10 trees × 100 components using `useRouteNode("users")` + 50 navigations, then unmount | Leak in `createRouteNodeSource` cache; wrong bridge that creates fresh source per mount |
+| **B — RouteNode ×1000 + nav** | 10 trees × 100 components using `useRouteNode("users")` + 50 navigations, then unmount | Leak in `createRouteNodeSource` cache. Not a bridge that builds a fresh source per mount: it adds about 10 % to the delta, less than any threshold that holds on healthy code |
 | **C — ErrorBoundary ×500 fresh routers** | 500 iterations: create fresh router, mount `RouterErrorBoundary`, unmount, stop router | Router / source not released when router is GC'd; WeakMap entry stuck |
 
-**Enabling `--expose-gc`:** vitest stress configs must pass `--expose-gc` in `execArgv`:
+**Enabling `--expose-gc`:** vitest stress configs pass `--expose-gc` in `execArgv`, and `--single-threaded` beside it — it keeps V8's background GC and compilation off, so a heap reading repeats from run to run:
 
 ```ts
 // vitest.config.stress.mts
@@ -894,24 +894,13 @@ export default {
   test: {
     environment: "jsdom",
     pool: "forks",
-    execArgv: ["--expose-gc"],
+    execArgv: ["--expose-gc", "--single-threaded"],
     // ...
   },
 };
 ```
 
-**Setting baselines:** first run the tests with only `console.log(formatBytes(delta))` — no `expect()` bounds. Record the numbers. Then add `expect(delta).toBeLessThan(...)` with a small margin over the measured baseline (15-30%). This becomes your regression gate. Example thresholds (B/iter) observed across official adapters, post-refactor:
-
-| Adapter | Pattern A | Pattern B |
-| --- | ---: | ---: |
-| React | < 75 000 | < 2 500 |
-| Preact | < 4 500 | < 2 100 |
-| Solid | < 4 500 | < 500 |
-| Vue | < 3 500 | < 9 500 |
-| Svelte | < 6 500 | < 500 |
-| Angular | < 15 000 | < 12 000 |
-
-(React and Angular absolute bounds are wide because of React runtime / TestBed overhead — not adapter leaks.)
+**Setting thresholds:** first run the tests with only `console.log(formatBytes(delta))` — no `expect()` bounds — several times, and record the largest delta. A threshold sits at least 3× above it and at least 256 KB in total: a tighter one fails on healthy code whenever the framework's own allocations move. Then simulate the regression the pattern targets and check that the threshold is at most a third of that delta — if it is not, the heap line cannot catch it. The official adapters hold theirs in `packages/<adapter>/tests/stress/memory-mount-unmount.stress.ts(x)` of the repository.
 
 ### 4. FinalizationRegistry check
 
