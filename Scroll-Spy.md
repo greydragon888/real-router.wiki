@@ -122,7 +122,7 @@ The query channel is passed through unchanged — the spy only moves the hash. `
 
 **Why `replace: true`?** Each spy emit updates the existing history entry instead of pushing a new one. Without `replace`, scrolling through a 12-section article would create 12 history entries, making browser back useless. This also makes scroll-restoration treat spy emits as "skip restore" via the portable `state.transition.replace` signal — the spy and scroll-restoration don't fight over scroll position.
 
-**Why `force: true, hashChange: true`?** For same-route same-params transitions, core normally rejects with `SAME_STATES`. `force` bypasses the rejection; `hashChange` tells the URL plugin to write `state.context.url.hashChanged = true` in its `onTransitionSuccess` claim. Same write API as `<Link hash>` via `navigateWithHash`.
+**Why `force: true, hashChange: true`?** The emit builds the path the router already shows, and core rejects such a navigation with `SAME_STATES`. `force` bypasses the rejection; `hashChange` tells the URL plugin to write `state.context.url.hashChanged = true` in its `onTransitionSuccess` claim. Same write API as `<Link hash>` via `navigateWithHash`.
 
 ## Anti-flicker Architecture
 
