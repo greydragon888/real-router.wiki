@@ -493,11 +493,11 @@ router.usePlugin(persistentParamsPluginFactory({ lang: "en" }));
 
 Choose the order based on whether persistent params should be subject to schema validation. In most cases, registering `persistent-params-plugin` first and `search-schema-plugin` second is the safer default: persistent params are declared (and presumably valid), so validating them together with route-specific params gives one consistent validation point.
 
-> **What this plugin validates.** The route's **query channel**, on both directions: the explicit `search` argument, a v1 single-bag caller's query riding in the params bag, and anything an inner interceptor injected there (e.g. `persistent-params-plugin`). The route's **path slots** — its own and its ancestors' — are never handed to the schema, so a query schema cannot rewrite them or, under `strict: true`, delete one and break the URL.
+> **What this plugin validates.** The route's **query channel**, `state.search`, on both directions: the explicit `search` argument, a parsed URL's query, a `forwardTo` hop's `defaultSearch`, and anything an inner interceptor injected there (e.g. `persistent-params-plugin`). The params bag — the route's **path slots**, its ancestors', and the application's own data — is never handed to the schema, so a query schema cannot rewrite it or, under `strict: true`, delete a key from it.
 
 ### `@real-router/browser-plugin`
 
-No special interaction. Browser plugin syncs state with the browser URL; search-schema validates state params. Register order doesn't matter for correctness — browser-plugin uses the `start` interceptor, search-schema uses `forwardState`.
+No special interaction. Browser plugin syncs state with the browser URL; search-schema validates `state.search`. Register order doesn't matter for correctness — browser-plugin uses the `start` interceptor, search-schema uses `forwardState`.
 
 ### `@real-router/validation-plugin`
 

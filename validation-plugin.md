@@ -12,7 +12,7 @@
 > | Plugin                              | What it validates                                                                                                                                                     | When it runs                                     |
 > | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 > | `@real-router/validation-plugin`    | Router **API call arguments** — guards that `navigate()` receives a string, `buildPath()` receives valid params, etc. Structural consistency of the route tree.       | **Development only** — skip in production builds |
-> | `@real-router/search-schema-plugin` | **URL search parameter content** — validates the **query channel** (`state.search`, plus any key `state.params` holds that the route does not declare as a path slot) against a Standard Schema V1 object on each route config. Strips or repairs invalid values. | **Both development and production**              |
+> | `@real-router/search-schema-plugin` | **URL search parameter content** — validates the **query channel** (`state.search`) against a Standard Schema V1 object on each route config. Strips or repairs invalid values. | **Both development and production**              |
 >
 > Use both together: `validation-plugin` catches developer mistakes at call sites; `search-schema-plugin` handles malformed URLs from real users at runtime.
 
