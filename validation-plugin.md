@@ -120,12 +120,18 @@ If the pass fails, the plugin rolls back cleanly — it registers nothing, and a
 
 ## 6. Core Invariant Guards
 
-Even **without** this plugin, core runs five invariant guards that always apply:
+Even **without** this plugin, core runs these invariant guards, and they always apply:
 
-- **`subscribe(listener)`** — throws `TypeError` if listener is not a function. Includes hint: "For Observable pattern use observable(router) from @real-router/rx".
+- **`subscribe(listener)`** — throws `TypeError` if listener is not a function. Includes hint: "For Observable pattern use observable(router) from @real-router/rx". `subscribeLeave(listener)` refuses a non-function the same way, without the hint.
 - **`navigateToNotFound(path)`** — throws `TypeError` if path is provided but not a string. Prevents silent state corruption (`state.path = 42`).
 - **`start(path)`** — throws `TypeError` if the path is not a string, checked **after** any browser-plugin interceptor override so location injection still wins. Turns a cryptic `codePointAt` crash deep in path-matcher into an actionable error.
-- **`claimContextNamespace(namespace)`** (plugin API) — throws `CONTEXT_NAMESPACE_ALREADY_CLAIMED` when two plugins claim the same `state.context` namespace.
+- **`claimContextNamespace(namespace)`** (plugin API) — throws `CONTEXT_NAMESPACE_ALREADY_CLAIMED` when two plugins claim the same `state.context` namespace, and `TypeError` for a namespace that is not a non-empty string.
+- **`subscribeChanges(handler)`** (routes API) — throws `TypeError` if handler is not a function.
+- **`addEventListener(eventName, callback)`** (plugin API) — throws `TypeError` for an event name the router does not emit and for a callback that is not a function.
+- **`addInterceptor(method, interceptor)`** (plugin API) — throws `TypeError` for a method that is not an interception point and for an interceptor that is not a function.
+- **`addCheck(position, check)`** (plugin API) — throws `TypeError` for a position core does not ask and for a check that is not a function.
+- **`addActivateGuard("")` / `addDeactivateGuard("")`** (lifecycle API) — throw `TypeError`: no navigation activates or deactivates the root node, so a guard there would never run.
+- **`extendRouter(extensions)`** (plugin API) — throws `TypeError` unless the argument is a plain object.
 - **channel guard** — a key the route declares as a **query** param (`/x?page`) supplied in the **path** bag. It **detects, never moves** the key.
   - `navigateToState` **rejects** with `WRONG_CHANNEL` (and emits `TRANSITION_ERROR`, exactly like its `ROUTE_NOT_FOUND` neighbour). It takes a ready-made `State`, and a hand-written one in the pre-M2 layout commits silently corrupt — the key sits in `state.params` and never reaches `state.path`, so `getState()` disagrees with the URL. `start()` commits through the same primitive, so this covers SSR hydration too; a state produced by core is channel-correct by construction, so healthy flows pay nothing.
   - `navigate`, `makeState` and `buildNavigationState` **throw** a `TypeError`, synchronously, on the caller's raw argument before interceptors. The legacy single-bag form `navigate("x", { page: 2 })` is no longer accepted — pass the value in `search`: `navigate("x", {}, { page: 2 })`. The throw is synchronous even on `navigate`, which otherwise reports failure through a rejected promise: this is an argument-shape defect at the API boundary, and a `.catch()` written for navigation failures must not swallow it.
