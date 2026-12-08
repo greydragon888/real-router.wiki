@@ -214,7 +214,7 @@ router.subscribe(({ route }) => {
 
 `hashChanged: true` is set on:
 
-- `<Link hash>` clicks routed through `navigateWithHash` (same-route different-hash).
+- `<Link hash>` clicks routed through `navigateWithHash` (a link to the current page with a different hash).
 - Browser back/forward across a hash-only diff (popstate / Navigation API).
 - Scroll-spy emits.
 
