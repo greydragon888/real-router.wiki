@@ -545,7 +545,7 @@ import { link } from "@real-router/solid";
 
 ## Store-Based Granular Route State
 
-`useRouteStore()` and `useRouteNodeStore()` use `createStore` + `reconcile` for property-level reactivity. A component reading `state.route?.params.id` won't re-run when `state.route?.params.page` changes:
+`useRouteStore()` and `useRouteNodeStore()` use `createStore` + `reconcile` for property-level reactivity. A component reading `state.route?.params.id` won't re-run when `state.route?.search.page` changes:
 
 ```tsx
 import { useRouteStore } from "@real-router/solid";

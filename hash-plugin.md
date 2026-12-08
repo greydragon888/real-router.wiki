@@ -260,7 +260,7 @@ Plugins execute in registration order. The hash plugin writes the history entry 
 - **Scheme-agnostic URL parsing**: `safeParseUrl` accepts any URL scheme — `http(s)://`, `file://`, `data:`, `tauri://`, `app://` — by extracting pathname/search/hash without validating the scheme. This supports Electron, Tauri, and other webviews that ship non-HTTP origins. A scheme is read only in first position and must have the RFC 3986 shape, so a `://` carried inside the hash query is part of the value (#1921); before that fix it emptied the parsed fragment and `#/login?returnTo=https://app.io/x` landed on the index route. Route matching still rejects URLs whose hash does not start with the configured prefix.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 - **Empty hash**: Treated as `"/"` (root path)
-- **Query collision** (outer `?` + inner hash `?`): The inner hash query is the source of truth. For `https://example.com/?outer=1#/users?page=2`, `matchUrl` returns a state with `params.page === 2` and ignores `outer`. The outer `?...` is only used as a fallback when the hash has no query of its own.
+- **Query collision** (outer `?` + inner hash `?`): The inner hash query is the source of truth. For `https://example.com/?outer=1#/users?page=2`, `matchUrl` returns a state with `search.page === 2` and ignores `outer`. The outer `?...` is only used as a fallback when the hash has no query of its own.
 
 ### Guarantees
 
