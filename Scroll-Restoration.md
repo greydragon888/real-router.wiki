@@ -4,7 +4,7 @@
 
 ## Why This Is Not a Plugin
 
-Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `window.scrollY` is a DOM concern, so scroll restoration lives in `shared/dom-utils/` alongside `createRouteAnnouncer`, not in a `@real-router/scroll-plugin`. The routing-layer inputs it needs are already published: `state.transition.replace` / `.reload` by core, and a step through history by three URL plugins, each in a namespace of its own — `state.context.navigation` (`@real-router/navigation-plugin`), `state.context.browser` (`@real-router/browser-plugin`), `state.context.memory` (`@real-router/memory-plugin`). `@real-router/hash-plugin` publishes none.
+Real-router's core is DOM-agnostic — it produces `{ name, params, search }` states, not DOM side-effects. `window.scrollY` is a DOM concern, so scroll restoration lives in `shared/dom-utils/` alongside `createRouteAnnouncer`, not in a `@real-router/scroll-plugin`. The routing-layer inputs it needs are already published: `state.transition.replace` / `.reload` by core, and a step through history by three URL plugins, each in a namespace of its own — `state.context.navigation` (`@real-router/navigation-plugin`), `state.context.browser` (`@real-router/browser-plugin`), `state.context.memory` (`@real-router/memory-plugin`). `@real-router/hash-plugin` publishes none.
 
 This parallels the layered architecture: **routing = identity**, **view adapters = DOM**. A plugin would duplicate a channel that already exists on the public router contract.
 

@@ -206,7 +206,7 @@ See: [core-concepts](./core-concepts)
 
 ### State
 
-An immutable snapshot of the current router location. Contains `name` (active route name), `params` (URL and query parameters), and `path` (resolved URL string). Frozen with `Object.freeze()` — never mutated in place.
+An immutable snapshot of the current router location. Contains `name` (active route name), `params` (path parameters), `search` (query parameters), and `path` (resolved URL string). Frozen with `Object.freeze()` — never mutated in place.
 
 See: [State](./State), [core-concepts](./core-concepts)
 

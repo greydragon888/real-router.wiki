@@ -95,7 +95,7 @@ Supported across every adapter:
 | Field           | Type                    | Description                                                              |
 | --------------- | ----------------------- | ------------------------------------------------------------------------ |
 | `navigator`     | `Navigator`             | Navigator instance for navigation and state access                       |
-| `route`         | `State<P>`              | Current route state (name, params, path, transition, context)             |
+| `route`         | `State<P>`              | Current route state (name, params, search, path, transition, context)     |
 | `previousRoute` | `State \| undefined`    | Previous route state — `undefined` on first render after `router.start()` |
 
 ### `route` Structure

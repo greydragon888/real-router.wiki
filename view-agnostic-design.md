@@ -1,6 +1,6 @@
 # View-Agnostic Design
 
-Routing has nothing to do with UI. A router answers the question "where is the user right now?" — not "what should I render." Real Router makes this separation explicit: it translates a URL into data (`{ name, params }`), not into a component. Everything else — rendering, reactivity, component trees — is the view layer's job.
+Routing has nothing to do with UI. A router answers the question "where is the user right now?" — not "what should I render." Real Router makes this separation explicit: it translates a URL into data (`{ name, params, search }`), not into a component. Everything else — rendering, reactivity, component trees — is the view layer's job.
 
 This page explains why Real Router is view-agnostic, what that means in practice, and why we believe the opposite approach is wrong.
 
@@ -15,7 +15,7 @@ Think about it. A router:
 1. Receives a URL
 2. Matches it against a route tree
 3. Runs guards to decide if the transition is allowed
-4. Produces a new state — an immutable `{ name, params, path }` object
+4. Produces a new state — an immutable `{ name, params, search, path }` object
 
 None of these steps require React, Vue, Solid, Svelte, or any UI framework. None of them require a browser. The router doesn't know what a component is, what a hook is, or what a signal is. It works with **data**.
 

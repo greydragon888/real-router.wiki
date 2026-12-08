@@ -111,7 +111,7 @@ The plugin implements the following hooks:
   - First navigation (`fromState` is absent)
   - `replace: true` option
   - `reload: true` option with equal states
-- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes ([#2740](https://github.com/greydragon888/real-router/issues/2740)) still write. Shared with browser-plugin via `browser-env`
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, search, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes ([#2740](https://github.com/greydragon888/real-router/issues/2740)) still write. Shared with browser-plugin via `browser-env`
 - URL is built as `base + "#" + hashPrefix + path` (only when the write actually happens)
 
 #### teardown

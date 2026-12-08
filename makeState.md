@@ -107,7 +107,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Method                                         | Difference                                                                                             |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params }`                                           |
+| [forwardState](./forwardState)                 | Resolves route forwarding only -- returns `{ name, params, search }`                                   |
 | [buildNavigationState](./buildNavigationState) | Full pipeline: forward + build + makeState in one call. Returns a complete frozen State or `undefined` |
 
 **Typical plugin workflow**: `buildNavigationState()` to resolve and validate the route, then `makeState()` to assemble a custom record (e.g. with a caller-supplied search channel).

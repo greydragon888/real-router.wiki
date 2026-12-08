@@ -222,6 +222,7 @@ The resulting state has a special shape:
 | --------------------------------- | -------------------------------- | ------------------------------------------- |
 | `name` | `"@@router/UNKNOWN_ROUTE"` | Special constant, import as `UNKNOWN_ROUTE` |
 | `params` | `{}` | Always empty |
+| `search` | `{}` | Always empty |
 | `path` | `"/failed/url"` | The URL that led to 404 |
 | `transition.from` | `"previous.route"` | Previous route name (if any) |
 | `transition.segments.deactivated` | `["previous.route", "previous"]` | Segments that were left |

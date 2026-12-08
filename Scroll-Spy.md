@@ -4,7 +4,7 @@
 
 ## Why This Is Not a Plugin
 
-Real-router's core is DOM-agnostic — it produces `{ name, params }` pairs, not DOM side-effects. `IntersectionObserver` is a DOM concern, so the utility lives in `shared/dom-utils/scroll-spy.ts` alongside `createScrollRestoration` / `createRouteAnnouncer` / `createViewTransitions`. The routing-layer write API the utility needs (forced same-route same-params transition with `hashChange: true`) is already part of the public `router.navigate(...)` contract via `@real-router/browser-plugin` / `@real-router/navigation-plugin` — a plugin would duplicate a channel that already exists.
+Real-router's core is DOM-agnostic — it produces `{ name, params, search }` states, not DOM side-effects. `IntersectionObserver` is a DOM concern, so the utility lives in `shared/dom-utils/scroll-spy.ts` alongside `createScrollRestoration` / `createRouteAnnouncer` / `createViewTransitions`. The routing-layer write API the utility needs (forced same-route same-params transition with `hashChange: true`) is already part of the public `router.navigate(...)` contract via `@real-router/browser-plugin` / `@real-router/navigation-plugin` — a plugin would duplicate a channel that already exists.
 
 This parallels the layered architecture: **routing = identity**, **view adapters = DOM**. The same rationale that places [Scroll Restoration](./Scroll-Restoration) and [View Transitions](./View-Transitions) into `shared/dom-utils/` applies here.
 

@@ -98,7 +98,7 @@ The plugin implements the following hooks:
   - `reload: true` option with equal states
 - Preserves hash fragment when navigating to the same path
 - Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
-- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes ([#2740](https://github.com/greydragon888/real-router/issues/2740)) still write
+- On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, search, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes ([#2740](https://github.com/greydragon888/real-router/issues/2740)) still write
 
 #### teardown
 

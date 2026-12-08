@@ -217,8 +217,8 @@ routes.add({
 });
 
 pluginApi.forwardState("landing", {});
-// { name: "admin", params: {} } — if isAdmin is true
-// { name: "user", params: {} }  — if isAdmin is false
+// { name: "admin", params: {}, search: {} } — if isAdmin is true
+// { name: "user", params: {}, search: {} }  — if isAdmin is false
 ```
 
 ### Plugin Interception via `addInterceptor`
