@@ -833,6 +833,7 @@ Test each public hook and component in isolation. Minimum coverage:
 - **Hook updates after `router.navigate(...)`** — await navigation, assert new value.
 - **Hook does NOT update on unrelated navigations** — critical for `useRouteNode` (prove the filter works).
 - **Hook cleans up on unmount** — no listeners left in the source, no errors on subsequent navigations.
+- **Consumers of one node share one router subscription** — mount two provider trees on one router, each with a few `useRouteNode(name)` consumers, and count the live router subscriptions with a spy on `router.subscribe` that wraps the unsubscribe it returns. The count is the providers' own plus one after mounting and after navigations, and zero once both trees unmount. Two trees, because a source cached per provider rather than per router passes with one. No heap reading can hold this; see Pattern B below.
 - **Link renders correct `href`** — both with and without `@real-router/browser-plugin`.
 - **Link active CSS toggles correctly** — for each combination of `strict` × `ignoreQueryParams`.
 - **Link click triggers `router.navigate`** — with modifier keys respected.
@@ -850,9 +851,9 @@ Run against `createActiveRouteSource` and `createRouteNodeSource` with `@fast-ch
 
 Reuse the helpers from `packages/sources/tests/property/helpers.ts` if your adapter lives in this monorepo.
 
-### 3. Memory stress tests (regression gate)
+### 3. Memory stress tests
 
-The most valuable tests for adapters. Without them, a broken cache (local WeakMap re-introduced, `useMemo` with unstable deps, etc.) produces a silent memory leak on mount/unmount cycles — correctness tests pass, memory grows linearly.
+They read the heap a mount/unmount loop leaves behind. A heap line catches only what stays reachable after the loop and outweighs the healthy reading by the rule under _Setting thresholds_ — here, a router a cache keeps once its tree unmounts. A broken source cache is not among it, be it a local `WeakMap` re-introduced or a `useMemo` with unstable deps: the source each mount builds unsubscribes at unmount and is collected before the reading. The subscription count of the functional tests holds that.
 
 The standard pattern (used by all 6 official adapters — see `packages/<adapter>/tests/stress/memory-mount-unmount.stress.*`):
 
@@ -878,13 +879,15 @@ function measureMountUnmountHeap(iterations: number) {
 }
 ```
 
-Three patterns, each catches a different class of regression:
+Three patterns. The heap line of C catches a regression; those of A and B are throughput ceilings:
 
-| Pattern | Setup | Catches |
+| Pattern | Setup | Heap line |
 | --- | --- | --- |
-| **A — Transition ×1000** | Mount/unmount one component using `useRouterTransition` × 1000 | Leak in `getTransitionSource` cache or bridge cleanup |
-| **B — RouteNode ×1000 + nav** | 10 trees × 100 components using `useRouteNode("users")` + 50 navigations, then unmount | Leak in `createRouteNodeSource` cache. Not a bridge that builds a fresh source per mount: it adds about 10 % to the delta, less than any threshold that holds on healthy code |
-| **C — ErrorBoundary ×500 fresh routers** | 500 iterations: create fresh router, mount `RouterErrorBoundary`, unmount, stop router | Router / source not released when router is GC'd; WeakMap entry stuck |
+| **A — Transition ×1000** | Mount/unmount one component using `useRouterTransition` × 1000 | A throughput ceiling on the cycle |
+| **B — RouteNode ×1000 + nav** | 10 trees × 100 components using `useRouteNode("users")` + 50 navigations, then unmount | A throughput ceiling on the cycle. It cannot see a bridge that builds a fresh source per mount: that source unsubscribes at unmount and is collected before the reading, so the router subscription count of the functional tests holds the sharing |
+| **C — ErrorBoundary ×500 fresh routers** | 500 iterations (1500 in angular, whose reading carries a larger offset from the rest of its suite): create fresh router, mount `RouterErrorBoundary`, unmount, stop router | Catches a router kept after its tree unmounts and it stops: a cache that holds its router key strongly, a `Map` where a `WeakMap` belongs |
+
+**Release what the test harness holds**, or the reading holds it too. A Testing Library keeps each container `render` mounted until `cleanup()`, and the React and Solid ones keep the tree's router with it, so a reading taken after `unmount()` already holds every router before any leak does. The adapters tested with a Testing Library call `cleanup()` rather than `unmount()` on every iteration of C. Angular's C builds an environment injector per router rather than configuring a `TestBed` module per router: `TestBed` leaves a trace of every module it is configured with.
 
 **Enabling `--expose-gc`:** vitest stress configs pass `--expose-gc` in `execArgv`, and `--single-threaded` beside it — it keeps V8's background GC and compilation off, so a heap reading repeats from run to run:
 
@@ -900,7 +903,7 @@ export default {
 };
 ```
 
-**Setting thresholds:** first run the tests with only `console.log(formatBytes(delta))` — no `expect()` bounds — several times, and record the largest delta. A threshold sits at least 3× above it and at least 256 KB in total: a tighter one fails on healthy code whenever the framework's own allocations move. Then simulate the regression the pattern targets and check that the threshold is at most a third of that delta — if it is not, the heap line cannot catch it. The official adapters hold theirs in `packages/<adapter>/tests/stress/memory-mount-unmount.stress.ts(x)` of the repository.
+**Setting thresholds:** first run the tests with only `console.log(formatBytes(delta))` — no `expect()` bounds — several times, and record the largest delta. A threshold sits at least 3× above it and at least 256 KB in total: a tighter one fails on healthy code whenever the framework's own allocations move. Then simulate the regression the pattern targets and check that the threshold is at most a third of that delta — if it is not, raise the iteration count while the healthy delta grows slower than the simulated one, and when no count fits, the line stays as a throughput ceiling at 8–10× the largest healthy delta, at least 256 KB, with a comment that says so. The official adapters hold theirs in `packages/<adapter>/tests/stress/memory-mount-unmount.stress.ts(x)` of the repository.
 
 ### 4. FinalizationRegistry check
 
