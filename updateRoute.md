@@ -103,7 +103,7 @@ routesApi.update("editor", { canDeactivate: null });
 
 // Multiple updates at once
 routesApi.update("dashboard", {
-  defaultParams: { tab: "overview" },
+  defaultSearch: { tab: "overview" },
   canActivate: authGuardFactory,
 });
 ```
@@ -325,16 +325,21 @@ expect(() => routesApi.update("c", { forwardTo: "a" })).toThrowError(
 
 ### defaultParams
 
+The path channel: it fills path slots. A key the route declares as a query param is refused here (`TypeError`) — query defaults go in `defaultSearch`, below.
+
 ```typescript
+// Route: { name: "archive", path: "/archive/:year/:month" }
+
 // Adding
-routesApi.update("users", { defaultParams: { page: 1, limit: 10 } });
+routesApi.update("archive", { defaultParams: { year: "2026", month: "12" } });
+router.buildPath("archive"); // "/archive/2026/12"
 
 // Updating (full replacement, not merge)
-routesApi.update("users", { defaultParams: { page: 2 } });
-// limit is NOT preserved!
+routesApi.update("archive", { defaultParams: { year: "2025" } });
+// month is NOT preserved!
 
 // Removing via null
-routesApi.update("users", { defaultParams: null });
+routesApi.update("archive", { defaultParams: null });
 ```
 
 ### defaultSearch

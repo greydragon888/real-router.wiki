@@ -85,8 +85,8 @@ Accepts either a static `Params` object or a callback function that dynamically 
 ```typescript
 // Static value
 const router = createRouter(routes, {
-  defaultRoute: "users",
-  defaultParams: { page: "1", sort: "name" },
+  defaultRoute: "users.view",
+  defaultParams: { id: "1" },
 });
 ```
 
@@ -500,7 +500,7 @@ const router = createRouter(routes, {
 ```typescript
 const router = createRouter(routes, {
   defaultRoute: "dashboard",
-  defaultParams: { view: "overview" },
+  defaultSearch: { view: "overview" },
   trailingSlash: "never",
   caseSensitive: false,
   urlParamsEncoding: "default",

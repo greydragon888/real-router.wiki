@@ -56,10 +56,10 @@ routesApi.add([
 // Route with options
 routesApi.add({
   name: "admin",
-  path: "/admin",
+  path: "/admin?tab",
   canActivate: authGuardFactory,
   canDeactivate: unsavedChangesGuardFactory,
-  defaultParams: { tab: "dashboard" },
+  defaultSearch: { tab: "dashboard" },
   decodeParams: ({ params, search }) => ({
     params: { ...params, decoded: true },
     search,
