@@ -30,7 +30,7 @@ router.usePlugin(browserPluginFactory(options));
 | Option | Type | Default | Description |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
 | `base` | `string` | `""` | Base path for all routes (e.g., `"/app"`) |
-| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards |
+| `forceDeactivate` | `boolean` | `false` | If `true`, a browser back/forward that lands on a route leaves the current route even when `canDeactivate` returns `false`; one that lands on no route under `allowNotFound: true` still asks the guard. Default `false` respects guards |
 
 > **Looking for hash-based routing?** Use [`@real-router/hash-plugin`](./hash-plugin) instead.
 
@@ -46,6 +46,9 @@ browserPluginFactory({ base: "/app" });
 
 // Opt OUT of guards on back/forward — e.g. to avoid a dead end where the
 // user cannot leave with the browser buttons. Guards are respected by default.
+// A back/forward onto a URL no route matches still asks them under
+// allowNotFound: true; a catch-all route ({ name: "notFound", path: "/*rest" })
+// in its place makes such a URL land on a route, which the option covers.
 browserPluginFactory({ forceDeactivate: true });
 ```
 

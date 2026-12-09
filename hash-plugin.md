@@ -29,7 +29,7 @@ router.usePlugin(hashPluginFactory(options));
 | ----------------- | --------- | ------- | --------------------------------------------------------------- |
 | `hashPrefix` | `string` | `""` | Prefix after `#` (e.g., `"!"` for `#!/path`) |
 | `base` | `string` | `""` | Base path prepended before hash (e.g., `"/app"` → `/app#/path`) |
-| `forceDeactivate` | `boolean` | `false` | If `true`, back/forward leave the current route even when `canDeactivate` returns `false`. Default `false` respects guards |
+| `forceDeactivate` | `boolean` | `false` | If `true`, a back/forward that lands on a route leaves the current route even when `canDeactivate` returns `false`; one that lands on no route under `allowNotFound: true` still asks the guard. Default `false` respects guards |
 
 ### Configuration Examples
 
@@ -51,6 +51,9 @@ hashPluginFactory({ hashPrefix: "!", base: "/app" });
 // URL: example.com/app#!/users
 
 // Opt OUT of guards on back/forward. Guards are respected by default.
+// A back/forward onto a URL no route matches still asks them under
+// allowNotFound: true; a catch-all route ({ name: "notFound", path: "/*rest" })
+// in its place makes such a URL land on a route, which the option covers.
 hashPluginFactory({ forceDeactivate: true });
 ```
 
