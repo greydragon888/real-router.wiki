@@ -159,7 +159,7 @@ routesApi.replace([{ name: "settings", path: "/settings" }]);
 router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 ```
 
-> **Revalidation notifies subscribers.** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` routes through `navigateToNotFound` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`) and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
+> **Revalidation notifies subscribers.** The revalidated state is committed and `TRANSITION_SUCCESS` is emitted, so `router.subscribe` / `useSyncExternalStore` adapters re-render. When the active route is dropped, `replace` commits the not-found state itself rather than calling `navigateToNotFound()` — `getState()` becomes `UNKNOWN_ROUTE` (not `undefined`), the departing route's `canDeactivate` is not asked (see below), and the event still fires. This is the one structural mutation that emits a transition event; `clear()` stays a silent reset (it has no next state to render), and `onTransitionSuccess` fires for a `replace()` revalidation.
 >
 > **The revalidation window refuses route-CRUD and navigation (#1758 / #1759).** `replace()` runs your code between matching the URL and committing the result: the route's own `decodeParams` (called by that match), your `subscribeChanges` handlers, and — on a route-identity change — the activation guards it consults. All of it runs while the router still holds a state it has not revalidated, so both are refused there:
 >
