@@ -299,9 +299,10 @@ The four strategies are resolved once, when the matcher is constructed, so the
 error names the bad option at the line that supplied it. No later call can raise
 it — `buildPath()`, `matchPath()` and `start()` are past the check, which matters
 because URL plugins call `matchPath()` from popstate and hover handlers where
-nothing catches. `cloneRouter()` re-runs the check, so an SSR clone of a
-statically valid base is valid too — and if the config is accessor-backed and
-DRIFTS, the base is never poisoned — but only an INVALID drift makes the clone fail. A drift to another **valid** value passes the re-check and takes effect on that clone alone, so it prints different URLs from its base with no error and no warning; under `createRequestScope` that is one request's links differing from the rest. This covers ordinary typos and names that happen to belong to
+nothing catches. `cloneRouter()` cannot raise it either: a clone is built from
+the formats its base already resolved, not from your `queryParams` object, so a
+config that changes after `createRouter()` — through an accessor or a write —
+changes the URLs of neither the base nor any clone. This covers ordinary typos and names that happen to belong to
 `Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
 used to be accepted and silently install a native method as the parser. A
 malformed URL is unaffected — an invalid percent sequence still resolves to
