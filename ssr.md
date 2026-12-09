@@ -15,7 +15,7 @@ Real-router inverts this. The core router operates on **data**: you give it a pa
 ```typescript
 // Server — no browser APIs needed
 const state = await router.start("/users/42");
-// => { name: "users.profile", params: { id: "42" }, path: "/users/42" }
+// => { name: "users.profile", params: { id: "42" }, search: {}, path: "/users/42" }
 ```
 
 Everything that works on the client — [guards](./guards), [dependency injection](./getDependency), [plugins](./plugin-architecture) — works identically on the server. No conditional logic, no platform checks.

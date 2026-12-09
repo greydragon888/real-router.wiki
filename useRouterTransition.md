@@ -87,8 +87,8 @@ Hook accepts no parameters.
 {
   isTransitioning: true,
   isLeaveApproved: false,
-  toRoute: { name: "users.profile", params: { id: "42" }, path: "/users/42" },
-  fromRoute: { name: "home", params: {}, path: "/" },
+  toRoute: { name: "users.profile", params: { id: "42" }, search: {}, path: "/users/42" },
+  fromRoute: { name: "home", params: {}, search: {}, path: "/" },
 }
 ```
 
@@ -98,8 +98,8 @@ Hook accepts no parameters.
 {
   isTransitioning: true,
   isLeaveApproved: true,
-  toRoute: { name: "users.profile", params: { id: "42" }, path: "/users/42" },
-  fromRoute: { name: "home", params: {}, path: "/" },
+  toRoute: { name: "users.profile", params: { id: "42" }, search: {}, path: "/users/42" },
+  fromRoute: { name: "home", params: {}, search: {}, path: "/" },
 }
 ```
 
@@ -111,6 +111,8 @@ interface State {
   params: Params; // Path parameters — the /:id slots
   search: SearchParams; // Query parameters — the ?name params
   path: string; // URL path, query string included
+  transition: TransitionMeta; // from / redirected / segments
+  context: StateContext & Record<string, unknown>; // plugin-published per-route data
 }
 ```
 
