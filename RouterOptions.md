@@ -605,11 +605,11 @@ Without the plugin these cases produce no warning at construction.
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
 
-// Get all options (returns a copy)
+// Get all options: the router's own object, frozen at createRouter()
 const options = getPluginApi(router).getOptions();
 ```
 
-> **Note:** Options are immutable after `createRouter()`. All settings must be provided at creation time. For `defaultRoute`, `defaultParams` and `defaultSearch`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.
+> **Note:** All settings must be provided at creation time; the router has no setter for them. The object `getOptions()` returns is frozen, and so are the `limits`, `defaultParams` and `defaultSearch` objects you passed: the router keeps a frozen copy of each, one level deep. A nested value inside one — an array, say — is still your object, and changing it changes what `navigateToDefault()` builds. `queryParams` stays your object and is not frozen; the router reads a snapshot of it taken at `createRouter()`. For `defaultRoute`, `defaultParams` and `defaultSearch`, callback functions allow dynamic behavior without mutating the options — the function reference is the option, and it is resolved at the point of use.
 
 ## Related Methods
 

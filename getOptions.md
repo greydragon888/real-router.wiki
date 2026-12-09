@@ -116,7 +116,7 @@ For full details on each option, see [RouterOptions](RouterOptions).
 | -------------------------------- | ------------------------------------ |
 | [`createRouter()`](createRouter) | Set options when creating the router |
 
-Options are immutable after `createRouter()`. For dynamic behavior, use callback functions for `defaultRoute` and `defaultParams` -- they are resolved at the point of use.
+Options are set at `createRouter()`, and the router has no setter for them. For dynamic behavior, use callback functions for `defaultRoute`, `defaultParams` and `defaultSearch` -- they are resolved at the point of use.
 
 ## 6. Behavior
 
@@ -125,7 +125,7 @@ Options are immutable after `createRouter()`. For dynamic behavior, use callback
 - **Read-only**: Returns the frozen options object. This is a cheap operation — no cloning or object allocation.
 - **No disposed check**: `getOptions()` does not check whether the router has been disposed. It is a read-only accessor that simply returns the stored reference.
 - **No validation**: No argument validation is performed (the method takes no arguments).
-- **Options are immutable**: Set at creation time via `createRouter()`, cannot be changed afterwards.
+- **Frozen where the router owns it**: the returned object is frozen, and so are the `limits`, `defaultParams` and `defaultSearch` objects you passed — the router keeps a frozen copy of each, one level deep. A nested value inside one, and `queryParams`, are still your objects; the router reads `queryParams` through a snapshot taken at `createRouter()`.
 - **Works in any router state**: Available before `start()`, after `start()`, and even after `dispose()`.
 
 ### Test Examples

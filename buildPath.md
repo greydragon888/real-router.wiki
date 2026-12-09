@@ -312,7 +312,7 @@ coldRouter.buildPath("home"); // "/home" — fallback without cache
 await router.start("/home");
 router.buildPath("home"); // Uses cached buildOptions
 
-// Options are immutable — set at creation time via createRouter(routes, options)
+// Options are set at creation time via createRouter(routes, options)
 const router2 = createRouter(routes, { trailingSlash: "always" });
 await router2.start("/home/");
 router2.buildPath("home"); // "/home/"
