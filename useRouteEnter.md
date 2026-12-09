@@ -18,7 +18,7 @@ interface UseRouteEnterOptions {
   skipSameRoute?: boolean; // default true
 }
 
-type RouteEnterHandler = (ctx: RouteEnterContext) => void;
+type RouteEnterHandler = (ctx: RouteEnterContext) => void; // `=> unknown` in Vue (§9)
 
 declare function useRouteEnter(
   handler: RouteEnterHandler,
@@ -171,7 +171,7 @@ Use `skipSameRoute: false` for analytics that should track each query-param flip
 | --- | --- | --- |
 | Fires | Before router commits the new state | After framework mounts the new component |
 | Receives | `{ route, nextRoute, signal }` | `{ route, previousRoute }` |
-| Can block router | ✅ Returning a `Promise` makes the router await | ❌ Fire-and-forget (`void`) |
+| Can block router | ✅ Returning a `Promise` makes the router await | ❌ The router does not wait for what it returns |
 | Skip-initial | N/A — `subscribeLeave` doesn't fire on first start | ✅ Built-in via `transition.from` |
 | AbortSignal for cancellation | ✅ Aborts on rapid navigation | ❌ The mount itself IS the commit |
 
@@ -200,7 +200,7 @@ useRouteEnter handler runs
 | React | `useEffect` + `createRouteEnterGate` (held via `useState`) | StrictMode-immune (dedupe lives in the shared gate) |
 | Preact | `useEffect` + `createRouteEnterGate` (held via `useState`) | Same as React, no StrictMode in Preact |
 | Solid | `createEffect` + `createRouteEnterGate` | Handler captured at hook call |
-| Vue | `onMounted` / `onActivated` + a post-flush `watch` over `useRoute()` | Handler captured at `setup()`; runs only while mounted and awake |
+| Vue | `onMounted` / `onActivated` + a post-flush `watch` over `useRoute()` | Handler captured at `setup()`; runs only while mounted and awake; returns `unknown`, and a throw or a rejection of what it returns reaches Vue's error pipeline ([Handler Errors](./Vue-Integration#handler-errors)) |
 | Svelte | `$effect(() => { … route.current })` | `.svelte.ts` extension required |
 | Angular | `effect(() => routeSignals.routeState())` | Handler captured at injection-context construction |
 

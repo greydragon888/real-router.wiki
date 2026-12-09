@@ -535,6 +535,8 @@ onDeactivated(() => {
 
 A `<Link>` `@click` handler, the `useRouteEnter` handler and `RouterErrorBoundary`'s `onError` are called by the adapter, not by Vue. A synchronous throw and a rejected promise from any of them go to Vue's error pipeline — an ancestor's `onErrorCaptured`, then `app.config.errorHandler` — as if Vue had called the handler. The info string is the one Vue passes for the same error code — in a development build `"native event handler"` for `<Link>`, `"watcher callback"` for `onError`, and for `useRouteEnter` `"mounted hook"` at mount, `"activated hook"` when a component that mounted asleep fires as its kept-alive branch first wakes, and `"watcher callback"` after that — and the instance is the `Link`, the component that called `useRouteEnter`, or the `RouterErrorBoundary`.
 
+`RouteEnterHandler` and `onError` are typed to return `unknown`, so `@typescript-eslint/no-misused-promises` does not report an `async` function in either slot. Return the promise rather than drop it: `() => void save()` hands the adapter nothing, and its rejection goes unhandled.
+
 A failing `@click` handler does not stop the click: the other handlers of an array still run, and the Link navigates. Its error is reported after that, and an `errorHandler` can tell:
 
 - one that navigates to an error page has the last word, but a target without async guards has already committed, so history keeps an entry for it;

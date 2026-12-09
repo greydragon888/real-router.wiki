@@ -360,6 +360,8 @@ function Navigation() {
 
 > **`fallback` is a render-function prop, not a `<template #fallback>` slot.** The component invokes `props.fallback(error, resetError)` inside `setup()`; passing it as a slot triggers a Vue "Missing required prop: fallback" warning and renders nothing. Children always go into the `default` slot and remain mounted; the fallback is appended only while an error is active.
 
+`onError` returns `unknown` here, not `void` as in the props table above: a throw or a rejection of what it returns reaches Vue's error pipeline ([Vue Integration → Handler Errors](./Vue-Integration#handler-errors)).
+
 With `h()` only:
 
 ```typescript
