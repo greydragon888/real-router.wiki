@@ -20,7 +20,7 @@ interface State<
 }
 ```
 
-The two parameter channels are **separate and never mixed**: a value reaches `params` only from a path slot (`/user/:id`), and `search` only from a query param the route declares with `?` (`/catalog?q`). The router never moves a key between them, and `state.path` always prints exactly what the two channels hold.
+The two parameter channels are **separate and never mixed**: `params` holds the path slots (`/user/:id`), `search` the query (`/catalog?q`), and the router never moves a key between them. `state.path` prints what the two channels hold, except a value the query format prints as no key (`[]`, `null` under `nullFormat: "hidden"`), a key a route's `encodeParams` leaves out, and a `params` key the route declares nowhere — those stay in the state alone ([RouterOptions](./RouterOptions#queryparamsmode), [Route](./Route#a-key-declared-nowhere-does-not-round-trip)).
 
 ## Properties
 

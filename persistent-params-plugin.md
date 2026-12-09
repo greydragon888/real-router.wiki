@@ -139,7 +139,7 @@ The plugin uses ONE `PluginApi` interception point instead of monkey patching ro
 
 | Interception | What It Does |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built — and `router.buildPath()` runs the same chain, so the href a `<Link>` renders carries them too |
+| `addInterceptor("forwardState", fn)` | Injects persistent params into the **query channel** (`state.search`) of every state built — and `router.buildPath()` runs the same chain, so the href a `<Link>` renders is built from them too |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
 

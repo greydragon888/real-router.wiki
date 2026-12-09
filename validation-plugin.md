@@ -143,10 +143,13 @@ Even **without** this plugin, core runs these invariant guards, and they always 
 ## 6a. The mode gate's diagnostic
 
 Core always applies one rule, in every `queryParamsMode` and from both
-directions: **a key the mode does not PRINT does not enter `state.search`.** So
-`state.search` only ever carries what `state.path` shows — under `default` /
-`strict` an undeclared query key is dropped rather than published beside a path
-that cannot show it.
+directions: **a key the mode does not PRINT does not enter `state.search`.**
+Under `default` / `strict` an undeclared query key is dropped rather than
+published beside a path that cannot show it. The rule reads key names, not
+values: a value the query format prints as no key, or a key a route's
+`encodeParams` leaves out, still reaches `state.search` with nothing in
+`state.path` — [§6b](#6b-the-codec-round-trip-diagnostic) reports a key a codec
+loses.
 
 Bare core drops it **silently**. This plugin makes it visible:
 

@@ -81,7 +81,7 @@ state?.search; // { tab: "posts" } — QUERY parameters, the ?name ones
 state?.path; // "/users/42?tab=posts" — the resolved URL, query included
 ```
 
-The two channels are separate: a key never moves between them, and `state.path` prints exactly what they hold together. Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
+The two channels are separate: a key never moves between them, and `state.path` prints them together — except a value the query format prints as no key, a key a route's `encodeParams` leaves out, and a `params` key the route declares nowhere, which stay in the state alone ([RouterOptions](./RouterOptions#queryparamsmode), [Route](./Route#a-key-declared-nowhere-does-not-round-trip)). Every successful navigation produces a new `State` object. The previous one is preserved and accessible via `router.getPreviousState()`.
 
 For the full `State` type and all fields, see [State](./State).
 

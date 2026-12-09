@@ -509,7 +509,7 @@ Two methods are interceptable:
 | `forwardState` | `(routeName: string, routeParams: Params, search?: SearchParams) => SimpleState` | Navigation, state building, matching — and `router.buildPath()`, whose door runs the same chain on the caller's intent |
 | `start`        | `(path?: string) => Promise<State>`                       | Router startup — lets plugins inject or transform the initial path        |
 
-There is ONE injection seam, and its position is why. `forwardState` runs ABOVE the route-default merge, so what you write there reaches `state.search` and the printed URL together. A seam below the merge would reach the URL alone — a link whose href no click reproduces — which is the divergence core retired one for.
+There is ONE injection seam, and its position is why. `forwardState` runs ABOVE the route-default merge, so what you write there reaches `state.search` and the URL build together. A seam below the merge would reach the URL alone — a link whose href no click reproduces — which is the divergence core retired one for.
 
 Anything else is refused with a `TypeError` at registration, and so is a
 non-function interceptor. Both are argument-shape mistakes the router cannot

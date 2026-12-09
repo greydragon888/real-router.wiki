@@ -116,8 +116,9 @@ await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 
 The query-channel twin of `defaultParams` (RFC-4 M2), and the
 router-level counterpart of a route's own `defaultSearch`. Passed to
-`navigateToDefault()` in the query slot, so it lands in `state.search` and —
-subject to [`queryParamsMode`](#queryparamsmode) — is printed into the URL.
+`navigateToDefault()` in the query slot, so it lands in `state.search` and is
+printed into the URL as any `search` value is — see
+[`queryParamsMode`](#queryparamsmode).
 
 ```typescript
 const router = createRouter(routes, {
@@ -241,8 +242,8 @@ type QueryParamsMode = "default" | "strict" | "loose";
 | `"loose"` | accepted | kept | yes |
 
 **One rule behind the table: a key the mode does not PRINT does not
-enter `state.search` — from either direction.** So `state.search` only ever
-carries what `state.path` shows, in every mode:
+enter `state.search` — from either direction.** So under `"default"` /
+`"strict"` an undeclared key is not state either:
 
 ```typescript
 // route: { name: "t", path: "/t" } — nothing declared with `?`
@@ -260,6 +261,18 @@ What `"default"` keeps over `"strict"` is the **match**: `/t?foo=1` still
 resolves to `t` instead of failing. It simply does not turn `foo` into state.
 
 The key is DROPPED, not moved — it does not fall back into `state.params`.
+
+The rule reads key NAMES, not values. A value the query format prints as no
+key — an empty array in every `arrayFormat`, `null` under
+`nullFormat: "hidden"` — and a key a route's `encodeParams` leaves out stay in
+`state.search` with nothing in `state.path`:
+
+```typescript
+// route: { name: "p", path: "/p?tags" }
+const state = await router.navigate("p", {}, { tags: [] });
+state.search; // { tags: [] }
+state.path; // "/p"
+```
 
 **Side edge:** a `defaultSearch` entry for a key the route does not declare with
 `?name` is dead config under `"default"` / `"strict"` — the default is dropped
