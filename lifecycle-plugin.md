@@ -95,7 +95,7 @@ interface Route<Dependencies extends DefaultDependencies> {
 }
 ```
 
-Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`, and the hook it returns is `(toState, fromState, signal) => void | PromiseLike<unknown>` — it returns its load, or nothing. The factory runs once per route; the returned hook is cached and reused. A factory that throws, or answers a thenable as an `async` function written in its place does, is logged and not cached — see [Error Handling](#error-handling). When you don't need DI, omit the factory params:
+Each hook field is a **factory function** `(router, getDependency) => LifecycleHook`, and the hook it returns is `(toState, fromState, signal) => void | PromiseLike<unknown>` — it returns its load, or nothing. The factory runs once per route and hook; the returned hook is cached and reused until the route leaves the tree (`remove`, `clear`, a `replace` without it) or its config names another factory — `replace()` or `update()` with new functions, as a module reload hands them, runs the factory again. A factory that throws, or answers a thenable as an `async` function written in its place does, is logged and not cached — see [Error Handling](#error-handling). When you don't need DI, omit the factory params:
 
 ```typescript
 // Without DI:
@@ -137,7 +137,7 @@ Each hook field is a **factory function** `(router, getDependency) => LifecycleH
 | ------------ | --------------------------------------- | ---------------------------- | ---------------- | --------------------------- |
 | `onNavigate` | Any successful navigation to the route  | `TRANSITION_SUCCESS`         | `toState.name`   | the next navigation commits |
 | `onEnter`    | Route is entered                        | `TRANSITION_SUCCESS`         | `toState.name`   | the route is left           |
-| `onStay`     | Same route, either channel changed      | `TRANSITION_SUCCESS`         | `toState.name`   | the next navigation commits |
+| `onStay`     | Same route name (params may be unchanged) | `TRANSITION_SUCCESS`         | `toState.name`   | the next navigation commits |
 | `onLeave`    | A navigation away from the route commits | `TRANSITION_SUCCESS`        | `fromState.name` | the next navigation commits |
 
 Every signal also aborts on `router.stop()`, `router.dispose()` and when the plugin is removed.
@@ -176,7 +176,7 @@ navigate("newRoute")
 
 Every hook runs on the commit. A navigation that does not commit — refused by a guard, cancelled, or failed — runs none of them, so a route the user stays on is never cleaned up. When `onLeave` runs, `router.getState()` already returns the target; the route being left is the hook's `fromState`. Work that has to happen before the commit, or be undone when the navigation does not commit, belongs in [`router.subscribeLeave()`](./leave): its listeners, awaited ones included, run before `onLeave`, and their `signal` aborts when the navigation does not commit.
 
-For same-route navigation (either channel changed):
+For same-route navigation (a channel changed, or neither on a `reload: true` navigation or a `replace()` revalidation):
 
 ```
 navigate("sameRoute", { id: "2" })          // path channel
