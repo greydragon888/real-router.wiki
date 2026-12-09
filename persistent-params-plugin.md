@@ -65,15 +65,23 @@ persistentParamsPluginFactory({
 
 Parameter names cannot contain special characters: `= & ? # % / \` and whitespace characters.
 
-### Value Restrictions
+### Stored Values
 
-A tracked parameter's value must be a primitive:
+The plugin stores what a URL query carries for a tracked parameter:
 
 - `string`
-- `number` (except `NaN` and `Infinity`)
+- `number` (except `NaN` and `±Infinity`)
 - `boolean`
+- `null` — a bare key: under the default formats `?debug` keeps printing `?debug`
+- an array of the above — a repeated key: `?tag=a&tag=b` keeps printing both
 
-Objects, arrays and `null` are not supported as its value. Nothing else is checked: a route's path slots and the app data in `params` may hold any state value, a `Date` or an object included.
+No value is refused at navigation time. A value no URL query carries — a `Date`, an object, a function, a `bigint`, `NaN`, `±Infinity`, or an array holding `NaN` or `±Infinity` — commits exactly as it does without the plugin, is not stored, and clears the stored value. A value the router itself refuses, such as a `Symbol` or an array holding a `Date`, fails as it fails without the plugin, and the stored value stays. A route's path slots and the app data in `params` are never read for a value. A default in the object config is still a `string`, a finite `number` or a `boolean`.
+
+An array is stored as a frozen copy, and each navigation gets a copy of its own, unfrozen as a parsed URL's array is: code that sorts `state.search.tag` in place changes nothing stored.
+
+> ⚠ **`null` is a value, not a removal.** `navigate("page", {}, { lang: null })` stores `null`, and every later navigation carries it — a bare `?lang` under the default `nullFormat`. Pass `undefined` to remove the parameter.
+
+> ⚠ **A route codec or a schema that turns the parameter into a `Date` clears it.** A route whose `decodeParams` turns a tracked parameter into a `Date` commits that `Date` when the URL is entered — a reload, a shared link — and the stored value is cleared, a default included. A `search-schema-plugin` schema registered after this plugin that coerces the parameter into a `Date` does the same on every navigation. Keep a tracked parameter as the URL text in the codec and in the schema, and convert it where you read it, or decode it under another name.
 
 ## 4. Lifecycle Hooks
 
@@ -97,11 +105,11 @@ On successful navigation:
 
 1. Returns early on a committed **not-found** state, publishing the snapshot unchanged (see below)
 2. Iterates through all tracked parameters
-3. If parameter is present in `toState.search` — updates internal state. `search` is the only channel a persisted value is read from: a path slot named like a tracked parameter (`/orgs/:org`) is the route's own value and is never stored
-4. If parameter is `undefined` or absent — **clears** its stored value from the snapshot (this is the primary removal site). The parameter stays tracked, so a later commit that carries it stores it again
+3. If parameter is present in `toState.search` with a value a URL query carries — stores it, an array as a frozen copy. `search` is the only channel a persisted value is read from: a path slot named like a tracked parameter (`/orgs/:org`) is the route's own value and is never stored
+4. If parameter is `undefined`, absent, or holds a value no URL query carries — **clears** its stored value from the snapshot (this is the primary removal site). The parameter stays tracked, so a later commit that carries it stores it again
 5. Creates new frozen object only when changes exist
 
-Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptor injects params, refuses a value the plugin cannot persist, and drops a removed one from the current transition; it does not mutate the persisted state before the transition commits.
+Because removal is committed here — after guards pass and the transition commits — a `navigate({ key: undefined })` that is **rejected by a guard or superseded by a concurrent navigate** never reaches `onTransitionSuccess`, so the param stays persisted (the removal rolls back). The interceptor injects params, refuses no value, and drops a removed one from the current transition; it does not mutate the persisted state before the transition commits.
 
 **A committed not-found state is not a removal request.** The router hand-builds the `UNKNOWN_ROUTE` state with **both channels empty** — the URL matched no route, so there is no route to declare which of its keys are query and which are path — while keeping the `path` that still carries the query string. Step 4 would read that emptiness as a removal nobody asked for, so the state is skipped entirely. Without the exemption, every way of reaching a 404 would clear the stored values — among them `start()` on an unmatched URL, pressing Back onto a dead link, a direct `router.navigateToNotFound()` call, and swapping the route set (`replace()`) while the active route is not in the new one.
 
@@ -185,7 +193,7 @@ router.subscribe(({ route }) => {
 ## 6. Side Effects
 
 - **Browser APIs**: No direct usage
-- **Console**: none of its own — invalid input throws a `TypeError`
+- **Console**: none of its own — an invalid configuration throws a `TypeError` from the factory
 - **Network**: None
 - **DOM**: None
 
@@ -250,14 +258,13 @@ Prefer the recommended order so persistent params are validated together with ro
   `Object.prototype`, the other eleven — `toString`, `constructor`, the
   `__define*__` / `__lookup*__` accessors and the rest — are accepted and
   print `/page?<name>=V` exactly as any other name
-- **Null values**: Forbidden for a tracked parameter — `TypeError` thrown
-- **Arrays/objects as values**: Forbidden for a tracked parameter — `TypeError` thrown
-- **NaN/Infinity**: Forbidden — don't pass `isPrimitiveValue` validation
+- **`null` and arrays**: stored — a bare key and a repeated key persist as the URL carries them; an array is stored as a frozen copy
+- **A value no URL query carries** (`Date`, object, `NaN`, `Infinity`): commits as without the plugin, is not stored, and clears the stored value
 
 ### Guarantees
 
 - **Immutability**: Internal state is always `Object.freeze()`
-- **Type safety**: Only primitive values (string, number, boolean) are persisted
+- **What is stored**: only what a URL query carries — strings, finite numbers, booleans, `null` and arrays of them
 - **Security**: neither an inherited key on a caller's bag nor an ambient
   accessor on the destination's chain can change what the plugin stores
 - **Full teardown**: Every interception (the `forwardState` interceptor, rootPath) is reversible
@@ -265,9 +272,9 @@ Prefer the recommended order so persistent params are validated together with ro
 
 ## 9. Limitations and Known Issues
 
-- **Primitives only**: Arrays and objects not supported as persisted values
+- **Objects are not persisted**: a value no URL query carries commits but is not stored ([Stored Values](#stored-values))
 - **Plugin order**: Must be connected before browser plugin for correct operation
-- **No null support**: `null` is explicitly forbidden (use `undefined` for removal)
+- **`null` does not remove**: it is a bare key and persists; `undefined` removes
 - **A change re-enters no route**: the plugin declares its keys on the root ([rootPath Modification](#rootpath-modification)), and a name the root declares belongs to no segment. A navigation that changes only a persistent param — a language switch on the same page — runs no guard and does not update a parent route's `useRouteNode`; `useRoute()` sees it. A route that declares the key itself (`/users?lang`) re-enters when it changes. [`setRootPath`](setRootPath#a-root-name-belongs-to-no-segment) has the rule
 
 ## 10. Usage Examples
