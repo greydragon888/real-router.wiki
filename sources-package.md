@@ -553,7 +553,7 @@ O(1) active-name selector. One shared `router.subscribe` handle services any num
 declare function createActiveNameSelector(router: Router): ActiveNameSelector;
 
 interface ActiveNameSelector {
-  subscribe(routeName: string, listener: () => void): () => void;
+  subscribe(routeName: string, listener: () => unknown): () => void;
   isActive(routeName: string): boolean;
   destroy(): void;
 }
@@ -659,7 +659,7 @@ All `create*` / `get*` snapshot-source factories return a `RouterSource<T>` — 
 
 ```typescript
 interface RouterSource<T> {
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => unknown): () => void;
   getSnapshot(): T;
   destroy(): void;
 }
@@ -667,7 +667,7 @@ interface RouterSource<T> {
 
 | Method | Description |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscribe` | Registers a listener called on state changes. Returns an unsubscribe function. |
+| `subscribe` | Registers a listener called on state changes. Returns an unsubscribe function. A listener may return a promise: its rejection is re-thrown in a microtask, the way the listener's throw is, and the other listeners still run. |
 | `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` deduplicates by `path` (+ `state.context.url.hash` since, + `state.transition.reload`). Two transitions to the same URL (non-reload) yield the same snapshot reference. |
 | `destroy` | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
@@ -795,7 +795,7 @@ Interface returned by `createActiveNameSelector`.
 
 ```typescript
 interface ActiveNameSelector {
-  subscribe(routeName: string, listener: () => void): () => void;
+  subscribe(routeName: string, listener: () => unknown): () => void;
   isActive(routeName: string): boolean;
   destroy(): void;
 }

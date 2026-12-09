@@ -208,7 +208,9 @@ function createReactiveSource<T>(source: RouterSource<T>): {
   readonly current: T;
 } {
   const subscribe = createSubscriber((update) => {
-    return source.subscribe(() => update());
+    return source.subscribe(() => {
+      update();
+    });
   });
 
   return {

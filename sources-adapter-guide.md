@@ -26,7 +26,7 @@ Core is a peer, never a `dependencies` entry: with it there, an application whos
 
 ```typescript
 interface RouterSource<T> {
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => unknown): () => void;
   getSnapshot(): T;
   destroy(): void;
 }
@@ -649,7 +649,7 @@ The pattern is now framework-agnostic via `createActiveNameSelector(router)` in 
 
 ```typescript
 interface ActiveNameSelector {
-  subscribe(routeName: string, listener: () => void): () => void;
+  subscribe(routeName: string, listener: () => unknown): () => void;
   isActive(routeName: string): boolean;
   destroy(): void;
 }

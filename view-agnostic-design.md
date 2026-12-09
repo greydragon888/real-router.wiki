@@ -45,7 +45,7 @@ The key abstraction is `RouterSource<T>` — a minimal interface with three meth
 
 ```typescript
 interface RouterSource<T> {
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: () => unknown): () => void;
   getSnapshot(): T;
   destroy(): void;
 }
