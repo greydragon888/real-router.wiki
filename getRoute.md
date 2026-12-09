@@ -198,13 +198,9 @@ pluginApi.getRouteConfig("nonexistent"); // undefined
 | Condition                 | Error       | Message                         |
 | ------------------------- | ----------- | ------------------------------- |
 | `name` not string         | `TypeError` | Route name must be a string     |
-| Whitespace-only           | `TypeError` | must not be whitespace-only     |
-| Doesn't match pattern     | `TypeError` | does not match pattern          |
+| Whitespace-only           | `TypeError` | `[router.getRoute] Route name cannot contain only whitespace` |
+| Not a route name — a space, a Unicode letter, a segment starting with a digit, a leading, trailing or doubled dot | `TypeError` | `[router.getRoute] Invalid route name "{name}". Each segment must start with a letter or underscore, followed by letters, numbers, underscores, or hyphens. Segments are separated by dots (e.g., "users.profile").` |
 | Exceeds 10000 characters  | `TypeError` | `[router.getRoute] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
-| Segment starts with digit | `TypeError` | segment cannot start with digit |
-| Unicode characters        | `TypeError` | does not match pattern          |
-| Leading/trailing dot      | `TypeError` | does not match pattern          |
-| Consecutive dots          | `TypeError` | does not match pattern          |
 
 ```typescript
 import { createRouter } from "@real-router/core";

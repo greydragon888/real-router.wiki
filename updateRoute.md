@@ -177,8 +177,8 @@ routesApi.update("dashboard", {
 | ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
 | Router disposed                                | `RouterError`    | `DISPOSED`                                                                             |
 | `name` not string                              | `TypeError`      | `[router.updateRoute] Route name must be a string, got {type}` — **bare core too**, identical message |
-| `name` whitespace-only                         | `TypeError`      | `must not be whitespace-only`                                                                 |
-| `name` doesn't match pattern                   | `TypeError`      | `does not match pattern`                                                                      |
+| `name` whitespace-only                         | `TypeError`      | `[router.updateRoute] Route name cannot contain only whitespace`                              |
+| `name` not a route name — a space, a Unicode letter, a segment starting with a digit, a leading, trailing or doubled dot | `TypeError`      | `[router.updateRoute] Invalid route name "{name}". Each segment must start with a letter or underscore, followed by letters, numbers, underscores, or hyphens. Segments are separated by dots (e.g., "users.profile").` |
 | `name` > 10000 characters                      | `TypeError`      | `[router.updateRoute] Route name exceeds maximum length of 10000 characters. This is a technical safety limit.` |
 | `name` is empty string                         | `ReferenceError` | `[router.updateRoute] Invalid name: empty string. Cannot update root node.`                   |
 | Route doesn't exist                            | `ReferenceError` | `[router.updateRoute] route "X" does not exist`                                               |
