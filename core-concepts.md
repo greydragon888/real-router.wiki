@@ -283,6 +283,6 @@ When creating the router with [createRouter](./createRouter), you pass options t
 
 **`trailingSlash`** — Controls how trailing slashes are handled: `"strict"` (exact match), `"never"` (always strip), `"always"` (always add), or `"preserve"` (keep as-is, the default).
 
-**`queryParamsMode`** — Controls how query parameters outside declared `?param` patterns are handled. `"loose"` (default) passes them through — kept in `state.search` and printed; `"default"` drops them from `state.search` while the URL still matches; `"strict"` drops them too, and a URL carrying one does not match. See [RouterOptions](./RouterOptions#queryparamsmode).
+**`queryParamsMode`** — Controls how query parameters outside declared `?param` patterns are handled. `"loose"` (default) passes them through — kept in `state.search` and printed, except a key named like one of the route's path params, which is kept and not printed; `"default"` drops them from `state.search` while the URL still matches; `"strict"` drops them too, and a URL carrying one does not match. See [RouterOptions](./RouterOptions#queryparamsmode).
 
 For all options and their defaults, see [RouterOptions](./RouterOptions).
