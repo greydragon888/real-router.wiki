@@ -495,7 +495,7 @@ const router = createRouter(routes, {
 });
 ```
 
-> **Note — a `start()` rejection your code handles reaches neither the console nor `callback`.** The router logs a `start()` rejection only when nothing subscribed to the promise `start()` returned, as in `void router.start(path)`: an `await` in a `try`, a `.catch()` or a `.then(_, onRejected)` owns the error, and the router writes nothing for it. A server that catches it reports it there, to the tracker as well. The navigate family logs an unexpected rejection whether or not the caller catches it.
+> **Note — a `start()` rejection your code handles reaches neither the console nor `callback`.** The router logs a `start()` rejection only when nothing subscribed to the promise `start()` returned, as in `void router.start(path)`: an `await` in a `try`, a `.catch()` or a `.then(_, onRejected)` owns the error, and the router writes nothing for it. A server that catches it reports it there, to the tracker as well. One build is the exception: where `async` is compiled away and Bluebird is the global `Promise` when core loads, the router logs every unexpected `start()` rejection, caught or not ([start → Guarantees](start#guarantees)). The navigate family logs an unexpected rejection whether or not the caller catches it.
 
 ## Usage Examples
 
@@ -554,7 +554,7 @@ const router = createRouter(routes, {
 });
 ```
 
-> A `start()` rejection your code handles does not reach `callback`: report it where you catch it ([logger](#logger)).
+> A `start()` rejection your code handles does not reach `callback`, except in the one build the [logger](#logger) note names: report it where you catch it.
 
 ---
 

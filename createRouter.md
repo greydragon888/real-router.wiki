@@ -209,7 +209,7 @@ const router = createRouter(routes, {
 });
 ```
 
-> A `start()` rejection your code handles never reaches `callback`: the router logs one only when nothing subscribed to the promise `start()` returned ([RouterOptions → logger](RouterOptions#logger)).
+> A `start()` rejection your code handles does not reach `callback`: the router logs one only when nothing subscribed to the promise `start()` returned, except in the one build [RouterOptions → logger](RouterOptions#logger) names.
 
 ```typescript
 // Development: log everything with custom formatting

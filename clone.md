@@ -51,7 +51,7 @@ const testRouter = cloneRouter(router, { api: mockApi });
 const clonedRouter = cloneRouter(router);
 ```
 
-> A `start()` rejection the request handler catches reaches neither the console nor the clone's `callback`: the router logs one only when nothing subscribed to the promise `start()` returned. Log it in the handler, with the request's `traceId`.
+> A `start()` rejection the request handler catches reaches neither the console nor the clone's `callback`: the router logs one only when nothing subscribed to the promise `start()` returned, except in the one build [RouterOptions → logger](RouterOptions#logger) names. Log it in the handler, with the request's `traceId`.
 
 ## Parameters
 

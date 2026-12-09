@@ -67,7 +67,7 @@ const state = await router.start(req.originalUrl);
 // state.params => { id: "42" }
 ```
 
-If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. The router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map:
+If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. Except in the one build [start → Guarantees](start#guarantees) names, the router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map:
 
 ```typescript
 try {
