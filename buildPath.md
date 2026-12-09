@@ -185,7 +185,6 @@ When no interceptors are registered, the intent passes through unchanged (zero o
 | `route` empty string — **with the plugin**                                                     | `TypeError` | `[router.buildPath] route must be a non-empty string, got ""`     |
 | Route not found — and any non-string name in **bare core**, which never reaches the type check | `Error`     | `[router.buildPath] 'nope' is not defined`                |
 | Missing required param                                                                         | `Error`     | `[router.buildPath] Missing required param 'id'`          |
-| Param doesn't match constraint                                                                 | `Error`     | `invalid format for {param}`                                      |
 | Encoder threw error                                                                            | Propagated  | Custom error                                                      |
 
 ### Error Examples
@@ -442,7 +441,7 @@ router.buildPath("user", inheriting); // "/user/42" (not "inherited")
 
 ### Edge Cases
 
-- **Empty string param**: Error (doesn't match default pattern)
+- **Empty string param**: Error — `[router.buildPath] Missing required param 'id' (empty string)`
 - **Whitespace-only**: URL-encoded (`"   "` → `"%20%20%20"`)
 - **Extra params**: a key in `params` that names no path slot is not printed — query params go in the third argument, where an undeclared one prints only under `queryParamsMode: "loose"`
 - **Route name validation**: Only ASCII, underscores, hyphens, dots
@@ -455,7 +454,6 @@ router.buildPath("user", inheriting); // "/user/42" (not "inherited")
 - defaultParams merged with params; defaultSearch merged into the query channel
 - The URL matches what `navigate` commits for the same intent — including when no query channel is named
 - Encoder applied after merge with defaultParams
-- Constraint checked after encoder
 - Caching of buildOptions after start()
 - Works before start() with fallback
 - Support for Object.create(null) params
