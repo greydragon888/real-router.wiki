@@ -776,7 +776,8 @@ callback's synchronous throw goes. Core takes such a value through one function
 wherever it waits for, isolates or refuses what a callback returns — listeners,
 hooks, the logger's callback, guards and guard factories, the `start` and
 `forwardState` interceptors, checks, teardowns, the plugin factory, option
-callbacks, codecs and `forwardTo` callbacks — and publishes it:
+callbacks, codecs, `forwardTo` callbacks and a param value's `toString` — and
+publishes it:
 
 ```typescript
 import { adoptThenable } from "@real-router/core/utils";
