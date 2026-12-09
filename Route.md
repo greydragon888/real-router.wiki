@@ -144,7 +144,7 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 
 > **A marker must be named.** A bare `:` or `*` with no name (e.g. `/files/*`, `/users/:`) is rejected at registration — a name-less marker would capture under an empty key while building emits a literal `:`/`*`. Always give the parameter a name: `*path`, `:id`.
 
-> **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration — `buildPath` would extract it as a param while the matcher treats the whole segment as a literal, so the two would disagree on the route's shape. Use a boundary marker (`/users/:id`).
+> **A marker must _begin_ its segment.** Put `:`/`*` at the start of a segment (`/users/:id`), not fused to a static prefix (`/users/x:id`, `/a:b`). A fused mid-segment marker is rejected at registration, because written that way it is almost always a missing `/`. Use a boundary marker (`/users/:id`).
 
 > **A splat captures only at the end of a path.** A splat route may still have children — the child then wins over the catch-all, which is the point of the pattern:
 >
