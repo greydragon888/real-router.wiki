@@ -130,7 +130,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 - **Format**: hierarchical with `children` — a route name cannot contain a dot, and nesting builds the full name (`home.dashboard`)
 - **Error behavior**:
   - Duplicate route names — `Error`
-  - Same paths for different routes — `Error`
+  - Same paths for different routes — `Error`, except two index routes at one place (`""`, a query-only path such as `"?x"`, or `"/"` under one parent): the later one takes the URL
 
 ### `options` (optional)
 
@@ -251,7 +251,7 @@ const router = createRouter(routes, {
 | Condition                       | Error Type  | Message                                                     |
 | ------------------------------- | ----------- | ----------------------------------------------------------- |
 | Duplicate route names           | `Error`     | `[router.addRoute] Duplicate route "{name}" in batch`       |
-| Same paths for different routes | `Error`     | `[router] Duplicate route path: routes "{earlier}" and "{later}" resolve to the same URL` |
+| Same paths for different routes, except index routes | `Error` | `[router] Duplicate route path: routes "{earlier}" and "{later}" resolve to the same URL` |
 | Route `name` is not a string    | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` |
 | Reserved `@@` route name        | `Error`     | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` |
 | Circular `forwardTo` in the initial routes | `Error` | `[router] Circular forwardTo: {chain}` |
