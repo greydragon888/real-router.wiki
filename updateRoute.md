@@ -169,7 +169,7 @@ routesApi.update("dashboard", {
 | `name`     | Route name cannot be changed           |
 | `path`     | Route path cannot be changed           |
 | `children` | Children cannot be modified via update |
-| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `defaultSearch` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Measured: on `defaultSearch: {page:"1"} → {page:"9"}` the committed path stays `/q?page=1` while `buildPath` already returns `/q?page=9`. Call `navigate(name, params, search, { reload: true })` to rebuild it. |
+| Active state (`getState().path`) | Not recomputed — updating the **active** route's `encodeParams` / `decodeParams` / `defaultParams` / `defaultSearch` / `forwardTo` leaves `state.path` built by the old config until the next navigation. Measured: on `defaultSearch: {page:"1"} → {page:"9"}` the committed path stays `/q?page=1` while `buildPath` already returns `/q?page=9`. Call `navigate(name, params, search, { reload: true })` with the state's own bags to rebuild it: a changed codec applies, but a default the state already holds stays — that `search` still carries `page: "1"`, so leave a key out to take its new default. |
 
 ## 6. Possible Errors
 
