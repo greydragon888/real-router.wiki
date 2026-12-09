@@ -30,7 +30,7 @@ router.usePlugin(navigationPluginFactory(options));
 | Option            | Type      | Default | Description                                                                  |
 | ----------------- | --------- | ------- | ---------------------------------------------------------------------------- |
 | `base`            | `string`  | `""`    | Base path for all routes (e.g., `"/app"`)                                    |
-| `forceDeactivate` | `boolean` | `false` | If `true`, browser back/forward skip `canDeactivate` guards. Default `false` respects guards — matches `browser-plugin` and the core router's guard contract. |
+| `forceDeactivate` | `boolean` | `false` | If `true`, a navigation the router did not start — back/forward, a link or `location.assign()` to a route, another script's `history.pushState()` — skips `canDeactivate` guards. Default `false` respects guards — matches `browser-plugin` on back/forward and the core router's guard contract. |
 
 Same two options as `browser-plugin`. The plugins are interchangeable at the options level.
 
@@ -39,14 +39,14 @@ Same two options as `browser-plugin`. The plugins are interchangeable at the opt
 ### Configuration Examples
 
 ```typescript
-// Minimal configuration — canDeactivate guards run on browser back/forward by default
+// Minimal configuration — canDeactivate guards run on every navigation the router did not start
 navigationPluginFactory();
 
 // With base path
 navigationPluginFactory({ base: "/app" });
 // URL: example.com/app/users
 
-// Opt in to bypassing canDeactivate guards on back/forward (old default)
+// Bypass canDeactivate guards on every navigation the router did not start
 navigationPluginFactory({ forceDeactivate: true });
 ```
 
