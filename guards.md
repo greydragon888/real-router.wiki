@@ -88,7 +88,9 @@ type GuardFn = (
 - `fromState` is where it's coming from (undefined on the first navigation)
 - `signal` is an AbortSignal for cooperative cancellation (covered below)
 
-**Only `true` allows.** The router compares a guard's answer with `true`, so `false`, `undefined`, `null`, `0` and `""` block navigation — and so does every other answer that is not `true`: a string, a number, an object, an array, a `State`. A promise is awaited first, and the value it settles on is held to the same rule. If your guard function doesn't explicitly return `true`, it blocks. This catches a common mistake: forgetting to return from an async guard. Under `strict`, TypeScript refuses a guard that answers anything but a boolean, so the rest of the rule matters for plain JavaScript and for values typed `any`; with [validation-plugin](./validation-plugin) installed, such an answer is reported: `[router] Guard for "admin" must answer true or false, got string — read as a refusal.`
+A navigation passes its `signal` and waits for a promise. [`canNavigateTo`](./canNavigateTo), the leave check of [`navigateToNotFound`](./navigateToNotFound) and the revalidation of [`replace()`](./replaceRoutes) when the current path now matches another route ask a guard **synchronously**: they call it without a `signal` and cannot wait, so a promise refuses there whatever it settles to. Answer with a boolean when there is nothing to wait for: a guard that wraps every answer in a promise refuses those calls even where it would allow.
+
+**Only `true` allows.** The router compares a guard's answer with `true`, so `false`, `undefined`, `null`, `0` and `""` block navigation — and so does every other answer that is not `true`: a string, a number, an object, an array, a `State`. A navigation awaits a promise first, and the value it settles on is held to the same rule. If your guard function doesn't explicitly return `true`, it blocks. This catches a common mistake: forgetting to return from an async guard. Under `strict`, TypeScript refuses a guard that answers anything but a boolean, so the rest of the rule matters for plain JavaScript and for values typed `any`; with [validation-plugin](./validation-plugin) installed, such an answer is reported: `[router] Guard for "admin" must answer true or false, got string — read as a refusal.`
 
 ```typescript
 // This blocks navigation -- returns undefined implicitly
@@ -175,7 +177,7 @@ See [addActivateGuard](./addActivateGuard), [addDeactivateGuard](./addDeactivate
 
 ## Async Guards and Cancellation
 
-Guards can be async. The router awaits them before proceeding:
+Guards can be async. A navigation awaits them before proceeding — the synchronous asks above cannot, and read a promise as a refusal:
 
 ```typescript
 lifecycle.addActivateGuard("premium", (router, getDependency) => {

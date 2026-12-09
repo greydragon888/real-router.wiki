@@ -75,7 +75,7 @@ flowchart TD
 
 `navigateToNotFound()` bypasses most of the transition pipeline shown above: it emits no `TRANSITION_START` and runs no guard-phase walk. It is still on the state machine — it takes the `SYSTEM_COMMIT` edge, so the committed state shifts through the table like any other commit. On a plain 404 from a settled router `TRANSITION_SUCCESS` is the only event; a 404 that supersedes an in-flight navigation cancels it first, so that one also emits `TRANSITION_CANCEL`.
 
-**It does, however, consult deactivation guards.** A `canDeactivate` on the route you are leaving still runs, and a refusal aborts the 404 commit with `CANNOT_DEACTIVATE`, reported on the same channel a blocked `navigate()` uses — so a popstate handler's `catch` sees it the same way. "Unsaved changes?" is exactly the case this exists for: the resource being gone is not a reason to discard the user's edits without asking.
+**It does, however, consult deactivation guards.** A `canDeactivate` on the route you are leaving still runs, and a refusal aborts the 404 commit with `CANNOT_DEACTIVATE`, reported on the same channel a blocked `navigate()` uses — so a popstate handler's `catch` sees it the same way. The guard is asked synchronously and without a `signal`, as [canNavigateTo](./canNavigateTo) asks: only `true` allows, so a guard that answers with a promise refuses the 404 whatever it settles to. "Unsaved changes?" is exactly the case this exists for: the resource being gone is not a reason to discard the user's edits without asking.
 
 Activation guards do not run — there is no route to activate.
 

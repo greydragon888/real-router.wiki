@@ -92,7 +92,7 @@ See: [core-concepts](./core-concepts)
 
 ### Guard
 
-A function that can allow or block a navigation transition. Answers `true` to allow; any other answer — `false`, `undefined`, a string, an object — blocks. Guards can be synchronous or return a `Promise`, and the value it settles on is held to the same rule. They run before state changes and before plugins are notified.
+A function that can allow or block a navigation transition. Answers `true` to allow; any other answer — `false`, `undefined`, a string, an object — blocks. Guards can be synchronous or return a `Promise`: a navigation waits for it and holds the value it settles on to the same rule, while a synchronous ask — [canNavigateTo](./canNavigateTo), for one — cannot wait and reads it as a refusal. They run before state changes and before plugins are notified.
 
 See: [Guards](./guards), [addActivateGuard](./addActivateGuard), [addDeactivateGuard](./addDeactivateGuard)
 

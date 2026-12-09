@@ -184,7 +184,7 @@ state.name; // "admin"
 
 ### Synchronous Check with canNavigateTo
 
-`canNavigateTo` reflects whether a guard would block navigation:
+`canNavigateTo` reflects whether a synchronous guard would block navigation. It cannot wait for an async one, so it answers `false` for a guard that returns a promise:
 
 ```typescript
 lifecycle.addActivateGuard("admin", false);

@@ -474,7 +474,7 @@ function handleNavigation(routeName: string) {
 
 ## Notes
 
-- **Synchronous only**: Async guards return `false` (the async warning is emitted only under `@real-router/validation-plugin`; core logs a rejection of the guard's promise, as it logs a throw)
+- **Synchronous only**: guards are called without a `signal`, and async guards return `false` (the async warning is emitted only under `@real-router/validation-plugin`; core logs a rejection of the guard's promise, as it logs a throw)
 - **No caching**: Result is not cached (guards may depend on external state that changes)
 - **Parity with `navigate`**: Checks the same guards `navigate` would run for nested routes — ancestors shared with the current route are trimmed (not re-checked), exactly as `navigate` leaves them mounted
 - **Forwarding resolved**: Forwarded routes are resolved before checking guards
