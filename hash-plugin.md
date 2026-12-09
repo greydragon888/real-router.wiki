@@ -341,7 +341,6 @@ router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(
   hashPluginFactory({
     hashPrefix: "!",
-    forceDeactivate: false,
   }),
 );
 

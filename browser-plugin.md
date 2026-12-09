@@ -429,7 +429,6 @@ router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 router.usePlugin(
   browserPluginFactory({
     base: "/app",
-    forceDeactivate: false,
   }),
 );
 

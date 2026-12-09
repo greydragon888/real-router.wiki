@@ -520,10 +520,10 @@ The exclusive extensions (`peekBack`, `hasVisited`, etc.) become available immed
 
 ## 12. Form Protection
 
-Set `forceDeactivate: false` to respect `canDeactivate` guards on back/forward:
+`canDeactivate` guards run by default on every navigation the router did not start — back/forward, a link or `location.assign()` to a route, another script's `history.pushState()` — with no extra configuration: `forceDeactivate` defaults to `false`.
 
 ```typescript
-router.usePlugin(navigationPluginFactory({ forceDeactivate: false }));
+router.usePlugin(navigationPluginFactory()); // guards respected — the default
 
 import { getLifecycleApi } from "@real-router/core/api";
 
@@ -600,8 +600,8 @@ const router = createRouter(routes, {
 const base = "/app";
 const plugin =
   "navigation" in globalThis
-    ? navigationPluginFactory({ base, forceDeactivate: false })
-    : browserPluginFactory({ base, forceDeactivate: false });
+    ? navigationPluginFactory({ base })
+    : browserPluginFactory({ base });
 
 // Hooks run in registration order: a plugin that reads the URL,
 // state.context.url or state.context.navigation in onTransitionSuccess
