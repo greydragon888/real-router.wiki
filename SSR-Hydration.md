@@ -6,7 +6,7 @@
 
 In SSR, the server resolves a URL into a State (running `matchPath`, `forwardState`, `buildPath`) and renders HTML. The client needs to commit the same State on hydration so that the first React/Vue render matches server-rendered HTML.
 
-The canonical URL — `state.path` — is the source of truth. Real-router's `start(path)` deterministically reproduces the server's State on the client, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router.
+The canonical URL — `state.path` — is the source of truth. Real-router's `start(path)` deterministically reproduces the server's State on the client, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router. It reproduces only what the URL shows: a `search` key a route's `encodeParams` leaves out, or a value that prints as no key (`[]`, `null` under `nullFormat: "hidden"`), comes back on the client as the route's `defaultSearch` or not at all ([Route](./Route#a-value-the-url-does-not-show-does-not-survive-a-reload)).
 
 This page covers three helpers of `@real-router/ssr-utils` for the SSR transport layer:
 

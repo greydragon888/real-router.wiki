@@ -124,6 +124,53 @@ genuinely app-level state, keep it here and know it will not survive a reload.
 Install [`@real-router/validation-plugin`](./validation-plugin) to be told once
 per route + key when this happens; core itself stays silent and keeps the key.
 
+### A value the URL does not show does not survive a reload
+
+A `search` value reaches the URL as the query format prints it, through the
+route's `encodeParams`. A value that prints as no key — an empty array in every
+`arrayFormat`, `null` under `nullFormat: "hidden"` — and a key an `encodeParams`
+leaves out stay in `state.search`, but a reload of `state.path` does not bring
+them back: the key comes back as the route's `defaultSearch`, or not at all.
+
+```ts
+const routes = [
+  { name: "home", path: "/" },
+  { name: "products", path: "/products?tags", defaultSearch: { tags: ["x"] } },
+];
+const router = createRouter(routes);
+await router.start("/");
+
+const state = await router.navigate("products", {}, { tags: [] });
+state.search; // { tags: [] }
+state.path;   // "/products" — an empty list prints no key
+
+const reloaded = createRouter(routes);
+(await reloaded.start(state.path)).search; // { tags: ["x"] } — the default is back
+```
+
+To keep such a value across a reload, print it as text with `encodeParams` and
+read it back with `decodeParams` — here the empty list as `none`:
+
+```ts
+{
+  name: "products",
+  path: "/products?tags",
+  defaultSearch: { tags: ["x"] },
+  encodeParams: ({ params, search }) => ({
+    params,
+    search: {
+      ...search,
+      tags: Array.isArray(search.tags) && search.tags.length === 0 ? "none" : search.tags,
+    },
+  }),
+  decodeParams: ({ params, search }) => ({
+    params,
+    search: { ...search, tags: search.tags === "none" ? [] : search.tags },
+  }),
+}
+// state.path "/products?tags=none" — a reload gives back { tags: [] }
+```
+
 ## Path Pattern Syntax
 
 ### URL Parameters

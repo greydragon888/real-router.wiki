@@ -274,6 +274,9 @@ state.search; // { tags: [] }
 state.path; // "/p"
 ```
 
+A reload of that URL does not bring such a key back — see
+[Route](./Route#a-value-the-url-does-not-show-does-not-survive-a-reload).
+
 **Side edge:** a `defaultSearch` entry for a key the route does not declare with
 `?name` is dead config under `"default"` / `"strict"` — the default is dropped
 along with the key. Install
