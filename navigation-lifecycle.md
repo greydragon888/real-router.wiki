@@ -79,7 +79,7 @@ flowchart TD
 
 Activation guards do not run — there is no route to activate.
 
-⚠ The internal revalidation door (used when a route-tree change invalidates the current URL) skips the deactivation consult, because a tree swap is not a departure the user chose. That is a separate entry point, not this one.
+⚠ The internal revalidation door (used when a route-tree change invalidates the current URL) skips the deactivation consult, because a tree swap is not a departure the user chose, and its `TRANSITION_SUCCESS` carries `revalidate: true` where this one carries `{ replace: true }` alone. That is a separate entry point, not this one.
 
 See: [navigateToNotFound](./navigateToNotFound)
 
