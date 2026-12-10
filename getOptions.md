@@ -85,7 +85,7 @@ Ten keys are always present, in this order:
 | `queryParamsMode`    | `"default" \| "strict" \| "loose"`               | `"loose"`      | How to handle query parameters during matching |
 | `queryParams`        | `QueryParamsOptions`                             | See below      | Query parameter parsing options                |
 | `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`    | How to encode URL parameters                   |
-| `allowNotFound`      | `boolean`                                        | `true`         | Allow matching routes that don't exist         |
+| `allowNotFound`      | `boolean`                                        | `true`         | Commit `UNKNOWN_ROUTE` for an unmatched URL    |
 | `rewritePathOnMatch` | `boolean`                                        | `true`         | Rewrite path on successful match               |
 
 Two constructor options behave differently and are **not** part of that ten:

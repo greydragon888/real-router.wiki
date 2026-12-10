@@ -405,15 +405,16 @@ router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter:
 
 | Property | Type | Default | Description |
 | --------------- | --------- | ------- | --------------------------------------- |
-| `allowNotFound` | `boolean` | `true` | Allow navigation to non-existent routes |
+| `allowNotFound` | `boolean` | `true` | Commit `UNKNOWN_ROUTE` for a URL no route matches |
 
 ```typescript
 const router = createRouter(routes, {
   allowNotFound: true,
 });
 
-// Navigation to unknown route creates "@@router/UNKNOWN_ROUTE" state
-// instead of throwing ROUTE_NOT_FOUND error
+// A URL no route matches — at start() or on a popstate — commits
+// "@@router/UNKNOWN_ROUTE" instead of failing with ROUTE_NOT_FOUND.
+// navigate() to an unknown route NAME still rejects with ROUTE_NOT_FOUND.
 ```
 
 When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state via `navigateToNotFound()`. The unmatched URL is preserved.

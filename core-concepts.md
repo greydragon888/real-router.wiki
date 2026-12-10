@@ -279,7 +279,7 @@ When creating the router with [createRouter](./createRouter), you pass options t
 
 **`defaultRoute`** — The target of an explicit `navigateToDefault()` call. `start()` does NOT consult it: measured, an unmatched or empty start path reads the option zero times and raises `ROUTE_NOT_FOUND` (or commits `UNKNOWN_ROUTE` under `allowNotFound: true`). Accepts a string or a callback for dynamic resolution.
 
-**`allowNotFound`** — When `true` (the default), navigating to an unknown route succeeds and produces a state with the unmatched name. When `false`, it rejects with `ROUTE_NOT_FOUND`. The special `UNKNOWN_ROUTE` state (`"@@router/UNKNOWN_ROUTE"`) is outside the route tree — it's set programmatically via `navigateToNotFound()` or automatically during `start()` and popstate events. See [navigateToNotFound](./navigateToNotFound).
+**`allowNotFound`** — When `true` (the default), a URL no route matches — at `start()` or on a popstate — commits the special `UNKNOWN_ROUTE` state at that URL instead of failing: `start("/nowhere")` lands on `"@@router/UNKNOWN_ROUTE"` at `/nowhere`. When `false`, such a URL is a `ROUTE_NOT_FOUND` error. Under either value, `navigate()` to a route name that does not exist rejects with `ROUTE_NOT_FOUND`. The special `UNKNOWN_ROUTE` state (`"@@router/UNKNOWN_ROUTE"`) is outside the route tree — it's set programmatically via `navigateToNotFound()` or automatically during `start()` and popstate events. See [navigateToNotFound](./navigateToNotFound).
 
 **`trailingSlash`** — Controls how trailing slashes are handled: `"strict"` (exact match), `"never"` (always strip), `"always"` (always add), or `"preserve"` (keep as-is, the default).
 

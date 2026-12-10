@@ -95,7 +95,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 | `navigate()` | For navigation after start |
 | `getState()` | To get current state |
 | `createRouter(routes, { defaultRoute })` | To set default route at creation time |
-| `createRouter(routes, { allowNotFound })` | To allow unknown routes |
+| `createRouter(routes, { allowNotFound })` | To commit `UNKNOWN_ROUTE` for an unmatched path |
 
 ## 8. Behavior
 

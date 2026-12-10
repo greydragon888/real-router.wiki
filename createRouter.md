@@ -148,7 +148,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 | `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | URL parameter encoding      |
 | `queryParamsMode`    | `QueryParamsMode`                                | `"loose"`    | Query parameters mode       |
 | `queryParams`        | `QueryParamsOptions`                             | `undefined`  | Query parsing settings      |
-| `allowNotFound`      | `boolean`                                        | `true`       | Allow unknown routes        |
+| `allowNotFound`      | `boolean`                                        | `true`       | Commit `UNKNOWN_ROUTE` for an unmatched URL |
 | `rewritePathOnMatch` | `boolean`                                        | `true`       | Rewrite path on match       |
 | `logger`             | `Partial<LoggerConfig>`                          | `undefined`  | Logger configuration — **per router**, see below |
 | `limits`             | `Partial<LimitsConfig>`                          | `undefined`  | Resource limits             |
