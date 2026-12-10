@@ -79,7 +79,7 @@ type LifecycleHookFactory<Dependencies extends DefaultDependencies = DefaultDepe
 ) => LifecycleHook;
 ```
 
-Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route. A hook returns its load, or nothing: the plugin reads a returned thenable — see [Error Handling](#error-handling). The third argument, `signal`, aborts when the work the hook started is no longer wanted — see [Cancelling work](#cancelling-work-signal). A hook that declares fewer parameters still type-checks; code that calls a `LifecycleHook` itself must pass a signal.
+Route fields (`onNavigate`, `onEnter`, `onStay`, `onLeave`) accept `LifecycleHookFactory` — a factory that receives the router and DI getter. The returned `LifecycleHook` is cached per route and hook until the route leaves the tree or its config names another factory, as [Module Augmentation](#module-augmentation) details. A hook returns its load, or nothing: the plugin reads a returned thenable — see [Error Handling](#error-handling). The third argument, `signal`, aborts when the work the hook started is no longer wanted — see [Cancelling work](#cancelling-work-signal). A hook that declares fewer parameters still type-checks; code that calls a `LifecycleHook` itself must pass a signal.
 
 ### Module Augmentation
 
