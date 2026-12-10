@@ -50,7 +50,7 @@ This means your fetching solution must work **outside the UI layer**. Libraries 
 
 ## Simple Approach
 
-The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) demonstrate the minimal pattern: a 56-line plugin, a shared microstore, and `loadData` in route config.
+The minimal pattern is a small plugin, a shared microstore, and `loadData` in route config. The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) build the same flow from stock plugins instead: a route's `onEnter` hook ([lifecycle-plugin](./lifecycle-plugin)) fetches into a shared microstore, its `onLeave` aborts a fetch still in flight, and its `preload` ([preload-plugin](./preload-plugin)) fetches ahead when a link to the route is hovered or touched.
 
 ### Route config with `loadData`
 
@@ -811,7 +811,7 @@ For non-RSC streaming SSR — `<Suspense>` + `use(promise)` for deferred section
 
 ## Live Examples
 
-The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) use the simple approach — a minimal plugin that demonstrates the pattern without external dependencies:
+The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) load through route hooks and `preload`, with no dependency beyond the router's own plugins — see [Simple Approach](#simple-approach):
 
 | React                                                                                                | Preact                                                                                                | Solid                                                                                                | Vue                                                                                                | Svelte                                                                                                |
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
