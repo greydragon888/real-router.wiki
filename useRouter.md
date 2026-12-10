@@ -139,10 +139,14 @@ function LogoutButton() {
 ### Building URL Without Navigation
 
 ```tsx
+import "@real-router/browser-plugin"; // types router.buildUrl
+
 function ShareButton({ routeName, params }: { routeName: string; params?: Params }) {
   const router = useRouter();
 
-  const url = router.buildPath(routeName, params);
+  // The URL plugin's builder: it adds the base or the hash prefix and follows
+  // forwardTo, which router.buildPath does not.
+  const url = router.buildUrl(routeName, params);
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.origin + url);
