@@ -148,7 +148,6 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 | Method | Purpose |
 | -------------------- | ------------------------------------------------------------------------------------------------ |
-| `buildPath` | Building path from route name |
 | `buildUrl` | Building full hash URL (plugin's own method) |
 | `navigate` | Navigation triggered by popstate **or** hashchange event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate/hashchange (when `allowNotFound: true`) |
@@ -160,6 +159,8 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 
 | Method | Purpose |
 | ------------ | ----------------------------------- |
+| `buildPathResolved` | Printing the path of the route `forwardState` resolved, which `buildUrl` prefixes |
+| `forwardState` | Resolving the route `buildUrl` prints: its `forwardTo` and the `forwardState` interceptors |
 | `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
 | `makeState` | Creating full state object |
 | `matchPath` | Matching path to route |
@@ -241,7 +242,7 @@ Plugins execute in registration order. The hash plugin writes the history entry 
 
 ### Main Scenarios
 
-- **URL Building**: `buildUrl` builds `base + "#" + hashPrefix + path`
+- **URL Building**: `buildUrl` builds `base + "#" + hashPrefix + path`, where `path` is that of the route a click lands on — the `forwardTo` target, for a forwarding route
 - **URL Matching**: `matchUrl` parses URL hash, strips prefix, matches against route tree
 - **Browser History**: `pushState` for new transitions, `replaceState` for replacement
 - **Popstate**: Handling back/forward buttons with full lifecycle transition

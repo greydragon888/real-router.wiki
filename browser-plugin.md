@@ -137,7 +137,6 @@ The two halves are independent — the interceptor provides the runtime value, t
 
 | Method | Purpose |
 | -------------------- | -------------------------------------------------------------------------- |
-| `buildPath` | Building path from route name |
 | `navigate` | Navigation triggered by popstate event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
 | `getState` | Reading the entry's state: the `position` a return is measured from, and whether a write after Back/Forward would change anything |
@@ -146,6 +145,8 @@ The two halves are independent — the interceptor provides the runtime value, t
 
 | Method | Purpose |
 | ------------ | ----------------------------------- |
+| `buildPathResolved` | Printing the path of the route `forwardState` resolved, which `buildUrl` prefixes |
+| `forwardState` | Resolving the route `buildUrl` prints: its `forwardTo` and the `forwardState` interceptors |
 | `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
 | `makeState` | Creating full state object |
 | `matchPath` | Matching path to route |
