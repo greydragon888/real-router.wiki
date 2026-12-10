@@ -130,7 +130,7 @@ See: [plugin-architecture](./plugin-architecture)
 
 ### NavigationOptions
 
-The options object passed as the second argument to `navigate()`. Controls behavior like `replace` (replace history entry instead of push), `reload` (force re-navigation to the current route), `force` (bypass same-state check), `forceDeactivate` (skip canDeactivate guards), and `signal` (AbortSignal for cancellation).
+The options object `navigate()` takes last: the second argument of the descriptor form `navigate(target, options)`, and the fourth of the positional form `navigate(name, params, search, options)`. Controls behavior like `replace` (replace history entry instead of push), `reload` (force re-navigation to the current route), `force` (bypass same-state check), `forceDeactivate` (skip canDeactivate guards), and `signal` (AbortSignal for cancellation).
 
 See: [NavigationOptions](./NavigationOptions)
 
