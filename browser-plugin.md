@@ -137,7 +137,6 @@ The two halves are independent — the interceptor provides the runtime value, t
 
 | Method | Purpose |
 | -------------------- | -------------------------------------------------------------------------- |
-| `navigate` | Navigation triggered by popstate event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
 | `getState` | Reading the entry's state: the `position` a return is measured from, and whether a write after Back/Forward would change anything |
 
@@ -150,6 +149,7 @@ The two halves are independent — the interceptor provides the runtime value, t
 | `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
 | `makeState` | Creating full state object |
 | `matchPath` | Matching path to route |
+| `navigateToState` | Navigation triggered by a popstate event to a matched URL |
 
 ## 5a. State Context: `state.context.browser`
 

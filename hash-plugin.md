@@ -149,7 +149,6 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 | Method | Purpose |
 | -------------------- | ------------------------------------------------------------------------------------------------ |
 | `buildUrl` | Building full hash URL (plugin's own method) |
-| `navigate` | Navigation triggered by popstate **or** hashchange event |
 | `navigateToNotFound` | Set not-found state on unmatched popstate/hashchange (when `allowNotFound: true`) |
 | `getState` | Reading the entry's state: the `position` a return is measured from, and whether a write after Back/Forward would change anything |
 
@@ -164,6 +163,7 @@ The plugin overrides `router.start(path?)` via module augmentation to make path 
 | `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
 | `makeState` | Creating full state object |
 | `matchPath` | Matching path to route |
+| `navigateToState` | Navigation triggered by a popstate **or** hashchange event to a matched URL |
 
 ## 5a. Additional Exports
 
