@@ -175,19 +175,25 @@ The second test uses `.catch(() => {})` because a blocked navigation rejects wit
 
 ### Testing custom plugins
 
-```ts
-import { dataLoaderPluginFactory } from "../src/dataLoader";
+Install the plugins a behaviour needs and assert on what they leave behind. Here the `products` route loads its data in an `onEnter` hook, which `lifecycle-plugin` runs:
 
-it("dataLoader stores products after navigation", async () => {
+```ts
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+
+it("loads data into the store after navigation", async () => {
   router = createRouter(privateRoutes, { defaultRoute: "dashboard" });
-  router.usePlugin(dataLoaderPluginFactory());
+  router.usePlugin(lifecyclePluginFactory());
   await router.start("/dashboard");
 
   vi.useFakeTimers();
-  await router.navigate("products.list");
+  await router.navigate("products");
+
+  expect(store.get("products:loading")).toBe(true);
+
   await vi.advanceTimersByTimeAsync(300);
 
-  expect(store.get("products.list")).toEqual(
+  expect(store.get("products:loading")).toBe(false);
+  expect(store.get("products")).toEqual(
     expect.arrayContaining([expect.objectContaining({ name: "Laptop" })]),
   );
   vi.useRealTimers();
@@ -557,7 +563,7 @@ it("viewer stays on dashboard when admin guard rejects", async () => {
 ### Testing data-driven rendering
 
 ```tsx
-it("renders products loaded by dataLoader plugin", async () => {
+it("loads products via lifecycle plugin and renders product cards", async () => {
   store.set("user", {
     id: "1",
     name: "Alice",
@@ -569,9 +575,9 @@ it("renders products loaded by dataLoader plugin", async () => {
     defaultRoute: "dashboard",
     allowNotFound: true,
   });
-  router.usePlugin(dataLoaderPluginFactory());
+  router.usePlugin(lifecyclePluginFactory());
   getDependenciesApi(router).set("abilities", defineAbilities("admin"));
-  await router.start("/products/list");
+  await router.start("/products");
 
   render(
     <RouterProvider router={router}>
