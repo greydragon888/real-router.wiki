@@ -352,6 +352,7 @@ const decoder = ({ params, search }: UrlChannels) => ({
   search,
 });
 routesApi.add({ name: "items", path: "/items/:id", decodeParams: decoder });
+expect(routesApi.get("items")?.decodeParams).toBe(decoder); // the function you registered
 expect(
   routesApi.get("items")?.decodeParams?.({ params: { id: "42" }, search: {} }),
 ).toStrictEqual({ params: { id: 42 }, search: {} });
@@ -366,6 +367,7 @@ routesApi.add({
   path: "/products/:id",
   encodeParams: encoder,
 });
+expect(routesApi.get("products")?.encodeParams).toBe(encoder);
 expect(
   routesApi.get("products")?.encodeParams?.({ params: { id: "123" }, search: {} }),
 ).toStrictEqual({ params: { id: "encoded-123" }, search: {} });

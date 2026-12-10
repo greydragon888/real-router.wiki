@@ -57,7 +57,7 @@ await router.start("/");
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
 | Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
-| Retrospective | Existing route tree integrity, `forwardTo` consistency, decoder/encoder types, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
+| Retrospective | Existing route tree integrity, `forwardTo` consistency, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.
 
@@ -108,7 +108,7 @@ The retrospective pass validates:
 
 - Existing route tree integrity (structure; duplicates are core's job, see above)
 - `forwardTo` target existence and param compatibility
-- Decoder/encoder types (must be sync functions)
+- Decoders/encoders are synchronous — an async one registered before `usePlugin` is refused here, as `add`, `replace` and `update` refuse it once the plugin is installed
 - Resolved limits are integers
 - Limits consistency
 - Static `defaultRoute` value resolves to a registered route
