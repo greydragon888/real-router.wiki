@@ -302,7 +302,10 @@ page that would silently go missing:
   and so does one the URL loses to another route: `/:slug` given `about` builds
   `/about`, which a static `/about` takes. So does a value the route's
   `encodeParams` leaves out of the URL, unless the route's `decodeParams` or
-  `defaultSearch` gives it back. A value in `search` that the query format
+  `defaultSearch` gives it back. Under `"loose"` a path param lost to
+  `decodeParams` or to another route does not throw when the entry's `search`
+  carries a key of the same name: the check looks a key up by name in both
+  channels at once (#3160). A value in `search` that the query format
   prints as no key counts as absence, as `undefined` does: an empty array under
   every `arrayFormat`, or `null` under `nullFormat: "hidden"`. So
   `{ search: { tags: [] } }` builds the URL without `tags`.

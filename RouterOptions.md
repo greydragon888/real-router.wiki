@@ -155,8 +155,7 @@ const router = createRouter<MyDependencies>(routes, {
 > there the same mistake surfaces as a `TypeError` on the first
 > `navigateToDefault()`. `defaultSearch` says which channel you meant, and it
 > also works for a key the route does not declare with `?` (which
-> `queryParamsMode: "loose"` still prints, unless the key is named like one of
-> the route's path params).
+> `queryParamsMode: "loose"` still prints).
 
 ### trailingSlash
 
@@ -240,7 +239,7 @@ type QueryParamsMode = "default" | "strict" | "loose";
 | ----------- | ------------------------- | -------------------------------- | ---------------------------------------- |
 | `"default"` | accepted — the URL still matches | **dropped** | no |
 | `"strict"` | rejected — the URL does not match | **dropped** | no |
-| `"loose"` | accepted | kept | yes, unless it is named like one of the route's path params |
+| `"loose"` | accepted | kept | yes |
 
 **One rule behind the table: a key the mode does not PRINT does not
 enter `state.search` — from either direction.** So under `"default"` /
@@ -263,11 +262,13 @@ resolves to `t` instead of failing. It simply does not turn `foo` into state.
 
 The key is DROPPED, not moved — it does not fall back into `state.params`.
 
-Under `"loose"` an undeclared key named like one of the route's path params
-escapes the rule: it is kept in `state.search` and not printed. On a route
-`/u/:id`, `start("/u/1?id=x")` commits `search` `{ id: "x" }` at `path`
-`"/u/1"`, and `navigate("u", { id: "2" }, { id: "x" })` commits the same
-`search` at `"/u/2"`.
+Under `"loose"` an undeclared key named like one of the route's path params is
+printed like any other, and the slot keeps its own value: on a route `/u/:id`,
+`start("/u/1?id=x")` commits `params` `{ id: "1" }` and `search` `{ id: "x" }`
+at `path` `"/u/1?id=x"`. A navigation that changes only such a key re-enters
+the route from the segment that declares the slot, so the guards of that
+segment and of the segments below it run. A slot of the root path belongs to no
+segment, so a change of a key named like it re-enters nothing.
 
 The rule reads key NAMES, not values. A value the query format prints as no
 key — an empty array in every `arrayFormat`, `null` under
