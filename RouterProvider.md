@@ -344,7 +344,7 @@ Component does not generate its own events. All routing events are handled via `
 
 ### Guarantees
 
-- Single subscription to router on mount
+- Subscribes to the router on mount; every `useRoute()` under it reads that subscription (Solid's provider also holds the active-name selector of its `<Link>`s and a listener that delivers their answers — see [Solid Integration](./Solid-Integration#active-route-detection))
 - Automatic unsubscription on unmount
 - Synchronous context update on navigation
 

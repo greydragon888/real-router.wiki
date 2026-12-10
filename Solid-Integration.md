@@ -163,7 +163,7 @@ React and Preact use 3 contexts (Router, Navigator, Route). Solid uses **2**:
 | `RouterContext` | `{ router: Router, navigator: Navigator, routeSelector: (name: string) => boolean }` — all stable; `routeSelector` tracks reactively internally |
 | `RouteContext` | `Accessor<RouteState>` — reactive signal |
 
-Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together. `routeSelector` is a `createSelector`-backed predicate used by `<Link>` fast path for O(1) active-route detection.
+Navigator is merged into RouterContext because Solid has no re-render penalty for bundling stable values together. `routeSelector(name)` is the predicate the `<Link>` fast path reads: what `router.isActiveRoute(name)` answers, asked again on every navigation (`false` for `""`), and a read inside a tracking scope re-runs when that answer changes — see [Active Route Detection](#active-route-detection).
 
 ### 4. No Memoization Primitives
 
@@ -560,11 +560,15 @@ createEffect(() => {
 
 Signal-based hooks (`useRoute`, `useRouteNode`) remain available for simpler use cases where full-object reactivity is acceptable.
 
-## O(1) Active Route Detection
+## Active Route Detection
 
-`RouterProvider` creates a shared `createSelector` with prefix-based route name matching. `Link` components use this selector instead of per-link subscriptions — on navigation, only the previously-active and newly-active links update (2 instead of n).
+`RouterProvider` builds `routeSelector` over the active-name selector of `@real-router/sources` (`createActiveNameSelector`), which every adapter's default-options `<Link>` shares: one router subscription for any number of link names. On each navigation it asks `router.isActiveRoute(name)` once per name a link shows, so a link to a route that declares `forwardTo` is lit on the page the forward lands on ([#2947](https://github.com/greydragon888/real-router/issues/2947)). Only the links whose answer changed update.
 
-Links with `activeStrict: true`, custom `routeParams`, or `ignoreQueryParams: false` fall back to per-link `createActiveRouteSource` subscriptions.
+The answers reach the links in the batch that writes `useRoute()`, so a computation reading both sees them agree: a subtree shown on a `routeSelector` answer mounts with the route it is shown for, and link classes are written before the effects that read `useRoute()`. Next to the selector the provider holds its route source and a listener that delivers answers on a navigation that leaves `useRoute()` as it was — three router subscriptions in all.
+
+> **Wrap route subtrees in an `ErrorBoundary`.** A computation that throws in that batch with no `ErrorBoundary` above it makes Solid drop the rest of the batch, and later navigations do not run the dropped computations again — link classes included.
+
+Links with `activeStrict: true`, `ignoreQueryParams: false`, custom `routeParams` or `routeSearch`, a `hash`, or a `to` descriptor fall back to `createActiveRouteSource`.
 
 > **Slow-path reactivity limitation**: On the slow path, `routeName`, `routeParams`, `activeStrict`, and `ignoreQueryParams` are captured at component init time and are **not reactive**. If a parent dynamically changes these props, the active class won't update. Use static props on Link, or force a fresh mount per route via `<Show keyed>` (Solid has no React-style `key` prop on components — passing `key={...}` to Link is silently ignored):
 >

@@ -406,8 +406,8 @@ await router.navigate("s2", {});    // commits /d2/5
 router.isActiveRoute("s2", {});     // true — d2 is the page an s2 link lands on
 ```
 
-A `<Link>` to `s2` with default props is not lit there: it compares route names
-only ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+A `<Link>` to `s2` is lit there too: its active state is this predicate, asked
+again on every navigation ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
 
 It is a **fallback**, evaluated only when the literal comparison says no, so a
 section link stays lit while a sibling page is open:

@@ -400,7 +400,7 @@ export function useIsActiveRoute(
 **Key points:**
 
 1. **No external params stabilization needed.** The builder hashes params via `canonicalJson` internally, so inline objects like `{ id: "123" }` resolve to the same cached source as long as their shape matches. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` also hit the same entry. Wrapping the call in the framework's memo (as above) skips the hashing on renders where nothing changed.
-2. The source checks route relationships via `areRoutesRelated()` before calling `router.isActiveRoute()`. If neither the current nor previous route is related to the tracked route, the update is skipped entirely.
+2. The source asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes — a forward outside the link's own subtree (`home` → `dashboard`) included ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
 3. `strict: false` (default) means `"users"` is considered active when the current route is `"users.profile"` (descendant). `strict: true` requires an exact match.
 4. `destroy()` on the returned source is a no-op — shared instance per canonical args.
 
@@ -643,9 +643,9 @@ Third-party adapters can depend on these via the `shared/dom-utils/` symlink (sa
 
 ### Fast-path vs slow-path active detection
 
-Solid pioneered a `createSelector`-based fast path for links with simple args (no params, `activeStrict: false`, `ignoreQueryParams: true`). All other configurations fall through to `createActiveRouteSource`.
+Links with default args (a non-empty name, no params, no search, no hash, `activeStrict: false`, `ignoreQueryParams: true`) take a fast path; all other configurations fall through to `createActiveRouteSource`.
 
-The pattern is now framework-agnostic via `createActiveNameSelector(router)` in `@real-router/sources` — one shared `router.subscribe` handle services any number of distinct `routeName` listeners, notifying only names whose active status actually flipped.
+The fast path is `createActiveNameSelector(router)` in `@real-router/sources` — one shared `router.subscribe` handle services any number of distinct `routeName` listeners. On each navigation it asks `router.isActiveRoute(name)` once per subscribed name and notifies only names whose answer flipped.
 
 ```typescript
 interface ActiveNameSelector {
@@ -664,7 +664,7 @@ Per-router cached. `destroy()` is a no-op.
 **When NOT to opt in:** custom `routeParams`, strict matching, or `ignoreQueryParams: false`. Use `createActiveRouteSource` for those — its cache handles the full argument surface.
 
 ```tsx
-// @real-router/solid — Link.tsx (simplified, uses inline equivalent in RouterProvider)
+// @real-router/solid — Link.tsx (simplified; RouterProvider builds `routeSelector` over the selector)
 const useFastPath =
   props.hash === undefined &&
   !props.activeStrict &&
@@ -722,13 +722,13 @@ unsub();
 | Metric                                     | Slow path                                  | Fast path                          |
 | ------------------------------------------ | ------------------------------------------ | ---------------------------------- |
 | `router.subscribe` handles                 | M (one per distinct cached source key)    | 1 (per-router shared selector)     |
-| `areRoutesRelated()` calls per navigation  | 2 × M (each source pre-filters separately) | 2 × M (one map iteration per nav)  |
+| `router.isActiveRoute()` calls per navigation | M (each source asks once)              | M (once per subscribed name)       |
 | `BaseSource` instances retained            | M                                          | 0 (selector has its own state)     |
 | Allocation per Link mount                  | 1 cached source lookup + N=1 listener      | 1 selector lookup + 1 listener     |
 
 The fast path wins on `router.subscribe` handle count (1 vs M), which matters when M grows — but the per-navigation work is identical (still O(M)) because both have to evaluate every watched name. The real saving is in **router-level subscription pressure** and **`BaseSource` instances retained**: for 1000 Links sharing 20 names, slow path keeps 20 BaseSource instances live, fast path keeps 0.
 
-> **Mixing is supported.** A Link that needs custom params or strict matching can keep `createActiveRouteSource` while sibling Links use `createActiveNameSelector` — they're independent per-router caches. Adapter implementations can branch at the Link level on default-vs-custom options (see `@real-router/solid` for a reference implementation in `RouterProvider.tsx`).
+> **Mixing is supported.** A Link that needs custom params or strict matching can keep `createActiveRouteSource` while sibling Links use `createActiveNameSelector` — they're independent per-router caches. Adapter implementations can branch at the Link level on default-vs-custom options (`createActiveSource` in `@real-router/sources` is that branch, and React, Preact, Vue, Svelte and Angular call it).
 
 ### Click handling rules (applies to all frameworks)
 
@@ -1044,7 +1044,7 @@ export function createErrorBoundaryStore(router: Router) {
   };
 }
 
-// 7. Link fast-path — O(1) active-name selector shared across all Link components.
+// 7. Link fast-path — one active-name selector shared across all Link components.
 //    Use only for Links with default options (no custom params, non-strict, ignore query).
 export function createLinkActiveSelector(router: Router) {
   const selector = createActiveNameSelector(router);
@@ -1076,9 +1076,9 @@ The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRo
 
 `createRouteNodeSource` caches the filter function per `(router, nodeName)` pair. Multiple sources for the same node on the same router share a single filter function.
 
-### areRoutesRelated optimization
+### Active state asks core on every navigation
 
-`createActiveRouteSource` uses `areRoutesRelated(routeName, currentRoute)` as a fast pre-check before calling `router.isActiveRoute()`. If neither the new nor the previous route is related (ancestor/descendant), the `isActiveRoute` call is skipped entirely. This avoids unnecessary computation for navigations in unrelated parts of the route tree.
+`createActiveRouteSource` and `createActiveNameSelector` ask `router.isActiveRoute()` on every navigation; neither filters by route names first. A name comparison cannot see `forwardTo`: a link to `home`, which forwards to `dashboard`, is lit on `dashboard`, a page outside its own subtree ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
 
 ---
 

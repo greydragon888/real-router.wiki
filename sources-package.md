@@ -237,7 +237,7 @@ Creates a source that tracks whether a specific route is currently active. Retur
 
 A value `canonicalJson` refuses — a `BigInt`, a circular reference, a function, a symbol, a number that is not finite, `undefined` or a hole in an array that is a bag value or an element of such an array, or an object other than a plain one, an array or a `Date` — bypasses the cache and produces a fresh non-cached source for that specific call (practical route params are primitives, Dates and plain objects, so this fallback is rare).
 
-Optimized to skip router's `isActiveRoute()` call entirely when neither the current nor previous route is related to the tracked route name.
+Asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes, so a link to a route that forwards outside its own subtree follows the forward ([#2947](https://github.com/greydragon888/real-router/issues/2947)). A source for `""` is not asked again: core answers `""` with a constant `false`.
 
 `destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
@@ -545,7 +545,7 @@ slow path preserves the router's answer.
 
 ### `createActiveNameSelector(router)`
 
-O(1) active-name selector. One shared `router.subscribe` handle services any number of distinct `routeName` listeners — `N` `Link` components with different names produce ONE router subscription, not `N`.
+Shared active-name selector. One shared `router.subscribe` handle services any number of distinct `routeName` listeners — `N` `Link` components with different names produce ONE router subscription, not `N`.
 
 **Signature:**
 
@@ -561,9 +561,9 @@ interface ActiveNameSelector {
 
 **Per-router cached.** `destroy()` is a no-op.
 
-**When to use:** `Link` components with default options — no custom `params`, `activeStrict: false`, `ignoreQueryParams: true`. Fast-path for the common navigation-link case. On each transition, iterates only over subscribed names and notifies only those whose active status actually flipped.
+**When to use:** `Link` components with default options — a non-empty name, no `params`, no `search`, no `hash`, `activeStrict: false`, `ignoreQueryParams: true`. Fast-path for the common navigation-link case. On each transition, asks `router.isActiveRoute(name)` once per subscribed name, not once per listener, and notifies only the names whose answer flipped. `isActive(name)` answers a subscribed name with the answer it holds — taken at subscribe and on each transition — and asks core for any other; `""` is `true` while the router has a state. With no state nothing is asked: a name is `false`, except one subscribed before `stop()`, which keeps the answer of the latest transition.
 
-**When NOT to use:** custom params, strict matching, or `ignoreQueryParams: false`. Use `createActiveRouteSource` for those cases — its cache handles the full argument surface.
+**When NOT to use:** custom params or search, a hash, strict matching, or `ignoreQueryParams: false`. Use `createActiveRouteSource` for those cases — its cache handles the full argument surface.
 
 **Example:**
 
@@ -580,7 +580,7 @@ const unsub = selector.subscribe("users", () => {
 unsub();
 ```
 
-**Integration status:** currently used inline by `@real-router/solid`'s `RouterProvider` via its `routeSelector` pattern. Other adapters can opt in for Link-heavy UIs (framework-agnostic port of that approach).
+**Integration status:** every adapter's default-options `<Link>` reads it — React, Preact, Vue, Svelte and Angular through [`createActiveSource`](#createactivesourcerouter-routename-params-search-strict-ignorequeryparams-hash), Solid through the `routeSelector` its `RouterProvider` builds over it.
 
 ---
 

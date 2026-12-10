@@ -336,9 +336,9 @@ const routes: Route<{ auth: AuthService }>[] = [
 > `forwardTo` skips that step by an O(1) check. Keep the callback cheap, and memoize
 > inside it if resolving the target is expensive.
 >
-> A `<Link>`'s active state does not follow `forwardTo` the same way: with default
-> props it compares route names only, so a link pointing at a forwarding route is not
-> lit on its destination page ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+> A `<Link>`'s active state is the same predicate, asked again on every navigation
+> while the link is mounted, so a link pointing at a forwarding route is lit on its
+> destination page ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
 
 ### With Parameter Encoding/Decoding
 
