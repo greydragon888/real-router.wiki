@@ -147,7 +147,7 @@ const router = createRouter<AppDependencies>(routes, options, { store, api });
 | `caseSensitive`      | `boolean`                                        | `true`       | Case-sensitive path matching (insensitive is opt-in) |
 | `urlParamsEncoding`  | `"default" \| "uri" \| "uriComponent" \| "none"` | `"default"`  | URL parameter encoding      |
 | `queryParamsMode`    | `QueryParamsMode`                                | `"loose"`    | Query parameters mode       |
-| `queryParams`        | `QueryParamsOptions`                             | `undefined`  | Query parsing settings      |
+| `queryParams`        | `QueryParamsOptions`                             | [the format defaults](./RouterOptions#queryparams) | Query parsing settings      |
 | `allowNotFound`      | `boolean`                                        | `true`       | Commit `UNKNOWN_ROUTE` for an unmatched URL |
 | `rewritePathOnMatch` | `boolean`                                        | `true`       | Rewrite path on match       |
 | `logger`             | `Partial<LoggerConfig>`                          | `undefined`  | Logger configuration — **per router**, see below |
