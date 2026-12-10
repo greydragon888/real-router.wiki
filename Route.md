@@ -329,16 +329,16 @@ const routes: Route<{ auth: AuthService }>[] = [
 > **Callback contract.** The callback must be **synchronous** and **side-effect-free**.
 > Unlike static `forwardTo` strings — whose chains are resolved once and cached — a
 > callback is **not** cached by the router: it runs on every navigation through the
-> source route. Keep it cheap, and memoize inside the callback if resolving the target
-> is expensive.
+> source route, and on every `isActiveRoute()` call that names the source route while
+> the literal comparison says no. `isActiveRoute` resolves `forwardTo` to answer for
+> the page the source route lands on ([isActiveRoute](./isActiveRoute#routes-that-forward-elsewhere)),
+> and a dynamic target is only knowable by calling the callback. A name without
+> `forwardTo` skips that step by an O(1) check. Keep the callback cheap, and memoize
+> inside it if resolving the target is expensive.
 >
-> **Planned change — not yet released.** A future release makes `isActiveRoute` resolve
-> `forwardTo`, so that a `<Link>` pointing at a forwarding route highlights on its
-> destination page. Because a dynamic target is only knowable by calling the callback,
-> it will then also run while rendering such a link — i.e. per navigation **and** per
-> render of a link to a forwarding route. Links to routes without `forwardTo` are
-> unaffected (skipped by an O(1) check). The contract above is unchanged; only the call
-> frequency grows. This note will be folded into the text above when the change ships.
+> A `<Link>`'s active state does not follow `forwardTo` the same way: with default
+> props it compares route names only, so a link pointing at a forwarding route is not
+> lit on its destination page ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
 
 ### With Parameter Encoding/Decoding
 
