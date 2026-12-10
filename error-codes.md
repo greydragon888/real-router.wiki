@@ -85,7 +85,7 @@ if (!router.isActive()) {
   - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state
   - `navigation-plugin` navigate handler emits `$$error`, takes the browser back to the entry the navigation started from and rejects `event.intercept()` for a navigation that stays in the document. A navigation that would load a new document is left to the browser and raises nothing
 
-**How to fix / observe**: Ensure the route exists, enable `allowNotFound`, or subscribe to `onTransitionError` for strict-mode entry-point failures.
+**How to fix / observe**: Ensure the route exists. For a URL no route matches, `allowNotFound` commits `UNKNOWN_ROUTE` instead; a name no route has is refused under either value. Subscribe to `onTransitionError` for strict-mode entry-point failures.
 
 ⚠ **`allowNotFound` does not reach a dynamic `forwardTo` naming a route that does not exist.** That case is refused upstream of the not-found fallback with `[router] Route "{name}" does not exist` — a plain `Error` with **no `code`**, so it is not this code at all. Measured: identical with the option on and off.
 
