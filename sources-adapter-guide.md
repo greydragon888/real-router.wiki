@@ -565,7 +565,7 @@ No local `useState(dismissedVersion)`. No local `resetError` closure. The shared
 
 The `Link` component is the centerpiece of every adapter. It combines three concerns:
 
-1. **URL derivation** — `buildUrl` (with `@real-router/browser-plugin`) or `buildPath` fallback.
+1. **URL derivation** — `buildUrl` when a URL plugin added it; without one, the route resolved through `forwardState` and printed with `buildPathResolved`, so a `forwardTo` source links to its target.
 2. **Active-route tracking** — `createActiveRouteSource` via the bridge from Step 2.
 3. **Click handling** — `router.navigate()` with modifier-key filtering (`shouldNavigate`) and anchor-`target` deferral (`targetsAnotherContext`), both from `shared/dom-utils`.
 
@@ -636,7 +636,7 @@ The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every ad
 | `shouldNavigate(evt)` | Returns `false` for middle-click, Ctrl/Cmd/Shift/Alt + click, non-left buttons. Prevents hijacking browser-native "open in new tab" behavior. |
 | `targetsAnotherContext(target)` | Returns `true` for any anchor `target` but unset / `""` / `_self` — `_blank`, `_parent`, `_top`, a named frame. Those name a browsing context the router cannot reach, so the click belongs to the browser. Ask it only about an `<a>`: the attribute is inert elsewhere. |
 | `anchorTargetsAnotherContext(element)` | The same question about an element, for a directive/action form that attaches to markup the consumer wrote and has no prop to read. Narrows with `tagName === "A"` rather than `instanceof HTMLAnchorElement`, so an anchor from an iframe `contentDocument` or a micro-frontend still answers; anything that is not an HTML anchor answers `false`. |
-| `buildHref(router, routeName, params)` | Tries `router.buildUrl` (if the browser-plugin added it) first, falls back to `router.buildPath`. Returns `undefined` for invalid route names, logs a console error. |
+| `buildHref(router, routeName, params, search?, hash?)` | Tries `router.buildUrl` (if a URL plugin added it) first. Without one, resolves the route through `forwardState` and prints it with `buildPathResolved`; `router.buildPath` answers only when that resolution throws. Returns `undefined` for invalid route names, logs a console error. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
 
 Third-party adapters can depend on these via the `shared/dom-utils/` symlink (same as the official adapters) or copy the small helpers inline.
