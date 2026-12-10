@@ -800,6 +800,42 @@ getter, a `Proxy` trap — throws out of the call.
 ⚠ Read `then` once. A second read is a second question to application code, and a
 `then` that answers it differently is judged on one value and run on another.
 
+## Handing Out a Promise of Your Own
+
+A plugin method that returns a promise of its own — a refusal it raises, the
+result of an `async` body — hands it to application code that awaits it or drops
+it. Dropped, its rejection reaches the platform as `unhandledRejection`, or nobody
+sees it. `start()` takes its own promise by one policy, and core publishes the
+function it calls:
+
+```typescript
+import { getPluginApi } from "@real-router/core/api";
+import { reportUnawaited } from "@real-router/core/utils";
+
+const { logger } = getPluginApi(router);
+
+function load(): Promise<void> {
+  return reportUnawaited(loadAll(), logger, "my-plugin", "Unexpected load error");
+}
+```
+
+The promise `reportUnawaited` returns settles as the one you pass and never
+reaches the platform as unhandled. A rejection core does not expect goes to
+`logger.error(context, message, error)` only when nothing subscribed to the
+promise by then: an `await`, `.then()`, `.catch()` or `.finally()` attached
+before the caller yields always counts, and that caller owns the rejection.
+
+`isExpectedRejection(error)`, from the same subpath, is the predicate the net
+asks: `true` for a `RouterError` of this copy of core whose code is an expected,
+caller-owned outcome — a cancelled navigation, a guard's refusal, the state
+already current, and others. Compose your own "expected" from it rather than
+comparing codes.
+
+⚠ Not for a promise of core's `navigate` family, nor for one that rejects with
+its rejection, as an `async` function awaiting it does: core logs that rejection
+whether or not anything catches it, so a second net logs it twice. Hand that
+promise out as it is.
+
 ## Plugins vs Guards
 
 The distinction matters when you're deciding where to put logic.
