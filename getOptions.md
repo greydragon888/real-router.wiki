@@ -125,7 +125,7 @@ Options are set at `createRouter()`, and the router has no setter for them. For 
 - **Read-only**: Returns the frozen options object. This is a cheap operation — no cloning or object allocation.
 - **No disposed check**: `getOptions()` does not check whether the router has been disposed. It is a read-only accessor that simply returns the stored reference.
 - **No validation**: No argument validation is performed (the method takes no arguments).
-- **Frozen where the router owns it**: the returned object is frozen, and so are the `limits`, `defaultParams` and `defaultSearch` objects you passed — the router keeps a frozen copy of each, one level deep. A nested value inside one, and `queryParams`, are still your objects; the router reads `queryParams` through a snapshot taken at `createRouter()`.
+- **Frozen where the router owns it**: the returned object is frozen, and so are the `limits`, `defaultParams` and `defaultSearch` objects you passed — the router keeps a frozen copy of each, one level deep. The defaults it uses for a `defaultParams`, `defaultSearch` or `queryParams` you did not pass are frozen too. A nested value inside one, and a `queryParams` you passed, are still your objects; the router reads `queryParams` through a snapshot taken at `createRouter()`.
 - **Works in any router state**: Available before `start()`, after `start()`, and even after `dispose()`.
 
 ### Test Examples
