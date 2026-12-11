@@ -11,9 +11,11 @@
 //   4. prose paths              — examples/... written outside a link (shell commands)
 //   5. internal-doc links       — CLAUDE.md / ARCHITECTURE.md / .claude/ are unreachable
 //                                 for a reader and must not be linked
+//   6. README links into here   — the page and the heading of each wiki URL in the
+//                                 monorepo's README.md and packages/*/README.md
 //
-// Checks 3-5 need the monorepo. It is looked up at $REAL_ROUTER_ROOT, then at
-// ../real-router next to this checkout; if neither exists they are skipped and
+// Checks 3, 4 and 6 need the monorepo. It is looked up at $REAL_ROUTER_ROOT, then
+// at ../real-router next to this checkout; if neither exists they are skipped and
 // said so, rather than silently passing.
 
 import fs from "node:fs";
@@ -147,6 +149,44 @@ for (const file of pages) {
   }
 }
 
+// ---- 6: the monorepo's READMEs, linking here ----------------------------------
+// The monorepo's READMEs send their readers to the pages and headings of this
+// wiki, so a heading renamed here breaks a link with no edit there. GitHub opens
+// a wiki page whatever the case of the name in the URL (`wiki/navigation-plugin`
+// is `Navigation-Plugin`), so the name is matched without case; the heading is
+// matched as check 2 matches it. A URL is read anywhere in the file, a fenced
+// block included: a reader copies it from there as well.
+const WIKI_URL =
+  /github\.com\/greydragon888\/real-router\/wiki(?:\/([^\s)#"'<>]+))?(#[^\s)"'<>]*)?/g;
+const pageOfName = new Map(
+  [...pageNames].map((name) => [name.toLowerCase(), name]),
+);
+const readmes =
+  ROOT && fs.existsSync(path.join(ROOT, "packages"))
+    ? [
+        "README.md",
+        ...fs
+          .readdirSync(path.join(ROOT, "packages"))
+          .sort()
+          .map((pkg) => `packages/${pkg}/README.md`),
+      ].filter((file) => fs.existsSync(path.join(ROOT, file)))
+    : [];
+
+for (const file of readmes) {
+  const text = fs.readFileSync(path.join(ROOT, file), "utf8");
+  for (const m of text.matchAll(WIKI_URL)) {
+    const [, target = "Home", hash] = m;
+    const line = lineOf(text, m.index);
+    const page = pageOfName.get(target.toLowerCase());
+
+    if (page === undefined) {
+      report("readme", file, line, `no such page: ${target}`);
+    } else if (hash && !slugsOf.get(page).has(hash.slice(1).toLowerCase())) {
+      report("readme", file, line, `no such heading: ${target}${hash}`);
+    }
+  }
+}
+
 // ---- output ------------------------------------------------------------------
 const KINDS = {
   link: "broken page links",
@@ -154,6 +194,7 @@ const KINDS = {
   "repo-path": "monorepo paths that no longer exist",
   "prose-path": "paths in prose/commands that no longer exist",
   "internal-doc": "links into internal repo docs",
+  readme: "README links into the wiki that resolve nowhere",
 };
 
 if (!QUIET) {
@@ -166,8 +207,8 @@ if (!QUIET) {
 }
 
 const scope = ROOT
-  ? `${pages.length} pages, monorepo at ${path.relative(WIKI, ROOT) || ROOT}`
-  : `${pages.length} pages; monorepo not found — path checks SKIPPED ` +
+  ? `${pages.length} pages, ${readmes.length} READMEs, monorepo at ${path.relative(WIKI, ROOT) || ROOT}`
+  : `${pages.length} pages; monorepo not found — path and README checks SKIPPED ` +
     `(set REAL_ROUTER_ROOT or clone next to this wiki)`;
 
 console.log(
