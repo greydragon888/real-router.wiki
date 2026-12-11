@@ -54,7 +54,7 @@ await router.start("/");
 | Dependencies  | `setDependency` args, dependency name format, full store structure                                                                                                                            |
 | Plugins       | Plugin count vs `maxPlugins` limit, plugin hook names                                                                                                                                         |
 | Lifecycle     | Guard/hook handler type, count vs `maxLifecycleHandlers`; warns on a guard answering neither `true` nor `false`, and on an async guard in a synchronous check                                 |
-| Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation                                       |
+| Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation; warns once per bag when a `defaultParams` / `defaultSearch` bag changed after registration, on the next `navigateToDefault` — which still uses the copy the router took at construction |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
 | Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
 | Retrospective | Existing route tree integrity, `forwardTo` consistency, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
@@ -85,7 +85,7 @@ Examples:
 | `ReferenceError` | Resource not found (route, dependency)                             |
 | `RangeError`     | Limit exceeded (maxPlugins, maxLifecycleHandlers, maxDependencies) |
 
-Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`.
+Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`: the pass runs over what is already registered, and no method was called.
 
 The forward-chain checks are a third spelling: they hand the map to core's `resolveForwardChain`, so a cycle or an over-deep chain is refused by CORE, with core's own `[router]` prefix ([#2456](https://github.com/greydragon888/real-router/issues/2456)) — on `add`, `replace` and `update` alike.
 
