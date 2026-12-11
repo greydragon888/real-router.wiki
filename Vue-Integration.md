@@ -282,10 +282,16 @@ Output structure:
 dist/
 ├── esm/
 │   ├── index.mjs
-│   └── index.d.mts
+│   ├── index.d.mts
+│   ├── ssr.mjs
+│   ├── ssr.d.mts
+│   └── <module>-<hash>.mjs  # Shared chunk
 └── cjs/
     ├── index.js
-    └── index.d.ts
+    ├── index.d.ts
+    ├── ssr.js
+    ├── ssr.d.ts
+    └── <module>-<hash>.js
 ```
 
 ---

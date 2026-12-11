@@ -228,12 +228,17 @@ Multi-entry config produces shared chunks for code used across entries:
 ```
 dist/
 ├── esm/
-│   ├── index.mjs           # Main (React 19.2+)
-│   ├── legacy.mjs          # Legacy (React 18+)
-│   ├── ink.mjs             # Ink (terminal)
-│   └── chunk-*.mjs         # Shared hooks / utilities
+│   ├── index.mjs                # Main (React 19.2+)
+│   ├── ssr.mjs                  # SSR-feature subpath
+│   ├── legacy.mjs               # Legacy (React 18+)
+│   ├── legacy.ssr.mjs           # Legacy SSR subset
+│   ├── ink.mjs                  # Ink (terminal)
+│   ├── index.react-server.mjs   # Root under `react-server`: types only
+│   ├── ssr.react-server.mjs     # /ssr under `react-server`: types only
+│   ├── <entry>.d.mts            # Types of each entry
+│   └── <module>-<hash>.mjs      # Shared code
 └── cjs/
-    └── (same layout)
+    └── (same layout as .js / .d.ts; no export condition reaches cjs/ink.js)
 ```
 
 Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based `RouteView`.

@@ -318,11 +318,15 @@ Output structure:
 
 ```
 dist/
-├── esm2022/                        # Individual partial-Ivy compiled files
 ├── fesm2022/
-│   └── real-router-angular.mjs     # Flat ESM bundle
-├── index.d.ts                      # Root type declarations
-└── package.json
+│   ├── real-router-angular.mjs       # Flat ESM bundle, main entry
+│   └── real-router-angular-ssr.mjs   # Flat ESM bundle, /ssr entry
+├── types/
+│   ├── real-router-angular.d.ts
+│   └── real-router-angular-ssr.d.ts
+├── package.json
+└── ssr/
+    └── package.json                  # Manifest of the /ssr secondary entry
 ```
 
 **FESM2022 is ESM-only** -- the Angular adapter does not ship a CJS build (unlike React/Preact/Solid/Vue). Partial Ivy artifacts are linked at the consuming application's build time.

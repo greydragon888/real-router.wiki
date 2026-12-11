@@ -247,12 +247,13 @@ dist/
 │   ├── index.d.mts
 │   ├── ssr.mjs
 │   ├── ssr.d.mts
-│   └── useRoute-*.mjs       # Shared chunk
+│   └── <module>-<hash>.mjs  # Shared chunk
 └── cjs/
     ├── index.js
     ├── index.d.ts
     ├── ssr.js
-    └── ssr.d.ts
+    ├── ssr.d.ts
+    └── <module>-<hash>.js
 ```
 
 ---
