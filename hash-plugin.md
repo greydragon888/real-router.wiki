@@ -131,9 +131,9 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 
 | Method/Property | Signature | Purpose |
 | --------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| `buildUrl` | `(name: string, params?: Params, search?: SearchParams) => string` | Builds full URL with base and hash prefix. Query channel at position 3 (RFC-4 M2) |
+| `buildUrl` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string` | Builds full URL with base and hash prefix. Query channel at position 3; `options.hash` is ignored ([§9](#9-limitations-and-known-issues)) |
 | `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state |
-| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams) => void` | Replaces `history.state` without navigation. Query channel at position 3 (RFC-4 M2). Does **not** preserve the hash — the hash IS the route |
+| `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void` | Replaces `history.state` without navigation. Query channel at position 3; `options.hash` is ignored. Does **not** preserve the hash — the hash IS the route |
 
 Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot build the address bar from a different state than `history.state`. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
@@ -205,6 +205,13 @@ if (isState(history.state)) {
 }
 ```
 
+### Types
+
+| Type | Description |
+| ------------------- | ----------- |
+| `HashPluginOptions` | The options of `hashPluginFactory` ([§3](#3-configuration-options)) |
+| `Browser` | The history and location the plugin drives: `pushState`, `replaceState`, `addPopstateListener`, `addHashChangeListener`, `getHash`, `getLocation`, and the optional `getState` and `go`. `hashPluginFactory(options?, browser?)` takes one as its second argument in place of the window's — a test double, say |
+
 ## 6. Side Effects
 
 ### Browser APIs
@@ -225,6 +232,7 @@ The plugin is SSR-safe:
 - Automatically detects absence of `window`/`history`
 - In non-browser environment returns fallback implementation with no-op methods
 - Warns once on first method call in SSR
+- `buildUrl` and `matchUrl` read nothing from the browser, so they answer on the server as they do in the browser
 
 ## 7. Integration with Other Plugins
 
