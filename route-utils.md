@@ -1,6 +1,6 @@
 # @real-router/route-utils
 
-Route tree queries and segment testing utilities. Pre-computed lookups for ancestor chains and siblings, plus regex-based segment matching with currying support.
+Route tree queries and segment testing utilities. Pre-computed lookups for ancestor chains and siblings, plus dot-bounded segment matching with currying support.
 
 ## Overview
 
