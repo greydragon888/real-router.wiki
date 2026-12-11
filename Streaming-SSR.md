@@ -34,7 +34,7 @@ The first byte (TTFB) is bounded by critical data resolution time, not by the sl
 
 ## Minimal Setup
 
-Three files, no router-specific streaming wrappers.
+The router's streaming API is `defer()` in the loader and `<Await>` / `useDeferred` in the page; streaming itself is React 19's `renderToReadableStream` and `<Suspense>`.
 
 ### Loader — `defer({ critical, deferred })` (`src/router/loaders.ts`)
 
