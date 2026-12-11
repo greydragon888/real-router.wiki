@@ -61,7 +61,7 @@ The result: the core contains all routing logic, and each adapter is a thin tran
 
 ### Cross-Platform
 
-**One config, every platform.** The same route definitions, guards, and plugins work across web (React), mobile (React Native), desktop (Electron), and server (SSR). Only the set of plugins differs — `browser-plugin` for browsers, nothing for SSR, a future `in-memory-plugin` for environments with no URL API at all.
+**One config, every platform.** The same route definitions, guards, and plugins work across web (React), mobile (React Native), desktop (Electron), and server (SSR). Only the set of plugins differs — `browser-plugin` for browsers, nothing for SSR, [`memory-plugin`](./memory-plugin) for environments with no URL API at all.
 
 **SSR without special modes.** The core has zero browser dependencies — no `window`, no `history`, no DOM. Server-side rendering isn't a special mode to enable. You call `start(url)` with a string, and the router resolves it. Same guards, same plugins, same behavior. See [Server-Side Rendering](./ssr).
 
@@ -113,7 +113,7 @@ expect(router.getState()?.params.id).toBe("42");
 
 It's not that other teams made a mistake. Framework-specific routers evolved from a different mental model: **URL → Component**. The router decides what to render. This is convenient when you have one framework and want tight integration.
 
-The cost appears later. Routing logic leaks into components (`useParams()` + `useEffect()` + `fetch()` chains). Testing requires rendering. SSR requires escape hatches. Migration means rewriting everything. And the router itself becomes harder to optimize — because it's tangled with the framework's rendering cycle.
+The cost appears later. Data loading either leaks into components (`useParams()` + `useEffect()` + `fetch()` chains) or moves into the router as a per-route `loader` — React Router and TanStack Router take that path, and it is part of the compensation tax below. Testing requires rendering. SSR requires escape hatches. Migration means rewriting everything. And the router itself becomes harder to optimize — because it's tangled with the framework's rendering cycle.
 
 Real Router pays the design cost upfront: a clean separation between routing (data) and rendering (view). The result is a router that is simpler to reason about, simpler to test, and works everywhere.
 

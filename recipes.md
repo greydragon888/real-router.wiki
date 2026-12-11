@@ -91,7 +91,10 @@ const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
       const loadData = getRouteConfig(toState.name)?.loadData as
         | LoadData
         | undefined;
-      loadData?.(toState.params, toState.search, getDep("api"));
+
+      // Return the load: the router reports its rejection through the
+      // logger, and a load nobody holds becomes an unhandled rejection.
+      return loadData?.(toState.params, toState.search, getDep("api"));
     },
   };
 };
@@ -174,10 +177,22 @@ const dataLifecyclePlugin: PluginFactory<Dependencies> = (router, getDep) => {
       const loadData = getRouteConfig(toState.name)?.loadData as
         | LoadData
         | undefined;
-      if (loadData) {
-        abortController = new AbortController();
-        loadData(toState.params, toState.search, api, abortController.signal);
-      }
+      if (!loadData) return;
+
+      const controller = new AbortController();
+
+      abortController = controller;
+
+      // Returned, so the router logs a failed load; a load aborted on leave
+      // is not a failure
+      return loadData(
+        toState.params,
+        toState.search,
+        api,
+        controller.signal,
+      ).catch((error: unknown) => {
+        if (!controller.signal.aborted) throw error;
+      });
     },
   };
 };
@@ -241,7 +256,8 @@ const loaders: Record<string, Loader> = {
 
 const dataPlugin: PluginFactory = () => ({
   onTransitionSuccess(toState) {
-    loaders[toState.name]?.(toState.params, toState.search);
+    // Returned, so the router logs a failed load
+    return loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 
@@ -293,7 +309,7 @@ const dataPlugin: PluginFactory = () => ({
       return;
     }
 
-    loaders[toState.name]?.(toState.params, toState.search);
+    return loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 ```
@@ -332,7 +348,7 @@ const dataLifecyclePlugin: PluginFactory = () => ({
     }
 
     // 2. Load new route's data
-    loaders[toState.name]?.(toState.params, toState.search);
+    return loaders[toState.name]?.(toState.params, toState.search);
   },
 });
 ```

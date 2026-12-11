@@ -251,16 +251,16 @@ hydrateRoot(
 
 ## Comparison with Other Routers
 
-### React Router v7 / Remix — `defer()` + `<Await>`
+### React Router — a promise in the loader + `<Await>`
 
 <!-- doc-code: skip — React Router's loader and component, for comparison -->
 ```tsx
-// loader
+// loader — awaits the critical part, returns the deferred part as a promise
 export async function loader() {
-  return defer({
+  return {
     critical: await fetchCritical(),
-    deferred: fetchDeferred(),
-  });
+    deferred: fetchDeferred(), // not awaited
+  };
 }
 
 // component
@@ -277,9 +277,9 @@ return (
 );
 ```
 
-`defer()` is a marker that tells RR7 to wait on critical fields and stream deferred ones. `<Await>` is a render-prop wrapper around `use(promise)`. Wire format is RR7-internal (`turbo-stream`-based).
+The loader awaits the critical fields and returns the deferred ones as promises, which React Router streams. `<Await>` is a render-prop wrapper around `use(promise)`. Wire format is React Router-internal (`turbo-stream`-based).
 
-### Real-Router — `defer()` + `<Await>` (mirror API, framework-agnostic wire format)
+### Real-Router — `defer()` + `<Await>` (framework-agnostic wire format)
 
 ```tsx
 // loader — critical AND deferred in one return
@@ -316,9 +316,9 @@ function ProductDetail() {
 }
 ```
 
-Same `defer({ critical, deferred })` shape, same `<Await name>` consumer. Differences:
+The same split — critical data awaited, deferred data streamed — and the same `<Await>` consumer, which takes the deferred key's `name` where React Router's takes the promise in `resolve`. Differences:
 
-- **Wire format is open and framework-agnostic** — `<script>__rrDefer__("key","json")</script>` settle scripts (industry-standard inline-settle approach used by Remix/RR7/TanStack Start). Browser executes them at HTML parse time, no custom client parser needed. Same wire format consumed by Preact (via thenable-throw `<Await>`), Vue (via `async setup`), Svelte (via `{#await}`), Solid (via `createResource`), Angular (via `injectDeferred()` signal). One server-side `injectDeferredScripts` call works across all 6 adapters.
+- **Wire format is open and framework-agnostic** — `<script>__rrDefer__("key","json")</script>` settle scripts (industry-standard inline-settle approach used by React Router and TanStack Start). Browser executes them at HTML parse time, no custom client parser needed. Same wire format consumed by Preact (via thenable-throw `<Await>`), Vue (via `async setup`), Svelte (via `{#await}`), Solid (via `createResource`), Angular (via `injectDeferred()` signal). One server-side `injectDeferredScripts` call works across all 6 adapters.
 - **`<Streamed>` is a cross-adapter alias for `<Suspense fallback={…}>`** — pick `<Streamed>` for naming consistency with `@real-router/{preact,solid,vue,svelte}/ssr`, or use plain `<Suspense>` if you prefer one fewer abstraction.
 - **`useDeferred(key)` is exposed for direct `use()` calls** — `<Await>` is a render-prop ergonomic over `use(useDeferred(name))`; both forms produce identical DOM.
 

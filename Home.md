@@ -13,7 +13,7 @@ The ultimate goal of Real Router is to build a **simple and performant ecosystem
 
 - **Browser** — SPA routing with History API or hash-based navigation
 - **Server** — SSR and API routing
-- **Mobile** — React Native and other mobile frameworks
+- **Mobile** — React Native: the core and `memory-plugin` need no browser API; a React Native plugin and components are planned
 - **Desktop** — Electron and similar platforms
 
 ### Philosophy

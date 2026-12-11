@@ -114,7 +114,7 @@ await router.navigateToDefault(); // navigates to "users.view" with { id: "42" }
 | --------------- | --------------------------------------- | ------- | ------------------------------------------ |
 | `defaultSearch` | `SearchParams \| DefaultSearchCallback` | `{}` | Default query params for the default route |
 
-The query-channel twin of `defaultParams` (RFC-4 M2), and the
+The query-channel twin of `defaultParams`, and the
 router-level counterpart of a route's own `defaultSearch`. Passed to
 `navigateToDefault()` in the query slot, so it lands in `state.search` and is
 printed into the URL as any `search` value is — see
@@ -208,7 +208,7 @@ const router = createRouter([{ name: "team", path: "/team" }], {
 // dynamic param VALUES keep their original case (/user/AbC → { id: "AbC" }).
 ```
 
-> **Opt-in, off by default — and this diverges from some routers.** React Router v7, TanStack Router and vue-router all default to case-**insensitive**; real-router defaults to case-**sensitive** (matching Angular / Next.js) and makes insensitive an explicit opt-in. If you migrate expecting `/Team` to match `/team` out of the box, set `caseSensitive: false`.
+> **Opt-in, off by default — and this diverges from some routers.** React Router, TanStack Router and vue-router all default to case-**insensitive**; real-router defaults to case-**sensitive** (matching Angular / Next.js) and makes insensitive an explicit opt-in. If you migrate expecting `/Team` to match `/team` out of the box, set `caseSensitive: false`.
 >
 > **Niche.** Case-insensitive client-side routing only genuinely helps where no server/edge layer can normalize the URL first — **hash routing** (the server never sees `#/Team`), **static-hosted / desktop / terminal SPAs** (SPA-fallback hosts, Electron/Tauri `file://`, Ink + `memory-plugin`), and **legacy internal-app migration** (old PascalCase URLs). For public SSR/edge apps, prefer a canonical-lowercase 301 redirect at the server (SEO / dedup) instead.
 
@@ -423,9 +423,9 @@ When `true` (default), unmatched paths during `start()` and popstate events prod
 When `false`, every entry point treats an unmatched URL as an error — consistently across `start()`, popstate (browser-plugin / hash-plugin), and Navigation API events (navigation-plugin):
 
 - `router.start(path)` rejects its returned Promise with `ROUTE_NOT_FOUND`.
-- Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and take the browser back to the entry the traversal started from — or rewrite the entry it reached where the plugin cannot measure the way back ([#2740](https://github.com/greydragon888/real-router/issues/2740)). Router state is unchanged.
+- Popstate events emit `$$error` (reaching the `onTransitionError` plugin hook) and take the browser back to the entry the traversal started from — or rewrite the entry it reached where the plugin cannot measure the way back. Router state is unchanged.
 - Navigation API `navigate` events that stay in the document emit `$$error` the same way, take the browser back the same way and reject `event.intercept()`. Router state is unchanged.
-- A `navigate` event that would load a new document — a link, redirect or GET form to a URL no route matches — is not an entry point at all: under either value the browser loads the page ([#2724](https://github.com/greydragon888/real-router/issues/2724)).
+- A `navigate` event that would load a new document — a link, redirect or GET form to a URL no route matches — is not an entry point at all: under either value the browser loads the page.
 
 `defaultRoute` is **not** consulted as a fallback in strict mode — it is only the target of an explicit `router.navigateToDefault()` call. If you want strict-mode unmatched URLs to redirect to the default, wire it up in userland:
 
@@ -479,7 +479,7 @@ interface LoggerConfig {
 
 > **Note — `context` names the call, so you can filter on it.** Every log the router itself emits opens with either `router`, where several calls reach one message, or `router.<call>` for one of them — `"router.start"`, `"router.usePlugin"`, `"router.replace"`. The console rendering is `[context] message`, and `callback` receives that same string verbatim as its second argument, so `if (context === "router.start")` is a usable filter. Navigation's own messages — an unexpected rejection, a navigation cancelled by a newer one — come under bare `router`, because several navigating calls reach each of them. The set is **not** closed: a plugin logging through the router picks its own context.
 
-> **Note — the callback cannot navigate the router that logs.** The router logs from the middle of its own operations, so `navigate()` / `navigateToDefault()` / `navigateToNotFound()`, or a `start()` after `stop()`, called synchronously inside `callback` throws `REENTRANT_NAVIGATION` ([#2786](https://github.com/greydragon888/real-router/issues/2786)). Defer it — `queueMicrotask(() => void router.navigate(...))`. Navigating another router from the callback is unaffected.
+> **Note — the callback cannot navigate the router that logs.** The router logs from the middle of its own operations, so `navigate()` / `navigateToDefault()` / `navigateToNotFound()`, or a `start()` after `stop()`, called synchronously inside `callback` throws `REENTRANT_NAVIGATION`. Defer it — `queueMicrotask(() => void router.navigate(...))`. Navigating another router from the callback is unaffected.
 
 #### Logger Level Thresholds
 
