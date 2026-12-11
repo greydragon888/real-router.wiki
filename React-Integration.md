@@ -81,8 +81,8 @@ Five entry points via `package.json` `exports` (plus a `react-server` condition 
 | Entry point | Import path                      | React version | Runtime   | What's included                                                            |
 | ----------- | -------------------------------- | ------------- | --------- | -------------------------------------------------------------------------- |
 | **Main**    | `@real-router/react`             | 19.2+         | DOM       | Full client API including `RouteView` with `keepAlive` (React `<Activity>`). **No SSR-feature components** — those live at `/ssr` |
-| **SSR**     | `@real-router/react/ssr`         | 19.2+         | DOM (SSR-aware) | `<ClientOnly>`, `<ServerOnly>`, `<Await>`, `<Streamed>`, `useDeferred` — components/hooks that participate in the SSR pipeline |
-| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | Client API for React 18 (no `RouteView`, no SSR helpers)                    |
+| **SSR**     | `@real-router/react/ssr`         | 19.2+         | DOM (SSR-aware) | `<ClientOnly>`, `<ServerOnly>`, `<Await>`, `<Streamed>`, `useDeferred`, `<HttpStatusCode>`, `<HttpStatusProvider>`, `createHttpStatusSink` — what takes part in the SSR pipeline |
+| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | Client API for React 18 (no `RouteView`, `useRouteExit`, `useRouteEnter` or SSR helpers) |
 | **Legacy SSR** | `@real-router/react/legacy/ssr` | 18+        | DOM (SSR-aware) | SSR-feature subset for React 18 — same as `/ssr` minus `<Await>` (which depends on React 19's `use(promise)`) |
 | **Ink**     | `@real-router/react/ink`         | 19.2+ + Ink 7+ | Terminal  | `InkRouterProvider` + `InkLink` + hooks; no `Link`, no `RouteView`, no `announceNavigation` |
 
@@ -113,7 +113,34 @@ import { InkRouterProvider, useRouteNode, InkLink } from "@real-router/react/ink
 
 The main entry under the `react-server` condition (Vite RSC, Webpack RSC, Turbopack, Parcel) resolves to a **type-only** entry — Server Components can import public API types without pulling client-only code into the server bundle. Per-request data fetching lives in [@real-router/rsc-server-plugin](./rsc-server-plugin), not the main entry. See [RSC Integration](./RSC-Integration).
 
-All entries share the same underlying source — switching between them is a purely mechanical import swap.
+All entries share the same underlying source — switching between them is a purely mechanical import swap. `/ssr` is an entry of its own so that an app which renders no SSR keeps its prop types out of the client's TypeScript context; the package declares `"sideEffects": false`, so a bundler drops whatever an entry does not use.
+
+### Moving to React 18 (`/legacy`)
+
+The import path changes; `RouterProvider`, `Link`, `RouterErrorBoundary` and the other six hooks are the same:
+
+```diff
+- import { useRouteNode, Link } from "@real-router/react";
++ import { useRouteNode, Link } from "@real-router/react/legacy";
+```
+
+`/legacy` exports no `RouteView`: render with `useRouteNode` and a `switch` on `route.name`. Nor does it export `useRouteExit` or `useRouteEnter`: call `router.subscribeLeave()` for work on leaving, and `useEffect` for work on mounting. `createDirectionTracker` is in the main entry only.
+
+```tsx
+function UsersLayout() {
+  const { route } = useRouteNode("users");
+  if (!route) return null;
+
+  switch (route.name) {
+    case "users":
+      return <UsersList />;
+    case "users.profile":
+      return <UserProfile />;
+    default:
+      return null;
+  }
+}
+```
 
 ---
 
@@ -484,13 +511,29 @@ See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
 
 ## SSR
 
-No built-in SSR support. For SSR:
+The client API renders on the server as it is; the components and hooks that take part in the SSR pipeline ship from `@real-router/react/ssr` (React 18: `/legacy/ssr`) — see [the table above](#ssr-feature-components--hooks-real-routerreactssr--legacyssr). On the server:
 
 - Create router per request (don't share across requests).
 - Initialize with the matched URL (`router.start(url)`).
 - `previousRoute` will be undefined on server.
 
-See the [`examples/web/react/ssr-examples/ssr`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr) directory for a full Express + React 19 setup.
+`<ClientOnly>` renders its `fallback` on the server and at the client's first paint, which therefore matches the server's HTML, then swaps in its `children` after mount; `<ServerOnly>` does the reverse:
+
+```tsx
+import { ClientOnly, ServerOnly } from "@real-router/react/ssr";
+
+<ClientOnly fallback={<Skeleton />}>
+  <BrowserApiWidget />
+</ClientOnly>
+
+<ServerOnly>
+  <SeoMetaStrip />
+</ServerOnly>
+```
+
+A route component declares the response status with `<HttpStatusCode>`; the server entry reads it from the sink after rendering — [HttpStatusCode § Server Entry Wiring](./HttpStatusCode#6-server-entry-wiring), and under `renderToReadableStream` [Streaming SSR](./HttpStatusCode#streaming-ssr). Deferred data — `<Streamed>`, `<Await>`, `useDeferred` — is on [Streaming SSR](./Streaming-SSR).
+
+Runnable: [`examples/web/react/ssr-examples/ssr`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr), an Express + React 19 setup whose `e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`, and [`ssr-streaming`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-streaming).
 
 ---
 

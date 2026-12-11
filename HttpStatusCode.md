@@ -51,9 +51,11 @@ When multiple `<HttpStatusCode />` instances mount in the same render pass, the 
 <HttpStatusCode code={404} />  <!-- This wins. -->
 ```
 
-### Streaming SSR is safe
+### Streaming SSR
 
 Svelte 5 stable does NOT chunk-flush `{#await}` blocks — the server emits the full HTML in one response, including any `<HttpStatusCode />` writes. The sink is therefore always written by the time `await render(App, { props })` resolves. No ordering surprises with `<Streamed>` / `<Await>` boundaries.
+
+React's `renderToReadableStream` resolves once the shell has rendered. An `<HttpStatusCode />` inside a `<Suspense>` boundary that suspends writes the sink later, when the boundary renders, so `sink.code` read right after the `await` misses it. Mount it in the shell, above every boundary that can suspend, or `await stream.allReady` before reading `sink.code`: a status sent with the first chunk cannot change.
 
 ### No-op without provider
 
@@ -173,6 +175,30 @@ export async function handler(req: Request, res: Response) {
 ```
 
 The `{#if sink}` makes the provider server-only. Svelte 5's hydration walker accepts the asymmetry between server (provider present) and client (provider absent).
+
+In React the provider wraps the tree the server entry renders:
+
+```tsx
+// entry-server.tsx
+import { renderToString } from "react-dom/server";
+import { RouterProvider } from "@real-router/react";
+import {
+  HttpStatusProvider,
+  createHttpStatusSink,
+} from "@real-router/react/ssr";
+
+const sink = createHttpStatusSink();
+const html = renderToString(
+  <HttpStatusProvider sink={sink}>
+    <RouterProvider router={router}>
+      <App />
+    </RouterProvider>
+  </HttpStatusProvider>,
+);
+response.status(sink.code ?? 200).send(html);
+```
+
+Under `renderToReadableStream`, read the sink as [Streaming SSR](#streaming-ssr) says.
 
 ## 7. Gotchas
 
