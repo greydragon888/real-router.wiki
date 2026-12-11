@@ -156,6 +156,7 @@ For container DOM that mounts after the provider, keep `scrollContainer` returni
 
 ## Capture & Restoration Timing
 
+- **Lifecycle:** the provider creates the utility when it mounts with the option set and destroys it when it unmounts; under Angular the utility lives as long as the injection context of `provideRealRouter`.
 - **Capture on navigate:** `router.subscribe` fires on transition success **before** the framework re-renders the new route. At that moment `window.scrollY` still reflects the old DOM. The utility reads it synchronously, keyed by `previousRoute`.
 - **Capture on reload / tab close:** a single `pagehide` listener saves the current route's position before unload.
 - **Restore:** runs in a `requestAnimationFrame` after the commit and is re-applied on each following frame, up to ten more, until the page — or the container — is tall enough to hold the saved position; while a `scrollContainer` getter returns `null`, each frame writes to `window` and none ends the loop. A later navigation stops it, unless it is a replace on the same route that neither steps through history nor reloads, such as a scroll-spy update.

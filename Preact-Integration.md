@@ -6,7 +6,7 @@
 npm install @real-router/preact @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependency:** `preact` >= 10.0.0
+**Peer dependencies:** `@real-router/core`, and `preact` >= 10.28.0 or ^11.0.0-0 (Preact 11 beta and later). The adapter imports `HTMLAttributes` and `TargetedMouseEvent` from the top-level `preact` namespace, which 10.28 introduced.
 
 ---
 
@@ -210,12 +210,15 @@ Three fallback slots compose inside a `<RouteView nodeName="…">`:
 | `<RouteView.Self>`     | Active route name **exactly equals** parent's `nodeName`                              | `fallback` / `children`            | Appended after Match elements   |
 | `<RouteView.NotFound>` | Active route name is `UNKNOWN_ROUTE` AND no Match activated                            | `children`                         | Appended after Match elements   |
 
+`fallback` and `children` are typed `ComponentChildren`, where [RouteView](./RouteView)'s prop tables show React's `ReactNode`.
+
 **Precedence:**
 
 1. `<Match>` first-wins — duplicate segments short-circuit; subsequent `<Match>` with the same segment are not rendered.
 2. `<Self>` first-wins — only the first `<RouteView.Self>` contributes; subsequent ones are ignored.
-3. An activating `<Match>` suppresses both `<Self>` and `<NotFound>`.
-4. When no `<Match>` activates: `<Self>` wins over `<NotFound>` if both would fire (occurs only when `nodeName === UNKNOWN_ROUTE`).
+3. `<NotFound>` first-wins — only the first `<RouteView.NotFound>` contributes, as with `<Self>`.
+4. An activating `<Match>` suppresses both `<Self>` and `<NotFound>`.
+5. When no `<Match>` activates: `<Self>` wins over `<NotFound>` if both would fire (occurs only when `nodeName === UNKNOWN_ROUTE`).
 
 ```tsx
 <RouteView nodeName="users">
@@ -262,7 +265,7 @@ dist/
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop. Supports `announceNavigation`, `scrollRestoration`, `scrollSpy`, `viewTransitions`. |
 
-`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
 ```tsx
 <RouterProvider router={router} announceNavigation>
@@ -639,7 +642,7 @@ response.status(sink.code ?? 200).send(html);
 - `<Await>` + `useDeferred`: pair with `defer()` from `@real-router/ssr-data-plugin` and `injectDeferredScripts` server-side wire format. End-to-end example: [`examples/web/preact/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples/ssr-streaming).
 - `<HttpStatusCode>` writes to `sink.code` during render via `useContext`. With no `<HttpStatusProvider>` mounted (typical client-side case) it is a silent no-op. Loader-driven errors (`LoaderNotFound` → 404, `LoaderRedirect` → 30x) keep working as before.
 
-End-to-end dogfooding lives in [`examples/web/preact/ssr-examples/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples) (four runnable apps: `ssg`, `ssr`, `ssr-mixed`, `ssr-streaming`).
+End-to-end dogfooding lives in [`examples/web/preact/ssr-examples/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples) (four runnable apps: `ssg`, `ssr`, `ssr-mixed`, `ssr-streaming`); `ssr/e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`.
 
 ---
 
