@@ -809,7 +809,6 @@ export default bootstrap;
 import {
   bootstrapApplication,
   provideClientHydration,
-  withIncrementalHydration,
 } from "@angular/platform-browser";
 import { AppComponent } from "./app.component";
 import { appConfig } from "./app.config";
@@ -818,7 +817,7 @@ bootstrapApplication(AppComponent, {
   ...appConfig,
   providers: [
     ...(appConfig.providers ?? []),
-    provideClientHydration(withIncrementalHydration()),
+    provideClientHydration(), // incremental hydration is on by default since Angular 22
   ],
 }).catch((err: unknown) => console.error(err));
 ```
@@ -837,7 +836,7 @@ On the server, after `router.start(path)` resolves, the initializer writes `seri
 
 1. **Per-request `cloneRouter` isolation** — 10+ concurrent requests for `/users/:id` return distinct correct payloads with no state bleed.
 2. **Cookie-based DI through `deps` factory** — `currentUser` derived per-request from `request.headers.get("cookie")` flows into `canActivate` guards via `getDep("currentUser")`.
-3. **`@defer` lazy hydration** — Reviews component hydrates on viewport, RelatedItems on hover; each downloads its own JS chunk on demand. `withIncrementalHydration()` integrates with `provideRealRouterFactory` cleanly.
+3. **`@defer` lazy hydration** — Reviews component hydrates on viewport, RelatedItems on hover; each downloads its own JS chunk on demand. Incremental hydration, on by default under `provideClientHydration()` since Angular 22, integrates with `provideRealRouterFactory` cleanly.
 4. **SSR-only loader contract** — `ssr-data-plugin` intercepts `router.start()`, NOT `router.navigate()`. After hydration, CSR navigations via `realLink` do NOT re-run loaders unless `invalidate(router, "data")` marked the data stale. Same contract as Vue/Solid/Svelte.
 5. **`canActivate` guard in SSR context** — guards run during `router.start(url)` server-side; rejection throws `CANNOT_ACTIVATE` → middleware catches in `server.ts` → 302 redirect.
 6. **Static path generation for SSG** — `getStaticPaths(baseRouter, entries)` enumerates leaf routes; build script boots `server.mjs` in-process on a build-only port and `fetch`-es each URL to capture HTML.
@@ -854,7 +853,7 @@ On the server, after `router.start(path)` resolves, the initializer writes `seri
 
 - [`examples/web/angular/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr) — Classical SSR with Express + AngularNodeAppEngine, cookie-based DI, auth guards, nested loaders. **50 e2e scenarios.**
 - [`examples/web/angular/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-mixed) — Mixed SSR/CSR routes — server-rendered + CSR-only in the same app. **8 e2e scenarios.**
-- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + `withIncrementalHydration()`. **28 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
+- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + incremental hydration. **28 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
 - [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **24 e2e scenarios.**
 
 See also [SSR Hydration — Same flow in Angular 22](./SSR-Hydration#same-flow-in-angular-22) for the hydration round-trip diagram.

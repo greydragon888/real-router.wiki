@@ -398,7 +398,7 @@ An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/
 | Streaming primitive | `renderToReadableStream` (Web Streams) | `AngularNodeAppEngine.handle(req)` → `Response.body` (`ReadableStream`) + `writeResponseToNodeResponse` bridge to Node `res` |
 | Deferred-data API | `useMemo(() => fetchX())` + `use(promise)` | `@defer (on viewport\|hover\|interaction\|idle\|timer)` template blocks with `@placeholder` / `@loading` / `@error` |
 | `<Suspense>` semantics in SSR | Non-blocking — emits fallback marker, real content follows in a later chunk | `@placeholder` content shipped server-side; the real component is downloaded as a separate JS chunk and hydrated when the trigger fires (viewport, hover, interaction, idle, timer) |
-| Selective hydration | Yes — hydrates resolved islands as chunks arrive | **Yes** — `provideClientHydration(withIncrementalHydration())` + `hydrate on <trigger>` syntax. Each `@defer` block hydrates independently on its trigger; the rest of the tree hydrates eagerly |
+| Selective hydration | Yes — hydrates resolved islands as chunks arrive | **Yes** — `provideClientHydration()`, which enables incremental hydration by default since Angular 22, + `hydrate on <trigger>` syntax. Each `@defer` block hydrates independently on its trigger; the rest of the tree hydrates eagerly |
 | Network model | Streaming (chunked HTTP) | Streaming HTTP + lazy JS chunks per `@defer` block |
 | Error boundary | `componentDidCatch` (class component) | `@error { ... }` branch in `@defer` blocks |
 | Hydration script | Inlined automatically by `renderToReadableStream` | Inlined automatically by `@angular/ssr` |
@@ -412,7 +412,7 @@ The HTTP-level proof in the example's e2e suite checks the raw response body for
 
 This model is most similar to React 19's selective hydration in spirit, but the trigger granularity is **explicit and per-block** (declared in template syntax via `@defer (on <trigger>)`) rather than implicit per-Suspense-boundary. The trade-off: more upfront declaration, more predictable hydration timing, no out-of-order placeholder swap (the placeholder DOM is replaced atomically when its block hydrates, not progressively as chunks arrive).
 
-The reasoning behind documenting Angular's per-defer-block model (rather than aliasing it with React/Vue Suspense semantics) is the same as for Vue/Svelte: framework choice is a load-bearing constraint, and the right router posture is to delegate to native primitives — `@defer`, `withIncrementalHydration()`, `AngularNodeAppEngine` — instead of inventing wrappers. **Standalone Angular SSR with view-agnostic routing through native Angular primitives.**
+The reasoning behind documenting Angular's per-defer-block model (rather than aliasing it with React/Vue Suspense semantics) is the same as for Vue/Svelte: framework choice is a load-bearing constraint, and the right router posture is to delegate to native primitives — `@defer`, incremental hydration, `AngularNodeAppEngine` — instead of inventing wrappers. **Standalone Angular SSR with view-agnostic routing through native Angular primitives.**
 
 For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, cookie-based DI — the React and Angular examples are interchangeable. The Angular port required **zero changes to `@real-router/angular` adapter** beyond the `provideRealRouterFactory` API, which gives each request its own DI scope, and **zero changes to `@real-router/ssr-data-plugin`**.
 

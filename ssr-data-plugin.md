@@ -731,7 +731,7 @@ Some adapters' streaming examples deliberately stay on framework-native primitiv
 - **Solid**: `createResource` already serializes resolved values via `$df()` splice scripts — adding `__rrDefer__` settle scripts on top conflicts with Solid's own splice protocol. Use `createResource` directly.
 - **Vue**: `<Suspense>` is chunked-blocking in SSR — settle scripts inside body chunks trip the hydration walker. Use `async setup()` with per-component fetchers.
 - **Svelte**: no progressive HTTP-flush in Svelte 5 stable — `{#await}` already covers the same RSC-like deferred-data UX with no settle-script overhead.
-- **Angular**: native `@defer` blocks + `withIncrementalHydration()` cover chunk-level lazy hydration with first-class triggers (viewport / hover / interaction / idle / timer / predicate). `injectDeferred()` is exposed for cross-adapter parity but most Angular apps lean on `@defer`.
+- **Angular**: native `@defer` blocks + incremental hydration (on by default under `provideClientHydration()` since Angular 22) cover chunk-level lazy hydration with first-class triggers (viewport / hover / interaction / idle / timer / predicate). `injectDeferred()` is exposed for cross-adapter parity but most Angular apps lean on `@defer`.
 
 The `defer()` API is opt-in. Adapters expose `<Await>` / `useDeferred` for cross-framework consistency; pick the framework-native pattern when it covers the use case more cleanly.
 

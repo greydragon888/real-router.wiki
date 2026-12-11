@@ -346,7 +346,6 @@ export const reqHandler = createNodeRequestHandler(app);
 import {
   bootstrapApplication,
   provideClientHydration,
-  withIncrementalHydration,
 } from "@angular/platform-browser";
 import { AppComponent } from "./app.component";
 import { appConfig } from "./app.config";
@@ -355,7 +354,7 @@ bootstrapApplication(AppComponent, {
   ...appConfig,
   providers: [
     ...(appConfig.providers ?? []),
-    provideClientHydration(withIncrementalHydration()),
+    provideClientHydration(), // incremental hydration is on by default since Angular 22
   ],
 }).catch((err: unknown) => console.error(err));
 ```
