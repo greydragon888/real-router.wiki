@@ -273,7 +273,7 @@ This applies to **render-relevant** context only. Transient transition metadata 
   ```
 
 - `state.context.url` is `undefined` at runtime.
-- Hash-aware sources / `<Link hash>` active state always return `false`.
+- Hash-aware sources / `<Link hash>` active state never match a non-empty `hash`; `hash: ""` matches whenever the route does.
 
 If you need URL fragments, use `browser-plugin` or `navigation-plugin` instead. See [hash-plugin](hash-plugin) for the full limitation list.
 
