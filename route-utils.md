@@ -570,7 +570,7 @@ All three segment test functions (`startsWithSegment`, `endsWithSegment`, `inclu
 | **Allowed characters** | `a-z`, `A-Z`, `0-9`, `.` (dot), `-` (dash), `_` (underscore) |
 | **Maximum length**     | 10,000 characters                                            |
 | **Empty segment**      | Returns `false` (no error thrown)                            |
-| **`null` segment**     | Returns `false` (no error thrown)                            |
+| **`null` segment**     | Returns `false` (no error thrown) in a direct call; a curried tester (`f(name)(null)`, `f(name)(undefined)`) throws `TypeError` |
 | **Invalid characters** | Throws `TypeError`                                           |
 | **Exceeds max length** | Throws `RangeError`                                          |
 | **Non-string type**    | Throws `TypeError`                                           |
