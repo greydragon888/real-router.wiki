@@ -52,7 +52,7 @@ The method takes no parameters.
 - **`true`**: Router is active — either started or in the process of starting
 - **`false`**: Router is not active — not started and not starting
 - **Special cases**:
-  - Returns `true` during async transition in `start()`
+  - Returns `true` during async transition in `start()` — throughout `STARTING`, while `getState()` is still `undefined`
   - Returns `false` immediately after `stop()` (even if there was an active transition)
 
 ## 5. Side Effects
@@ -86,7 +86,8 @@ The method does not throw exceptions and does not return errors. It always retur
 | Before `start()`                  | `false`    |
 | During async `start()` transition | `true`     |
 | After successful `start()`        | `true`     |
-| After error in `start()`          | `false`    |
+| After `start()` fails before its commit (no match, a guard refuses) | `false` |
+| After a start interceptor fails after the commit | `true` |
 | After `stop()`                    | `false`    |
 
 ### Usage in Transition
@@ -116,7 +117,7 @@ Checking `isActive()` blocks second `start()` during async transition of first `
 
 - **Concurrent start() calls**: Second `start()` receives `ALREADY_STARTED` if first is still in progress
 - **stop() during async start()**: `isActive()` resets, transition is cancelled with `CANCELLED`
-- **After plugin/guard error**: `isActive()` resets to `false`
+- **After a guard refusal or another failure before the commit**: `isActive()` resets to `false`. A start interceptor that fails after the commit leaves it `true`, with the committed state — see [start](./start)
 
 ### Guarantees
 
@@ -124,6 +125,8 @@ Checking `isActive()` blocks second `start()` during async transition of first `
 - `isActive() === true` guarantees router is either started or starting
 - `isActive() === false` guarantees router is completely stopped
 - Changes atomically together with router state
+
+There is no public `isTransitioning()` on the router. A view layer reads a transition in flight from [useRouterTransition](./useRouterTransition), built on [`getTransitionSource`](./sources-package#createtransitionsourcerouter--gettransitionsourcerouter).
 
 ### Lifecycle
 
