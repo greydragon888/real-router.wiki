@@ -395,7 +395,7 @@ The full Ink test suite lives alongside the DOM tests in [`packages/react/tests/
 
 ## See Also
 
-- [@real-router/react README](https://github.com/greydragon888/real-router/tree/master/packages/react#ink-terminal-ui) — the Ink surface of the host package
+- [React Integration — Entry Points](./React-Integration#entry-points) — the `/ink` entry beside the host package's other entries, and what it leaves out
 - [Link](./Link) · [RouterProvider](./RouterProvider) — DOM counterparts
 - [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouterTransition](./useRouterTransition) — shared hooks
 - [memory-plugin](./memory-plugin) — required history backend for terminal apps
