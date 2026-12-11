@@ -153,6 +153,7 @@ So a guarded navigation produces two updates before it settles — measured on a
 - **Reference stability**: Returns the same frozen `IDLE_SNAPSHOT` object when idle — referentially stable across renders
 - **Update triggers**: Component re-renders when:
   - A transition starts (`isTransitioning` becomes `true`)
+  - Its deactivation guards pass (`isLeaveApproved` becomes `true`)
   - A transition completes, fails, or is cancelled (`isTransitioning` returns to `false`)
 - **Sync navigations**: When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. React may batch these updates, resulting in the component never seeing `isTransitioning: true`
 

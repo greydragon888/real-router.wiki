@@ -550,9 +550,9 @@ The directive sets `href` on an `<a>`. It reads the router from the nearest `Rou
 | Option | Type | Description |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------- |
 | `routeName` | `string` | Route name to navigate to (required) |
-| `routeParams` | `Params` (= `Record<string, unknown>` from `@real-router/core`) | Route parameters (optional) |
+| `routeParams` | `Params` (from `@real-router/core`) | Route parameters (optional) |
 | `routeOptions` | `Record<string, unknown>` | Navigation options passed through to `router.navigate()` (optional) |
-| `activeClassName` | `string` | CSS class applied when route is active (optional) |
+| `activeClassName` | `string` | CSS class applied when route is active (optional; no default — without it the directive sets no class, while `<Link>` defaults to `"active"`) |
 | `activeStrict` | `boolean` | Require exact match for active state (default: `false`) |
 | `ignoreQueryParams` | `boolean` | Ignore query params when checking active state (default: `true`) |
 

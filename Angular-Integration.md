@@ -395,7 +395,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | Export                                           | Description                                               |
 | ------------------------------------------------ | --------------------------------------------------------- |
 | [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class. Two mutually exclusive target forms: `[routeName]` + `[routeParams]` + `[routeSearch]`, or the descriptor `[to]="{ name, params?, search? }"`. Plus `[routeOptions]`, `[activeClassName]`, `[activeStrict]`, `[ignoreQueryParams]`, `[hash]` |
-| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active; the class is the directive's own input. Styling-only: takes `[routeName]`, `[routeParams]`, `[activeStrict]` (default `false`) and `[ignoreQueryParams]` (default `true`), and deliberately **no** `[routeSearch]` or `[hash]` |
+| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active; the class is the directive's own input (default `""`). Styling-only: takes `[routeName]` (default `""`), `[routeParams]` (default `undefined`), `[activeStrict]` (default `false`) and `[ignoreQueryParams]` (default `true`), and deliberately **no** `[routeSearch]` or `[hash]` |
 | [`RouteMatch` (`routeMatch`)](./RouteView)       | `ng-template` marker for route segment matching           |
 | `RouteSelf` (`routeSelf`)                        | `ng-template` exact-match slot for the parent `<route-view>`'s node — renders only when the active route name equals the `routeNode` input |
 | [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback (renders when `state.name === UNKNOWN_ROUTE`) |
@@ -416,6 +416,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | `ErrorContext`             | `{ $implicit: RouterError, resetError: () => void }` |
 | `Navigator`                | Re-exported from `@real-router/core`                 |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`              |
+| `RealRouterOptions`        | Options of `provideRealRouter(router, options?)`: `scrollRestoration`, `scrollSpy`, `viewTransitions` |
 
 ---
 
@@ -855,6 +856,8 @@ On the server, after `router.start(path)` resolves, the initializer writes `seri
 - [`examples/web/angular/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-mixed) — Mixed SSR/CSR routes — server-rendered + CSR-only in the same app. **8 e2e scenarios.**
 - [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + incremental hydration. **28 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
 - [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **24 e2e scenarios.**
+
+`ssr/e2e/ssr-boundaries.spec.ts` covers `<client-only>` and `<server-only>`.
 
 See also [SSR Hydration — Same flow in Angular 22](./SSR-Hydration#same-flow-in-angular-22) for the hydration round-trip diagram.
 

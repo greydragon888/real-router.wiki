@@ -643,7 +643,7 @@ Use Vue's `defineAsyncComponent` to code-split route components with automatic f
 <template>
   <RouterProvider :router="router">
     <RouteView nodeName="">
-      <RouteView.Match segment="dashboard" :fallback="Spinner">
+      <RouteView.Match segment="dashboard" :fallback="() => h(Spinner)">
         <LazyDashboard />
       </RouteView.Match>
     </RouteView>
@@ -651,15 +651,15 @@ Use Vue's `defineAsyncComponent` to code-split route components with automatic f
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent } from "vue";
+import { defineAsyncComponent, h } from "vue";
 import { RouterProvider, RouteView } from "@real-router/vue";
+import Spinner from "./Spinner.vue";
 
 const LazyDashboard = defineAsyncComponent(() => import("./Dashboard.vue"));
-const Spinner = defineAsyncComponent(() => import("./Spinner.vue"));
 </script>
 ```
 
-The `fallback` prop on `Match` — and on `Self` — takes a `VNode` or a function that returns one, where [RouteView](./RouteView)'s prop tables show React's `ReactNode`. It displays while the async component loads; without it, no `<Suspense>` is added. Combine with `<Suspense>` for more control:
+The `fallback` prop on `Match` — and on `Self` — takes a `VNode` or a function that returns one, where [RouteView](./RouteView)'s prop tables show React's `ReactNode`; a component object is neither, and renders as `[object Object]`. It displays while the async component loads; without it, no `<Suspense>` is added. Combine with `<Suspense>` for more control:
 
 ```vue
 <template>

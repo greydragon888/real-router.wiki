@@ -163,7 +163,7 @@ The plugin automatically adds persistent parameter names to `rootPath`:
 
 The plugin writes a snapshot of the current persistent parameters to `state.context.persistentParams` on every successful transition. This gives you access to the persistent params that were active at the time of navigation -- useful for logging, debugging, or conditional rendering.
 
-The snapshot holds the tracked parameters alone, not the route's own query: on `/item/42?lang=fr&view=grid` with `lang` and `theme` tracked, `state.search` carries `lang`, `theme` and `view`, and `persistentParams` carries `lang` and `theme`. The plugin writes it in `onTransitionSuccess`, so a `router.subscribe` listener reads the values the navigation just committed.
+The snapshot holds the tracked parameters alone, not the route's own query: on `/item/42?lang=fr&theme=dark&view=grid` with `lang` and `theme` tracked, `state.search` carries `lang`, `theme` and `view`, and `persistentParams` carries `lang` and `theme`. The plugin writes it in `onTransitionSuccess`, so a `router.subscribe` listener reads the values the navigation just committed.
 
 ### Module Augmentation
 

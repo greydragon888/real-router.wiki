@@ -126,7 +126,7 @@ The `fallback` prop wraps matched content in a `<Suspense>` boundary, enabling a
 **Vue:**
 
 ```vue
-<RouteView.Match segment="users" :fallback="Spinner">
+<RouteView.Match segment="users" :fallback="() => h(Spinner)">
   <UsersPage /> <!-- Wrapped in <Suspense> -->
 </RouteView.Match>
 ```

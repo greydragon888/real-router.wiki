@@ -277,7 +277,7 @@ router.start(url)
                      state.context.{data, ssrDataMode, ssrDataDeferred?, ssrDataDeferredKeys?}
 ```
 
-The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek the stale mark, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, and record the refresh under that `context`; the plugin's `onTransitionSuccess` clears the flag when that navigation commits, unless an `invalidate()` came after the loader ran. See [§8](#8-revalidation-with-invalidaterouter-data) for the full semantics.
+The CSR `subscribeLeave` revalidation handler runs the *same* shape — peek the stale mark, gate by `compiledLoaders.get(nextRoute.name)`, write critical/mode/deferred/keys to `nextRoute.context`, and record the refresh under that `context`; the plugin's `onTransitionSuccess` clears the flag when that navigation commits, unless an `invalidate()` came once the loader started — while it ran or after. See [§8](#8-revalidation-with-invalidaterouter-data) for the full semantics.
 
 **Timing note:** Because the writes happen inside a `start` interceptor (not in `onTransitionSuccess`), the data is available on the state returned by `router.start()` but is **not** visible in `subscribe()` callbacks for that navigation. This is the correct behaviour for SSR — read from the returned state, not from a subscription.
 
@@ -384,8 +384,8 @@ The flag is **preserved** until a navigation that carries the refresh
 commits. A navigation that lands on a route without an entry, a
 `client-only` route, a mode-only entry, one refused or cancelled — before
 or after its loader ran — or whose loader rejects all leave the flag set
-for the next attempt, and so does an `invalidate()` made after the
-loader ran.
+for the next attempt, and so does an `invalidate()` made once the
+loader started, while it runs or after it ran.
 
 > **A rejecting loader rejects the navigation.** The refresh loader runs
 > in the awaited `LEAVE_APPROVE` phase with no `try/catch` around it, so

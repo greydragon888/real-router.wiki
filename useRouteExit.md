@@ -215,6 +215,8 @@ Use `skipSameRoute: false` when the handler legitimately needs to fire on every 
 | Svelte | `onDestroy` | `.svelte.ts` extension required |
 | Angular | `DestroyRef.onDestroy` | Must be called inside an injection context |
 
+In React and Preact the hook keeps no state: it reads the router from context and subscribes in an effect, so a navigation does not re-render the component that calls it.
+
 ## 9. See Also
 
 - [useRouteEnter](./useRouteEnter) — symmetric counterpart for the entry side

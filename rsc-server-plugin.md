@@ -238,8 +238,8 @@ The flag is **preserved** until a navigation that carries the refresh
 commits. A navigation that lands on a route without an entry, a
 `client-only` route, a mode-only entry, one refused or cancelled — before
 or after its loader ran — or whose loader rejects all leave the flag set
-for the next attempt, and so does an `invalidate()` made after the
-loader ran.
+for the next attempt, and so does an `invalidate()` made once the
+loader started, while it runs or after it ran.
 
 > **A rejecting loader rejects the navigation.** The refresh loader runs
 > in the awaited `LEAVE_APPROVE` phase with no `try/catch` around it, so

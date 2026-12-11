@@ -601,9 +601,9 @@ plain functions, not sources — no subscription, no snapshot.
 
 #### `createRouteEnterGate()`
 
-Returns a gate `(route, previousRoute, skipSameRoute) => RouteEnterContext | undefined`.
+Returns a gate `(route, previousRoute, skipSameRoute) => RouteEnterContext | null`.
 It answers with a context (`{ route, previousRoute }`) exactly when the caller
-should run its enter handler, and `undefined` otherwise — so an adapter's
+should run its enter handler, and `null` otherwise — so an adapter's
 `useRouteEnter` fires once per navigation rather than on every
 re-render.
 
@@ -611,8 +611,8 @@ Both fields of the context are required, which decides the edge cases:
 
 | Call | Result |
 | ---- | ------ |
-| First state, `previousRoute` is `undefined` | `undefined` — the initial mount is not an entry |
-| Same route, `skipSameRoute: true` | `undefined` |
+| First state, `previousRoute` is `undefined` | `null` — the initial mount is not an entry |
+| Same route, `skipSameRoute: true` | `null` |
 | A different route | context |
 
 #### `guardLeaveListener(handler, options?)`
@@ -678,7 +678,7 @@ interface RouterSource<T> {
 | Method | Description |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribe` | Registers a listener called on state changes. Returns an unsubscribe function. A listener may return a promise: its rejection is re-thrown in a microtask, the way the listener's throw is, and the other listeners still run. |
-| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` keeps the reference while `path` and `state.context.url.hash` stay the same, except on a reload. Two transitions to the same URL (non-reload) yield the same snapshot reference, and no listener is notified; `createActiveRouteSource` notifies only when its flag flips. |
+| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` keeps the reference while `path` and `state.context.url.hash` stay the same, except on a reload. The route and node sources keep their snapshot, and notify no listener, when a non-reload transition changes the path or hash of neither `route` nor `previousRoute`: a transition to the URL already shown still notifies when it changes `previousRoute`; `createActiveRouteSource` notifies only when its flag flips. |
 | `destroy` | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.

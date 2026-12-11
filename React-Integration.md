@@ -8,8 +8,9 @@ npm install @real-router/react @real-router/core @real-router/browser-plugin
 
 **Peer dependencies:**
 
-- `react` + `react-dom` ≥ 18.0.0 (main / legacy)
-- `react` + `react-dom` ≥ 19.2.0 (main only — `<Activity>` API)
+- `@real-router/core`
+- `react` + `react-dom` ≥ 19.2.0 for the main entry (`<Activity>` API), ≥ 18.0.0 for `/legacy`
+- `@types/react` + `@types/react-dom` ≥ 18.0.0
 - `ink` ≥ 7.0.0 (for the `/ink` entry only, optional)
 
 For other frameworks, see [Preact](./Preact-Integration) · [Solid](./Solid-Integration) · [Vue](./Vue-Integration) · [Svelte](./Svelte-Integration) · [Angular](./Angular-Integration) · [Ink (terminal UI)](./Ink-Integration).

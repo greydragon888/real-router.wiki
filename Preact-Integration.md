@@ -6,7 +6,7 @@
 npm install @real-router/preact @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependencies:** `@real-router/core`, and `preact` >= 10.28.0 or ^11.0.0-0 (Preact 11 beta and later). The adapter imports `HTMLAttributes` and `TargetedMouseEvent` from the top-level `preact` namespace, which 10.28 introduced.
+**Peer dependencies:** `@real-router/core`, and `preact` >= 10.28.0 or ^11.0.0-0 (Preact 11 beta and later). The adapter imports `HTMLAttributes` and `TargetedMouseEvent` from the top-level `preact` namespace, which preact exports since 10.27.2.
 
 ---
 
@@ -331,8 +331,6 @@ dist/
 
 | Export                       | Description                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `RouteState<P>`              | `{ route, previousRoute }`. The optional `<P extends Params>` generic types `route.params` (path channel); `route.search` stays `SearchParams` |
-| `RouteContext<P>`            | `{ navigator, route, previousRoute }` — value carried by `RouteContext`                                    |
 | `LinkProps`                  | Props for `<Link>`. Two mutually exclusive target forms: channel props (`routeName` + `routeParams` + `routeSearch`) or the descriptor `to={{ name, params?, search? }}`. Plus `routeOptions`, `hash`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, … |
 | `RouteViewProps`             | Props for `<RouteView>` (`nodeName`, `children`)                                                            |
 | `RouteViewMatchProps`        | Props for `<RouteView.Match>` (`segment`, `exact`, `fallback`, `children`)                                  |

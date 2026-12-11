@@ -258,7 +258,7 @@ declare function getStaticPaths(
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `router` | `Router` | Router instance (need not be started) |
-| `entries` | `Record<string, () => Promise<StaticPathEntry[]>>` | Optional per-route-name functions returning the entry sets to build paths for. An entry names its CHANNELS — `{ params?, search? }`, both optional — and there is deliberately no single-bag form, because which channel a key belongs to is the caller's contract everywhere else in the router. A leaf route without a matching entry is built once with empty params |
+| `entries` | `Record<string, () => Promise<readonly StaticPathEntry[]>>` | Optional per-route-name functions returning the entry sets to build paths for. An entry names its CHANNELS — `{ params?, search? }`, both optional — and there is deliberately no single-bag form, because which channel a key belongs to is the caller's contract everywhere else in the router. A leaf route without a matching entry is built once with empty params, so a leaf whose path has a slot needs an entry: without one, building it throws `[router.buildPath] Missing required param` |
 
 **Returns:** `Promise<string[]>` — one URL per leaf route (or per param set, for routes with an `entries` callback).
 
