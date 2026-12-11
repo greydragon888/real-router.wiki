@@ -449,15 +449,19 @@ internal scratchpad before `start()` runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.rsc`
 is already present for the state being committed — skipping the redundant
 client-side `ReactNode` resolution on first paint. The two plugins share the
-check of that state, and [`ssr-data-plugin`](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)
-documents when a payload passes it.
+check of that state and the `warn` that reports a payload failing it;
+[`ssr-data-plugin`](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)
+documents both, and this plugin logs under its own `rsc-server-plugin`
+context.
 
 In practice, RSC apps usually `excludeContext: ["rsc"]` from the JSON
 payload (a `ReactNode` tree contains functions/symbols and isn't
 JSON-serializable). In that case the scratchpad has no `rsc` namespace
-and the loader runs as today. The skip path matters when the
-bundler-specific Flight pipeline arranges to thread an already-resolved
-`ReactNode` through hydration.
+and there is nothing to reuse, so register this plugin on the server only.
+Registered on the client as well, it runs the loader during hydration and
+says so: one `warn` on the router's logger, naming the route and the reason.
+The skip path matters when the bundler-specific Flight pipeline arranges to
+thread an already-resolved `ReactNode` through hydration.
 
 The skip is single-shot — only the first `start()` triggered by
 `hydrateRouter` consumes the scratchpad. Composes with per-route mode:
@@ -496,7 +500,7 @@ If a loader throws (sync or async), the error propagates through the `start()` p
 
 ### Post-hydration scratchpad rarely fires for RSC
 
-The plugin honours `state.context.rsc` from the post-hydration scratchpad — but RSC apps typically `excludeContext: ["rsc"]` on the SSR JSON. With `rsc` stripped, the scratchpad has no entry and the loader runs as today. The skip path matters only when the bundler-specific Flight pipeline arranges to thread an already-resolved `ReactNode` through hydration. See [§11](#11-post-hydration-loader-skip).
+The plugin honours `state.context.rsc` from the post-hydration scratchpad — but RSC apps typically `excludeContext: ["rsc"]` on the SSR JSON. With `rsc` stripped, the scratchpad has no entry, so register the plugin on the server only: on the client it runs the loader during hydration and logs a `warn` saying so. The skip path matters only when the bundler-specific Flight pipeline arranges to thread an already-resolved `ReactNode` through hydration. See [§11](#11-post-hydration-loader-skip).
 
 ### Coverage report appears empty in stdout
 

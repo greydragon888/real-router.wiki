@@ -252,9 +252,10 @@ router.start(url)
     ├── mode === "client-only"? → skip loader (no data written)
     │
     ├── hydration scratchpad hit?
-    │ └── reuse server-resolved `data`; reconstruct deferred map
-    │ from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
-    │ (registry-backed promises settle as inline scripts land)
+    │ ├── yes → reuse server-resolved `data`; reconstruct deferred map
+    │ │   from `ssrDataDeferredKeys` via ensureRegistryPromise(key)
+    │ │   (registry-backed promises settle as inline scripts land)
+    │ └── payload not used → logger.warn (route, reasons), then the loader
     │
     ├── data = await entry.loader({ params: state.params, search: state.search })
     │
@@ -531,9 +532,19 @@ scratchpad contents (mode wins).
 produced. Each value compares as [`areStatesEqual`](./areStatesEqual#comparison-logic)
 compares it: `9` agrees with `"9"`, and an object a codec decodes agrees by
 its key. A payload that names another state is not this state's answer, and
-the loader runs instead — silently, exactly as a missing `context` already
-does. The usual `serializeRouterState(state)` round trip satisfies this by
+the loader runs instead, as it does for a payload with no `context`, while
+`start()` waits for it. The plugin says so first: one `warn` on the router's
+logger, under the `ssr-data-plugin` context, names the route and why. A
+payload for another route, or for none, gets that reason alone; otherwise the
+line lists each that applies — `params` or `search` that disagree, no
+`context`, no `data` in it. The router's [`logger` options](./RouterOptions#logger)
+decide where it goes. Its argument carries the payload's and the committed
+state's `name`, `params` and `search`, so a value the serializer changed shows
+as one. The usual `serializeRouterState(state)` round trip satisfies this by
 construction for a scalar, an array of them and a plain object of JSON values.
+JSON drops a key whose value is `undefined`, so a loader that answers
+`undefined` ships no `data`: answer `null` for "nothing", and the client
+reuses it.
 
 > **Contract, because no check can enforce it.** The comparison catches a
 > payload that gives itself away. It cannot catch one whose envelope is
@@ -727,6 +738,7 @@ Each plugin owns its own claims — `data` / `ssrDataMode` / `ssrDataDeferred` /
 
 - `invalidate(router, "data")` re-runs only `ssr-data-plugin`'s loader; that navigation's `state.context.rsc` stays absent unless `invalidate(router, "rsc")` was also called, because `state.context` is rebuilt empty for every navigation.
 - Teardown of one plugin doesn't touch the other's claims — independent unsubscribe lifecycle.
+- During hydration each plugin checks the payload against its own namespace and warns under its own context, so a client that registers both gets one line per plugin for a payload neither uses.
 - Composition is verified by `rsc-server-plugin`'s property tests (invariants 14-15) and the `composition-with-rsc.test.ts` functional anchor in `ssr-data-plugin`.
 
 See [@real-router/rsc-server-plugin](./rsc-server-plugin) for the RSC payload side, and [RSC Integration](./RSC-Integration) for the React-side hydration pattern.
