@@ -531,7 +531,10 @@ what the URL prints.
 > **Three rules.** Return **both** channels — a codec that returns only one drops
 > the other. Treat the input as read-only: build new objects
 > (`{ ...params }`, `{ ...search }`) rather than mutating what you were handed.
-> And keep the pair inverse: only the URL side runs `decodeParams` — `navigate`,
+> Spread them, too: `params` holds every slot of the URL, a parent route's and
+> the root path's included, so a codec that rebuilds it from its own key drops
+> the others — a reload commits a state without them, and `buildPath` throws
+> `[router.buildPath] Missing required param` for them. And keep the pair inverse: only the URL side runs `decodeParams` — `navigate`,
 > `buildPath` and `<Link>` take params in the form it returns — so it must turn
 > what `encodeParams` prints back into exactly what it was given, and add no
 > key. A key only the decoder writes is in `route.params` after a reload and
