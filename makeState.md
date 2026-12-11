@@ -74,7 +74,7 @@ api.makeState<
 | `search`  | `S`      | No       | **Query** parameters, merged over the route's `defaultSearch` |
 | `path`    | `string` | No       | URL path. Auto-built from both channels if omitted            |
 
-⚠ **The third slot is `search`, not `path`.** Passing a path string there makes bare core treat it as a query bag: `makeState("users.view", { id: "123" }, "/users/123")` produces `path: "/users/123?0=%2F&1=u&2=s&3=e…"` — the string is spread character by character into query keys. The path goes in the **fourth** slot. With [@real-router/validation-plugin](./validation-plugin) installed this now throws instead (`[router.makeState] search must be a plain object, got {type}`, #1972), on this door and on the six others that take both channels.
+⚠ **The third slot is `search`, not `path`.** Passing a path string there makes bare core treat it as a query bag: `makeState("users.view", { id: "123" }, "/users/123")` produces `path: "/users/123?0=%2F&1=u&2=s&3=e…"` — the string is spread character by character into query keys. The path goes in the **fourth** slot. With [@real-router/validation-plugin](./validation-plugin) installed this throws instead (`[router.makeState] search must be a plain object, got {type}`), on this door and on the six others that take both channels.
 
 ## 3. Return Value
 

@@ -75,7 +75,7 @@ router.navigate("confirmation", {}, undefined, { replace: true });
 Bypasses the "same state" check and forces full transition lifecycle execution. Useful when you need to refresh data on the current route.
 
 ```typescript
-// Force reload current route. Options sit at slot 4 since RFC-4 M2 (#1548) —
+// Force reload current route. Options sit at slot 4 —
 // slot 3 is the query channel, so thread the page's own `search` through it or
 // the reload rebuilds the URL without it.
 const current = router.getState();

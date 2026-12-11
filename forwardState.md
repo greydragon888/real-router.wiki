@@ -33,12 +33,12 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 > at any point, and every other key is unaffected. Treat this method's return
 > value as the caller's data, not as a sanitised bag.
 >
-> ⚠ **An interceptor on the URL direction is handed the ROUTER's bag, and since
-> #1904 it is already clean.** That bag is one core parsed out of the URL and
+> ⚠ **An interceptor on the URL direction is handed the ROUTER's bag, and it is
+> already clean.** That bag is one core parsed out of the URL and
 > built itself, not your data in transit, so it is cleaned at the door in
-> `matchPath` before either the route's `decodeParams` or this seam sees it —
-> shipped in `@real-router/core` 0.100.0. The `buildPath(name, params, bag)`
-> direction is a different question and unchanged: there the bag is the CALLER's
+> `matchPath` before either the route's `decodeParams` or this seam sees it.
+> The `buildPath(name, params, bag)`
+> direction is a different question: there the bag is the CALLER's
 > own object, handed to the caller's own plugin. An interceptor that stores or
 > merges what it was handed there is doing so unfiltered — `putField` /
 > `copyFields` from `@real-router/core/utils` are the primitives core itself
@@ -65,11 +65,10 @@ pluginApi.forwardState<P extends Params = Params, S extends SearchParams = Searc
 >
 > ⚑ **A dynamic `forwardTo` callback and the URL see the SAME read of
 > `routeParams`.** The callback picks a destination from the bag and the hop
-> defaults are then layered on to build that destination's params; both now come
-> from one read taken before the first callback runs. Previously they were two,
-> so a bag answering differently between them chose one route and shipped
-> another. Closed by #2143. A route that does NOT forward is unchanged —
-> nothing reads the bag, and you get your own object back.
+> defaults are then layered on to build that destination's params; both come
+> from one read taken before the first callback runs, so a bag that answers
+> differently on a second read cannot pick one route and ship another. A route
+> that does NOT forward is unaffected — nothing reads the bag, and you get your own object back.
 
 ### Parameters
 
@@ -106,7 +105,7 @@ interface SimpleState<P extends Params = Params, S extends SearchParams = Search
 | a dynamic `forwardTo` chain is longer than 100 hops | `Error: [router] forwardTo exceeds maximum depth of 100` |
 | a `forwardState` interceptor returns a thenable | `TypeError: [router] Async forwardState interceptors are not supported: an interceptor returned a thenable. A forwardState interceptor returns its state synchronously.` |
 
-**ARGUMENT** validation requires [@real-router/validation-plugin](./validation-plugin) — without it the two rows above do not fire, and a bad argument reaches the matcher instead. The **forward-resolution** rows and the interceptor row are core's own and fire either way: resolving a callback `forwardTo` is what this method does, so a callback that returns cleanly but names a ghost route, closes a cycle or hands back a non-string or a thenable is refused here, with or without the plugin ([#2456](https://github.com/greydragon888/real-router/issues/2456)). A thenable's promise is consumed ([#3111](https://github.com/greydragon888/real-router/issues/3111)).
+**ARGUMENT** validation requires [@real-router/validation-plugin](./validation-plugin) — without it the two rows above do not fire, and a bad argument reaches the matcher instead. The **forward-resolution** rows and the interceptor row are core's own and fire either way: resolving a callback `forwardTo` is what this method does, so a callback that returns cleanly but names a ghost route, closes a cycle or hands back a non-string or a thenable is refused here, with or without the plugin. A thenable's promise is consumed.
 
 **Note**: `forwardState` does NOT check disposed state. It can be called even after `router.dispose()`.
 

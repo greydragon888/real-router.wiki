@@ -194,7 +194,7 @@ expect(state.name).toBe("home"); // Passes
 - **Boolean shorthand**: `true`/`false` are converted to functions
 - **Guards cannot redirect**: Returning a State object does not redirect — it is not `true`, so the navigation is refused with `CANNOT_DEACTIVATE`
 - **System routes**: `@@notFound` and other `@@` prefixes are allowed
-- **Validation**: Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
+- **Validation**: Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 
 ### Route Name Validation
 

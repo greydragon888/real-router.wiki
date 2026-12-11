@@ -88,7 +88,7 @@ Method takes no parameters.
 
 The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the window where a navigation is in flight and **no** state is committed yet — a guard or `onTransitionStart` of the initial `start()`.
 
-⚠ `start()` has **two further arms** where neither precondition fires (#1750). From an async `start` interceptor, or from a plugin's `onStart` / a raw `$start` listener, the transition has not begun — `isTransitioning()` is `false` — so `clear()` **applies**. The boot then reports the consequence rather than pretending nothing happened: with `allowNotFound` it lands on `UNKNOWN_ROUTE` (the same answer any unmatched URL gets, announced through `router.subscribe`), and without it `start()` rejects `ROUTE_NOT_FOUND`. If you clear the tree from your own boot code, re-add the route you are starting into, or handle the not-found state.
+⚠ `start()` has **two further arms** where neither precondition fires. From an async `start` interceptor, or from a plugin's `onStart` / a raw `$start` listener, the transition has not begun — `isTransitioning()` is `false` — so `clear()` **applies**. The boot then reports the consequence rather than pretending nothing happened: with `allowNotFound` it lands on `UNKNOWN_ROUTE` (the same answer any unmatched URL gets, announced through `router.subscribe`), and without it `start()` rejects `ROUTE_NOT_FOUND`. If you clear the tree from your own boot code, re-add the route you are starting into, or handle the not-found state.
 
 ### Blocking (error log + no-op)
 

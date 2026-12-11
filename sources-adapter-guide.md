@@ -400,7 +400,7 @@ export function useIsActiveRoute(
 **Key points:**
 
 1. **No external params stabilization needed.** The builder hashes params via `canonicalJson` internally, so inline objects like `{ id: "123" }` resolve to the same cached source as long as their shape matches. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` also hit the same entry. Wrapping the call in the framework's memo (as above) skips the hashing on renders where nothing changed.
-2. The source asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes — a forward outside the link's own subtree (`home` → `dashboard`) included ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+2. The source asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes — a forward outside the link's own subtree (`home` → `dashboard`) included.
 3. `strict: false` (default) means `"users"` is considered active when the current route is `"users.profile"` (descendant). `strict: true` requires an exact match.
 4. `destroy()` on the returned source is a no-op — shared instance per canonical args.
 
@@ -1078,7 +1078,7 @@ The "no filtering" idea is inverted by `stabilizeState`, which exists for `useRo
 
 ### Active state asks core on every navigation
 
-`createActiveRouteSource` and `createActiveNameSelector` ask `router.isActiveRoute()` on every navigation; neither filters by route names first. A name comparison cannot see `forwardTo`: a link to `home`, which forwards to `dashboard`, is lit on `dashboard`, a page outside its own subtree ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+`createActiveRouteSource` and `createActiveNameSelector` ask `router.isActiveRoute()` on every navigation; neither filters by route names first. A name comparison cannot see `forwardTo`: a link to `home`, which forwards to `dashboard`, is lit on `dashboard`, a page outside its own subtree.
 
 ---
 

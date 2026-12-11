@@ -34,7 +34,7 @@ interface Params {
 type SearchParams = Record<string, ParamValue>;
 ```
 
-Two channels, same split as `navigate` (RFC-4 M2): **path** params in slot 2,
+Two channels, same split as `navigate`: **path** params in slot 2,
 **query** params in slot 3. Pass a key the route declares with `?` in the
 `params` bag and the predicate returns `false` — see
 [Mis-channelled input](#mis-channelled-input) below.
@@ -180,7 +180,7 @@ is called from renders:
 
 | Condition                                                                                         | Throws                  | When                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Invalid `name` / `params` — **shape OR value** (not a string, malformed route name, non-plain-object params; and a param VALUE the URL cannot carry, such as a symbol or a control character) | `TypeError`             | **Only** with [`@real-router/validation-plugin`](./validation-plugin) registered. Bare core answers instead: a bad `name` → `false`, a non-object `params` is ignored outright (measured: `canNavigateTo("home", "bad")` → `true`). ⚠ The value half is easy to miss because the plugin runs a full walk of the bag, not only a shape check — measured on `master`, a symbol-valued param and a control character in a value each throw here while bare core answers (#2245) |
+| Invalid `name` / `params` — **shape OR value** (not a string, malformed route name, non-plain-object params; and a param VALUE the URL cannot carry, such as a symbol or a control character) | `TypeError`             | **Only** with [`@real-router/validation-plugin`](./validation-plugin) registered. Bare core answers instead: a bad `name` → `false`, a non-object `params` is ignored outright (measured: `canNavigateTo("home", "bad")` → `true`). ⚠ The value half is easy to miss because the plugin runs a full walk of the bag, not only a shape check — measured on `master`, a symbol-valued param and a control character in a value each throw here while bare core answers |
 | Called after `router.dispose()`                                                                   | `RouterError(DISPOSED)` | Always, plugin or not — same guard the other post-dispose methods carry                                                                                                                                                            |
 
 So "safe to call in render" holds for a live router and a well-typed call. A
@@ -294,7 +294,7 @@ lifecycle.addActivateGuard("premium", () => async () => {
 });
 
 // Async guard cannot be evaluated synchronously → returns false; core adopts its
-// promise, so a later rejection is logged rather than left unhandled (#2797, #3110)
+// promise, so a later rejection is logged rather than left unhandled
 expect(router.canNavigateTo("premium")).toBe(false);
 // With @real-router/validation-plugin registered, logs:
 //   [router.canNavigateTo] Guard for "premium" returned a Promise.

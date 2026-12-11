@@ -92,7 +92,7 @@ lifecycle.addActivateGuard("premium", newGuardFactory);
 - **Removing existing guard**: Guard is removed from storage, subsequent navigations proceed without check
 - **Removing non-existent guard**: Silent operation, no error thrown (safe to call even if no guard was registered)
 - **Re-adding after removal**: Can add a new guard with same route name after removal
-- **Validation**: Bare core refuses a non-string `name` itself (`TypeError`, #1888); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
+- **Validation**: Bare core refuses a non-string `name` itself (`TypeError`); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top
 
 ### Test Examples
 
@@ -129,12 +129,10 @@ expect(() => {
 - **Non-existent route**: No error thrown, operation is silent
 - **Non-existent guard**: No error thrown, operation is silent
 - **Prototype pollution keys**: `__proto__`, `constructor`, `hasOwnProperty` are safe. Storage is `Map`-based, and
-  since [#1801](https://github.com/greydragon888/real-router/issues/1801) so are the internal lookup records the
-  router builds from those maps and reads when it answers `getRoutesApi(router).get(name)`, fills a
-  `subscribeChanges` payload, or re-registers guards in `cloneRouter()`. Before that fix the storage was safe while
-  those lookup records were plain objects, so a route named after an `Object.prototype` member came back carrying a
-  guard it never had, and a `__proto__`-named route lost its guard on the clone. (The objects you receive are
-  ordinary ones either way — the null prototype is internal.)
+  the internal lookup records the router builds from those maps — read when it answers
+  `getRoutesApi(router).get(name)`, fills a `subscribeChanges` payload, or re-registers guards in
+  `cloneRouter()` — have no prototype. (The objects you receive are ordinary ones — the null prototype is
+  internal.)
 
 ### Atomicity and Consistency
 

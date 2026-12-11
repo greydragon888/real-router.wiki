@@ -265,8 +265,6 @@ The plugin **does not extend** the Router interface. It's a purely observational
 
 Hooks are read from route custom fields via `api.getRouteConfig(routeName)`. Custom fields are any route properties beyond the standard set — the fields the `Route` type declares: `name`, `path`, `children`, `canActivate`, `canDeactivate`, `forwardTo`, `encodeParams`, `decodeParams`, `defaultParams`, `defaultSearch`.
 
-> `defaultSearch` was missing from that set until #1738, so a route declaring it saw the core field turn up in this bag. Fixed in core — if you wrote a plugin that iterated `getRouteConfig()` and skipped `defaultSearch` by hand, the workaround is no longer needed.
-
 ### Data Flow
 
 ```

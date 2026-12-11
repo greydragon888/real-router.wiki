@@ -237,7 +237,7 @@ Creates a source that tracks whether a specific route is currently active. Retur
 
 A value `canonicalJson` refuses — a `BigInt`, a circular reference, a function, a symbol, a number that is not finite, `undefined` or a hole in an array that is a bag value or an element of such an array, or an object other than a plain one, an array or a `Date` — bypasses the cache and produces a fresh non-cached source for that specific call, whose `destroy()` releases its router subscription: call it (practical route params are primitives, Dates and plain objects, so this fallback is rare).
 
-Asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes, so a link to a route that forwards outside its own subtree follows the forward ([#2947](https://github.com/greydragon888/real-router/issues/2947)). A source for `""` is not asked again: core answers `""` with a constant `false`. It connects lazily, as the route source does: a read while it has no listener answers the flag on the router's current state.
+Asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes, so a link to a route that forwards outside its own subtree follows the forward. A source for `""` is not asked again: core answers `""` with a constant `false`. It connects lazily, as the route source does: a read while it has no listener answers the flag on the router's current state.
 
 `destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
@@ -381,7 +381,7 @@ unsubscribe();
 
 `isLeaveApproved` flips to `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending) and resets to `false` on every terminal event. UIs can use it to distinguish "loading next route" from "evaluating guards".
 
-A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a plugin's `emitTransitionError` are reported on `TRANSITION_ERROR` too, and can arrive while a transition is in flight. The source tells the transition's own error by the `context` of its `toState`, which is the one that transition's `TRANSITION_START` carried ([#2779](https://github.com/greydragon888/real-router/issues/2779)).
+A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a plugin's `emitTransitionError` are reported on `TRANSITION_ERROR` too, and can arrive while a transition is in flight. The source tells the transition's own error by the `context` of its `toState`, which is the one that transition's `TRANSITION_START` carried.
 
 **Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
 

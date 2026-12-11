@@ -506,7 +506,7 @@ see [the plugin page](./rsc-server-plugin#9-server-actions-with-rscactionpluginf
   contribution is `rscActionPluginFactory` — see the [Server Actions
   section](#server-actions-via-rscactionpluginfactory) for the threading
   recipe that turns the action's return value into part of router state.
-- **`<Activity>` API with RSC streaming** — out of scope. If you want React 19's keep-alive / activity coordination with RSC, that's a future RFC.
+- **`<Activity>` API with RSC streaming** — out of scope.
 - **`react-server` condition for `@real-router/react`** — not needed for this plugin. The current setup keeps RouterProvider and hooks in the `'use client'` boundary.
 - **CSR-only mounts without HTML SSR** — the example assumes the standard SSR + RSC + hydration flow. Pure CSR with RSC is a future variant.
 

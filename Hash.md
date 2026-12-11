@@ -68,7 +68,7 @@ You write decoded values everywhere — the URL plugin handles encoding at the b
 
 ### `router.navigate(name, params, search, options)` — tri-state `hash`
 
-Options sit at position **4**: the query channel took position 3 in RFC-4 M2. Pass `undefined` (or the query bag) for `search` when you only want the option.
+Options sit at position **4**, after the query channel at position 3. Pass `undefined` (or the query bag) for `search` when you only want the option.
 
 ```ts
 // undefined (default) — preserve current URL hash

@@ -146,7 +146,7 @@ routesApi.update("dashboard", {
 #### Semantics of `null`
 
 - Passing `null` for any field **removes** the corresponding configuration
-- Passing a type-invalid **falsy** value (`0`, `""`, `false`, `NaN` — all refused by TypeScript) is treated as if the field were not in the patch at all, which is what `createRouter` / `add` / `replace` already do with the same declaration. Any value already stored for that field stands, and no `TREE_CHANGED` is emitted. `@real-router/validation-plugin` reports such a value for all seven structural fields (#1787 closed the three it used to miss: `defaultSearch`, `canActivate` and `canDeactivate`)
+- Passing a type-invalid **falsy** value (`0`, `""`, `false`, `NaN` — all refused by TypeScript) is treated as if the field were not in the patch at all, which is what `createRouter` / `add` / `replace` already do with the same declaration. Any value already stored for that field stands, and no `TREE_CHANGED` is emitted. `@real-router/validation-plugin` reports such a value for all seven structural fields
 - Absent field (or `undefined`) -- **no-op**, existing value is preserved
 
 ## 4. Return Value
@@ -205,7 +205,7 @@ routesApi.update("dashboard", {
 | ---------------------- | ----------------------------------- |
 | Navigation in progress | `console.error()`, update continues |
 
-The diagnostic is emitted **after** the existence check, so `update()` of a name that is not a route logs nothing — it is a silent no-op (#1205), and announcing an update that does not happen was worse than saying nothing.
+The diagnostic is emitted **after** the existence check, so `update()` of a name that is not a route logs nothing — it is a silent no-op, because announcing an update that does not happen is worse than saying nothing.
 
 Unlike `replaceRoutes` / `clearRoutes` (which **no-op** during an in-flight navigation) and `removeRoute` (which blocks removing the active route), `update` only logs a warning and **proceeds** — an in-flight navigation that reads the route's guard/encoder *after* the update sees the new config (no snapshot isolation). Prefer updating outside an active transition.
 
@@ -504,7 +504,7 @@ routesApi.update("dashboard", { onNavigate: null });
 - ⚠ **This is the custom-field rule, and it is the OPPOSITE of the state-channel
   one.** A `defaultParams` / `defaultSearch` patch is not stored as data: those
   bags feed `state.params` and `state.search`, where an own `__proto__` is
-  DROPPED at every copy site (#1792). So the same key on the same call is kept
+  DROPPED at every copy site. So the same key on the same call is kept
   when it names a custom field and dropped when it names a default — deliberately,
   because a custom field is your own record and a state channel is a published
   surface.

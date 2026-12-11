@@ -87,7 +87,7 @@ Examples:
 
 Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`: the pass runs over what is already registered, and no method was called.
 
-The forward-chain checks are a third spelling: they hand the map to core's `resolveForwardChain`, so a cycle or an over-deep chain is refused by CORE, with core's own `[router]` prefix ([#2456](https://github.com/greydragon888/real-router/issues/2456)) — on `add`, `replace` and `update` alike.
+The forward-chain checks are a third spelling: they hand the map to core's `resolveForwardChain`, so a cycle or an over-deep chain is refused by CORE, with core's own `[router]` prefix — on `add`, `replace` and `update` alike.
 
 ## 5. Retrospective Validation
 

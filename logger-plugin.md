@@ -169,7 +169,7 @@ For the transition's own error — the one whose `toState` has the `context` `on
 - Closes console.group
 - Resets timing
 
-A navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`) reaches this hook too, possibly while another transition is in flight. It is logged as "Transition error: {code}" without timing — inside that transition's group when one is open — and leaves the transition's marks, timing and group to its own terminal event ([#2779](https://github.com/greydragon888/real-router/issues/2779)).
+A navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`) reaches this hook too, possibly while another transition is in flight. It is logged as "Transition error: {code}" without timing — inside that transition's group when one is open — and leaves the transition's marks, timing and group to its own terminal event.
 
 #### teardown
 

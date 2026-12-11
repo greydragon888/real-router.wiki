@@ -63,7 +63,7 @@ const rootCode = (error: RouterError): string | undefined => {
 };
 ```
 
-Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation was cancelled rather than on the fact that it was. A navigation's own failure is not restated: a route removed by the activation guard of the navigation heading for it rejects `ROUTE_NOT_FOUND` on the synchronous and the asynchronous guard walk alike, the code `onTransitionError` reports ([#2788](https://github.com/greydragon888/real-router/issues/2788)).
+Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation was cancelled rather than on the fact that it was. A navigation's own failure is not restated: a route removed by the activation guard of the navigation heading for it rejects `ROUTE_NOT_FOUND` on the synchronous and the asynchronous guard walk alike, the code `onTransitionError` reports.
 
 ## Methods
 
@@ -269,7 +269,7 @@ import { events } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
 // `events.TRANSITION_ERROR` is `"$$error"` — the CONSTANT KEY is not the event
-// name, and since #1888 core refuses a name outside the seven.
+// name, and core refuses a name outside the seven.
 // The listener receives positional arguments: (toState, fromState, error)
 getPluginApi(router).addEventListener(events.TRANSITION_ERROR, (toState, fromState, error) => {
   // Log error for monitoring

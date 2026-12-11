@@ -137,7 +137,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 | Handler is not boolean/function | `TypeError`   | `[router.addActivateGuard] Handler must be a boolean or factory function, got {type}`                           |
 | Factory returns a thenable — an `async` guard passed where the factory goes | `TypeError` | `[router.canActivate] Async guard factories are not supported: the factory returned a thenable. A guard factory returns its guard function synchronously; an async guard is the function it returns.` — core's own, with or without the plugin; the prefix names the guard KIND, not this door; the promise is consumed |
 
-Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
+Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds).
 
 ## Related Methods
 
@@ -252,7 +252,7 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
 
 ### Validation
 
-Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`, #1888, #2895); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds). Measured on bare core: a non-string `name` throws `[router.addActivateGuard] Route name must be a string, got object`, and an invalid HANDLER throws `TypeError: factory is not a function` at the registration call — an external guard is compiled there, not on first navigation.
+Bare core refuses a non-string `name` and the root name `""` itself (`TypeError`); [@real-router/validation-plugin](./validation-plugin) adds the pattern, length and handler checks on top (the disposed check applies in both builds). Measured on bare core: a non-string `name` throws `[router.addActivateGuard] Route name must be a string, got object`, and an invalid HANDLER throws `TypeError: factory is not a function` at the registration call — an external guard is compiled there, not on first navigation.
 
 ### Disposed Router
 

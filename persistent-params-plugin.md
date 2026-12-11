@@ -253,10 +253,9 @@ Prefer the recommended order so persistent params are validated together with ro
   report success while the parameter simply disappeared from the URL, with no
   error anywhere
 - **Special characters in keys**: `= & ? # % / \` and whitespace forbidden
-- **`__proto__` as a param name**: refused at factory time (#1810). The router
+- **`__proto__` as a param name**: refused at factory time. The router
   never publishes that key into a state channel, so a persistent param named
-  it could never reach a URL — it used to be accepted and then silently do
-  nothing, while `state.context.persistentParams` carried it as `undefined`.
+  it could never reach a URL.
   ⚠ Narrow on purpose: measured across all twelve own members of
   `Object.prototype`, the other eleven — `toString`, `constructor`, the
   `__define*__` / `__lookup*__` accessors and the rest — are accepted and

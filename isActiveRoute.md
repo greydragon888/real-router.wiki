@@ -407,7 +407,7 @@ router.isActiveRoute("s2", {});     // true — d2 is the page an s2 link lands 
 ```
 
 A `<Link>` to `s2` is lit there too: its active state is this predicate, asked
-again on every navigation ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+again on every navigation.
 
 It is a **fallback**, evaluated only when the literal comparison says no, so a
 section link stays lit while a sibling page is open:
@@ -424,10 +424,9 @@ defaults, each slot in its own channel — `defaultParams` the path channel,
 
 ⚑ On a dynamic chain the callback and the destination it is compared against
 come from **one read** of the params bag, taken before the callback runs. That
-matters for a reactive or accessor-backed bag: previously the callback picked
-the destination from one read and the comparison used another, so a `<Link>`
-pointing exactly where the user already stood could report itself inactive.
-Closed by #2143.
+matters for a reactive or accessor-backed bag: with two reads, the callback could
+pick the destination from one and the comparison use the other, and a `<Link>`
+pointing exactly where the user stands would report itself inactive.
 
 **The predicate is total — it never throws from inside a render.** Anything that
 runs user code while it answers resolves to `false` plus a `logger.warn`: a
@@ -446,7 +445,7 @@ silently; the same policy `canNavigateTo` follows.
 fallback: `isActiveRoute(name, null)` answers exactly what `isActiveRoute(name)`
 answers.
 
-⚠ **And it is BARE CORE's property, not the door's (#2245).** With
+⚠ **And it is BARE CORE's property, not the door's.** With
 [`@real-router/validation-plugin`](./validation-plugin) registered, argument
 validation runs at the top of this door — outside the net described above — so a
 **non-object** params bag throws a `TypeError` where production answers `false`.

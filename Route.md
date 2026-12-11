@@ -338,7 +338,7 @@ const routes: Route<{ auth: AuthService }>[] = [
 >
 > A `<Link>`'s active state is the same predicate, asked again on every navigation
 > while the link is mounted, so a link pointing at a forwarding route is lit on its
-> destination page ([#2947](https://github.com/greydragon888/real-router/issues/2947)).
+> destination page.
 
 ### With Parameter Encoding/Decoding
 

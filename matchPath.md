@@ -32,15 +32,11 @@ pluginApi.matchPath<P extends Params = Params>(
 > the ordinary reason, not this one: strict rejects any key the route does not
 > declare, and `__proto__` is no exception to that rule.
 >
-> ⚠ **A route's own `decodeParams` receives a bag core has ALREADY cleaned
-> (#1904, shipped in `@real-router/core` 0.100.0).** It did not always: the
-> router parses the query out of the URL itself and the parser creates that own
-> key deliberately — writing it any other way would swap the parsed object's own
-> prototype (#855 / #1293) — while the drop ran further down, at the channel
-> entry. Measured then on `/p?a=1&__proto__=2` with `queryParamsMode: "loose"`,
-> the decoder's `search` had own keys `["a", "__proto__"]` against a committed
-> `state.search` of `["a"]`. Both channels are cleaned at the door now, so what
-> a decoder is handed is what will be published.
+> ⚠ **A route's own `decodeParams` receives a bag core has ALREADY cleaned.**
+> The router parses the query out of the URL itself, and the parser creates that
+> own key deliberately — writing it any other way would swap the parsed object's
+> own prototype. Both channels are cleaned at the door, so what a decoder is
+> handed is what will be published.
 
 ### Parameters
 

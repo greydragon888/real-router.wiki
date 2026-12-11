@@ -168,8 +168,7 @@ names are `constructor`, `subscribe`, `pipe`, `@@observable`.
 > ⚠ The alias is resolved when `@real-router/rx` is evaluated **and topped up on
 > every `RxObservable` construction**: a polyfill imported after this package
 > reaches the prototype at the next construction, retroactively for instances
-> that already exist
-> ([#2119](https://github.com/greydragon888/real-router/issues/2119)).
+> that already exist.
 
 > ⚠ One window stays open — an instance constructed *before* the polyfill and
 > handed to a consumer without any further construction still lacks the symbol.
@@ -177,14 +176,10 @@ names are `constructor`, `subscribe`, `pipe`, `@@observable`.
 > also implements, and which delivers the latest value rather than every value.
 > Constructing anything afterwards repairs it.
 
-> Until [#1739](https://github.com/greydragon888/real-router/issues/1739) the
-> symbol member was declared as a computed key, so on a host without a polyfill
-> it was installed under the **string** `"undefined"` — and `o[Symbol.observable]()`
-> "worked" there only because both sides evaluated to `undefined`. On such a
-> host that lookup now finds nothing: use `from(observable(router))`, or the
-> `"@@observable"` key directly. On a polyfilled host `o[Symbol.observable]()`
-> still answers — but the published type no longer declares it, so TypeScript
-> needs a cast.
+> On a host without a `Symbol.observable` polyfill, `o[Symbol.observable]()`
+> finds nothing: use `from(observable(router))`, or the `"@@observable"` key
+> directly. On a polyfilled host `o[Symbol.observable]()` answers, but the
+> published type does not declare it, so TypeScript needs a cast.
 
 **Signature:**
 
@@ -492,8 +487,7 @@ from(observable(router))
 so on a host without a polyfill that key evaluated to `undefined` and the method
 was installed under the **string** `"undefined"`. It now declares
 `["@@observable"]()` once and aliases the same function onto the host's
-`Symbol.observable` when there is one
-([#1739](https://github.com/greydragon888/real-router/issues/1739)).
+`Symbol.observable` when there is one.
 
 `from(observable(router))` needs no change. Three things do:
 
