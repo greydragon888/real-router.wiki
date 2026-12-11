@@ -232,7 +232,7 @@ Same applies for numbers — use `z.coerce.number()` if `numberFormat: "none"` i
 
 **Recommended baseline:** keep `queryParams` defaults (`booleanFormat: "auto"`, `numberFormat: "auto"`, `nullFormat: "default"`). They align naturally with typical Zod/Valibot/ArkType schemas: a numeric or boolean field gets a typed value, and a text field gets the text back when it rejects one — the exceptions are under [Numbers and booleans are tried as text](#numbers-and-booleans-are-tried-as-text).
 
-See also [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL mapping.
+See also [Params Contract](./navigate#params-contract) for what each value becomes in the URL and in the state.
 
 ### Numbers and booleans are tried as text
 

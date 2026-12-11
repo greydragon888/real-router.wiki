@@ -155,16 +155,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 
 **`undefined` values in params are stripped.** `router.navigate("x", { a: 1, b: undefined })` produces the same URL and `state.params` as `router.navigate("x", { a: 1 })` — the `b` key is absent from both. This contract is guaranteed by `@real-router/core` itself (not by the query-string engine), so it also holds when plugins inject `undefined` via `forwardState` interceptors.
 
-**`null` and `""` are distinct, defined values** — they are NOT stripped:
-
-| Value               | URL result                                     | `state.params` after navigation |
-| ------------------- | ---------------------------------------------- | ------------------------------- |
-| `undefined`         | stripped                                       | key absent                      |
-| `null`              | `?key` (key-only, via `nullFormat: "default"`) | `null`                          |
-| `""` (empty string) | `?key=` (explicit empty value)                 | `""`                            |
-| `0`, `false`        | `?key=0` / `?key=false` (falsy-defined)        | preserved                       |
-
-See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL table.
+What every other value becomes in the URL and in the state: [Params Contract](#params-contract).
 
 #### `search?: SearchParams` (optional)
 
@@ -188,6 +179,35 @@ See [Params Contract in core README](https://github.com/greydragon888/real-route
 | `forceDeactivate` | `boolean`     | `false`     | Skip `canDeactivate` guards (data loss risk!)                                       |
 | `redirected`      | `boolean`     | `undefined` | Marks the navigation as a redirect. You set it — core never does, not even on a `forwardTo` or guard redirect |
 | `signal`          | `AbortSignal` | `undefined` | Abort signal for external cancellation (see [NavigationOptions](NavigationOptions)) |
+
+### Params Contract
+
+Path params go in `params` and land in `state.params`; query params go in
+`search` and land in `state.search`. A key the route declares as a query param,
+handed in `params`, is not printed by `buildPath` and makes `navigate` throw
+(see [`search`](#search-searchparams-optional)). `buildPath` prints every value
+the way `navigate` does:
+
+| Value | Path param (`:id`) | Query param (`?q`) | Stored (`state.params` · `state.search`) |
+| ----- | ------------------ | ------------------ | ---------------------------------------- |
+| `undefined` | Error: `[router.buildPath] Missing required param 'id'` | **Stripped** — no key in the URL | Key absent (`"q" in state.search` is `false`) |
+| `null` | The same error | `?q` (key-only, `nullFormat: "default"`); no key under `nullFormat: "hidden"` | `null` — under `hidden`, a reload of that URL takes the route's `defaultSearch` for the key, or none |
+| `""` (empty string) | Error: `[router.buildPath] Missing required param 'id' (empty string)` | `?q=` (explicit empty value, distinct from `null`) | `""` |
+| `string` | Encoded per `urlParamsEncoding` | `?q=value` (URI-encoded) | Unchanged |
+| `number` | `/users/42` | `?q=42` | `42` — a reload reads a query value back as a number under `numberFormat: "auto"`, and a path slot as the string `"42"` |
+| `boolean` | `/users/true` | `?q=true` / `?q=false` (`booleanFormat: "auto"`) | `true` / `false` |
+| `0`, `false` | Printed, as any number or boolean | Printed, not stripped | Preserved |
+| `Date`, plain object | Its JSON text, quotes included | Its `String()` (`[object Object]` for an object); inside an array, a `TypeError` | The value itself — a reload of that URL reads back a string, so such a value needs a [route codec](recipes#custom-parameter-serialization) |
+| array | Its JSON text | As `arrayFormat` prints it (`?q=a&q=b` by default); `[]` prints no key in every format | The array — after `[]`, a reload of that URL takes the route's `defaultSearch` for the key, or none |
+
+**`undefined` is stripped at the core boundary**, after the
+[`forwardState`](./forwardState) interceptors run, so an `undefined` a plugin
+adds there is scrubbed from the URL and the state as well.
+
+How a query string reads back — `?flag` against `?flag=`, booleans, numbers and
+arrays — and the four format options are in
+[RouterOptions → queryParams](./RouterOptions#queryparams). For schema-driven
+parsing, see [search-schema-plugin](./search-schema-plugin).
 
 ## 4. Return Value
 

@@ -392,7 +392,7 @@ const router = createRouter(routes, {
 
 #### Params Contract (`undefined`-strip)
 
-`router.navigate()` and `router.buildPath()` strip `undefined` values from `params` before URL building and state storage. This is enforced at the core boundary (not by the query-string engine), so it applies regardless of `queryParams` configuration:
+`router.navigate()` and `router.buildPath()` strip `undefined` values from `params` and `search` before URL building and state storage. This is enforced at the core boundary (not by the query-string engine), so it applies regardless of `queryParams` configuration:
 
 ```typescript
 router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter: "" });
@@ -400,7 +400,7 @@ router.navigate("search", {}, { q: "hello", page: undefined, sort: null, filter:
 // state.search: { q: "hello", sort: null, filter: "" } // "page" absent
 ```
 
-`null` and `""` are NOT stripped — they produce distinct URL segments. See [navigate](./navigate) / [buildPath](./buildPath) for the full contract, and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the complete input → URL → `state.params` mapping.
+`null` and `""` are NOT stripped — they produce distinct URL segments. See [Params Contract](./navigate#params-contract) for the complete mapping of a value to the URL and the state.
 
 ### allowNotFound
 

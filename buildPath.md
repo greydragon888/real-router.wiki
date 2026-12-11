@@ -117,7 +117,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 `router.buildPath("x", { a: 1, b: undefined })` produces the same URL as `router.buildPath("x", { a: 1 })`. `undefined` values are stripped at the `@real-router/core` boundary, independent of the query-string engine. The contract also applies after the interceptor chain runs — if an interceptor injects `undefined`, it's scrubbed before the URL is built.
 
-| Input                             | URL output                   |
+| `search` argument                 | URL output                   |
 | --------------------------------- | ---------------------------- |
 | `{ q: "hello", page: undefined }` | `/search?q=hello`            |
 | `{ q: "hello", page: null }`      | `/search?q=hello&page`       |
@@ -127,7 +127,7 @@ router.buildPath("@@router/UNKNOWN_ROUTE", { path: "/not-found" }); // "/not-fou
 
 `null`, `""`, `0`, `false` are preserved (falsy-but-defined). Only `undefined` is stripped.
 
-See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full contract.
+See [Params Contract](./navigate#params-contract) for the full contract.
 
 ## 4. Return Value
 

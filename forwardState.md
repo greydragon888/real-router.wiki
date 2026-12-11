@@ -257,7 +257,7 @@ Multiple interceptors run in **LIFO** order (last registered wraps the rest). Th
 affects all methods that use forwarding internally: `buildNavigationState`,
 `navigate`, and `matchPath`.
 
-> **`undefined` values introduced by interceptors are normalized away.** During `navigate`, `buildNavigateState` runs `normalizeParams()` **after** `forwardState` returns. If a plugin injects `{ ...result.params, lang: undefined }`, the `lang` key is stripped before the URL is built and before the state is stored. This makes the `undefined`-strip contract plugin-safe — see [navigate](./navigate) and [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for details.
+> **`undefined` values introduced by interceptors are normalized away.** Core strips them **after** `forwardState` returns, in `navigate` and in `buildPath`. If a plugin injects `{ ...result.search, lang: undefined }`, the `lang` key is stripped before the URL is built and before the state is stored. This makes the `undefined`-strip contract plugin-safe — see [Params Contract](./navigate#params-contract).
 
 ### Used Internally By
 

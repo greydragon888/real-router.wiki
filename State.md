@@ -192,16 +192,9 @@ const text = typeof q === "string" ? q : "";
 
 **`state.params` never contains `undefined` values.** After `router.navigate(name, { a: 1, b: undefined })`, reading `state.params` gives `{ a: 1 }` — the `"b"` key is absent (`"b" in state.params === false`). This keeps `state.params` consistent with the resulting URL: if the parameter is not in the URL, it is not in `state.params` either.
 
-This contract is enforced at the `@real-router/core` boundary via `normalizeParams`. It applies to user-provided `params` and to params added by plugin interceptors on `forwardState`.
+This contract is enforced at the `@real-router/core` boundary. It applies to user-provided `params` and to params added by plugin interceptors on `forwardState`.
 
-| Value in input | `state.params` after navigation |
-| -------------- | ------------------------------- |
-| `undefined`    | key absent                      |
-| `null`         | `null` (present)                |
-| `""`           | `""` (present, empty string)    |
-| `0`, `false`   | preserved (falsy-defined)       |
-
-See [Params Contract in core README](https://github.com/greydragon888/real-router/blob/master/packages/core/README.md#params-contract) for the full type → URL → `state.params` mapping.
+What every other value becomes in the URL and in the state: [Params Contract](./navigate#params-contract).
 
 ### SearchParams
 
