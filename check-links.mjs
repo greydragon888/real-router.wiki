@@ -13,11 +13,16 @@
 //                                 for a reader and must not be linked
 //   6. README links into here   — the page and the heading of each wiki URL in the
 //                                 monorepo's README.md and packages/*/README.md
+//   7. issue references         — a page links an OPEN issue only; a bare #123, a
+//                                 pull request and a project RFC are history
 //
 // Checks 3, 4 and 6 need the monorepo. It is looked up at $REAL_ROUTER_ROOT, then
 // at ../real-router next to this checkout; if neither exists they are skipped and
-// said so, rather than silently passing.
+// said so, rather than silently passing. Check 7 asks GitHub whether each linked
+// issue is open, with a token from $GH_TOKEN, $GITHUB_TOKEN or `gh auth token`;
+// without one it says the state went unchecked.
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -187,6 +192,129 @@ for (const file of readmes) {
   }
 }
 
+// ---- 7: references to issues, pull requests and the project's RFCs ----------
+// A page documents the API as it is. A reference to a closed issue, to a pull
+// request or to a project RFC is history: it ages with the code while nobody
+// re-reads it. The one reference a page keeps is a link to an OPEN issue,
+// beside the limitation that issue tracks — the reader learns the gap is known,
+// and the run that fixes it finds the paragraph by the number. So an issue is
+// referenced only as a link to it: a bare `#123` is a finding, and so are
+// `RFC-4`, an RFC with no number (a standard such as `RFC 3986` keeps its
+// number) and a link to a pull request. The code of the examples is read too —
+// a comment that cites an issue is the same history.
+const REPO_ISSUE =
+  /https:\/\/github\.com\/greydragon888\/real-router\/(issues|pull)\/(\d+)/g;
+const ISSUE_LINK =
+  /\[[^\]]*\]\(https:\/\/github\.com\/greydragon888\/real-router\/(?:issues|pull)\/\d+[^)]*\)/g;
+const BARE_REF = /(?<![\w/&#[])#(\d{3,5})\b/g;
+// In code `#666` is a CSS colour, so a bare number there counts from four digits.
+const BARE_REF_IN_CODE = /(?<![\w/&#[])#(\d{4,5})\b/g;
+const PROJECT_RFC = /\bRFC-(\d{1,2})\b/g;
+const UNNUMBERED_RFC = /\bRFC\b(?![ -]?\d)/g;
+const linked = new Map(); // issue number -> the places that link it
+
+for (const file of pages) {
+  const raw = sources.get(file);
+  const text = blankCode(raw);
+  // The page's code at its own offsets: what `blankCode` blanked, prose blanked.
+  let code = "";
+  for (let i = 0; i < raw.length; i++) {
+    code += text[i] === raw[i] && raw[i] !== "\n" ? " " : raw[i];
+  }
+  for (const m of raw.matchAll(REPO_ISSUE)) {
+    const line = lineOf(raw, m.index);
+    if (m[1] === "pull") {
+      report("issue-ref", file, line, `links pull request #${m[2]}`);
+    } else {
+      if (!linked.has(m[2])) linked.set(m[2], []);
+      linked.get(m[2]).push({ file, line });
+    }
+  }
+  const prose = text.replaceAll(ISSUE_LINK, (link) => " ".repeat(link.length));
+  for (const m of prose.matchAll(BARE_REF)) {
+    report("issue-ref", file, lineOf(raw, m.index), `bare #${m[1]}`);
+  }
+  for (const m of code.matchAll(BARE_REF_IN_CODE)) {
+    report("issue-ref", file, lineOf(raw, m.index), `bare #${m[1]} in code`);
+  }
+  for (const m of raw.matchAll(PROJECT_RFC)) {
+    report("issue-ref", file, lineOf(raw, m.index), `cites RFC-${m[1]}`);
+  }
+  for (const m of raw.matchAll(UNNUMBERED_RFC)) {
+    report(
+      "issue-ref",
+      file,
+      lineOf(raw, m.index),
+      "cites an RFC with no number",
+    );
+  }
+}
+
+function githubToken() {
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (token) return token;
+  try {
+    return execFileSync("gh", ["auth", "token"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10_000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+// "" for an open issue, else what is wrong with linking it.
+async function issueVerdict(number, token) {
+  const response = await fetch(
+    `https://api.github.com/repos/greydragon888/real-router/issues/${number}`,
+    {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${token}`,
+        "user-agent": "real-router-wiki-check-links",
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (response.status === 404 || response.status === 410) {
+    return `links #${number}, which does not exist`;
+  }
+  if (!response.ok) {
+    throw new Error(`GitHub answered ${response.status} for #${number}`);
+  }
+  const issue = await response.json();
+  if (issue.pull_request) return `links pull request #${number}`;
+  return issue.state === "open" ? "" : `links closed issue #${number}`;
+}
+
+// A run without a token, or one GitHub does not answer, passes on the offline
+// half and says how much of the state it did not check.
+let issueState = "";
+if (linked.size > 0) {
+  const token = githubToken();
+  let checked = 0;
+  let reason = "no token";
+  if (token) {
+    try {
+      for (const [number, places] of linked) {
+        const verdict = await issueVerdict(number, token);
+        if (verdict) {
+          for (const { file, line } of places)
+            report("issue-ref", file, line, verdict);
+        }
+        checked++;
+      }
+    } catch (error) {
+      reason = error.message;
+    }
+  }
+  issueState =
+    checked === linked.size
+      ? `state of ${checked} linked issue(s) checked`
+      : `state of ${linked.size - checked} of ${linked.size} linked issue(s) NOT checked — ${reason}`;
+}
+
 // ---- output ------------------------------------------------------------------
 const KINDS = {
   link: "broken page links",
@@ -195,21 +323,27 @@ const KINDS = {
   "prose-path": "paths in prose/commands that no longer exist",
   "internal-doc": "links into internal repo docs",
   readme: "README links into the wiki that resolve nowhere",
+  "issue-ref":
+    "references a page may not keep — it links an open issue beside the limitation it tracks, and nothing else",
 };
 
 if (!QUIET) {
   for (const [kind, title] of Object.entries(KINDS)) {
-    const group = findings.filter((f) => f.kind === kind);
+    const group = findings
+      .filter((f) => f.kind === kind)
+      .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
     if (!group.length) continue;
     console.log(`\n${title} (${group.length}):`);
     for (const f of group) console.log(`  ${f.file}:${f.line}  ${f.message}`);
   }
 }
 
-const scope = ROOT
-  ? `${pages.length} pages, ${readmes.length} READMEs, monorepo at ${path.relative(WIKI, ROOT) || ROOT}`
-  : `${pages.length} pages; monorepo not found — path and README checks SKIPPED ` +
-    `(set REAL_ROUTER_ROOT or clone next to this wiki)`;
+const scope =
+  (ROOT
+    ? `${pages.length} pages, ${readmes.length} READMEs, monorepo at ${path.relative(WIKI, ROOT) || ROOT}`
+    : `${pages.length} pages; monorepo not found — path and README checks SKIPPED ` +
+      `(set REAL_ROUTER_ROOT or clone next to this wiki)`) +
+  (issueState ? `; ${issueState}` : "");
 
 console.log(
   findings.length
