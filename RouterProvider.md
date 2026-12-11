@@ -226,7 +226,7 @@ When `true`, enables browser View Transitions API integration via `createViewTra
 
 The integration wires `router.subscribeLeave` (opens VT snapshot of old DOM) + `router.subscribe` (resolves the deferred via `setTimeout(0)` so VT snapshots the post-commit DOM). The router blocks on the leave Promise — URL and UI stay in lock-step.
 
-No-op on SSR and browsers without `document.startViewTransition` (Firefox before 147, Safari before 18). Customisation is pure CSS via `::view-transition-*` pseudo-elements and `view-transition-name` for hero morphs.
+No-op on SSR and browsers without `document.startViewTransition` (Firefox before 144, Safari before 18). Customisation is pure CSS via `::view-transition-*` pseudo-elements and `view-transition-name` for hero morphs.
 
 **Per-framework syntax:**
 

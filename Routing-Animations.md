@@ -21,7 +21,7 @@ The two primary primitives:
 | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------ | ----------------------------------- | --------------------------------------------------- |
 | Mechanism                             | `document.startViewTransition()` + VT pseudos  | Centralised CSS `@keyframes` + `useRouteExit`    | Per-page `useRouteAnimation` hook   | Animation library (`motion` / `<Transition>` / etc.) |
 | Router coordination                   | Promise blocks pipeline                        | Promise blocks pipeline                          | Promise blocks pipeline             | Promise blocks pipeline                              |
-| Browser support                       | Chromium 111+, Safari 18+, Firefox 147+        | Every browser with CSS animations                | Every browser with CSS animations   | Every browser with WAAPI                             |
+| Browser support                       | Chromium 111+, Safari 18+, Firefox 144+        | Every browser with CSS animations                | Every browser with CSS animations   | Every browser with WAAPI                             |
 | Exit / entry timing                   | Always parallel crossfade                      | Sequential by default                            | Sequential per page                 | Sequential (`mode="wait"` / `mode="out-in"`)        |
 | Per-route customisation               | Free via `view-transition-name`                | Free via `data-route-anim` attribute             | Per-page class names                | Single page-level transition                         |
 | Hero morph between routes             | **Free** (matching VT names)                   | Manual via `getBoundingClientRect` + WAAPI       | Out of scope                        | **Free** (`layoutId` in motion-react)                |
@@ -33,7 +33,7 @@ The two primary primitives:
 
 ### 1. View Transitions API
 
-Browser-driven via `document.startViewTransition()`. Smallest code, biggest browser support gap (Firefox 145- has no API). Hero morphs and persistent-shell crossfades come free via matching `view-transition-name` pairs.
+Browser-driven via `document.startViewTransition()`. Smallest code, biggest browser support gap (Firefox 143- has no API). Hero morphs and persistent-shell crossfades come free via matching `view-transition-name` pairs.
 
 ```tsx
 <RouterProvider router={router} viewTransitions>
@@ -63,7 +63,7 @@ function App() {
 }
 ```
 
-Trade-off: pays ~250-380 LOC across three factories for what View Transitions does in two CSS rules. Reward: works in Firefox 145-, custom timing per route via `data-route-anim`, full router coordination, no rendering suppression during playback.
+Trade-off: pays ~250-380 LOC across three factories for what View Transitions does in two CSS rules. Reward: works in Firefox 143-, custom timing per route via `data-route-anim`, full router coordination, no rendering suppression during playback.
 
 See `examples/web/<adapter>/animation-examples/route-animations/` for the full implementation across 6 adapters (React / Preact / Solid / Vue / Svelte / Angular).
 

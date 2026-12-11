@@ -56,7 +56,7 @@ The prop is a boolean: utility is either enabled or no-op. No options in this re
 | --- | --- |
 | Chrome / Edge / Opera | 111+ |
 | Safari | 18+ |
-| Firefox | 147+ |
+| Firefox | 144+ |
 
 When the API is unavailable (older browsers, SSR, jsdom), `createViewTransitions` returns a no-op `{ destroy }` instance and the integration silently degrades. Navigations still work; they just don't animate.
 
