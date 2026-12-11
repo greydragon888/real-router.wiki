@@ -77,7 +77,7 @@ if (route) {
 
 // Getting custom config fields (Plugin API)
 const config = pluginApi.getRouteConfig("dashboard");
-// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+// { analyticsPage: "Dashboard", abortRequest: [{ url: "api/**" }] }
 ```
 
 ## 3. Parameters
@@ -176,12 +176,12 @@ const pluginApi = getPluginApi(router);
 routesApi.add({
   name: "dashboard",
   path: "/dashboard",
-  title: "Dashboard",
+  analyticsPage: "Dashboard",
   abortRequest: [{ url: "api/**" }],
 } as never);
 
 pluginApi.getRouteConfig("dashboard");
-// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+// { analyticsPage: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Route with only standard fields
 routesApi.add({ name: "basic", path: "/basic" });
@@ -426,38 +426,40 @@ import { createRouter } from "@real-router/core";
 import { getRoutesApi, getPluginApi } from "@real-router/core/api";
 
 const router = createRouter([
-  { name: "home", path: "/", title: "Home" } as never,
+  { name: "home", path: "/", analyticsPage: "Home" } as never,
 ]);
 const routesApi = getRoutesApi(router);
 const pluginApi = getPluginApi(router);
 
 // Custom fields from initial routes
 pluginApi.getRouteConfig("home");
-// { title: "Home" }
+// { analyticsPage: "Home" }
 
 // Custom fields from dynamically added routes
 routesApi.add({
   name: "dashboard",
   path: "/dashboard",
-  title: "Dashboard",
+  analyticsPage: "Dashboard",
   abortRequest: [{ url: "api/**" }],
 } as never);
 pluginApi.getRouteConfig("dashboard");
-// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+// { analyticsPage: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Nested route custom fields use dot-notation
 routesApi.add({
   name: "users",
   path: "/users",
-  children: [{ name: "profile", path: "/:id", title: "Profile" } as never],
+  children: [
+    { name: "profile", path: "/:id", analyticsPage: "Profile" } as never,
+  ],
 } as never);
 pluginApi.getRouteConfig("users.profile");
-// { title: "Profile" }
+// { analyticsPage: "Profile" }
 
 // Preserved after updateRoute
 routesApi.update("dashboard", { defaultParams: { lang: "en" } });
 pluginApi.getRouteConfig("dashboard");
-// { title: "Dashboard", abortRequest: [{ url: "api/**" }] }
+// { analyticsPage: "Dashboard", abortRequest: [{ url: "api/**" }] }
 
 // Cleared after removeRoute
 routesApi.remove("dashboard");
@@ -471,8 +473,8 @@ pluginApi.getRouteConfig("home"); // undefined
 router.usePlugin(() => ({
   onTransitionSuccess: (toState) => {
     const config = getPluginApi(router).getRouteConfig(toState.name);
-    if (config?.title) {
-      document.title = config.title as string;
+    if (config?.analyticsPage) {
+      trackPageView(config.analyticsPage as string);
     }
   },
 }));
