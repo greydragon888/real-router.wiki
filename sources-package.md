@@ -98,7 +98,7 @@ import type {
 
 Creates a source for the full router state. Emits on **every** successful navigation.
 
-Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode, where components mount/unmount/remount during development. While it has no listener, `getSnapshot()` still answers from the router: a read before the first subscribe, or between the last unsubscribe and the next subscribe, shows the router's current state, with `previousRoute: undefined` after a navigation the source missed.
+Uses a **lazy-connection pattern**: the router subscription is created when the first listener subscribes and removed when the last listener unsubscribes. This makes it compatible with React's Strict Mode, where components mount/unmount/remount during development. While it has no listener, `getSnapshot()` still answers from the router: a read before the first subscribe, or between the last unsubscribe and the next subscribe, shows the router's current state, with `previousRoute: undefined` after a navigation the source missed. A subscribe right after such a read notifies nobody; one without a read before it catches up and notifies once when the snapshot changed.
 
 **Signature:**
 
@@ -235,9 +235,9 @@ Creates a source that tracks whether a specific route is currently active. Retur
 
 **Per-router + canonical-args cache:** repeated calls with equivalent arguments return the same shared instance. The order of the bag's own keys doesn't matter — `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` hit the same cache entry via `canonicalJson`.
 
-A value `canonicalJson` refuses — a `BigInt`, a circular reference, a function, a symbol, a number that is not finite, `undefined` or a hole in an array that is a bag value or an element of such an array, or an object other than a plain one, an array or a `Date` — bypasses the cache and produces a fresh non-cached source for that specific call (practical route params are primitives, Dates and plain objects, so this fallback is rare).
+A value `canonicalJson` refuses — a `BigInt`, a circular reference, a function, a symbol, a number that is not finite, `undefined` or a hole in an array that is a bag value or an element of such an array, or an object other than a plain one, an array or a `Date` — bypasses the cache and produces a fresh non-cached source for that specific call, whose `destroy()` releases its router subscription: call it (practical route params are primitives, Dates and plain objects, so this fallback is rare).
 
-Asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes, so a link to a route that forwards outside its own subtree follows the forward ([#2947](https://github.com/greydragon888/real-router/issues/2947)). A source for `""` is not asked again: core answers `""` with a constant `false`.
+Asks `router.isActiveRoute()` on every navigation and notifies only when the answer changes, so a link to a route that forwards outside its own subtree follows the forward ([#2947](https://github.com/greydragon888/real-router/issues/2947)). A source for `""` is not asked again: core answers `""` with a constant `false`. It connects lazily, as the route source does: a read while it has no listener answers the flag on the router's current state.
 
 `destroy()` on the returned source is a **no-op** — the shared source lives with the router.
 
@@ -269,7 +269,7 @@ declare function createActiveRouteSource(
 | ------------------- | --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `strict` | `boolean` | `false` | When `true`, only matches the exact route, not descendants |
 | `ignoreQueryParams` | `boolean` | `true` | When `true`, ignores query parameters when matching |
-| `hash` | `string \| undefined` | `undefined` | When set, the source also requires `state.context.url.hash` to equal this value. Tab-style UIs like `/settings#profile` ↔ `/settings#billing` flip per-hash. Under hash-plugin runtime returns always `false` because the `url` namespace is not claimed. |
+| `hash` | `string \| undefined` | `undefined` | When set, the source also requires `state.context.url.hash` to equal this value. Tab-style UIs like `/settings#profile` ↔ `/settings#billing` flip per-hash. Under hash-plugin or memory-plugin, which publish no `url` namespace, a non-empty `hash` is always `false`, while `hash: ""` still matches an active route: the missing namespace reads as no fragment. |
 
 **Returns:** `RouterSource<boolean>`
 
@@ -450,6 +450,16 @@ The `version` field increments on every error, even when the same `RouterError` 
 
 **Important:** Use `getErrorSource` unless you have a specific reason for an isolated instance. The non-cached `createErrorSource` still requires `destroy()` for cleanup.
 
+**An error before the source exists is not in it.** The source is a live event stream, like the transition source, not a snapshot of the last error: core keeps no last error to replay. An error that fires before the error source is created — before `primeErrorSource` or the Provider mounts, such as an `await router.start()` that rejects during boot — does not show in a source created afterwards. Handle it on the navigation's promise:
+
+```typescript
+try {
+  await router.start("/");
+} catch (error) {
+  // a boot-time navigation error surfaces here, not on a boundary not yet mounted
+}
+```
+
 ---
 
 #### `primeErrorSource(router)`
@@ -480,7 +490,7 @@ Derived source wrapping `getErrorSource` with integrated dismissal state. Return
 
 **Use case:** UI error boundaries where the user (or code) can dismiss the current error without waiting for the next successful navigation. Consolidates the per-adapter `dismissedVersion` state that previously lived in each framework's `RouterErrorBoundary`.
 
-**Per-router cached.** `destroy()` is a no-op.
+**Per-router cached.** `destroy()` is a no-op. It connects lazily to the eager `getErrorSource`: a read while it has no listener, and its first subscribe, catch up with an error raised or cleared meanwhile.
 
 **Signature:**
 
@@ -668,7 +678,7 @@ interface RouterSource<T> {
 | Method | Description |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribe` | Registers a listener called on state changes. Returns an unsubscribe function. A listener may return a promise: its rejection is re-thrown in a microtask, the way the listener's throw is, and the other listeners still run. |
-| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` deduplicates by `path` (+ `state.context.url.hash` since, + `state.transition.reload`). Two transitions to the same URL (non-reload) yield the same snapshot reference. |
+| `getSnapshot` | Returns the current snapshot synchronously. All route-state sources (`createRouteSource`, `createRouteNodeSource`, `createActiveRouteSource`) preserve reference identity when the relevant state hasn't changed — `stabilizeState` keeps the reference while `path` and `state.context.url.hash` stay the same, except on a reload. Two transitions to the same URL (non-reload) yield the same snapshot reference, and no listener is notified; `createActiveRouteSource` notifies only when its flag flips. |
 | `destroy` | Tears down the source. For cached sources (`createRouteNodeSource`, `createActiveRouteSource`, `getTransitionSource`, `getErrorSource`) this is a **no-op** — the shared instance lives with the router. For non-cached sources, removes the router subscription. Idempotent. |
 
 **Design note:** The `subscribe` + `getSnapshot` pair follows the external store pattern used by React's `useSyncExternalStore` and Preact's `useSyncExternalStore`. This is intentional — it makes `RouterSource` directly consumable by these frameworks without additional adapters.
@@ -743,7 +753,8 @@ interface ActiveRouteSourceOptions {
    * Hash-aware matching. When set, the source returns `true` only if
    * the route matches AND `state.context.url.hash === hash`. Tab-style UIs
    * (`/settings#profile` ↔ `/settings#billing`) flip per hash. Under
-   * hash-plugin runtime (no `url` namespace) the source returns `false`.
+   * hash-plugin or memory-plugin (no `url` namespace) a non-empty `hash`
+   * is always `false`, while `hash: ""` still matches an active route.
    */
   hash?: string;
 }
