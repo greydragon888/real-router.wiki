@@ -30,7 +30,7 @@ Both URL plugins claim the `"url"` namespace via `api.claimContextNamespace("url
 interface UrlContext {
   /** Decoded URL fragment, no leading `#`. Empty string when URL has no fragment. */
   hash: string;
-  /** True only on browser-driven hash-only navigation (popstate/Navigation-API). */
+  /** Whether `hash` differs from the previous transition's `state.context.url.hash`. */
   hashChanged: boolean;
 }
 ```
@@ -42,7 +42,7 @@ router.usePlugin(browserPluginFactory());
 
 router.subscribe(({ route }) => {
   console.log(route.context.url?.hash); // "profile"
-  console.log(route.context.url?.hashChanged); // true on hash-only nav
+  console.log(route.context.url?.hashChanged); // true when the fragment changed
 });
 ```
 
@@ -88,7 +88,7 @@ Same widening on `router.buildUrl(name, params, search?, options?)` and `router.
 
 ### `state.context.url.hashChanged` signal
 
-`hashChanged` flips to `true` only when the hash was the trigger — i.e. browser back/forward across a hash-only diff, popstate from an anchor click, or Navigation-API `event.hashChange === true`. Programmatic `router.navigate(..., { hash })` always emits `hashChanged: false`. Use this to gate side effects that should fire only on browser-driven hash navigation:
+`hashChanged` is `true` when the committed fragment differs from the previous transition's, whatever started the navigation: a `<Link hash>` click, `router.navigate(..., { hash })`, back/forward, an anchor click, a scroll-spy emit. A navigation that changes the route and the fragment together sets it too. Use it to gate side effects that follow the fragment:
 
 ```ts
 router.subscribe(({ route }) => {

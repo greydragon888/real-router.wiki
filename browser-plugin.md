@@ -243,7 +243,7 @@ In addition to `state.context.browser`, browser-plugin claims a second namespace
 interface UrlContext {
   /** Decoded URL fragment, no leading `#`. Empty string when URL has no fragment. */
   hash: string;
-  /** True only on browser-driven hash-only navigation (popstate hashChange detection). */
+  /** Whether `hash` differs from the previous transition's `state.context.url.hash`. */
   hashChanged: boolean;
 }
 ```
