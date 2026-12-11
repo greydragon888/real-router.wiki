@@ -308,7 +308,10 @@ page that would silently go missing:
   channels at once (#3160). A value in `search` that the query format
   prints as no key counts as absence, as `undefined` does: an empty array under
   every `arrayFormat`, or `null` under `nullFormat: "hidden"`. So
-  `{ search: { tags: [] } }` builds the URL without `tags`.
+  `{ search: { tags: [] } }` builds the URL without `tags`. The value asked
+  about is the entry's own, before the route's `encodeParams`: one that prints,
+  but that the encoder turns into a value the format erases, still throws. In
+  `params` an empty array is a value like any other.
 - **An enumerated leaf that declares `forwardTo` whose target the manifest
   lacks** — a `<Link>` renders where the click lands, so the href names the
   target's URL. An entry supplied for the source alone writes a file nobody
