@@ -273,7 +273,7 @@ logger.error("search-schema-plugin", message, issues)   ← the router's logger
 → validates the repaired query once more
 ```
 
-The message lists each issue with the value it is about in that query. Under a listed key the text did not fix follows what the last text run said about it, with its values as text, and each element tried as text that none of those issues names, with `no issue reported` — a rule may name only the first element it refuses, or the array as a whole. The message explains the decoding when a rejected value is a number, a boolean or `null`. A key the text fixes is listed only when an issue on that query names it. On `/users?page=abc&limit=-5&unknown=x` from [Quick Start](#3-quick-start), zod 4 reads:
+The message lists each issue with the value it is about in that query. Under a listed key the text did not fix follows what the last text run said about it, with its values as text, and each element tried as text that none of those issues names, with `no issue reported` — a rule may name only the first element it refuses, or the array as a whole. The message explains the decoding when a rejected value is a number, a boolean or `null`. A key the text fixes is listed only when an issue on that query names it. The plugin logs under the context `search-schema-plugin`, so the router's `logger` option — its `level` and its `callback` — applies to the report. The issues follow the message: a `callback` receives them as the first of its `...args`, and the default logger prints them after the message. On `/users?page=abc&limit=-5&unknown=x` from [Quick Start](#3-quick-start), zod 4 reads:
 
 ```text
 [search-schema-plugin] Route "users": the schema rejected these search params; each takes its default value or is removed:
@@ -306,7 +306,7 @@ router.usePlugin(
 );
 ```
 
-When `onError` is set, the `logger.error` report and the built-in repair (strip, restore, validate again) are **never executed**. The text runs still come first: `onError` is called only when issues are left, with each key the text fixed as text in `params` and every other key as decoded. The `issues` are the schema's own on those `params`. The returned params are used as-is. Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
+When `onError` is set, the `logger.error` report and the built-in repair (strip, restore, validate again) are **never executed**. The text runs still come first: `onError` is called only when issues are left, with each key the text fixed as text in `params` and every other key as decoded. The `issues` are the schema's own on those `params`. The returned params are used as-is, and core merges `defaultSearch` under them, so a returned `{}` leaves the route's defaults ([§10](#10-defaultsearch-integration)). Exceptions from `onError` propagate up without suppression — consistent with interceptor behavior in core.
 
 ### Strip, Restore, Validate Again
 
@@ -321,7 +321,7 @@ So a rejected key falls back to its declared default rather than becoming `undef
 
 If the repaired query fails too, there is no output to write, and it is written back as the repair built it — a key the text fixed as its text — without coercion, transforms or `.default()`, and with its undeclared keys under `strict: true` as well.
 
-> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case nothing is removed, the repair's run rejects the same query, and it is written back without the schema's output. Use `onError` callback to handle root-level validation failures explicitly.
+> **Note**: Issues without a `path` property (e.g., root-level refinement failures from `.refine()` on the whole object) do not contribute any keys to strip. In this case nothing is removed, the repair's run rejects the same query, and it is written back without the schema's output. Give the refinement a `path` to strip the key it concerns, or use the `onError` callback to handle root-level validation failures explicitly. Navigated with `{ min: 10, max: 5 }`, `z.object({ min: z.number(), max: z.number() }).refine((v) => v.min < v.max)` leaves `{ min: 10, max: 5 }` in `state`; with `.refine((v) => v.min < v.max, { message: "min < max", path: ["max"] })` and `defaultSearch: { max: 100 }`, the repair strips `max` and restores it: `{ min: 10, max: 100 }`.
 
 ## 9. `strict` Mode
 
