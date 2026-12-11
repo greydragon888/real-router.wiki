@@ -6,7 +6,7 @@
 npm install @real-router/vue @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependency:** `vue` >= 3.3.0
+**Peer dependencies:** `@real-router/core`, `vue` >= 3.3.0
 
 ---
 
@@ -268,6 +268,8 @@ Vue uses the same approach as React/Preact — `Match`, `Self`, and `NotFound` a
 
 When `keepAlive` is enabled, RouteView creates a wrapper component per segment using `defineComponent` + `markRaw()`. The `markRaw` prevents Vue from proxying the component definition. Wrappers are cached in a `Map<string, Component>` — created once and reused. Vue's native `<KeepAlive>` caches the wrapper instances, preserving state when switching segments.
 
+With `keepAlive` on `<RouteView>`, every match is kept alive and no match's own `keepAlive` is read. Without it, only the matches that set `keepAlive` are kept alive.
+
 ---
 
 ## Build: tsdown
@@ -296,7 +298,7 @@ dist/
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime via `watch([router, announceNavigation], …)`. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime via `watch([router, announceNavigation], …)`. See [Accessibility](./Accessibility) for full details.
 
 ```vue
 <RouterProvider :router="router" announceNavigation>
@@ -551,13 +553,16 @@ With no `errorHandler`, a development build logs a failing `@click` handler — 
 
 `@real-router/vue` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `vue/server-renderer` — Vue's SSR `renderToString` / `renderToWebStream` consume the component tree as-is.
 
-Three reference implementations in the monorepo, each a Vue port of the React counterpart with **zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`**:
+Four reference implementations in the monorepo, each a Vue port of the React counterpart with **zero changes to `@real-router/vue` or `@real-router/ssr-data-plugin`**:
 
 | Example | Mode | Highlights |
 | --- | --- | --- |
 | [`vue/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr) | Classical SSR | `renderToString`, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
 | [`vue/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-streaming) | Streaming SSR | `renderToWebStream` + `<Suspense>` + `async setup()`, `onErrorCaptured` boundary |
 | [`vue/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, `404.html`, `sitemap.xml` |
+| [`vue/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssr-mixed) | Per-route SSR strategy | `ssr-data-plugin`'s per-route `ssr` config from one `entry-server.ts`: a full render, `ssr: false`, `"data-only"` and a function that picks the mode |
+
+`ssr/e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`.
 
 ### Server entry shape
 
@@ -648,7 +653,7 @@ const Spinner = defineAsyncComponent(() => import("./Spinner.vue"));
 </script>
 ```
 
-The `fallback` prop on `Match` displays while the async component loads. Combine with `<Suspense>` for more control:
+The `fallback` prop on `Match` — and on `Self` — takes a `VNode` or a function that returns one, where [RouteView](./RouteView)'s prop tables show React's `ReactNode`. It displays while the async component loads; without it, no `<Suspense>` is added. Combine with `<Suspense>` for more control:
 
 ```vue
 <template>
@@ -689,8 +694,19 @@ import { vLink } from "@real-router/vue";
 | Property  | Type                               | Description                                                |
 | --------- | ---------------------------------- | ---------------------------------------------------------- |
 | `name`    | `string`                           | Route name to navigate to (required)                       |
-| `params`  | `Record<string, string \| number>` | Route parameters (optional)                                |
-| `options` | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional) |
+| `params`  | `Params`                           | Route parameters (optional)                                |
+| `options` | `NavigationOptions`                | Navigation options like `replace` (optional) |
+
+`v-link` also sets `cursor: pointer` on its element. `h()` takes no directive props, so a render function attaches it with `withDirectives`:
+
+```ts
+import { h, withDirectives } from "vue";
+import { vLink } from "@real-router/vue";
+
+const homeLink = withDirectives(h("a", "Home"), [[vLink, { name: "home" }]]);
+```
+
+To use `v-link` in templates without importing it, register it app-wide with `app.directive("link", vLink)`.
 
 ---
 
