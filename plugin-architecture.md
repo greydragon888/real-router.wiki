@@ -743,7 +743,7 @@ navigation.
 
 Core publishes the two primitives it uses for this, at
 `@real-router/core/utils` — a subpath that carries core's other discipline
-primitives as well, the refusal `raiser` among them:
+primitives as well, the refusal [`raiser`](#raising-a-refusal) among them:
 
 ```typescript
 import { copyFields, putField } from "@real-router/core/utils";
@@ -835,6 +835,46 @@ comparing codes.
 its rejection, as an `async` function awaiting it does: core logs that rejection
 whether or not anything catches it, so a second net logs it twice. Hand that
 promise out as it is.
+
+## Raising a Refusal
+
+A refusal opens with a bracketed head that names the call the caller made —
+`[router.buildPath] Missing required param 'id'` — and a reader follows that
+head into their own code. `raiser(receiver, door?)`, from
+`@real-router/core/utils`, writes the head once per door rather than once per
+throw, and hands back one builder per constructor:
+
+```typescript
+import { raiser } from "@real-router/core/utils";
+
+const at = raiser("router", "buildPath");
+
+function requireParam(params: Record<string, unknown>, name: string): void {
+  if (params[name] === undefined) {
+    // Error: [router.buildPath] Missing required param 'id'
+    throw at.plain`Missing required param '${name}'`;
+  }
+}
+```
+
+`type`, `plain`, `ref` and `range` build a `TypeError`, an `Error`, a
+`ReferenceError` and a `RangeError`. `code(code, fields?)` builds a
+`RouterError` with that code and the other fields, frozen for the throw, so
+such a site needs no freeze of its own. A builder RETURNS the error rather than
+throwing it, so `throw` stays at the site.
+
+`type` and `plain` also take `ErrorOptions` before the template —
+``at.type({ cause })`reading it threw` `` — because a `cause` the constructor
+takes is non-enumerable, while one assigned afterwards is enumerable.
+
+Without a `door`, or with an empty one, the head is the bare `[receiver]`: that
+form is for a raiser several doors reach. `receiver` is typed to the names core
+and `@real-router/validation-plugin` raise under; the plugin's refusals of a
+router call take `raiser("router", door)`, so they read like core's own.
+
+For a defect no caller can provoke, `internalDefect.plain` writes
+`Internal error (please report): …` with no bracket, because there is no door to
+name.
 
 ## Plugins vs Guards
 
