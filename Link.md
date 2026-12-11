@@ -187,7 +187,7 @@ For applying navigation to any element without using `Link`, framework-specific 
 - **Svelte**: `createLinkAction` factory
 - **Angular**: `realLink` directive on `<a>` elements, `[realLinkActive]` for active class on any element
 
-These provide low-level navigation control for custom elements.
+These provide low-level navigation control for custom elements. On an element other than `<a>` or `<button>`, the Solid, Vue and Svelte directives add `role="link"` and `tabindex="0"`, each unless the element already carries the attribute.
 
 > **Angular note**: Angular uses the `realLink` directive on `<a>` elements instead of a `<Link>` component. Inputs: `routeName`, `routeParams`, `routeSearch`, `to`, `routeOptions`, `activeClassName`, `activeStrict`, `ignoreQueryParams`, `hash`. The separate `realLinkActive` directive is styling-only and deliberately takes neither `routeSearch` nor `hash`. The directive reads the `target` off your own `<a>` and applies the same rule as `<Link>` — see below.
 

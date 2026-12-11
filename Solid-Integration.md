@@ -6,7 +6,7 @@
 npm install @real-router/solid @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependency:** `solid-js` >= 1.7.0
+**Peer dependencies:** `@real-router/core`, `solid-js` >= 1.7.0
 
 ---
 
@@ -247,7 +247,7 @@ below.
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
 ```tsx
 <RouterProvider router={router} announceNavigation>
@@ -327,6 +327,19 @@ below.
 | `RouterContext` | `{ router, navigator, routeSelector }` — for advanced use |
 | `RouteContext` | `Accessor<RouteState>` — for advanced use |
 | `RouterContextValue` | Type alias for the `RouterContext` value shape — re-export for custom hook wrappers (advanced) |
+
+Both contexts hold `null` outside a `RouterProvider`, so a custom hook checks for it:
+
+```tsx
+import { useContext } from "solid-js";
+import { RouterContext } from "@real-router/solid";
+
+function useCurrentRouteName() {
+  const ctx = useContext(RouterContext);
+  if (!ctx) throw new Error("useCurrentRouteName must be used within a RouterProvider");
+  return () => ctx.router.getState()?.name;
+}
+```
 
 ### Types
 
@@ -530,6 +543,8 @@ import { link } from "@real-router/solid";
 > and click target keep their initial values. For reactive route switching, use the `<Link>`
 > component instead.
 
+The directive sets `href` on an `<a>`. It reads the router from the nearest `RouterProvider` and throws outside one: `useRouter must be used within a RouterProvider`.
+
 ### LinkDirectiveOptions
 
 | Option | Type | Description |
@@ -638,13 +653,16 @@ See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
 
 `@real-router/solid` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `solid-js/web` — Solid's SSR `renderToString` / `renderToStream` consume the component tree as-is.
 
-Three reference implementations in the monorepo, each a Solid port of the React/Vue counterparts with **zero changes to `@real-router/solid` or `@real-router/ssr-data-plugin`**:
+Four reference implementations in the monorepo, each a Solid port of the React/Vue counterparts with **zero changes to `@real-router/solid` or `@real-router/ssr-data-plugin`**:
 
 | Example | Mode | Highlights |
 | --- | --- | --- |
 | [`solid/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssr) | Classical SSR | `renderToString` + `generateHydrationScript()`, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
 | [`solid/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssr-streaming) | Streaming SSR | `renderToStream` + non-blocking `<Suspense>` + `createResource` + `<ErrorBoundary>` (true OOO placeholders + selective hydration via `<template id="...">` chunks) |
 | [`solid/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, dual-mode mount (`hydrate` vs `render` ternary), `404.html`, `sitemap.xml` |
+| [`solid/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssr-mixed) | Per-route SSR strategy | `ssr-data-plugin`'s per-route `ssr` config from one `entry-server.tsx`: a full render, `ssr: false`, `"data-only"` and a function that picks the mode |
+
+`ssr/e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`.
 
 ### Server entry shape
 
