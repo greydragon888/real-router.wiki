@@ -37,6 +37,17 @@ The plugin uses default configuration from `DEFAULT_CONFIG`. All logging is done
 | `showParamsDiff`      | `boolean`  | `true`            | Show diff of changed parameters when navigating within same route |
 | `context`             | `string`   | `"logger-plugin"` | Context for console messages (useful with multiple routers)       |
 
+### Log Levels
+
+| Level           | Router started / stopped | Transitions | Cancellations (`console.warn`) | Errors (`console.error`) |
+| --------------- | :----------------------: | :---------: | :----------------------------: | :----------------------: |
+| `"all"`         | ✅                       | ✅          | ✅                             | ✅                       |
+| `"transitions"` | —                        | ✅          | ✅                             | ✅                       |
+| `"errors"`      | —                        | —           | —                              | ✅                       |
+| `"none"`        | —                        | —           | —                              | —                        |
+
+"Transitions" covers the transition group, the "Transition:", "Leave approved" and "Transition success" lines and the params diff. At `"errors"` and `"none"` the plugin opens no console group either.
+
 ### Types
 
 ```typescript
