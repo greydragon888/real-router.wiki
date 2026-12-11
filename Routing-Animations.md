@@ -11,7 +11,7 @@ In a typical "subscribe to route changes and play an animation" setup, the URL f
 The two primary primitives:
 
 - **[`useRouteExit(handler, options?)`](./useRouteExit)** — wraps `router.subscribeLeave` with abort + same-route guards. Handler can return a `Promise` — router blocks on it.
-- **[`useRouteEnter(handler, options?)`](./useRouteEnter)** — fires once on nav-driven mount with `{ route, previousRoute }`. Skip-initial built in.
+- **[`useRouteEnter(handler, options?)`](./useRouteEnter)** — fires at mount and on each later navigation while mounted, with `{ route, previousRoute }`. Skip-initial built in.
 
 (Angular: `injectRouteExit` / `injectRouteEnter`.)
 

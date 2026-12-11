@@ -296,7 +296,7 @@ Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based 
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                              | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `{ isTransitioning, isLeaveApproved, toRoute, fromRoute }` | Transition state (reactive). `isLeaveApproved` is `true` between `TRANSITION_LEAVE_APPROVE` and `TRANSITION_SUCCESS/ERROR/CANCEL` — useful for "deactivation done, activation pending" loading states. |
 | [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                                    | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` |
-| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                    | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in   |
+| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                    | Fire at mount and on each later navigation, with `{ route, previousRoute }`; skip-initial built in   |
 
 ### Components (main entry — `@real-router/react`)
 

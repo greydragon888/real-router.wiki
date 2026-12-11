@@ -347,7 +347,7 @@ dist/
 | [`useRouteUtils()`](./useRouteUtils)             | `RouteUtils`                                    | Route tree utilities (stable)                                                     |
 | [`useRouterTransition()`](./useRouterTransition) | `ShallowRef<RouterTransitionSnapshot>`          | Transition state (reactive)                                                       |
 | [`useRouteExit(handler, opts?)`](./useRouteExit)   | `void`                                          | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured in `setup()`) |
-| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                          | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured in `setup()`) |
+| [`useRouteEnter(handler, opts?)`](./useRouteEnter) | `void`                                          | Fire at mount and on each later navigation, with `{ route, previousRoute }`; skip-initial built in (handler captured in `setup()`) |
 
 ### Components
 

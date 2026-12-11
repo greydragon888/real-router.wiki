@@ -3,7 +3,7 @@
 ## 1. Overview
 
 - **Name**: `useRouteEnter` (React / Preact / Solid / Vue / Svelte) · `injectRouteEnter` (Angular)
-- **Purpose**: Fire `handler` once when the component mounts as a result of a navigation, with the mount-time `{ route, previousRoute }` snapshot. Symmetric counterpart to [`useRouteExit`](./useRouteExit) for the entry side.
+- **Purpose**: Fire `handler` at mount, for the navigation that brought the route the router shows, and again for each navigation that lands while the component stays mounted, with that navigation's `{ route, previousRoute }`. Symmetric counterpart to [`useRouteExit`](./useRouteExit) for the entry side.
 - **When to use**: Page-enter analytics, focus management, entry animations, request kick-off tied to navigation, direction-aware UI.
 
 ## 2. Signature
@@ -169,7 +169,7 @@ Use `skipSameRoute: false` for analytics that should track each query-param flip
 
 | | `useRouteExit` | `useRouteEnter` |
 | --- | --- | --- |
-| Fires | Before router commits the new state | After framework mounts the new component |
+| Fires | Before router commits the new state | After the framework commits the navigation: at the new component's mount, or while it stays mounted |
 | Receives | `{ route, nextRoute, signal }` | `{ route, previousRoute }` |
 | Can block router | ✅ Returning a `Promise` makes the router await | ❌ The router does not wait for what it returns |
 | Skip-initial | N/A — `subscribeLeave` doesn't fire on first start | ✅ Built-in via `transition.from` |

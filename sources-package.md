@@ -604,7 +604,7 @@ plain functions, not sources — no subscription, no snapshot.
 Returns a gate `(route, previousRoute, skipSameRoute) => RouteEnterContext | undefined`.
 It answers with a context (`{ route, previousRoute }`) exactly when the caller
 should run its enter handler, and `undefined` otherwise — so an adapter's
-`useRouteEnter` fires once per navigation-driven entry rather than on every
+`useRouteEnter` fires once per navigation rather than on every
 re-render.
 
 Both fields of the context are required, which decides the edge cases:

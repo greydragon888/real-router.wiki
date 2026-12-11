@@ -380,7 +380,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | [`injectRouterTransition()`](./useRouterTransition)            | `Signal<RouterTransitionSnapshot>` | Transition state (reactive signal)                                                |
 | [`injectIsActiveRoute(name, params?, search?, opts?)`](./isActiveRoute) | `Signal<boolean>`         | Active route state (reactive signal)                                              |
 | [`injectRouteExit(handler, opts?)`](./useRouteExit)            | `void`                             | Wrap `subscribeLeave` with abort + same-route guards; handler can return `Promise` (handler captured at injection time, cleanup via `DestroyRef`) |
-| [`injectRouteEnter(handler, opts?)`](./useRouteEnter)          | `void`                             | Fire on nav-driven mount with `{ route, previousRoute }`; skip-initial built in (handler captured at injection time) |
+| [`injectRouteEnter(handler, opts?)`](./useRouteEnter)          | `void`                             | Fire at mount and on each later navigation, with `{ route, previousRoute }`; skip-initial built in (handler captured at injection time) |
 
 ### Components
 
