@@ -72,6 +72,8 @@ The `context.signal` second argument is supplied by the [`subscribeLeave` revali
 
 Keys are **route names** (e.g., `"users.profile"`), not paths. Each loader receives the route's two channels as one object, `{ params, search }`, and returns `Promise<unknown> | unknown` (sync return is permitted — `await` on a non-Promise resolves synchronously to the value).
 
+A factory runs once, when `usePlugin()` registers the plugin. The loader it returns is kept and called for every load of its route.
+
 ### 3a. Per-route SSR mode
 
 Route entries also accept the `{ ssr?, loader? }` long form to declare the SSR mode per route:
@@ -119,6 +121,10 @@ export function renderPage(state: State) {
 The function-form resolver receives `state` **before** the mode is written to context, so resolvers should not read `state.context.ssrDataMode`. Branch on `state.params`, `state.search`, `state.path`, or `state.name` instead.
 
 The marker is written on **every** navigation, not only on `start()`, so the client-side branch above answers the same for a route whether it was started or navigated to. Only a route with no plugin entry falls back to `"full"` — which is what that fallback means.
+
+`"client-only"` skips the loader on the server and on the client alike: the plugin does not detect where it runs. The application reads `getSsrDataMode(state)` and fetches that route's data itself on the client (React Query, `useEffect`, Suspense).
+
+The React example [`ssr-mixed`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-mixed) serves all three modes from one `entry-server.tsx`.
 
 ### Examples
 
@@ -379,7 +385,21 @@ commits. A navigation that lands on a route without an entry, a
 `client-only` route, a mode-only entry, one refused or cancelled — before
 or after its loader ran — or whose loader rejects all leave the flag set
 for the next attempt, and so does an `invalidate()` made after the
-loader ran. Idempotent — multiple `invalidate()` calls
+loader ran.
+
+> **A rejecting loader rejects the navigation.** The refresh loader runs
+> in the awaited `LEAVE_APPROVE` phase with no `try/catch` around it, so
+> its rejection rejects the `navigate()` that would have succeeded
+> without `invalidate()`. The flag stays set, so every following
+> navigation to a route with a loader runs the loader again and fails
+> again until the loader recovers: stale data turns into "cannot
+> navigate". Catch the `navigate()` rejection, or make the loader
+> infallible (catch, and answer the previous payload). Catching does not
+> silence the router's logger: core logs `[router] Unexpected navigation error`
+> for a `navigate()` rejection it does not expect, whether or not the
+> caller catches it.
+
+Idempotent — multiple `invalidate()` calls
 between refreshes collapse to a single re-run. Survives `cloneRouter()`
 boundaries — each clone has its own flags (the registry is
 `WeakMap<Router, Map<string, number>>`).
@@ -389,6 +409,10 @@ cached across states: `state.context` is rebuilt empty for every
 navigation, so `state.context.rsc` is absent unless
 [`@real-router/rsc-server-plugin`](./rsc-server-plugin)'s own
 `invalidate()` was also called on the same transition.
+
+The Home page of the React example [`ssr-mixed`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-mixed)
+has a Refresh button that calls `invalidate(router, "data")` and then
+the same-route reload above.
 
 ### 8a. Cancellation-aware loaders
 
@@ -418,6 +442,10 @@ plus [`withTimeout({ upstreamSignal })`](#9-typed-loader-errors-and-withtimeout)
 
 **Robust loaders check `signal.aborted` upfront** — a signal aborted
 before `addEventListener("abort", …)` does NOT auto-fire the listener.
+The `home` loader in `src/router/loaders.ts` of the React example
+[`ssr-mixed`](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-mixed)
+handles both cases, a signal aborted before the loader starts and one
+aborted during it.
 Non-breaking via TypeScript contravariance — a loader that declares only
 the first parameter, `({ params }) => …`, compiles and works unchanged; it
 just doesn't observe cancellation.
@@ -524,6 +552,11 @@ loader again; a client navigation runs it only after
 `invalidate(router, "data")` marks the data stale. Composes with
 per-route mode: `"client-only"` skips the loader regardless of
 scratchpad contents (mode wins).
+
+The mode marker is written before the plugin reads the scratchpad, so
+`getSsrDataMode(state)` answers the route's mode on the hydrated first
+paint too, although the loader did not run. `rsc-server-plugin` does the
+same for `state.context.ssrRscMode`.
 
 ### The payload must describe the state it hydrates
 
@@ -638,6 +671,10 @@ The plugin writes:
 | `state.context.data` | `critical` (existing contract — no consumer change) | same — hydrated from `__SSR_STATE__` |
 | `state.context.ssrDataDeferred` | live promises from the loader | registry-backed promises that resolve as inline settle scripts land |
 | `state.context.ssrDataDeferredKeys` | declared key list | same — read from `__SSR_STATE__` and used to reconstruct the deferred map |
+
+`defer()` refuses `__proto__`, `constructor` and `prototype` as deferred keys with a `TypeError` (`` `deferred.<key>` is reserved ``): the client rebuilds the map from these names.
+
+`defer()` takes one shallow snapshot of the deferred map, checks it and freezes that snapshot into the payload. The caller's own map stays mutable, and a key added to it afterwards does not reach the payload. Each value is adopted by core's `adoptThenable` and given a rejection handler, so a promise that rejects before `injectDeferredScripts` reads it raises no `unhandledRejection`.
 
 ### Server pipeline
 
