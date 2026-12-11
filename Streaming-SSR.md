@@ -391,9 +391,9 @@ For everything that doesn't depend on streaming-primitive semantics — per-requ
 
 ## Angular Counterpart
 
-An Angular 21 port of this example lives at [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming). Same `provideRealRouterFactory({ baseRouter, plugins })` per request, same `ssrDataPluginFactory(loaders)` for critical data, same `cloneRouter` per-request isolation. The streaming model is **fundamentally different** from React 19/Vue/Solid/Svelte — Angular uses **per-`@defer` block lazy hydration** rather than chunked streaming or pending snippets.
+An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming). Same `provideRealRouterFactory({ baseRouter, plugins })` per request, same `ssrDataPluginFactory(loaders)` for critical data, same `cloneRouter` per-request isolation. The streaming model is **fundamentally different** from React 19/Vue/Solid/Svelte — Angular uses **per-`@defer` block lazy hydration** rather than chunked streaming or pending snippets.
 
-| | React 19 (this page) | Angular 21 (counterpart) |
+| | React 19 (this page) | Angular 22 (counterpart) |
 | --- | --- | --- |
 | Streaming primitive | `renderToReadableStream` (Web Streams) | `AngularNodeAppEngine.handle(req)` → `Response.body` (`ReadableStream`) + `writeResponseToNodeResponse` bridge to Node `res` |
 | Deferred-data API | `useMemo(() => fetchX())` + `use(promise)` | `@defer (on viewport\|hover\|interaction\|idle\|timer)` template blocks with `@placeholder` / `@loading` / `@error` |

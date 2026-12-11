@@ -150,7 +150,7 @@ Svelte uses a different pattern -- `<Lazy>` component inside snippets instead of
 </route-view>
 ```
 
-> **Angular note**: The input is `routeNode` (aliased from `nodeName`) because `nodeName` is a read-only property on `HTMLElement`. Route matching uses `ng-template` with `routeMatch` and `routeNotFound` structural directives collected via `contentChildren`.
+> **Angular note**: The input is `routeNode` (aliased from `nodeName`) because `nodeName` is a read-only property on `HTMLElement`. Route matching uses `ng-template` with `routeMatch`, `routeSelf` and `routeNotFound` structural directives collected via `contentChildren`; `routeSelf` is Angular's `<RouteView.Self>`.
 
 ## 5. Rendering
 

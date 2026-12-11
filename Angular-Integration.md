@@ -1,12 +1,12 @@
 # Angular Integration
 
-`@real-router/angular` -- Angular 21 adapter for Real-Router with signal-based reactivity.
+`@real-router/angular` -- Angular 22 adapter for Real-Router with signal-based reactivity.
 
 ```bash
 npm install @real-router/angular @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependencies:** `@angular/core` >= 21.0.0, `@angular/common` >= 21.0.0
+**Peer dependencies:** `@real-router/core`, `@angular/core` >= 22.0.0, `@angular/common` >= 22.0.0
 
 ---
 
@@ -281,7 +281,20 @@ The providers, `injectRouteNode`, `injectIsActiveRoute`, `injectRouterTransition
 
 React/Preact RouteView identifies `Match`/`NotFound` children by checking `child.type === Match`. Solid uses Symbol-based markers. Vue checks VNode types.
 
-Angular uses **structural directives** on `ng-template` elements: `routeMatch` and `routeNotFound`. RouteView collects these via `contentChildren` queries and matches the active route segment against `routeMatch` values.
+Angular uses **structural directives** on `ng-template` elements: `routeMatch`, `routeSelf` and `routeNotFound`. RouteView collects these via `contentChildren` queries and matches the active route segment against `routeMatch` values.
+
+`routeSelf` renders when the active route name equals `routeNode` itself — the index view of a node that also has children. `routeMatch` is tried first, then `routeSelf`, then `routeNotFound` on `UNKNOWN_ROUTE`; for each of the three the first template in declaration order wins and later duplicates are ignored.
+
+```html
+<route-view [routeNode]="'users'">
+  <ng-template routeSelf>
+    <app-users-list />
+  </ng-template>
+  <ng-template routeMatch="profile">
+    <app-user-profile />
+  </ng-template>
+</route-view>
+```
 
 ```html
 <!-- Same concept, Angular syntax -->
@@ -378,7 +391,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | Export                                           | Description                                               |
 | ------------------------------------------------ | --------------------------------------------------------- |
 | [`RealLink` (`a[realLink]`)](./Link)             | Navigation directive for `<a>` elements with active class. Two mutually exclusive target forms: `[routeName]` + `[routeParams]` + `[routeSearch]`, or the descriptor `[to]="{ name, params?, search? }"`. Plus `[routeOptions]`, `[activeClassName]`, `[activeStrict]`, `[ignoreQueryParams]`, `[hash]` |
-| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active. Styling-only: takes `[routeName]` and `[routeParams]`, and deliberately **no** `[routeSearch]` or `[hash]` |
+| `RealLinkActive` (`[realLinkActive]`)            | Active CSS class on any element when a route is active; the class is the directive's own input. Styling-only: takes `[routeName]`, `[routeParams]`, `[activeStrict]` (default `false`) and `[ignoreQueryParams]` (default `true`), and deliberately **no** `[routeSearch]` or `[hash]` |
 | [`RouteMatch` (`routeMatch`)](./RouteView)       | `ng-template` marker for route segment matching           |
 | `RouteSelf` (`routeSelf`)                        | `ng-template` exact-match slot for the parent `<route-view>`'s node — renders only when the active route name equals the `routeNode` input |
 | [`RouteNotFound` (`routeNotFound`)](./RouteView) | `ng-template` marker for not-found fallback (renders when `state.name === UNKNOWN_ROUTE`) |
@@ -670,11 +683,11 @@ Router subscriptions the adapter creates — in its providers, `inject*` functio
 
 ### Zoneless Compatibility
 
-The adapter is signal-first and does not depend on Zone.js. It works with `provideExperimentalZonelessChangeDetection()` out of the box.
+The adapter is signal-first and does not depend on Zone.js. It works with `provideZonelessChangeDetection()` out of the box.
 
 ### Reactive Source Setup via `effect()`
 
-`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when `[realLink]`, `[routeParams]`, `[hash]`, `[realLinkActive]`, or `[routeNode]` change in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. Reading them in the constructor's effect is what keeps this correct under AOT, where inputs are bound after construction. Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
+`RealLink`, `RealLinkActive`, and `RouteView` create their subscription sources inside `effect(...)` blocks scheduled from the **constructor** (not `ngOnInit`). Reading signal inputs inside `effect()` makes the source-creation REACTIVE — when an input the effect reads — `[routeName]`, `[to]`, `[routeParams]`, `[routeSearch]`, `[activeStrict]`, `[ignoreQueryParams]`, `[hash]` or `[routeNode]` — changes in AOT, the effect tears down the previous source via `onCleanup` and creates a new one with the current input values. Reading them in the constructor's effect is what keeps this correct under AOT, where inputs are bound after construction. Effect cleanup is bound automatically to the host directive's injection-context `DestroyRef`.
 
 In `RealLink` / `RealLinkActive` the `[routeParams]` read is content-stabilized via `createStableParams` (`shallowEqual`) before the effect consumes it, so an inline-literal binding re-allocated on every change detection only re-creates the source on real content change. See [No Memoization Primitives](#7-no-memoization-primitives) above.
 
@@ -706,7 +719,7 @@ The anchor still renders correctly (without an `href`) -- only the log is noisy.
 
 ## Server-Side Rendering
 
-Angular SSR with Real-Router uses a **separate provider API** — `provideRealRouterFactory` — to satisfy `@angular/ssr`'s per-request DI scope. The existing `provideRealRouter(router)` continues to work for SPA scenarios; both APIs ship in parallel.
+Angular SSR with Real-Router uses a **separate provider API** — `provideRealRouterFactory` — to satisfy `@angular/ssr`'s per-request DI scope. The existing `provideRealRouter(router)` continues to work for SPA scenarios; both APIs ship in parallel. Use one of them per application: both provide the same `ROUTER`, `NAVIGATOR` and `ROUTE` tokens.
 
 ### When to use which
 
@@ -814,6 +827,8 @@ bootstrapApplication(AppComponent, {
 4. Components render with populated route state.
 5. After response sent, application Injector destroys → `router.dispose()` runs → all subscriptions and plugins teardown.
 
+On the server, after `router.start(path)` resolves, the initializer writes `serializeRouterState(state)` to Angular's `TransferState`. On the client, when that entry is present, it calls `hydrateRouter(router, json)` instead of `router.start(path)` and removes the entry, so `ssr-data-plugin` reuses the server's `state.context.data` without running the loader again on first paint ([SSR Hydration](./SSR-Hydration)). Without the entry — a client-rendered page — the client starts the router from `window.location`.
+
 ### Verified patterns (from working examples)
 
 1. **Per-request `cloneRouter` isolation** — 10+ concurrent requests for `/users/:id` return distinct correct payloads with no state bleed.
@@ -826,7 +841,7 @@ bootstrapApplication(AppComponent, {
 ### Known constraints
 
 1. **`@angular/router` peer dep with stub wildcard route** required to satisfy `@angular/ssr`'s URL matching. Real-Router does the actual app routing via `<route-view>`; `@angular/router` is purely a placeholder.
-2. **`security.allowedHosts: ["localhost"]`** required in `angular.json` `architect.build.options.security` — Angular 21 SSR rejects unrecognized hosts by default (SSRF prevention).
+2. **`security.allowedHosts: ["localhost"]`** required in `angular.json` `architect.build.options.security` — Angular 22 SSR rejects unrecognized hosts by default (SSRF prevention).
 3. **`server-runner.mjs` Node wrapper** for runtime SSR — `outputMode: "server"` produces a `server.mjs` whose `isMainModule` check is fragile across @angular/ssr versions. The wrapper imports `app` from the compiled bundle and explicitly calls `listen()`.
 4. **SSG via `renderApplication` direct fails** with `NG0201 No provider found for InjectionToken` in @angular/ssr 21.2 (`platformProviders` REQUEST does not propagate cleanly into the application Injector when `provideRealRouterFactory` calls `inject(REQUEST, { optional: true })`). The SSG example works around by booting `server.mjs` in-process and `fetch`-ing each URL.
 5. **`/admin` without auth returns 302** (custom middleware in `server.ts` catches `CANNOT_ACTIVATE` from `bootstrapApplication` rejection); **`/nonexistent` returns 200** with NotFound content (Real-Router's `allowNotFound: true` resolves `UNKNOWN_ROUTE` without throwing).
@@ -838,7 +853,7 @@ bootstrapApplication(AppComponent, {
 - [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + `withIncrementalHydration()`. **28 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
 - [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **24 e2e scenarios.**
 
-See also [SSR Hydration — Same flow in Angular 21](./SSR-Hydration#same-flow-in-angular-21) for the hydration round-trip diagram.
+See also [SSR Hydration — Same flow in Angular 22](./SSR-Hydration#same-flow-in-angular-22) for the hydration round-trip diagram.
 
 ---
 

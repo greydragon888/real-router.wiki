@@ -262,9 +262,9 @@ The same invariant holds: `await hydrateRouter(...)` must complete *before* `hyd
 
 A second platform-specific constraint: do **not** override `resolve.conditions` in `vite.config.ts` (e.g. with `["development"]`). Vite's defaults include `"browser"` for client builds, which is what routes `import { hydrate } from "svelte"` to the client runtime. Replacing the default conditions makes the client build resolve to `index-server.js` and throw `lifecycle_function_unavailable` at boot. See [Svelte Integration — Server-Side Rendering](./Svelte-Integration#server-side-rendering) for Svelte-specific gotchas (`hydrate` ≠ `mount`, `{#await}` ships pending UI not real content, `<svelte:head>` head injection).
 
-### Same flow in Angular 21
+### Same flow in Angular 22
 
-The hydration contract is identical for Angular 21, but the router-side wiring uses **`provideRealRouterFactory`** instead of `provideRealRouter`. Reason: `AngularNodeAppEngine` owns the per-request lifecycle and exposes `REQUEST: InjectionToken<Request | null>`; a single `useValue` router cannot satisfy per-request scope.
+The hydration contract is identical for Angular 22, but the router-side wiring uses **`provideRealRouterFactory`** instead of `provideRealRouter`. Reason: `AngularNodeAppEngine` owns the per-request lifecycle and exposes `REQUEST: InjectionToken<Request | null>`; a single `useValue` router cannot satisfy per-request scope.
 
 ```ts
 // app.config.ts — shared providers

@@ -129,13 +129,14 @@
 
 ---
 
-## React / Preact / Solid / Vue / Svelte Integration
+## React / Preact / Solid / Vue / Svelte / Angular Integration
 
 - [**React Integration Guide**](./React-Integration)
 - [**Preact Integration Guide**](./Preact-Integration)
 - [**Solid Integration Guide**](./Solid-Integration)
 - [**Vue Integration Guide**](./Vue-Integration)
 - [**Svelte Integration Guide**](./Svelte-Integration)
+- [**Angular Integration Guide**](./Angular-Integration)
 - [**Ink (Terminal UI) Integration Guide**](./Ink-Integration)
 - [**Desktop (Electron, Tauri) Integration Guide**](./Desktop-Integration)
 

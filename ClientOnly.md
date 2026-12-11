@@ -40,7 +40,9 @@ On the server, only the `Skeleton` is emitted to HTML. Once the component hydrat
 > React and Preact take `children` / `fallback` as props, where `fallback` defaults to
 > `null`; Solid takes the same two props and renders them through `<Show>`; Vue uses its
 > `default` and `fallback` slots; Svelte takes the two snippets above; Angular projects
-> `<ng-content>` and takes `fallback` as a `TemplateRef` input on `<client-only>`.
+> `<ng-content>` and takes `fallback` as a `TemplateRef` input on `<client-only>`. Angular
+> flips its `mounted` signal in `afterNextRender`, which does not run on the server, so
+> the server renders the fallback.
 
 
 ## 4. Behavior
