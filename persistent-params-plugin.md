@@ -28,8 +28,9 @@ const router = createRouter(routes);
 // Option 1: array of parameter names (without default values)
 router.usePlugin(persistentParamsPluginFactory(["lang", "theme"]));
 
-// Option 2: object with default values
-router.usePlugin(persistentParamsPluginFactory({ lang: "en", theme: "light" }));
+// Option 2: object with default values — in place of option 1, since a
+// router takes the plugin once:
+// router.usePlugin(persistentParamsPluginFactory({ lang: "en", theme: "light" }));
 ```
 
 ## 3. Configuration Options
