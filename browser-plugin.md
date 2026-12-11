@@ -248,7 +248,7 @@ interface UrlContext {
 }
 ```
 
-Browser-plugin samples `location.hash` in `onTransitionSuccess` (popstate events do not carry the URL — the plugin reads `getDecodedHash(browser)` directly) and writes the frozen `UrlContext` via `urlClaim.write(toState, ctx)`.
+In `onTransitionSuccess` the fragment is the one the navigation asks for, or else the one the plugin last saw: read on start, kept by its own writes and by `replaceHistoryState`, refreshed on `hashchange`. A back/forward reads `location.hash` when its `popstate` arrives, since the event does not carry the URL. The plugin writes the frozen `UrlContext` via `urlClaim.write(toState, ctx)`.
 
 Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { hash })` (options at slot 4 since RFC-4 M2):
 
