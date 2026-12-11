@@ -78,7 +78,7 @@ The [Navigation API](https://caniuse.com/mdn-api_navigation) (~89% global covera
 router.peekBack(); // what's one step back?
 router.hasVisited("checkout"); // did the user visit checkout?
 router.getVisitedRoutes(); // all routes in this session
-router.traverseToLast("users.list"); // jump back to the last users list
+router.traverseToLast("users.list").catch(handleRefusal); // jump back to the last users list
 ```
 
 **Browser support:** Chrome 102+, Firefox 147+, Safari 26.2+, Opera 88+. For broader support, use [`@real-router/browser-plugin`](./browser-plugin) as a fallback (see [Feature Detection](#7-feature-detection)).
@@ -249,10 +249,12 @@ The returned promise rejects when the navigation it starts is refused, and the r
 ```typescript
 const off = router.subscribe(() => {
   // Refused: a navigation cannot start from inside a router event listener.
-  // Defer it instead — queueMicrotask(() => router.traverseToLast("users.list")).
+  // Defer it instead — queueMicrotask(() => router.traverseToLast("users.list").catch(handleRefusal)).
   router.traverseToLast("users.list").catch(handleRefusal);
 });
 ```
+
+Once the navigation starts, a call nobody awaits leaves behind what an unawaited `router.navigate()` leaves: the promise is the one the router's navigation returns, so a guard's refusal or a cancel leaves nothing, and an unexpected error is logged once by the router. A refusal raised before it starts — `No history entry for route "<name>"` or the router's refusal of the nested navigation above, among others — rejects the promise as well, and is never thrown synchronously. When nothing handles it, the router's logger reports it once as `Unexpected traverseToLast error`; a refusal handled before the calling code yields is not reported, and none surfaces as an unhandled rejection ([#2848](https://github.com/greydragon888/real-router/issues/2848)).
 
 #### `canGoBack` / `canGoForward` / `canGoBackTo`
 
