@@ -116,6 +116,8 @@ const loaders: RscLoaderFactoryMap<{ db: Db }> = {
 
 Routes without a matching loader leave `state.context.rsc` as `undefined`; on a route without an entry, `getSsrRscMode(state)` falls back to `"full"`.
 
+A factory runs once, when `usePlugin()` registers the plugin. The loader it returns is kept and called for every load of its route.
+
 ### 4a. Per-route SSR mode
 
 `rsc-server-plugin` accepts a strict subset of `SsrMode`: `"full"` and `"client-only"`. `"data-only"` is rejected at factory time (RSC has no semantically meaningful "data without component"):
@@ -237,7 +239,21 @@ commits. A navigation that lands on a route without an entry, a
 `client-only` route, a mode-only entry, one refused or cancelled — before
 or after its loader ran — or whose loader rejects all leave the flag set
 for the next attempt, and so does an `invalidate()` made after the
-loader ran. Idempotent — multiple `invalidate()` calls
+loader ran.
+
+> **A rejecting loader rejects the navigation.** The refresh loader runs
+> in the awaited `LEAVE_APPROVE` phase with no `try/catch` around it, so
+> its rejection rejects the `navigate()` that would have succeeded
+> without `invalidate()`. The flag stays set, so every following
+> navigation to a route with a loader runs the loader again and fails
+> again until the loader recovers: a stale payload turns into "cannot
+> navigate". Catch the `navigate()` rejection, or make the loader
+> infallible (catch, and answer the previous payload). Catching does not
+> silence the router's logger: core logs `[router] Unexpected navigation error`
+> for a `navigate()` rejection it does not expect, whether or not the
+> caller catches it.
+
+Idempotent — multiple `invalidate()` calls
 between refreshes collapse to a single re-run. Surgical for multi-namespace
 routes — only `"rsc"` re-runs. Nothing is cached across states:
 `state.context` is rebuilt empty for every navigation, so
@@ -326,6 +342,11 @@ const flight = renderToReadableStream(buildRscPayload(state));
 - `getResult()` is invoked once per `start()`, **after** `await next(path)`,
   **before** the caller reads `state`. Returning `undefined` skips the
   write — `state.context.rscAction` stays `undefined`.
+- Any other answer must be an object. `null`, an array, a primitive, or a
+  promise or other thenable throws a `TypeError` out of `start()`:
+  `[@real-router/rsc-server-plugin] getResult must return an RscActionResult object or undefined (got <kind>)`.
+  An `async` `getResult` is a function, so it passes the factory and
+  `usePlugin()`, and every `start()` then refuses the promise it returns.
 - The result type is `RscActionResult<TReturn, TFormState> = { returnValue?: { ok: boolean; data: TReturn }, formState?: TFormState }`.
   Both fields optional; typical flows write one or the other:
   - `returnValue` — set by the hydrated client path (`setServerCallback` →
@@ -471,6 +492,8 @@ The skip is single-shot — only the first `start()` triggered by
 ## 12. Per-request Isolation
 
 `cloneRouter()` produces a router with its own `contextClaimRecords` — claims, interceptors, and state are per-instance. Concurrent SSR requests cannot leak `state.context.rsc` across each other. The package's stress suite verifies this with 500 concurrent `cloneRouter + start + dispose` cycles, plus another 500-cycle composition stress for `rscServerPluginFactory` + `rscActionPluginFactory` running side-by-side.
+
+The function `usePlugin()` returns tears a plugin down. For `rscServerPluginFactory` it removes the `start` interceptor and the leave listener and releases the `"rsc"` and `"ssrRscMode"` claims; for `rscActionPluginFactory` it removes the interceptor and releases `"rscAction"`. `router.dispose()` tears down every plugin, so a per-request router needs no call of its own.
 
 ## 13. Gotchas
 
