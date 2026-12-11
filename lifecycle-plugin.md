@@ -118,6 +118,8 @@ Each hook field is a **factory function** `(router, getDependency) => LifecycleH
 }
 ```
 
+`getDependency` is typed by the routes' dependency map — `const routes: Route<{ api: Api }>[]` — and reads what the third argument of `createRouter(routes, {}, { api })` registered.
+
 ## 4. Lifecycle Hooks
 
 | Plugin Hook                 | Implemented | Description                                     |
@@ -316,6 +318,27 @@ const router = createRouter(routes, {
 | `navigateToNotFound()` from a route   | `onLeave` fires for the route being left, and the route's signals abort |
 | A hook (or an abort listener) stops the router or removes the plugin | The rest of that commit's hooks still run, and the signal they get is already aborted |
 
+### Redirect from a Hook
+
+A hook runs inside the router's commit notification, so a synchronous `router.navigate()` from it throws `REENTRANT_NAVIGATION`, and the error goes to the router's logger like any hook error — the redirect does not happen. Defer it: `queueMicrotask(() => router.navigate("login"))` runs after the transition settles and works.
+
+```typescript
+const routes: Route[] = [
+  {
+    name: "admin",
+    path: "/admin",
+    onEnter: (router) => () => {
+      if (!isAuthed()) {
+        // deferred — a synchronous router.navigate() here is refused
+        queueMicrotask(() => {
+          void router.navigate("login");
+        });
+      }
+    },
+  },
+];
+```
+
 ## 7. Integration with Other Plugins
 
 | Plugin                                  | Interaction                                      |
@@ -395,7 +418,7 @@ const routes: Route[] = [
 ];
 ```
 
-Unlike `onLeave`, the signal survives tree mutations: a `replace()` that drops the active route commits a departure, and the route's signals abort even though its definition — and so its `onLeave` — is gone.
+`onLeave` runs on every commit that leaves the route, a `navigateToNotFound()` commit included. It does **not** run for a route whose definition is gone when the commit reaches the plugin: a `getRoutesApi(router).replace()` that drops the active route, or a `remove()` from a commit listener registered before the plugin, takes the hook with it, and `clear()` commits nothing — so cleanup in `onLeave` is not guaranteed across tree mutations. `onEnter`'s signal is: the commit that leaves the route aborts it whatever became of the route's definition, and `clear()` needs a stopped router, whose `stop()` already aborted it.
 
 ### React to Param Changes
 
