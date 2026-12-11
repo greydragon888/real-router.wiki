@@ -354,20 +354,23 @@ router.navigate("users");
 // Console output:
 // ▼ Router transition
 //   [logger-plugin] Transition: home → users {from: {...}, to: {...}}
+//   [logger-plugin] Leave approved {to: {...}, from: {...}}
 //   [logger-plugin] Transition success (0.15ms) {to: {...}, from: {...}}
 
 router.navigate("users.view", { id: "123" });
 // Console output:
 // ▼ Router transition
 //   [logger-plugin] Transition: users → users.view {from: {...}, to: {...}}
+//   [logger-plugin] Leave approved {to: {...}, from: {...}}
 //   [logger-plugin] Transition success (0.12ms) {to: {...}, from: {...}}
 
 router.navigate("users.view", { id: "456" });
 // Console output:
 // ▼ Router transition
 //   [logger-plugin] Transition: users.view → users.view {from: {...}, to: {...}}
-//   [logger-plugin]   Changed: { id: "123" → "456" }
-//   [logger-plugin] Transition success (0.08ms) {to: {...}, from: {...}}
+//   [logger-plugin]  params Changed: { id: "123" → "456" }
+//   [logger-plugin] Leave approved {to: {...}, from: {...}}
+//   [logger-plugin] Transition success (82.10μs) {to: {...}, from: {...}}
 ```
 
 ### With Performance API
@@ -391,7 +394,12 @@ router.stop();
 
 // In DevTools Performance tab you'll see:
 // - router:start
+// - router:transition-start:(none)→home  (the start transition)
+// - router:leave-approved:(none)→home
+// - router:transition-end:(none)→home
+// - router:transition:(none)→home (measure)
 // - router:transition-start:home→users
+// - router:leave-approved:home→users
 // - router:transition-end:home→users
 // - router:transition:home→users (measure)
 // - router:stop
