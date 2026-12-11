@@ -265,11 +265,10 @@ This applies to **render-relevant** context only. Transient transition metadata 
 `hash-plugin` uses `#` as the **route delimiter**, so URL fragments are structurally incompatible:
 
 - `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` accept the option for typing parity (TS interface merge) but ignore it at runtime.
-- A one-time `console.warn` is emitted on the first invocation:
+- A one-time `console.warn` is emitted the first time a call passes `hash`:
 
   ```text
-  [@real-router/hash-plugin] `hash` option is ignored — `#` is reserved for the route delimiter.
-  Use browser-plugin or navigation-plugin for URL fragments.
+  [@real-router/hash-plugin] `hash` option is ignored — `#` is reserved for the route delimiter. URL fragments are not supported with hash-plugin; use @real-router/browser-plugin or @real-router/navigation-plugin if you need them.
   ```
 
 - `state.context.url` is `undefined` at runtime.
