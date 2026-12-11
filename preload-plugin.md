@@ -52,7 +52,7 @@ router.usePlugin(browserPluginFactory(), preloadPluginFactory());
 await router.start();
 ```
 
-**Requirement**: `@real-router/browser-plugin` must be registered. The preload plugin uses `router.matchUrl()` (provided by browser-plugin) to resolve anchor hrefs to route states. Without it, preloading silently degrades to no-op.
+**Requirement**: a URL plugin must be registered — `@real-router/browser-plugin`, `@real-router/hash-plugin` or `@real-router/navigation-plugin`. The preload plugin resolves anchor hrefs to route states with the `router.matchUrl()` that plugin adds. Without one, preloading silently degrades to no-op.
 
 ## 3. Configuration
 
@@ -252,7 +252,7 @@ Works in all frameworks via prop pass-through:
 | Touch → synthetic mouseover               | Ghost event suppressed (2500ms window)                    |
 | Save-Data enabled / 2G connection         | All preloading disabled                                   |
 | No `navigator.connection` API             | Preloading works normally                                 |
-| `browser-plugin` not registered           | `matchUrl` is `undefined` → graceful no-op                |
+| No URL plugin registered                  | `matchUrl` is `undefined` → graceful no-op                |
 | SSR (no `document`)                       | Factory returns a plugin with a `teardown` alone — no listener, no router method; a second registration on the router is still refused |
 | `networkAware: false`                     | Network checks bypassed                                   |
 | Same anchor hovered repeatedly            | Timer not restarted (dedup by tracking `currentAnchor`)   |
@@ -262,15 +262,16 @@ Works in all frameworks via prop pass-through:
 
 | Plugin                                   | Interaction                                                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------- |
-| `@real-router/browser-plugin` (required) | Provides `matchUrl` for URL → route resolution                                  |
-| `@real-router/hash-plugin`               | Works if `matchUrl` is available (hash-plugin provides it)                      |
+| `@real-router/browser-plugin`            | Provides `matchUrl` for URL → route resolution; one URL plugin is required      |
+| `@real-router/hash-plugin`               | Provides `matchUrl` too                                                         |
+| `@real-router/navigation-plugin`         | Provides `matchUrl` too                                                         |
 | `@real-router/lifecycle-plugin`          | Independent — preload fires on hover intent, lifecycle hooks fire on navigation |
 | `@real-router/logger-plugin`             | Independent — preload is a side-effect, not a transition                        |
 | `@real-router/validation-plugin`         | Independent                                                                     |
 
 ### Registration Order
 
-No ordering constraints, but `browser-plugin` (or `hash-plugin`) must be registered for preloading to work:
+No ordering constraints, but a URL plugin — `browser-plugin`, `hash-plugin` or `navigation-plugin` — must be registered for preloading to work:
 
 ```typescript
 router.usePlugin(browserPluginFactory(), preloadPluginFactory({ delay: 100 }));
@@ -443,6 +444,6 @@ The cache holds at most 32 entries (insertion-order eviction). This covers viewp
 - [Route](./Route) — Route configuration reference (`preload` is a custom field)
 - [getRouteConfig](./plugin-architecture#getrouteconfig) — How plugins read custom route fields
 - [extendRouter](./extendRouter) — How plugins add methods to the router
-- [@real-router/browser-plugin](./browser-plugin) — Required for `matchUrl`
+- [@real-router/browser-plugin](./browser-plugin) — One of the URL plugins that provide `matchUrl`
 - [@real-router/lifecycle-plugin](./lifecycle-plugin) — Route-level lifecycle hooks (same `getRouteConfig` pattern)
 - [Data Loading](./Data-Loading) — Data loading patterns in real-router
