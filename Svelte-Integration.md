@@ -6,7 +6,7 @@
 npm install @real-router/svelte @real-router/core @real-router/browser-plugin
 ```
 
-**Peer dependency:** `svelte` >= 5.7.0
+**Peer dependencies:** `@real-router/core`, `svelte` >= 5.7.0
 
 ---
 
@@ -194,7 +194,14 @@ React, Preact, Vue, and Solid use compound components (`<Match>`/`<NotFound>` ma
 </RouteView>
 ```
 
-Snippet name = segment name. `notFound` is reserved for the fallback.
+Snippet name = segment name. A segment's snippet renders while the active route is that segment under `nodeName`, or below it. `self` renders when the active route is `nodeName` itself, and `notFound` on `UNKNOWN_ROUTE`. Both names are reserved: a route segment literally named `self` or `notFound` gets no snippet of its own. A snippet name is a JavaScript identifier, so a segment such as `user-profile` cannot have one.
+
+```svelte
+<RouteView nodeName="users">
+  {#snippet self()}<UsersList />{/snippet}
+  {#snippet profile()}<UserProfile />{/snippet}
+</RouteView>
+```
 
 ---
 
@@ -260,7 +267,7 @@ dist/
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` boolean prop. When `true`, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. See [Accessibility](./Accessibility) for full details.
 
 ```svelte
 <RouterProvider {router} announceNavigation>
@@ -520,13 +527,15 @@ Create a reusable link action for adding navigation behavior to any DOM element:
 </li>
 ```
 
+Call `createLinkAction()` while the component initialises, where Svelte's `getContext` works. Outside a `RouterProvider` it throws `createLinkAction must be used within a RouterProvider`.
+
 ### LinkActionParams
 
 | Property  | Type                               | Description                                                |
 | --------- | ---------------------------------- | ---------------------------------------------------------- |
 | `name`    | `string`                           | Route name to navigate to (required)                       |
-| `params`  | `Record<string, string \| number>` | Route parameters (optional)                                |
-| `options` | `NavigationOptions`                | Navigation options like `replace`, `skipGuards` (optional) |
+| `params`  | `Params`                           | Route parameters (optional)                                |
+| `options` | `NavigationOptions`                | Navigation options like `replace` (optional) |
 
 ### Event delegation
 
@@ -611,13 +620,16 @@ See [RouterErrorBoundary](./RouterErrorBoundary) for full API reference.
 
 `@real-router/svelte` is SSR-ready without a separate entry. The same `RouterProvider`, `RouteView`, `Link`, and composables work under `svelte/server` — Svelte 5's SSR `render()` consumes the component tree as-is.
 
-Three reference implementations in the monorepo, each a Svelte port of the React/Vue/Solid counterparts with **zero changes to `@real-router/svelte` or `@real-router/ssr-data-plugin`**:
+Four reference implementations in the monorepo, each a Svelte port of the React/Vue/Solid counterparts with **zero changes to `@real-router/svelte` or `@real-router/ssr-data-plugin`**:
 
 | Example | Mode | Highlights |
 | --- | --- | --- |
 | [`svelte/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssr) | Classical SSR | `await render()` + `<svelte:head>` injection via `head` field, cookie-based DI + `canActivate` guards, `?sort` query params, nested-route loaders, loader rejection → 500 |
 | [`svelte/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssr-streaming) | RSC-like deferred-data SSR | `{#await}` blocks ship pending UI in a single response; async resolution happens entirely on the client after `hydrate()`. **No chunked HTTP** — Svelte 5 stable does not stream. |
 | [`svelte/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssg) | Static site generation | `getStaticPaths()` + dynamic `entries`, per-route meta tags, **explicit `if (firstElementChild) hydrate else mount`** dual-mode mount, `404.html`, `sitemap.xml` |
+| [`svelte/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssr-mixed) | Per-route SSR strategy | `ssr-data-plugin`'s per-route `ssr` config from one `entry-server.ts`: a full render, `ssr: false`, `"data-only"` and a function that picks the mode |
+
+`ssr/e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`.
 
 ### Server entry shape
 
