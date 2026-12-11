@@ -172,7 +172,7 @@ interface BrowserContext {
 | Value | Meaning |
 | ----------- | ----------------------------------------------------------- |
 | `"popstate"` | Navigation triggered by browser back/forward buttons |
-| `"navigate"` | Navigation triggered programmatically via `router.navigate()` |
+| `"navigate"` | Navigation triggered programmatically: `router.navigate()` or `router.start()` |
 
 `direction`:
 
@@ -182,6 +182,8 @@ interface BrowserContext {
 | `"back"` | Any popstate — browser back, forward, hash jump, or restored history entry |
 
 The Web Platform does not expose a true forward-vs-back distinction in `popstate` events, so `"back"` is the heuristic for any popstate. For most UI cases — slide-aware route transitions, animation choreography — that's the meaningful signal. Consumers needing finer detail (e.g. distinguishing browser-forward from hash-jump) can still attach their own popstate listener.
+
+`state.context.browser` is frozen, and every navigation from one source carries the same object.
 
 ### Module Augmentation
 
@@ -302,6 +304,14 @@ if (isState(history.state)) {
 }
 ```
 
+### Types
+
+| Type | Description |
+| ---------------------- | ----------- |
+| `BrowserPluginOptions` | The options of `browserPluginFactory` ([§3](#3-configuration-options)) |
+| `BrowserContext`, `BrowserSource`, `BrowserDirection` | The shape of `state.context.browser` ([§5a](#5a-state-context-statecontextbrowser)) |
+| `Browser` | The history and location the plugin drives: `pushState`, `replaceState`, `addPopstateListener`, `addHashChangeListener`, `getHash`, `getLocation`, and the optional `getState` and `go`. `browserPluginFactory(options?, browser?)` takes one as its second argument in place of the window's — a test double, say |
+
 ## 6. Side Effects
 
 ### Browser APIs
@@ -322,6 +332,8 @@ The plugin is SSR-safe:
 - Automatically detects absence of `window`/`history`
 - In non-browser environment returns fallback implementation with no-op methods
 - Warns once on first method call in SSR
+- `buildUrl` and `matchUrl` read nothing from the browser, so they answer on the server as they do in the browser, `base` included
+- On the server, pass `router.start()` the path: without one it reads a location the server does not have, warns, and starts from an empty path. The path carries no `base` — `start("/users/1")` under `base: "/app"`; `start("/app/users/1")` matches no route
 
 ## 7. Integration with Other Plugins
 
