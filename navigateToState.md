@@ -42,9 +42,9 @@ pluginApi.navigateToState(
 > route's own custom fields and a plugin's `state.context` namespace KEEP it,
 > for the mirror reason: nobody merges those.
 >
-> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
-> drops the key even for a harmless string value, so "your `?__proto__=1` is not
-> discarded" held for exactly one hop and then failed somewhere else.
+> ⚠ Keeping the name would not carry it further: `Object.assign` drops the key
+> even for a harmless string value, so a `?__proto__=1` that survived the
+> router's copy would be lost at the next merge anyway.
 >
 > ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
 > is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
@@ -97,7 +97,7 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 ## 3. Return Value
 
 - **On success**: `Promise` resolves with the final `State` after navigation
-- **On error**: `Promise` rejects with `RouterError`
+- **On error**: `Promise` rejects — with a `RouterError` when the router refuses the navigation, and with your own error, unchanged, when reading the `State` you passed throws (a getter, a `Proxy` trap)
 
 ## 4. Side Effects
 
@@ -114,6 +114,8 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 | `RouterError` (`DISPOSED`) | Router has been disposed via `dispose()`                          |
 | `TypeError`                | `state` is not a valid State object (missing `name` or `path`)    |
 | `TypeError`                | `options` is not a plain object (e.g. `null`, `string`, `number`) |
+| `TypeError`                | Reading `state.name`, `state.params`, `state.path` or `options` throws — a getter, a `Proxy` trap. Your error is its `cause` |
+| `RouterError` (`REENTRANT_NAVIGATION`) | Called while the router is dispatching — from a `subscribe` listener, say. The same ban as [`navigate()`](./navigate) |
 
 The `DISPOSED` check runs synchronously before the async body, so it throws (not rejects):
 
@@ -129,7 +131,7 @@ try {
 }
 ```
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, `TypeError` validation is skipped.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, `TypeError` validation is skipped, and a `state` the router cannot read rejects the promise instead (below).
 
 ### Async Errors (Promise rejection)
 
@@ -138,6 +140,10 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 | `CANNOT_ACTIVATE`   | A `canActivate` guard returned `false`, threw, or rejected   |
 | `CANNOT_DEACTIVATE` | A `canDeactivate` guard returned `false`, threw, or rejected |
 | `CANCELLED`         | Another navigation started before this one completed         |
+| `NOT_STARTED`       | The router has not started                                   |
+| `ROUTE_NOT_FOUND`   | `state.name` names a route the router does not have — removed since the `State` was built, say. Also emits `TRANSITION_ERROR` |
+| `WRONG_CHANNEL`     | `state.params` carries a key the route declares as a query param. Also emits `TRANSITION_ERROR` |
+| — your own error    | Reading the `State` you passed throws — a getter, a `Proxy` trap. No events. With `@real-router/validation-plugin` installed, its entry check reads `name`, `params` and `path` first, and a read there that throws is refused synchronously instead (above) |
 
 A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE` — with the thrown error's `message` preserved (and its `cause`, if any). The router does **not** emit a separate `TRANSITION_ERR` for guard failures.
 

@@ -156,6 +156,7 @@ mis-typed argument degrades the answer rather than interrupting the render.
 | `name` not a string              | `TypeError` | `[router.isActiveRoute] name must be a string, got {type}`               |
 | `params` not a plain object      | `TypeError` | `[router.isActiveRoute] params must be a plain object, got {type}`       |
 | `search` a primitive or an array | `TypeError` | `[router.isActiveRoute] search must be a plain object, got {type}`       |
+| `params` or `search` that cannot be read — a `Proxy` trap or a revoked proxy throws | `TypeError` | `[router.isActiveRoute] params cannot be read` (or `search`), with the read's error as its `cause` |
 | `strictEquality` not boolean     | `TypeError` | `[router.isActiveRoute] strictEquality must be a boolean, got {type}`    |
 | `ignoreQueryParams` not boolean  | `TypeError` | `[router.isActiveRoute] ignoreQueryParams must be a boolean, got {type}` |
 
@@ -448,12 +449,15 @@ answers.
 ⚠ **And it is BARE CORE's property, not the door's.** With
 [`@real-router/validation-plugin`](./validation-plugin) registered, argument
 validation runs at the top of this door — outside the net described above — so a
-**non-object** params bag throws a `TypeError` where production answers `false`.
-That is the only input that diverges here: unlike `canNavigateTo`, this door is
-checked for shape only, so a symbol value or a control character still answers on
-both arms. The throw is deliberate — naming the offending argument is what the
-diagnostic is for — and both arms are pinned in
-`packages/validation-plugin/tests/functional/predicate-totality-2245.test.ts`.
+**non-object** params bag throws a `TypeError` where production answers, and so
+does a bag whose shape cannot be read; §6 lists every such argument. Values do
+not diverge: unlike `canNavigateTo`, this door is checked for shape only, so a
+symbol value or a control character still answers on both arms. The throw is
+deliberate — naming the offending argument is what the diagnostic is for — and
+the arms are pinned in
+`packages/validation-plugin/tests/functional/predicate-totality-2245.test.ts`
+and, for an unreadable bag,
+`packages/validation-plugin/tests/functional/unreadable-argument-3240.test.ts`.
 
 > `buildPath` is deliberately **not** affected: `buildPath("s2")` still prints
 > `/s2`, not the destination. An `href` that is not the destination is a separate

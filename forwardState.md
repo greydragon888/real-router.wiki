@@ -98,6 +98,7 @@ interface SimpleState<P extends Params = Params, S extends SearchParams = Search
 | ----------------------------------- | -------------------------------------------------------------------------------------- |
 | `routeName` is not a string         | `TypeError: [router.forwardState] Invalid routeName: {type}. Expected string.`         |
 | `routeParams` is not a plain object | `TypeError: [router.forwardState] Invalid routeParams: {type}. Expected plain object.` |
+| a `routeParams` value it refuses: `NaN`, `Infinity`, a function, a class instance | `TypeError: [router.forwardState] Invalid routeParams: param "{key}" is {what}. Expected a string, a boolean, a finite number, null, a Date, or an array or plain object of those.` |
 | a dynamic `forwardTo` callback names a route the table does not hold | `Error: [router] Route "{name}" does not exist` |
 | a dynamic `forwardTo` chain closes a cycle | `Error: [router] Circular forwardTo: {chain}` |
 | a dynamic `forwardTo` callback returns a non-string | `TypeError: [router] forwardTo callback must return a string, got {type}` |

@@ -34,9 +34,9 @@ router.buildPath(route: string, params?: Params, search?: SearchParams): string
 > route's own custom fields and a plugin's `state.context` namespace KEEP it,
 > for the mirror reason: nobody merges those.
 >
-> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
-> drops the key even for a harmless string value, so "your `?__proto__=1` is not
-> discarded" held for exactly one hop and then failed somewhere else.
+> ⚠ Keeping the name would not carry it further: `Object.assign` drops the key
+> even for a harmless string value, so a `?__proto__=1` that survived the
+> router's copy would be lost at the next merge anyway.
 >
 > ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
 > is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen

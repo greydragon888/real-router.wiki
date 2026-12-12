@@ -73,6 +73,7 @@ Examples:
 
 ```
 [router.navigate] params must be a plain object, got string
+[router.navigate] param "id" is NaN — use a string, a boolean, a finite number, null, a Date, or an array or plain object of those.
 [router.buildPath] route must be a non-empty string, got undefined
 [router.updateRoute] route "nonexistent" does not exist
 ```
@@ -84,6 +85,10 @@ Examples:
 | `TypeError`      | Wrong argument type or structure                                   |
 | `ReferenceError` | Resource not found (route, dependency)                             |
 | `RangeError`     | Limit exceeded (maxPlugins, maxLifecycleHandlers, maxDependencies) |
+
+An argument a check cannot read — a getter, a `Proxy` trap or a revoked proxy
+throws when the check reads it — is refused as a `TypeError` that names it, with
+what the read threw as its `cause`: `[router.navigate] options cannot be read`.
 
 Retrospective validation errors use `[validation-plugin]` prefix instead of `[router.METHOD]`: the pass runs over what is already registered, and no method was called.
 

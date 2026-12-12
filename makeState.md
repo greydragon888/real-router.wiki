@@ -47,9 +47,9 @@ api.makeState<
 > route's own custom fields and a plugin's `state.context` namespace KEEP it,
 > for the mirror reason: nobody merges those.
 >
-> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
-> drops the key even for a harmless string value, so "your `?__proto__=1` is not
-> discarded" held for exactly one hop and then failed somewhere else.
+> ⚠ Keeping the name would not carry it further: `Object.assign` drops the key
+> even for a harmless string value, so a `?__proto__=1` that survived the
+> router's copy would be lost at the next merge anyway.
 >
 > ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
 > is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
@@ -99,6 +99,7 @@ api.makeState<
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | `name` is not a string                                       | `TypeError: [router.makeState] Invalid name: {type}. Expected string.`         |
 | `params` is not a plain object (when provided)               | `TypeError: [router.makeState] Invalid params: {type}. Expected plain object.` |
+| a `params` value it refuses: `NaN`, `Infinity`, a function, a class instance | `TypeError: [router.makeState] Invalid params: param "{key}" is {what}. Expected a string, a boolean, a finite number, null, a Date, or an array or plain object of those.` |
 | `search` is a non-object, `null` or an array (when provided) | `TypeError: [router.makeState] search must be a plain object, got {type}`      |
 | `path` is not a string (when provided)                       | `TypeError: [router.makeState] Invalid path: {type}. Expected string.`         |
 

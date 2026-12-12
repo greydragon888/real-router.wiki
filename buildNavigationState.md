@@ -41,9 +41,9 @@ pluginApi.buildNavigationState(
 > route's own custom fields and a plugin's `state.context` namespace KEEP it,
 > for the mirror reason: nobody merges those.
 >
-> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
-> drops the key even for a harmless string value, so "your `?__proto__=1` is not
-> discarded" held for exactly one hop and then failed somewhere else.
+> ⚠ Keeping the name would not carry it further: `Object.assign` drops the key
+> even for a harmless string value, so a `?__proto__=1` that survived the
+> router's copy would be lost at the next merge anyway.
 >
 > ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
 > is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
@@ -79,6 +79,7 @@ pluginApi.buildNavigationState(
 | `TypeError` | `name` is not a string          | `buildNavigationState(123)`        |
 | `TypeError` | `name` is `null` or `undefined` | `buildNavigationState(null)`       |
 | `TypeError` | `params` is not a plain object  | `buildNavigationState('r', 'bad')` |
+| `TypeError` | a `params` value it refuses: `NaN`, `Infinity`, a function, a class instance — the message names the key | `buildNavigationState('r', { id: NaN })` |
 
 One more `TypeError` needs **no plugin** — the always-on channel guard, raised
 before any state is built when the `params` bag names a key the route declares
@@ -91,6 +92,7 @@ Error messages for the argument checks include `"buildNavigationState"` for easy
 ```
 [router.buildNavigationState] Invalid routeName: number. Expected string.
 [router.buildNavigationState] Invalid routeParams: string. Expected plain object.
+[router.buildNavigationState] Invalid routeParams: param "id" is NaN. Expected a string, a boolean, a finite number, null, a Date, or an array or plain object of those.
 ```
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, invalid input may return `undefined` instead of throwing.

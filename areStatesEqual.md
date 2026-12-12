@@ -77,7 +77,7 @@ router.usePlugin(() => ({
 - **Allowed values**:
   - Valid `State` object with `name`, `params`, `path` fields; with `ignoreQueryParams: false` its `search` must be a plain object too
   - `null` or `undefined`
-- **On error**: `TypeError` — `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` — the code numbers the argument, so state2 reports Invalid state2
+- **On error**: `TypeError` — `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` — the code numbers the argument, so state2 reports Invalid state2; a state refused only for a `params` value names the key instead (§6)
 
 ### `state2` (required)
 
@@ -127,6 +127,7 @@ The method has no side effects — it's a pure function.
 | -------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
 | `state1` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state1: {type}. Expected State object.` |
 | `state2` invalid object (not null/undefined) | `TypeError` | `[router.areStatesEqual] Invalid state2: {type}. Expected State object.` |
+| a state whose `params` holds a value it refuses — `NaN`, `Infinity`, a function, a class instance — and is a State otherwise | `TypeError` | `[router.areStatesEqual] Invalid state1.params: param "{key}" is {what}. Expected a string, a boolean, a finite number, null, a Date, or an array or plain object of those.` — `state2.params` for the second state |
 | `ignoreQueryParams: false` and a state whose `search` is not a plain object | `TypeError` | `[router.areStatesEqual] Invalid state1.search: {type}. Expected a plain object.` — `state2.search` for the second state |
 
 > **These `TypeError`s need [`@real-router/validation-plugin`](./validation-plugin), and the plugin refuses `null` and `undefined` too.** Bare core checks no shapes: `undefined` / `null` compare as described in Edge Cases below, and any other non-State is compared field by field — it can come out unequal, equal, or throw a raw `TypeError`.

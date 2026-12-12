@@ -42,9 +42,9 @@ router.navigate(
 > route's own custom fields and a plugin's `state.context` namespace KEEP it,
 > for the mirror reason: nobody merges those.
 >
-> ⚠ Preserving it instead was shipped briefly and reverted. `Object.assign`
-> drops the key even for a harmless string value, so "your `?__proto__=1` is not
-> discarded" held for exactly one hop and then failed somewhere else.
+> ⚠ Keeping the name would not carry it further: `Object.assign` drops the key
+> even for a harmless string value, so a `?__proto__=1` that survived the
+> router's copy would be lost at the next merge anyway.
 >
 > ⚠ One level deep, deliberately. The copy is per key, so an object-valued entry
 > is carried by REFERENCE: a bag nested inside your bag stays yours, unfrozen
@@ -140,7 +140,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 - **Examples**: `"users"`, `"orders.view"`, `"settings.profile"`
 - **Error behavior**:
   - `""` (empty string) -> `ROUTE_NOT_FOUND` via Promise rejection, with or without the validation plugin
-  - `null`/`undefined`/number -> **bare core rejects with `ROUTE_NOT_FOUND`** (a non-string name simply matches nothing); **with `@real-router/validation-plugin`** it rejects with a `TypeError` naming the type: `[router.navigate] Invalid route name: expected string, got null`
+  - `null`/`undefined`/number -> **bare core rejects with `ROUTE_NOT_FOUND`** (a non-string name simply matches nothing); **with `@real-router/validation-plugin`** it throws a `TypeError` synchronously, naming the type: `[router.navigate] Invalid route name: expected string, got null`
   - Non-existent route -> `ROUTE_NOT_FOUND` via Promise rejection + `TRANSITION_ERROR` event
 
 #### `params?: Params` (optional)
@@ -151,7 +151,7 @@ Pass `undefined` in the `search` slot when a positional call needs options but n
 - **On a route with a codec**: values in the form its `decodeParams` returns — `navigate` does not run the decoder ([Custom Parameter Serialization](recipes#custom-parameter-serialization))
 - **Error behavior**:
   - `null`/`undefined` -> interpreted as `{}`
-  - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and keeps the raw value in `state.params`, so the navigation resolves.
+  - `NaN`, `Infinity`, `-Infinity` values in params -> **only with `@real-router/validation-plugin`**: throws a `TypeError` synchronously that names the key — `[router.navigate] param "id" is NaN — use a string, a boolean, a finite number, null, a Date, or an array or plain object of those.` **Bare core is tolerant** — it stringifies the value into the path (e.g. `/items/NaN`) and keeps the raw value in `state.params`, so the navigation resolves.
 
 **`undefined` values in params are stripped.** `router.navigate("x", { a: 1, b: undefined })` produces the same URL and `state.params` as `router.navigate("x", { a: 1 })` — the `b` key is absent from both. This contract is guaranteed by `@real-router/core` itself (not by the query-string engine), so it also holds when plugins inject `undefined` via `forwardState` interceptors.
 
@@ -167,7 +167,7 @@ What every other value becomes in the URL and in the state: [Params Contract](#p
 
 - **Purpose**: Transition control options — **fourth** positional slot, or second after a descriptor
 - **Default value**: `{}`
-- **Error behavior**: **only with `@real-router/validation-plugin`** — an invalid type rejects with `[router.navigate] Invalid options: string. Expected NavigationOptions object.`, and so do invalid field types (e.g. `replace: "true"`). **Bare core does not inspect the object**: a malformed `opts` is ignored and the navigation resolves.
+- **Error behavior**: **only with `@real-router/validation-plugin`** — an invalid type throws `[router.navigate] Invalid options: string. Expected NavigationOptions object.` synchronously, and so does an invalid field type (e.g. `replace: "true"`). **Bare core does not inspect the object**: a malformed `opts` is ignored and the navigation resolves.
 
 ### Options (NavigationOptions)
 
@@ -247,10 +247,11 @@ parsing, see [search-schema-plugin](./search-schema-plugin).
 | Reentrant `navigate()` from an interceptor / codec / `defaultRoute` callback | `REENTRANT_NAVIGATION` | **Throws synchronously** at the call site                                                                      | Defer with `queueMicrotask` (see [Behavior](#reentrant-navigation-while-a-navigation-is-being-prepared-banned)) — guards and `matchPath()` are unaffected                |
 | Reentrant `navigate()` from the logger's `callback` | `REENTRANT_NAVIGATION` | **Throws synchronously** inside the callback; the logger reports it as `[router] Error in callback:` | Defer with `queueMicrotask` |
 | Reentrant `navigate()` from a `canDeactivate` guard [`navigateToNotFound()`](./navigateToNotFound) consults | `REENTRANT_NAVIGATION` | **Throws synchronously** inside the guard; a throw the guard lets escape refuses the 404 | Return `false` to stay, or defer with `queueMicrotask` |
+| A field of your descriptor or bag throws when the router reads it — a getter, a `Proxy` trap | none — your own error | **Promise rejects** with that error, unchanged; no events. With `@real-router/validation-plugin` installed, a read its entry check makes first — an `opts` getter, say, or the prototype of a `params` `Proxy` — is refused synchronously instead: a `TypeError` with your error as its `cause` | Fix the accessor |
 | Query key passed in the `params` bag                                         | —                      | **Throws a `TypeError` synchronously**, always — before any transition exists                                  | Move the key to the `search` slot; the message names the route and the key                                                                                               |
-| Invalid `name` (null/undefined/number)                                       | `ROUTE_NOT_FOUND`      | Promise rejects; **with `@real-router/validation-plugin`** a `TypeError` naming the type instead               | Validate input data                                                                                                                                                      |
-| Invalid `opts` (not object)                                                  | —                      | **Only with `@real-router/validation-plugin`**: Promise rejects with `TypeError`. Bare core ignores the object | Add the validation plugin                                                                                                                                                |
-| Invalid params (NaN/Infinity)                                                | —                      | **TypeError — only with `@real-router/validation-plugin`** (bare core builds the path, keeps the raw value)          | Add the validation plugin; use finite numbers                                                                                                                            |
+| Invalid `name` (null/undefined/number)                                       | `ROUTE_NOT_FOUND`      | Promise rejects; **with `@real-router/validation-plugin`** a `TypeError` naming the type, thrown synchronously | Validate input data                                                                                                                                                      |
+| Invalid `opts` (not object)                                                  | —                      | **Only with `@real-router/validation-plugin`**: throws a `TypeError` synchronously. Bare core ignores the object | Add the validation plugin                                                                                                                                                |
+| Invalid params (NaN/Infinity)                                                | —                      | **Throws a `TypeError` synchronously — only with `@real-router/validation-plugin`** (bare core builds the path, keeps the raw value) | Add the validation plugin; use finite numbers                                                                                                                            |
 
 For declarative error handling without `try/catch`, see [RouterErrorBoundary](./RouterErrorBoundary).
 
