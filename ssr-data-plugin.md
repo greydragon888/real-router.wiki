@@ -676,6 +676,8 @@ The plugin writes:
 
 `defer()` takes one shallow snapshot of the deferred map, checks it and freezes that snapshot into the payload. The caller's own map stays mutable, and a key added to it afterwards does not reach the payload. Each value is adopted by core's `adoptThenable` and given a rejection handler, so a promise that rejects before `injectDeferredScripts` reads it raises no `unhandledRejection`.
 
+On the client, the registry's promise for each key has a rejection handler from where it is created, so a `__rrDeferError__` script that lands before a component reads the key, or for a key no component reads, raises no `unhandledrejection`. A component that reads the key still gets the error.
+
 ### Server pipeline
 
 ```typescript

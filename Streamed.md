@@ -106,7 +106,7 @@ This is **RSC-like** (server shell + client data) rather than React 19 / Solid s
 
 ### No rejection handling
 
-`<Streamed>` has no `{:catch}` branch. Rejections propagate to the surrounding `{#await}`/`<Streamed>` chain (i.e. they crash uncaught if no parent handles them). For fine-grained error UX, use raw `{#await}…{:catch error}…{/await}` or wrap with `<RouterErrorBoundary>`.
+`<Streamed>` has no `{:catch}` branch. A rejection of `pending` goes to the nearest `<svelte:boundary>`, which renders its `failed` snippet; with none, Svelte leaves it unhandled — the `{:catch}` of a surrounding `{#await}` does not catch it, and neither does `<RouterErrorBoundary>`, which shows navigation errors only. For fine-grained error UX, use raw `{#await}…{:catch error}…{/await}` or wrap with `<svelte:boundary>`.
 
 ## 5. Examples
 

@@ -80,7 +80,7 @@ This makes Svelte's `<Await>` behave like a **deferred-data** primitive: server 
 
 ### Rejection bubbles
 
-If the deferred promise rejects, it bubbles to the nearest `{:catch}` handler in the surrounding `{#await}` chain — or to a wrapping `<Streamed>` boundary. `<Await>` itself does not provide a `{:catch}` branch.
+If the deferred promise rejects, the error goes to the nearest `<svelte:boundary>` around `<Await>`, which renders its `failed` snippet. With none, Svelte leaves the rejection unhandled: neither the `{:catch}` of a surrounding `{#await}` nor a wrapping `<Streamed>` or `<RouterErrorBoundary>` catches it. `<Await>` itself does not provide a `{:catch}` branch.
 
 ## 5. Examples
 
@@ -182,7 +182,7 @@ The `$derived` wrapper inside `<Await>` re-resolves to the new deferred when `se
 
 ## 6. Gotchas
 
-- **No `{:catch}` branch in `<Await>` itself.** Rejection bubbles up; wrap with `<Streamed>` (which uses `{#await}`'s `{:catch}` indirectly via Svelte's error-boundary chain) or use raw `{#await}` for fine-grained handling.
+- **No `{:catch}` branch in `<Await>` itself.** A rejection goes to the nearest `<svelte:boundary>`: wrap `<Await>` in one, or use raw `{#await}` with `{:catch}` for fine-grained handling. A wrapping `<Streamed>` does not catch it.
 - **Forever-pending on missing key.** The `fallback` shows indefinitely if `name` doesn't match a deferred entry. Verify the loader and consumer agree on key names.
 - **No server-side streaming.** Svelte 5 stable doesn't chunk-flush — fallback ships in the SSR HTML, real content resolves after hydration. For framework streaming comparison see [Streaming SSR](./Streaming-SSR).
 - **`children` is a positional snippet.** `{#snippet children(value)}` — single argument. Snippets without `(value)` won't compile.
