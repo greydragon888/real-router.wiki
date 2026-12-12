@@ -77,7 +77,7 @@ const clonedRouter = cloneRouter(router);
 
 - **Type**: `{ logger?: Partial<LoggerConfig> }`
 - **Default**: `undefined` (the clone's logger is built from the base's resolved config as-is)
-- **Purpose**: per-clone overrides beyond dependencies. Today the only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's.
+- **Purpose**: per-clone overrides beyond dependencies. The only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's.
 - The override is by **config**, not by logger instance: `RouterLogger` is core-internal (only its `{ log, warn, error }` interface is public), so configuration is the whole surface. See [RouterOptions](RouterOptions) for the `LoggerConfig` shape.
 
 ## Return Value

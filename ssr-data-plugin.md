@@ -684,7 +684,7 @@ import {
   injectDeferredScripts,
 } from "@real-router/ssr-data-plugin/server";
 
-const reactStream = await renderToReadableStream(<App />);
+const reactStream = await renderToReadableStream(<RouterProvider router={router}><App /></RouterProvider>);
 const deferred =
   (state.context as { ssrDataDeferred?: Record<string, Promise<unknown>> })
 .ssrDataDeferred ?? {};

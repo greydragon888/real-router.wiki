@@ -55,6 +55,7 @@ export async function render(url: string, ctx: RenderContext) {
 ```tsx
 import { browserPluginFactory } from "@real-router/browser-plugin";
 import { RouterProvider } from "@real-router/react";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { hydrateRouter } from "@real-router/ssr-utils";
 import { hydrateRoot } from "react-dom/client";
 
@@ -66,7 +67,8 @@ declare global {
 }
 
 const router = createAppRouter({ /* client deps */ });
-router.usePlugin(browserPluginFactory());
+// The server's route entries: hydration takes context.data from the payload
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
 
@@ -130,7 +132,8 @@ import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/vue";
 
 const router = createAppRouter({ /* client deps */ });
-router.usePlugin(browserPluginFactory());
+// The server's route entries: hydration takes context.data from the payload
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
 if (ssrState) {
@@ -186,7 +189,8 @@ import { hydrateRouter } from "@real-router/ssr-utils";
 import { RouterProvider } from "@real-router/solid";
 
 const router = createAppRouter({ /* client deps */ });
-router.usePlugin(browserPluginFactory());
+// The server's route entries: hydration takes context.data from the payload
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
 if (ssrState) {
@@ -246,7 +250,8 @@ import { hydrateRouter } from "@real-router/ssr-utils";
 import App from "./App.svelte";
 
 const router = createAppRouter({ /* client deps */ });
-router.usePlugin(browserPluginFactory());
+// The server's route entries: hydration takes context.data from the payload
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
 if (ssrState) {
@@ -667,7 +672,7 @@ import * as devalue from "devalue";
 import { hydrateRouter } from "@real-router/ssr-utils";
 
 const router = createAppRouter(/* ... */);
-router.usePlugin(browserPluginFactory());
+router.usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders));
 
 const ssrState = window.__SSR_STATE__;
 

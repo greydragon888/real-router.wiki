@@ -129,6 +129,7 @@ export async function render(req: express.Request, res: express.Response) {
 `@real-router/ssr-utils` ships a helper that handles the boilerplate:
 
 ```typescript
+import { RouterProvider } from "@real-router/react";
 import { createRequestScope } from "@real-router/ssr-utils";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import type * as express from "express";
@@ -142,7 +143,7 @@ async function handler(request: Request) {
     const { pathname, search } = new URL(request.url);
     await scope.router.start(pathname + search);
 
-    return new Response(renderToString(<App />), {
+    return new Response(renderToString(<RouterProvider router={scope.router}><App /></RouterProvider>), {
       headers: { "Content-Type": "text/html" },
     });
   } catch (error) {
@@ -161,7 +162,7 @@ export async function render(req: express.Request, res: express.Response) {
     scope.router.usePlugin(ssrDataPluginFactory(loaders));
     await scope.router.start(req.url);
 
-    res.end(renderToString(<App />));
+    res.end(renderToString(<RouterProvider router={scope.router}><App /></RouterProvider>));
   } catch (error) {
     if (req.signal.aborted) return; // closed: neither a page nor an error
     throw error;
