@@ -53,7 +53,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 
 - **Type**: `Promise<State>`
 - **Successful result**: Promise resolves with State; router is marked as started, state is set
-- **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error — unless the router was stopped meanwhile: a `stop()` during the start rejects `start()` with `CANCELLED` (see [Edge Cases](#edge-cases)). ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (and since by the reentrancy ban — `$start` is a counted dispatch). Before that fix an `onStart` navigating to the boot's own route committed first, so the boot met its same-state check and `await start()` threw `SAME_STATES` while the router sat active and holding the right state
+- **Unsuccessful result**: Promise rejects with `RouterError`. The router remains not started when the failure happens **before** the initial state commits (route not found, blocked guard, already-started). A start-**interceptor** rejection **after** the commit (e.g. an SSR/RSC loader plugin whose loader throws) instead leaves the router started — the committed `TRANSITION_SUCCESS` subscribers already observed is **not** rolled back; the rejection only surfaces the interceptor error — unless the router was stopped meanwhile: a `stop()` during the start rejects `start()` with `CANCELLED` (see [Edge Cases](#edge-cases)). ⚑ That interceptor case is the **only** way `start()` rejects over a router that IS started: a plugin's `onStart` hook cannot cause it, because navigation from that hook is refused until the boot commits (and since by the reentrancy ban — `$start` is a counted dispatch).
 - **Special cases**:
   - On repeated call to started router rejects with `ALREADY_STARTED`
   - A restart called synchronously from inside a navigation the router has not finished with **throws** `REENTRANT_NAVIGATION` instead of returning a Promise
@@ -134,7 +134,7 @@ router.stop(); // CANCELLED is silently suppressed — no unhandled rejection
 - Promise resolves or rejects exactly once
 - All transitions use `replace: true` for browser history
 - Guards execute in normal order
-- Fire-and-forget usage is safe: expected errors (`CANCELLED`, `ROUTE_NOT_FOUND`, and `CANNOT_ACTIVATE` from an initial-route guard) are suppressed, matching `navigate()` behavior. A refused restart (`REENTRANT_NAVIGATION`) throws synchronously, so `void router.start(path)` does not swallow it
+- Fire-and-forget usage is safe: expected errors (`CANCELLED`, `ROUTE_NOT_FOUND`, `CANNOT_ACTIVATE` from an initial-route guard, and `ALREADY_STARTED` from a repeated call) are suppressed, matching `navigate()` behavior. A refused restart (`REENTRANT_NAVIGATION`) throws synchronously, so `void router.start(path)` does not swallow it
 
 ### Event Lifecycle
 

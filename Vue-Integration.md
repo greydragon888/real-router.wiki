@@ -676,7 +676,7 @@ The `fallback` prop on `Match` — and on `Self` — takes a `VNode` or a functi
 
 ---
 
-> **Fire-and-forget navigation**: `Link` and `v-link` call `router.navigate().catch(() => {})` — navigation errors are silently swallowed. Use `router.navigate()` directly if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
+> **Fire-and-forget navigation**: `Link` and `v-link` call `router.navigate().catch(() => {})` — a refusal the router expects, such as a guard's or a cancel, is silent, and any other error is logged once as `[router] Unexpected navigation error`, whether or not anything catches it. Use `router.navigate()` directly if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
 
 ## `v-link` Directive
 

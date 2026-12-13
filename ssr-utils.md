@@ -182,6 +182,8 @@ declare function hydrateRouter(
 
 **Returns:** `Promise<State>` — resolves to the committed state (same as `router.start()`).
 
+A call nobody awaits keeps [`start()`'s policy](./start#guarantees), and so does a failure of the call's own — the deserializer's, or a refusal `start()` throws rather than rejects, such as a disposed router's: an expected refusal is silent, any other rejection is logged once under the **`ssr-utils`** logger category with the message `Unexpected hydrateRouter error`, and none is left unhandled.
+
 **Example:**
 
 ```typescript
@@ -205,7 +207,7 @@ await hydrateRouter(router, window.__SSR_STATE__, {
 
 **Hydration scratchpad.** The full parsed state (including `state.context.<namespace>` payloads) is deposited into a one-shot scratchpad this package owns before `start()` runs, and the previous value is restored afterward. SSR loader plugins (`@real-router/ssr-data-plugin`, `@real-router/rsc-server-plugin`) read it through [`getHydrationState`](#gethydrationstaterouter) to skip their loader call when the server-resolved value for a namespace is already present and the payload describes the committed state ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)) — avoiding a redundant re-fetch on first paint. Single-shot: only the `start()` triggered by `hydrateRouter` reads a payload; subsequent `start()` calls run loaders normally.
 
-`hydrateRouter` throws for a value that is not a router, for a `Proxy` over one (Vue `reactive()` — store the router with `markRaw`) and for a router built by another copy of `@real-router/core`: the scratchpad is keyed by router identity, and a plugin reads it with the router it was installed on.
+`hydrateRouter` throws synchronously, before the deserializer runs, for a value that is not a router, for a `Proxy` over one (Vue `reactive()` — store the router with `markRaw`) and for a router built by another copy of `@real-router/core`: the scratchpad is keyed by router identity, and a plugin reads it with the router it was installed on. A `.catch()` on the call does not receive this error; `await` inside `try` does.
 
 ---
 

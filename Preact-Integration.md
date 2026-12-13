@@ -639,6 +639,7 @@ response.status(sink.code ?? 200).send(html);
 - `<ClientOnly>`/`<ServerOnly>`: `useState(false)` + `useEffect(() => setMounted(true), [])` from `preact/hooks`. The intentional post-hydration re-render keeps server HTML identical to client first paint.
 - `<Streamed>`: thin wrapper over `Suspense` from `preact/compat` — pick `<Streamed>` for cross-adapter naming alignment.
 - `<Await>` + `useDeferred`: pair with `defer()` from `@real-router/ssr-data-plugin` and `injectDeferredScripts` server-side wire format. End-to-end example: [`examples/web/preact/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples/ssr-streaming).
+- A deferred value that rejects goes to the nearest error boundary, a component that defines `componentDidCatch`. With none, the rejection is left unhandled and `<Await>` renders nothing.
 - `<HttpStatusCode>` writes to `sink.code` during render via `useContext`. With no `<HttpStatusProvider>` mounted (typical client-side case) it is a silent no-op. Loader-driven errors (`LoaderNotFound` → 404, `LoaderRedirect` → 30x) keep working as before.
 
 End-to-end dogfooding lives in [`examples/web/preact/ssr-examples/`](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples) (four runnable apps: `ssg`, `ssr`, `ssr-mixed`, `ssr-streaming`); `ssr/e2e/ssr-boundaries.spec.ts` covers `<ClientOnly>` and `<ServerOnly>`.

@@ -59,7 +59,7 @@ A few things worth noting:
 
 **It is never the application's own object, and it is frozen.** The router copies the bag once, where it first receives it, and every hook on every navigation gets that copy. Two consequences worth knowing:
 
-- **Writing to it throws.** Annotating the hook argument — `opts.handled = true`, to pass a flag from one plugin to the next — used to work on some navigations and not others, and silently edited the application's own options literal when it did. Use [`state.context` and `claimContextNamespace()`](#state-context-and-claimcontextnamespace) for plugin-to-plugin data; that channel exists for it.
+- **Writing to it throws.** Annotating the hook argument — `opts.handled = true`, to pass a flag from one plugin to the next — throws on every navigation alike, and never reaches the application's own options literal. Use [`state.context` and `claimContextNamespace()`](#state-context-and-claimcontextnamespace) for plugin-to-plugin data; that channel exists for it.
 - **`opts.signal` is absent.** The signal is an input to the navigation rather than part of what was committed, and by the time this hook fires there is nothing left to cancel.
 
 Only the bag's **own enumerable** keys are carried over. An option supplied through the prototype chain (`Object.create(base)`), defined as non-enumerable, or answered by a `Proxy` whose target does not actually hold it, is not supported input. See [NavigationOptions](./NavigationOptions).
@@ -824,6 +824,9 @@ reaches the platform as unhandled. A rejection core does not expect goes to
 `logger.error(context, message, error)` only when nothing subscribed to the
 promise by then: an `await`, `.then()`, `.catch()` or `.finally()` attached
 before the caller yields always counts, and that caller owns the rejection.
+Where core cannot subclass the promise its own `async` functions build — as in
+a build that compiles `async` away while Bluebird is the global `Promise` when
+core loads — the net logs every rejection core does not expect, caught or not.
 
 `isExpectedRejection(error)`, from the same subpath, is the predicate the net
 asks: `true` for a `RouterError` of this copy of core whose code is an expected,

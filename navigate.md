@@ -363,3 +363,4 @@ lifecycle.addActivateGuard("admin", (router) => () => {
 - After `TRANSITION_SUCCESS` — `router.getState()` contains new state
 - Guards are replaced, not accumulated when re-registering on same route
 - State objects are frozen (immutable)
+- Fire-and-forget is safe: a promise nobody awaits never reaches the platform as an unhandled rejection. A refusal the router expects — `SAME_STATES`, `CANCELLED`, `NOT_STARTED`, `ROUTE_NOT_FOUND`, `CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE` — is not logged; any other error is logged once by the router's logger, `[router] Unexpected navigation error`, whether or not the caller catches it

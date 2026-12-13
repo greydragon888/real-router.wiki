@@ -95,6 +95,8 @@ import {
 
 > **`useDeferred(key)` on a missing key returns a forever-pending promise** (`NEVER_PROMISE` sentinel). Wrapping `<Await name="typo">` in `<Suspense fallback={<Spinner/>}>` surfaces loader/consumer key drift as a visible loading state rather than silently filling in `undefined`.
 
+> **A deferred value that rejects needs an `<ErrorBoundary>` above `<Await>`.** The boundary renders the error; with none, the rejection is left unhandled and the `<Suspense>` fallback stays on screen.
+
 ---
 
 ## Key Differences from React / Preact
@@ -595,7 +597,7 @@ Links with `activeStrict: true`, `ignoreQueryParams: false`, custom `routeParams
 >
 > `<Show keyed>` throws away the inner subtree and creates a fresh one whenever the `when` value changes — that's the idiomatic Solid lever for forcing reinit. `<Index>` / `<For>` are the list-shaped counterparts.
 
-> **Fire-and-forget navigation**: `Link` and `use:link` call `router.navigate().catch(() => {})` — navigation errors are silently swallowed. Use `router.navigate()` directly in an event handler if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
+> **Fire-and-forget navigation**: `Link` and `use:link` call `router.navigate().catch(() => {})` — a refusal the router expects, such as a guard's or a cancel, is silent, and any other error is logged once as `[router] Unexpected navigation error`, whether or not anything catches it. Use `router.navigate()` directly in an event handler if you need error handling. Navigation errors still surface via `RouterErrorBoundary` (separate event subscription).
 
 ---
 

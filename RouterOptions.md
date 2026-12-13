@@ -327,8 +327,8 @@ nothing catches. `cloneRouter()` cannot raise it either: a clone is built from
 the formats its base already resolved, not from your `queryParams` object, so a
 config that changes after `createRouter()` — through an accessor or a write —
 changes the URLs of neither the base nor any clone. This covers ordinary typos and names that happen to belong to
-`Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike; the latter
-used to be accepted and silently install a native method as the parser. A
+`Object.prototype` (`"toString"`, `"constructor"`, `"valueOf"`) alike, so such a
+name is refused rather than installing a native method as the parser. A
 malformed URL is unaffected — an invalid percent sequence still resolves to
 `UNKNOWN_ROUTE` rather than throwing.
 
