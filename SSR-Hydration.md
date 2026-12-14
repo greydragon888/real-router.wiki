@@ -422,7 +422,7 @@ What the rest of the app sees of that navigation; a part not named here sees a n
 - **Your own navigations** come first: the step waits for one that runs, and after one that commits elsewhere it moves nothing.
 - **Route announcer and view transitions.** A commit that stays on the page the server rendered — the same route with the same params, the query taken from the address — belongs to the page load, and the adapters' announcer and view transitions skip it. A commit that moves to another page is a navigation to them.
 - **Scroll restoration** saves no position on that commit: the position on screen belongs to the entry the browser opened.
-- **SSR loader plugins** answer the navigation from the payload when the payload describes the State the address shows, and otherwise run the route's loader unless its mode is `"client-only"`. The loader runs before the target's `canActivate` guards: a target they refuse has run its loader, and a loader that rejects rejects the step in place of the refusal.
+- **SSR loader plugins** answer the navigation from the payload when the payload describes the State the address shows, and otherwise run the route's loader unless its mode is `"client-only"`.
 - **Your own listeners** can tell it apart by `state.context.hydration`, set while they run: `{ completes: true, keepsPage }` (type `HydrationMark`, exported by `@real-router/ssr-utils`).
 
 ## Data in a Store

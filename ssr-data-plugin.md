@@ -553,7 +553,7 @@ plugin answers that navigation from the payload when the payload names its
 route and params, gives each query key the route declares — and each key
 named like one of its path parameters — the same value, and carries `data`;
 otherwise the loader runs with the navigation's signal, and its failure
-keeps the server's page and rejects `completeHydration()`. The loader runs before the target's `canActivate` guards: a target they refuse has run its loader, and a loader that rejects rejects the step in place of the refusal. A key the route does not declare, such as `utm`,
+keeps the server's page and rejects `completeHydration()`. A key the route does not declare, such as `utm`,
 decides nothing. Any other `start()` runs the loader
 again; any other client navigation runs it only after
 `invalidate(router, "data")` marks the data stale. Composes with per-route
