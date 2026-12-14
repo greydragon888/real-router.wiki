@@ -465,8 +465,8 @@ on the `ssr-utils` page shows the pattern.
 ## 11. Post-hydration loader skip
 
 When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
-the parsed server-serialized state is briefly deposited on a one-shot
-internal scratchpad before `start()` runs. The plugin reads this
+the parsed server-serialized state is deposited on an internal scratchpad
+while the `start()` it triggers runs. The plugin reads this
 scratchpad and **reuses the server-resolved value** if `state.context.rsc`
 is already present for the state being committed — skipping the redundant
 client-side `ReactNode` resolution on first paint. The two plugins share the
@@ -484,10 +484,13 @@ says so: one `warn` on the router's logger, naming the route and the reason.
 The skip path matters when the bundler-specific Flight pipeline arranges to
 thread an already-resolved `ReactNode` through hydration.
 
-The skip is single-shot — only the first `start()` triggered by
-`hydrateRouter` consumes the scratchpad. Composes with per-route mode:
-`"client-only"` skips the loader regardless of scratchpad contents
-(mode wins).
+The navigation [`completeHydration()`](./ssr-utils#routercompletehydration)
+makes after the first render, when the address shows another state than the
+server's, takes the payload's `rsc` value under the same condition as
+[`ssr-data-plugin`'s](./ssr-data-plugin#10-post-hydration-loader-skip), and
+runs the loader otherwise. Any other `start()` runs the loader again.
+Composes with per-route mode: `"client-only"` skips the loader regardless
+of scratchpad contents (mode wins).
 
 ## 12. Per-request Isolation
 

@@ -714,7 +714,7 @@ The anchor still renders correctly (without an `href`) -- only the log is noisy.
 
 ### Active Class Deduplication
 
-`[realLinkActive]="'active'"` and `class="active"` on the same element no longer produce `class="active active"`. `buildActiveClassName` deduplicates active tokens already present in the base class list -- so combining route-driven active class with a static one is safe.
+`[realLinkActive]="'active'"` and `class="active"` on the same element produce `class="active"`. `buildActiveClassName` deduplicates active tokens already present in the base class list -- so combining route-driven active class with a static one is safe.
 
 ---
 
@@ -831,7 +831,7 @@ bootstrapApplication(AppComponent, {
 4. Components render with populated route state.
 5. After response sent, application Injector destroys → `router.dispose()` runs → all subscriptions and plugins teardown.
 
-On the server, after `router.start(path)` resolves, the initializer writes `serializeRouterState(state)` to Angular's `TransferState`. On the client, when that entry is present, it calls `hydrateRouter(router, json)` instead of `router.start(path)` and removes the entry, so `ssr-data-plugin` reuses the server's `state.context.data` without running the loader again on first paint ([SSR Hydration](./SSR-Hydration)). Without the entry — a client-rendered page — the client starts the router from `window.location`.
+On the server, after `router.start(path)` resolves, the initializer writes `serializeRouterState(state)` to Angular's `TransferState`. On the client, when that entry is present, it calls `hydrateRouter(router, json)` instead of `router.start(path)` and removes the entry, so `ssr-data-plugin` reuses the server's `state.context.data` without running the loader again on first paint ([SSR Hydration](./SSR-Hydration)). After the application's first render, `provideRealRouter` and `provideRealRouterFactory` call `router.completeHydration()`, which moves the router to the state the address shows when it is not the server's ([SSR Hydration § Completing hydration](./SSR-Hydration#completing-hydration)). Without the entry — a client-rendered page — the client starts the router from `window.location`.
 
 ### Verified patterns (from working examples)
 

@@ -16,7 +16,7 @@ When enabled:
 
 1. A visually hidden `aria-live="assertive"` region announces each navigation
 2. Focus moves to the first `<h1>` on the new page
-3. Initial page load is skipped (no focus steal) — the commit of `start()` on a router that has committed nothing when the announcer is created, whether the provider mounts before or after `start()`; a `start()` after `stop()` changes the page without a load and is announced
+3. Initial page load is skipped (no focus steal) — the commit of `start()` on a router that has committed nothing when the announcer is created, whether the provider mounts before or after `start()`; a `start()` after `stop()` changes the page without a load and is announced. The commit that [completes hydration](./SSR-Hydration#completing-hydration) on the page the server rendered belongs to the load and is skipped too; one that moves to another page is announced
 
 Works identically across all 6 framework adapters (React, Preact, Solid, Vue, Svelte, Angular).
 
@@ -200,7 +200,7 @@ Based on research from [@reach/router](https://reach.tech/router/accessibility),
 | Focus timing     | With announce    | Focus only moves when announcement happens — not on dedup/delay |
 | Singleton        | Single element   | No wrapper div — one `<div>` with sr-only styles + aria-live    |
 | Timing           | Double rAF       | Ensures framework has committed DOM before reading `<h1>`       |
-| Initial load     | Skipped          | The `start()` commit of a router with no state when the announcer is created; preserves standard browser behavior on first render. A restart is announced |
+| Initial load     | Skipped          | The `start()` commit of a router with no state when the announcer is created, and the commit that completes hydration on the server's page; preserves standard browser behavior on first render. A restart is announced |
 | Auto-clear       | 7s + dedup reset | Clears text AND resets dedup — same text re-announces after 7s  |
 | Destroy safety   | `isDestroyed`    | Pending rAF callbacks don't execute after `destroy()`           |
 | Internal routes  | Filtered         | `@@router/UNKNOWN_ROUTE` → falls through to `location.pathname` |

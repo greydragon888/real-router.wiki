@@ -189,7 +189,7 @@ Data that lives in a store loads in the route hooks of [`lifecycle-plugin`](./li
 
 ## State Serialization
 
-After server rendering, the client starts from the state the server resolved. `hydrateRouter` starts the client's router on the payload's `path` — the resolution pipeline, guards included, runs again on the client — and `ssr-data-plugin` takes `context.data` from the payload instead of loading it again. Use `serializeRouterState` from `@real-router/ssr-utils` to produce an XSS-safe JSON payload:
+After server rendering, the client starts from the state the server resolved. `hydrateRouter` starts the client's router on the payload's `path` — the resolution pipeline, guards included, runs again on the client, and a key the URL does not show comes from the payload — and `ssr-data-plugin` takes `context.data` from the payload instead of loading it again. Use `serializeRouterState` from `@real-router/ssr-utils` to produce an XSS-safe JSON payload:
 
 ```typescript
 import { serializeRouterState } from "@real-router/ssr-utils";
@@ -238,7 +238,7 @@ if (ssrState) {
 hydrateRoot(document.getElementById("root")!, <RouterProvider router={router}><App /></RouterProvider>);
 ```
 
-`hydrateRouter` hands the payload to the router's plugins and starts the router on its `path` — `matchPath`/`forwardState`/`buildPath` re-run on the client, so for URL-deterministic interceptors `name`, `params`, `search` and `path` match the server snapshot. `ssr-data-plugin` takes `context.data` from the payload instead of loading again; without it on the client, `state.context.data` stays empty there, and a render that reads it no longer matches the server's HTML. A payload that does not fit the route its `path` commits is not used: the plugin warns and runs the loader.
+`hydrateRouter` hands the payload to the router's plugins and starts the router on its `path` — `matchPath`/`forwardState`/`buildPath` re-run on the client, so for URL-deterministic interceptors `name`, `params`, `search` and `path` match the server snapshot, and a key a route's `encodeParams` leaves out of the URL is taken from the payload. The address bar keeps the URL the browser opened; when it shows another state than the server's, `<RouterProvider>` moves the router there after its first render ([SSR Hydration § Completing hydration](./SSR-Hydration#completing-hydration)). `ssr-data-plugin` takes `context.data` from the payload instead of loading again; without it on the client, `state.context.data` stays empty there, and a render that reads it no longer matches the server's HTML. A payload that does not fit the route its `path` commits is not used: the plugin warns and runs the loader.
 
 The key invariant: **`router.start()` (or `hydrateRouter`) must complete before `hydrateRoot`** so the first React render reads the resolved state.
 
@@ -323,9 +323,10 @@ Client (once):
   createRouter(routes, deps)
     → usePlugin(browserPluginFactory(), ssrDataPluginFactory(loaders))
     → hydrateRouter(router, window.__SSR_STATE__)
-      → router.start(state.path) ← match and guards re-run, deterministic on URL
+      → router.start(…) on the server's State ← guards re-run; keys the URL hides come from the payload
       → context.data taken from the payload, no loader call
     → hydrateRoot(<RouterProvider><App /></RouterProvider>)
+      → after the first render: router.completeHydration() → the State the address shows, when it is another
 ```
 
 ---
@@ -406,6 +407,8 @@ if (rootElement.firstElementChild) {
   createRoot(rootElement).render(app); // dev mode — fresh render
 }
 ```
+
+A page built for `/doc/1` and served at `/doc/1?rev=2` hydrates on the state it was built for, and `<RouterProvider>` then moves the router to the state the address shows ([SSR Hydration § Completing hydration](./SSR-Hydration#completing-hydration)).
 
 See the SSG examples for a complete working setup: [React](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssg), [Preact](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/ssr-examples/ssg), [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/ssr-examples/ssg), [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/ssr-examples/ssg) (`createSSRApp` + `vue/server-renderer`), [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/ssr-examples/ssg), [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg).
 

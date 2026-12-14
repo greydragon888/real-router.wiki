@@ -318,7 +318,7 @@ export async function render(url: string, deps: Record<string, unknown>) {
     // serializeRouterState strips state.transition (per-navigation meta) but
     // keeps state.context.data so the client sees server-loaded data without
     // a re-fetch. On the client, hydrateRouter(router, window.__SSR_STATE__)
-    // commits via router.start(state.path).
+    // starts the router on this state.
     const serialized = `<script>window.__SSR_STATE__=${serializeRouterState(state)}</script>`;
 
     return { html, serialized, statusCode: state.name === UNKNOWN_ROUTE ? 404: 200 };
@@ -531,11 +531,11 @@ shows how.
 ## 10. Post-hydration loader skip
 
 When the application uses `hydrateRouter()` from `@real-router/ssr-utils`,
-the parsed server-serialized state is briefly deposited on a one-shot
-internal scratchpad before `start()` runs. The plugin reads this
-scratchpad and **reuses the server-resolved value** if `state.context.data`
-is already present for the state being committed — skipping the redundant
-client-side loader call on first paint:
+the parsed server-serialized state is deposited on an internal scratchpad
+while the `start()` it triggers runs. The plugin reads this scratchpad and
+**reuses the server-resolved value** if `state.context.data` is already
+present for the state being committed — skipping the redundant client-side
+loader call on first paint:
 
 ```typescript
 // Server: state.context.data populated by the loader, serialized into HTML
@@ -546,12 +546,19 @@ await hydrateRouter(router, window.__SSR_STATE__);
 // loader was NOT called — state.context.data === server's value
 ```
 
-The skip is single-shot — only the first `start()` triggered by
-`hydrateRouter` consumes the scratchpad. A later `start()` runs the
-loader again; a client navigation runs it only after
-`invalidate(router, "data")` marks the data stale. Composes with
-per-route mode: `"client-only"` skips the loader regardless of
-scratchpad contents (mode wins).
+When the address shows another state than the server's,
+[`completeHydration()`](./ssr-utils#routercompletehydration) moves the
+router there after the first render, with the payload deposited again. The
+plugin answers that navigation from the payload when the payload names its
+route and params, gives each query key the route declares — and each key
+named like one of its path parameters — the same value, and carries `data`;
+otherwise the loader runs with the navigation's signal, and its failure
+keeps the server's page and rejects `completeHydration()`. A key the route does not declare, such as `utm`,
+decides nothing. Any other `start()` runs the loader
+again; any other client navigation runs it only after
+`invalidate(router, "data")` marks the data stale. Composes with per-route
+mode: `"client-only"` skips the loader regardless of scratchpad contents
+(mode wins).
 
 The mode marker is written before the plugin reads the scratchpad, so
 `getSsrDataMode(state)` answers the route's mode on the hydrated first
@@ -560,9 +567,9 @@ same for `state.context.ssrRscMode`.
 
 ### The payload must describe the state it hydrates
 
-`hydrateRouter` starts the router at `payload.path`, so the payload's own
-`name`, `params` and `search` must agree with what matching that path
-produced. Each value compares as [`areStatesEqual`](./areStatesEqual#comparison-logic)
+`hydrateRouter` starts the router at `payload.path` and takes from the
+payload each key the state that path matches lacks, so the payload's own
+`name`, `params` and `search` must agree with that state. Each value compares as [`areStatesEqual`](./areStatesEqual#comparison-logic)
 compares it: `9` agrees with `"9"`, and an object a codec decodes agrees by
 its key. A payload that names another state is not this state's answer, and
 the loader runs instead, as it does for a payload with no `context`, while

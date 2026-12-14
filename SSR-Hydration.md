@@ -6,7 +6,9 @@
 
 In SSR, the server resolves a URL into a State (running `matchPath`, `forwardState`, `buildPath`) and renders HTML. The client needs to commit the same State on hydration so that the first React/Vue render matches server-rendered HTML.
 
-The canonical URL — `state.path` — is the source of truth. Real-router's `start(path)` deterministically reproduces the server's State on the client, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router. It reproduces only what the URL shows: a `search` key a route's `encodeParams` leaves out, or a value that prints as no key (`[]`, `null` under `nullFormat: "hidden"`), comes back on the client as the route's `defaultSearch` or not at all ([Route](./Route#a-value-the-url-does-not-show-does-not-survive-a-reload)).
+`hydrateRouter` starts the client's router at the server's `state.path`, and `start(path)` deterministically reproduces the server's State there, **provided your interceptors are deterministic on URL alone**. If they read async client-only state (auth that loads asynchronously, A/B group from a non-cookie source, persistent params from localStorage), that's a design issue: server and client must see the same input given the same URL, otherwise hydration mismatches will appear regardless of how you start the router. What the URL does not show comes from the payload: each `params` or `search` key the payload holds and the State its path matches lacks takes the payload's value, so a key a route's `encodeParams` leaves out of the URL is hydrated as the server rendered it. A reload has only the URL and does not keep such a key ([Route](./Route#a-value-the-url-does-not-show-does-not-survive-a-reload)).
+
+Hydration writes no URL of its own: the address bar keeps the URL the browser opened, as a `start()` at that URL would leave it. When that URL shows another State than the server's — a page built once and served for `/products?page=2`, a hash route the server never receives — the first render still shows the server's State, and the router then moves to the address: see [Completing hydration](#completing-hydration).
 
 This page covers three helpers of `@real-router/ssr-utils` for the SSR transport layer:
 
@@ -14,7 +16,7 @@ This page covers three helpers of `@real-router/ssr-utils` for the SSR transport
 | ------------------------------------------------- | ------------------------------------------------------------------ |
 | `serializeRouterState(state, options?)`           | XSS-safe JSON of State, strips per-navigation `transition` meta. `options.serialize` plugs a custom serializer (`devalue.stringify` / `superjson.stringify`) for non-JSON types — see [Non-JSON types](#non-json-types-via-devalue--superjson). |
 | `serializeState(data, options?)`                  | XSS-safe JSON of data for a `<script>` — a store's snapshot, say ([Data in a Store](#data-in-a-store)). `options.serialize` plugs a custom serializer the same way. |
-| `hydrateRouter(router, source, options?)`         | Convenience: parses JSON (if string), calls `router.start(state.path)`. `options.deserialize` matches the custom serializer (`devalue.parse` / `superjson.parse`). |
+| `hydrateRouter(router, source, options?)`         | Parses JSON (if string) and starts the router on the server's State; when a URL plugin's address shows another State, adds `router.completeHydration()`, which moves the router there after the first render. `options.deserialize` matches the custom serializer (`devalue.parse` / `superjson.parse`). |
 
 ## Quick Start
 
@@ -87,7 +89,7 @@ hydrateRoot(
 );
 ```
 
-`hydrateRouter` extracts `state.path` and calls `router.start(state.path)` — after handing the parsed state to the SSR loader plugins, so they reuse the server's data on that first start. A bare `start` resolves the same route but skips that hand-off:
+`hydrateRouter` starts the router on the server's State after handing the parsed state to the SSR loader plugins, so they reuse the server's data on that first start, and `<RouterProvider>` takes the [step that completes hydration](#completing-hydration) after its first render. A bare `start` resolves the same route but skips the hand-off, the keys the URL does not show and the step:
 
 ```ts
 await router.start(JSON.parse(rawJson).path); // same route — but the SSR loaders run again
@@ -391,7 +393,7 @@ XSS escapes (`<`, `>`, `&` → `\u003c`, `\u003e`, `\u0026`) are inherited from 
 
 ## Reading server-side context payloads
 
-`hydrateRouter` starts the router from `state.path` and hands the parsed state to the SSR loader plugins: with `@real-router/ssr-data-plugin` registered on the client, the first start reuses the server's `state.context.data` instead of running the loader, when the payload describes the state the client commits ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)). When it does not, the loader runs, `start()` waits for it, and the plugin logs one `warn` that names the route and the reasons. Read the payload yourself when the data also belongs outside the router — a store, a cache:
+`hydrateRouter` hands the parsed state to the SSR loader plugins: with `@real-router/ssr-data-plugin` registered on the client, the first start reuses the server's `state.context.data` instead of running the loader, when the payload describes the state the client commits ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)). When it does not, the loader runs, `start()` waits for it, and the plugin logs one `warn` that names the route and the reasons. Read the payload yourself when the data also belongs outside the router — a store, a cache:
 
 ```ts
 const ssrState = window.__SSR_STATE__ as
@@ -405,6 +407,21 @@ if (ssrState) await hydrateRouter(router, ssrState);
 ```
 
 Outside the SSR loader plugins the router does not carry `state.context` across hydration — plugins write context on the client during their own lifecycle hooks. For server-rendered data that lives outside the router, manage it at the data layer (TanStack Query `dehydrate`/`hydrate`, store rehydration, or a plugin's own initial-data option); [Data in a Store](#data-in-a-store) shows a store.
+
+## Completing hydration
+
+The first render has to match the server's HTML, so the router starts on the server's State even when the address shows another one: a page built once and served for `/products?page=2`, a page a CDN caches whatever the query, a hash route the server never receives. With a URL plugin installed, `hydrateRouter` then commits the server's State without writing its URL and puts [`completeHydration()`](./ssr-utils#routercompletehydration) on the router. Called after the UI's first render, it moves the router to the State the address shows, in one navigation that replaces the entry.
+
+The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, and so do Angular's `provideRealRouter` and `provideRealRouterFactory`: an application on an adapter calls nothing. An integration of your own calls it once the UI has rendered; until then the router stays on the server's State under the address the browser opened.
+
+What the rest of the app sees of that navigation; a part not named here sees a navigation like any other:
+
+- **Guards.** The target's `canActivate` guards run; the server's page is left without asking its `canDeactivate` guards. A refusal keeps the server's page: it is logged once, the promise `completeHydration()` returns rejects with it, and the address keeps what the browser opened until the next navigation.
+- **Your own navigations** come first: the step waits for one that runs, and after one that commits elsewhere it moves nothing.
+- **Route announcer and view transitions.** A commit that stays on the page the server rendered — the same route with the same params, the query taken from the address — belongs to the page load, and the adapters' announcer and view transitions skip it. A commit that moves to another page is a navigation to them.
+- **Scroll restoration** saves no position on that commit: the position on screen belongs to the entry the browser opened.
+- **SSR loader plugins** answer the navigation from the payload when the payload describes the State the address shows, and otherwise run the route's loader unless its mode is `"client-only"`.
+- **Your own listeners** can tell it apart by `state.context.hydration`, set while they run: `{ completes: true, keepsPage }`.
 
 ## Data in a Store
 
@@ -729,15 +746,15 @@ const json = serializeRouterState(state, {
 });
 ```
 
-## Why path-only?
+## Why start from the server's path?
 
-`state.path` is the canonical URL produced by the server's full pipeline (`matchPath` → `forwardState` → `buildPath`). When the client calls `router.start(state.path)`:
+`state.path` is the canonical URL produced by the server's full pipeline (`matchPath` → `forwardState` → `buildPath`). Starting the client on it:
 
-- The same URL is fed to the same route tree → `matchPath` produces the same name and the same two channels (`params` + `search`).
+- The same URL is fed to the same route tree → `matchPath` produces the same name and the same two channels (`params` + `search`), and the payload fills in what the URL does not show.
 - Client-side `forwardState` interceptors run; if they're deterministic on URL (the only correct design), they produce identical results to the server's.
 - Activation guards run normally — that's where current-world checks belong (live session, permissions).
 
-Bypassing those interceptors on the client (an alternative considered and rejected) would mask non-idempotent interceptor design rather than fix it. A `forwardFn` that depends on async client state is a bug; the fix is to make it synchronous on a shared input (cookie, header) — not to skip it on hydration.
+Skipping those interceptors on the client would mask non-idempotent interceptor design rather than fix it. A `forwardFn` that depends on async client state is a bug; the fix is to make it synchronous on a shared input (cookie, header) — not to skip it on hydration.
 
 ## Related
 

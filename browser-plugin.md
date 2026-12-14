@@ -80,7 +80,7 @@ The plugin implements the following hooks:
 | `onStart` | ✅ | Subscribes to browser `popstate` events |
 | `onStop` | ✅ | Unsubscribes from `popstate` events |
 | `onTransitionStart` | ❌ | Not used |
-| `onTransitionSuccess` | ✅ | Updates `history.state` and browser URL |
+| `onTransitionSuccess` | ✅ | Updates `history.state` and browser URL, except while the address is held ([Holding the address](#holding-the-address)) |
 | `onTransitionError` | ❌ | Not used |
 | `onTransitionCancel` | ❌ | Not used |
 | `teardown` | ✅ | Cleans up listeners, removes router extensions |
@@ -102,12 +102,13 @@ The plugin implements the following hooks:
 - Preserves hash fragment when navigating to the same path
 - Note: passing `replace: false` on the first navigation forces `pushState` — this is an explicit user override
 - On back/forward (`popstate`), the `replaceState` is **skipped** when it would be a value-level no-op — the browser has already restored the identical `{name, params, search, path}` and URL, so re-writing them only fires a redundant same-document-navigation event. Redirect, path normalization, corrupted/missing `history.state`, and an entry without the `position` the plugin stamps on every entry it writes still write
+- While the address is held, a commit of the held state writes no URL and records only the entry's `position` ([Holding the address](#holding-the-address))
 
 #### teardown
 
 - Removes event listeners
 - Removes start interceptor
-- Removes router extensions (`buildUrl`, `matchUrl`, `replaceHistoryState`) via `extendRouter` unsubscribe
+- Removes router extensions (`buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, `replaceHistoryState`) via `extendRouter` unsubscribe
 - Releases `"browser"` context namespace claim
 
 ## 5. Router Interaction
@@ -120,9 +121,15 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | --------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `buildUrl` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string` | Builds full URL with base path. Query channel at position 3, options at 4. Optional `hash` (decoded) is encoded and appended. |
 | `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state |
+| `getLocation` | `() => string` | The router path of the address the browser shows — what `start()` starts from when it is given no path |
+| `holdAddress` | `() => () => void` | Holds the address bar until the returned function runs or the router commits another state ([Holding the address](#holding-the-address)) |
 | `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void` | Replaces `history.state` without navigation. Query channel at position 3, options at 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot build the address bar from a different state than `history.state`. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. A record written for a forwarding route therefore restores on Back with its query intact. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — `history.state.params` AND `history.state.search`. **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot build the address bar from a different state than `history.state`. A record written for a forwarding route therefore restores on Back with its query intact. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+
+### Holding the address
+
+`router.holdAddress()` keeps the address bar as the browser opened it. The commit that follows the call, and each later commit of that same state, writes no URL: it records only the entry's `position` in `history.state`, so a refused Back or Forward still returns to that entry. The hold ends when the returned function runs, or when the router commits another state — that commit writes its URL as any commit does. [`hydrateRouter`](./ssr-utils#hydraterouterrouter-source-options) holds the address while the server's state is not the one the address shows, until [`completeHydration()`](./ssr-utils#routercompletehydration) moves the router there.
 
 ### router.start override
 
@@ -256,7 +263,7 @@ Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { 
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4, after the query channel at position 3. Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4, after the query channel at position 3.
 
 ### Mutual Exclusivity
 
@@ -310,7 +317,7 @@ if (isState(history.state)) {
 | ---------------------- | ----------- |
 | `BrowserPluginOptions` | The options of `browserPluginFactory` ([§3](#3-configuration-options)) |
 | `BrowserContext`, `BrowserSource`, `BrowserDirection` | The shape of `state.context.browser` ([§5a](#5a-state-context-statecontextbrowser)) |
-| `Browser` | The history and location the plugin drives: `pushState`, `replaceState`, `addPopstateListener`, `addHashChangeListener`, `getHash`, `getLocation`, and the optional `getState` and `go`. `browserPluginFactory(options?, browser?)` takes one as its second argument in place of the window's — a test double, say |
+| `Browser` | The history and location the plugin drives: `pushState`, `replaceState`, `addPopstateListener`, `addHashChangeListener`, `getHash`, `getLocation`, and the optional `getState`, `go` and `replaceEntryState` — without `replaceEntryState`, an entry the address hold keeps records nothing, and a refused Back or Forward onto it rewrites it. `browserPluginFactory(options?, browser?)` takes one as its second argument in place of the window's — a test double, say |
 
 ## 6. Side Effects
 
@@ -364,10 +371,9 @@ Plugins execute in registration order. The browser plugin writes the history ent
 
   ⚑ **A 404 restored from `history.state` obeys the same rule.** Under
   `allowNotFound: true` this plugin persists an unmatched URL as a
-  `@@router/UNKNOWN_ROUTE` entry; Back to such an entry used to commit it
-  regardless of the option, because it took the "restored entry" branch and
-  skipped the gate. It now takes the branch a live unmatched URL takes, so
-  flipping the option off is enough — old entries stop committing too.
+  `@@router/UNKNOWN_ROUTE` entry; Back to such an entry takes the branch a
+  live unmatched URL takes, so with the option off it does not commit — an
+  entry written while the option was on included.
 - **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). A scheme is only read in first position and must have the RFC 3986 shape, so a `://` inside a query or fragment is part of the value, not a scheme. Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
 - **Error recovery**: Synchronizing browser state with router state on critical errors
 

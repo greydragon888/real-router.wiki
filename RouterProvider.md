@@ -99,7 +99,7 @@ When `true`, creates a WCAG-compliant screen reader announcer that:
 
 - Announces each route change via a visually hidden `aria-live="assertive"` region
 - Moves focus to the first `<h1>` on the new page (`preventScroll: true`)
-- Skips the initial page load (no focus steal on first render)
+- Skips the initial page load (no focus steal on first render), the commit that [completes hydration](./SSR-Hydration#completing-hydration) on the server's page included
 - Auto-clears announcement text after 7 seconds
 
 ```tsx

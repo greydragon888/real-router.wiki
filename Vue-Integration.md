@@ -631,7 +631,7 @@ createSSRApp({
 - **Hydration ordering**. `await hydrateRouter(router, ssrState)` must complete *before* `createSSRApp(...).mount("#root")` — otherwise the first render reads an unstarted router and Vue logs hydration mismatches.
 - **SSG entry-client picks the factory**. In SSG, the client may also run during dev (no SSR content present); detect with `rootElement.firstElementChild ? createSSRApp(...) : createApp(...)` and the same `mount()` call works in both modes.
 
-For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration).
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, what hydration takes from the payload — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration).
 
 ---
 

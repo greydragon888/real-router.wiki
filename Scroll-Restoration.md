@@ -131,11 +131,6 @@ Two history entries at the identical URL share one bucket; the latest save wins.
 
 This choice is deliberate: `history.state.key` (Navigation API) is plugin-internal and not part of the public router contract. Adding cross-entry UUIDs would require coordinated changes in `browser-plugin`. The location key satisfies ~99% of real-world UX (list → item → back) with zero plugin coupling.
 
-> **Upgrading?** The key format changed in this release, so positions saved by an
-> earlier version are orphaned once — the first back-navigation after the upgrade
-> lands at the top of the page. Nothing else is affected; the orphaned entries are
-> overwritten as the user browses.
-
 ## Virtual Scroll Recipe
 
 Pass a function that returns the scrollable element. It is called whenever the utility reads or writes the position, so an element that mounts after the provider is picked up once it exists.
@@ -159,6 +154,8 @@ For container DOM that mounts after the provider, keep `scrollContainer` returni
 - **Lifecycle:** the provider creates the utility when it mounts with the option set and destroys it when it unmounts; under Angular the utility lives as long as the injection context of `provideRealRouter`.
 - **Capture on navigate:** `router.subscribe` fires on transition success **before** the framework re-renders the new route. At that moment `window.scrollY` still reflects the old DOM. The utility reads it synchronously, keyed by `previousRoute`.
 - **Capture on reload / tab close:** a single `pagehide` listener saves the current route's position before unload.
+- **The commit that completes a hydration** — the navigation `router.completeHydration()` makes after the first render ([SSR Hydration](./SSR-Hydration#completing-hydration)) — captures nothing: the position on screen belongs to the entry the browser opened, and `previousRoute` is the state the server rendered, whose path names another entry.
+- **Before a hydration completes**, while `hydrateRouter` holds the address, the page on screen belongs to the entry the browser opened: a navigation that leaves the server's State, such as a redirect an application makes on mount, and a `pagehide` save the position under that entry as well as under the server's State, and under `browser-plugin` and `navigation-plugin` a Back to it restores the position there, also after a script rewrites the address in place to the server's path.
 - **Restore:** runs in a `requestAnimationFrame` after the commit and is re-applied on each following frame, up to ten more, until the page — or the container — is tall enough to hold the saved position; while a `scrollContainer` getter returns `null`, each frame writes to `window` and none ends the loop. A later navigation stops it, unless it is a replace on the same route that neither steps through history nor reloads, such as a scroll-spy update.
 
 No scroll listener and no `setTimeout` capture loop: positions are captured at the two moments above. A `popstate` listener captures nothing — it tells a fragment navigation from a step through history.
@@ -170,6 +167,7 @@ No scroll listener and no `setTimeout` capture loop: positions are captured at t
 - **One position per location** ([Storage Key Strategy](#storage-key-strategy)): Back from a fragment's entry onto the page it was made on does not bring back the position the page had before the fragment navigation.
 - **History entries other code creates:** under `browser-plugin`, Back onto an entry another library pushed (a history-backed modal), or one whose state it cleared with `history.replaceState(null, …)`, reads as a fragment navigation and is not restored.
 - **Leaving during a restore:** a navigation made before the page is tall enough to hold the saved position captures the position reached so far.
+- **Leaving before a hydration completes, after a reload (`navigation-plugin`):** a reload of an entry whose address shows another State than the server's restores its position with the commit of `router.completeHydration()`. A navigation that leaves the page before that commit saves the position on screen in place of the one the reload would have restored.
 - **Scrolling during a restore:** while a restore re-applies the saved position — for at most ten frames after its first write — a scroll the user makes is pulled back.
 - **Switching the mode within a document:** the browser keeps `history.scrollRestoration` per entry. The utility sets `"manual"` on the entry active when it is created, every entry pushed while it runs copies it, and `destroy()` restores the previous value on the active entry only. The History API applies the mode of the entry a Back or Forward lands on, `navigation-plugin` the mode of the entry it leaves, and a switch ends the same way under both plugins:
   - From `"restore"` or `"top"` to `"native"`: the entries pushed while the utility ran keep `"manual"`, and the browser restores no Back or Forward between two of them. The second Back onto a list left at 3000 does not return there (measured on Chromium 153, Firefox 157 and WebKit 27.2).

@@ -697,7 +697,7 @@ hydrate(App, { target: document.querySelector("#root")!, props: { router } });
 - **No `browser-plugin` on the server.** Register it only in `entry-client.ts`.
 - **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(App, ...)` — otherwise the first render reads an unstarted router and you'll see hydration mismatches.
 
-For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the full streaming-model comparison with React/Vue/Solid, see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart).
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, what hydration takes from the payload — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the full streaming-model comparison with React/Vue/Solid, see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart).
 
 ---
 

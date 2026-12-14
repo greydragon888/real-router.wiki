@@ -384,7 +384,7 @@ Before you ship a plugin, check it against three rules:
 
 Three plugins ship with real-router, each demonstrating a different use of the lifecycle hooks:
 
-**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl`, `matchUrl`, and `replaceHistoryState` to the router instance.
+**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router instance.
 
 **[Logger Plugin](./logger-plugin)** (`@real-router/logger-plugin`) — Logs all router events to the console for debugging. Implements every hook to give a complete picture of what the router is doing during development.
 
@@ -691,7 +691,7 @@ const removeExtensions = pluginApi.extendRouter({
 
 For TypeScript support, combine with `declare module` augmentation so that `router.buildUrl(...)` type-checks without casts. See [extendRouter](./extendRouter) for the full API.
 
-The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, and `replaceHistoryState` to the router.
+The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router.
 
 ## Emitting Errors from a Plugin
 

@@ -738,7 +738,7 @@ hydrate(
 - **No `browser-plugin` on the server.** Register it only in `entry-client.tsx`. The server uses bare `cloneRouter(...).start(url)` with the explicit URL; `browser-plugin` exists for client-side `popstate` + `pushState` and would touch `globalThis.history`/`window.location` during SSR.
 - **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(...)` — otherwise the first render reads an unstarted router and Solid emits mismatches.
 
-For deeper coverage — `serializeRouterState` semantics, recovery patterns, when path-only hydration is enough — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the OOO Suspense + chunked-stream comparison with React/Vue, see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart).
+For deeper coverage — `serializeRouterState` semantics, recovery patterns, what hydration takes from the payload — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the OOO Suspense + chunked-stream comparison with React/Vue, see [Streaming SSR — Solid Counterpart](./Streaming-SSR#solid-counterpart).
 
 ---
 

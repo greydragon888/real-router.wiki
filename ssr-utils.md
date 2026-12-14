@@ -57,6 +57,7 @@ import type {
   StaticPathEntries,
   RequestScope,
   RequestLike,
+  HydrationMark,
 } from "@real-router/ssr-utils";
 ```
 
@@ -160,7 +161,11 @@ await hydrateRouter(router, json, { deserialize: devalue.parse });
 
 ### `hydrateRouter(router, source, options?)`
 
-Hydrates a fresh router from server-serialized state. Accepts either a JSON string (parsed via `JSON.parse` by default, or `options.deserialize`) or an already-parsed `{ path: string }`-shaped object. Extracts `state.path` and delegates to `router.start(state.path)` — the canonical URL is the source of truth for the router on hydration, so a `search` key the URL does not show is not hydrated ([Route](./Route#a-value-the-url-does-not-show-does-not-survive-a-reload)). The parsed state is handed to the SSR loader plugins for that first start, so `@real-router/ssr-data-plugin` reuses the server's `state.context.data` instead of running the loader again.
+Hydrates a fresh router from server-serialized state. Accepts either a JSON string (parsed via `JSON.parse` by default, or `options.deserialize`) or an already-parsed `{ path: string }`-shaped object, and reads its `name`, `params`, `search`, `path` and `context` once each, an inherited one included.
+
+The router starts at `state.path` and commits the server's State: the State that path matches, each `params` or `search` key it lacks taken from the payload, so a key a route's `encodeParams` leaves out of the URL is hydrated as the server rendered it. A payload whose own `name`, `params` and `search` print another path than the State its `path` matches describes another State, and nothing of it is taken. The parsed state is handed to the SSR loader plugins for that first start, so `@real-router/ssr-data-plugin` reuses the server's `state.context.data` instead of running the loader again.
+
+With a URL plugin installed, the router reads the address first. When it shows the server's State, the router starts at the address itself, and the URL plugin writes the URL that State prints, as for any start. When it shows another State, the start writes no URL — the address bar keeps what the browser opened — and the router gains [`completeHydration()`](#routercompletehydration), the step the adapters take after the first render to move the router to the address.
 
 **Signature:**
 
@@ -205,22 +210,45 @@ await hydrateRouter(router, window.__SSR_STATE__, {
 });
 ```
 
-**Hydration scratchpad.** The full parsed state (including `state.context.<namespace>` payloads) is deposited into a one-shot scratchpad this package owns before `start()` runs, and the previous value is restored afterward. SSR loader plugins (`@real-router/ssr-data-plugin`, `@real-router/rsc-server-plugin`) read it through [`getHydrationState`](#gethydrationstaterouter) to skip their loader call when the server-resolved value for a namespace is already present and the payload describes the committed state ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)) — avoiding a redundant re-fetch on first paint. Single-shot: only the `start()` triggered by `hydrateRouter` reads a payload; subsequent `start()` calls run loaders normally.
+**Hydration scratchpad.** The parsed state (including `state.context.<namespace>` payloads) is deposited into a scratchpad this package owns while the `start()` triggered by `hydrateRouter` runs, and again while the navigation of `completeHydration()` runs; the previous value is restored after each. SSR loader plugins (`@real-router/ssr-data-plugin`, `@real-router/rsc-server-plugin`) read it through [`getHydrationState`](#gethydrationstaterouter) to skip their loader call when the server-resolved value for a namespace is already present and the payload describes the committed state ([the conditions](./ssr-data-plugin#the-payload-must-describe-the-state-it-hydrates)) — avoiding a redundant re-fetch on first paint. A `start()` after hydration reads `null` and runs loaders normally.
 
 `hydrateRouter` throws synchronously, before the deserializer runs, for a value that is not a router, for a `Proxy` over one (Vue `reactive()` — store the router with `markRaw`) and for a router built by another copy of `@real-router/core`: the scratchpad is keyed by router identity, and a plugin reads it with the router it was installed on. A `.catch()` on the call does not receive this error; `await` inside `try` does.
+
+With a URL plugin and an address that shows another State, `hydrateRouter` puts the step on the router before it starts it, and the call rejects before `start()` runs — nothing registered, the address not held — when the router already has a `completeHydration` member (`PLUGIN_CONFLICT`) or [`limits.maxListeners`](./RouterOptions#limits) leaves no room for the step's listeners.
+
+---
+
+### `router.completeHydration()`
+
+The step that ends hydration. `hydrateRouter` adds it when a URL plugin is installed and the address shows another State than the server's: the router then shows the server's State under the address the browser opened, and this moves it to the State the address shows. The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, as do Angular's `provideRealRouter` and `provideRealRouterFactory`; an integration of your own calls it once the UI has rendered ([SSR Hydration](./SSR-Hydration#completing-hydration)).
+
+<!-- doc-code: skip — a signature listing, not a program -->
+```typescript
+router.completeHydration?: () => Promise<void>
+```
+
+The member is typed through a `Router` augmentation in this package, and it is optional: call it as `router.completeHydration?.()`.
+
+- **Present** from just before the start until the step runs, the router stops, or `hydrateRouter` rejects; a rejection after the start committed — a loader that fails at boot — leaves the router on the server's State under the address the browser opened. A call made while the start runs waits for the start to end.
+- **One promise.** Every call returns the same promise, and the step runs once, a microtask after the first call. It removes the member when it runs, so a later `router.completeHydration?.()` does nothing. Code that runs after the call in the same synchronous pass still sees the server's State.
+- **One navigation, after yours.** The step waits for a navigation that runs, then commits the State the address `hydrateRouter` read shows — the not-found page at that address, under `allowNotFound` — with `navigateToState(target, { replace: true, force: true, forceDeactivate: true })`: its `canActivate` guards run, and the server's page is left without asking its `canDeactivate` guards. It moves only while the router is still on the server's State and the browser still shows the address it opened, so after a navigation of yours that committed it moves nothing, and an address a script rewrote in place to the server's path ends it without a move. It reads the address, not the entry: under `browser-plugin` and `hash-plugin` an entry pushed at the same address before the step is the one its commit replaces. When a newer navigation supersedes the step's own and leaves the router on the server's State, the step moves once more.
+- **Resolves or rejects.** The promise resolves once the router shows what the address shows, or the router has stopped. It rejects with what kept the router on the server's State: a guard's refusal or cancel, an error of its navigation such as a loader's, an address no route matches under `allowNotFound: false`, a newer navigation that supersedes its second move, a navigation of the browser's own the router refused — a Back, a Forward, or under `navigation-plugin` a link — when the step runs before the browser shows the address it opened again, an address rewritten in place to another path, or the failure of the start the call waited for. Each failure of the step is one line of the router's logger — under the `ssr-utils` context, or the router's own error for a rejection it does not expect; the start's failure rejects `hydrateRouter` too, and the step adds no line for it. The address keeps what the browser opened until the next navigation, which writes its URL.
+- **A dropped promise is not reported.** The adapters call the step without awaiting it, and its rejection reaches no `unhandledrejection` handler. A promise chained from it without a rejection handler is reported, as one chained from `navigate()` is.
+
+While the listeners of its commit run, `state.context.hydration` holds a [`HydrationMark`](#hydrationmark): `{ completes: true, keepsPage }`. When another plugin holds the `hydration` context namespace, the step commits unmarked and logs a warning; the SSR loader plugins then treat it as an ordinary navigation.
 
 ---
 
 ### `getHydrationState(router)`
 
-For plugin authors. Returns what the in-flight `hydrateRouter` call deposited for `router`, or `null` outside one.
+For plugin authors. Returns what `hydrateRouter` deposited for `router` — the payload's `name`, `params`, `search`, `path` and `context` — while the start it triggers runs and while the navigation of [`completeHydration()`](#routercompletehydration) runs, and `null` otherwise.
 
 <!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
 getHydrationState(router: Router): SerializedRouterState | null
 ```
 
-Read it from a `start` interceptor: the value is restored when `hydrateRouter`'s `start()` settles, so a later `start()` reads `null`. There is no way to write it — only `hydrateRouter` does, so an application cannot pre-populate it to skip a loader outside hydration.
+Read it from a `start` interceptor, and for the step's navigation from a `subscribeLeave` listener that also checks `state.context.hydration?.completes`: a navigation that runs while the value is deposited and carries no mark is not the step's. A `start()` after hydration reads `null`. There is no way to write it — only `hydrateRouter` and the `completeHydration()` it installs do, so an application cannot pre-populate it to skip a loader outside hydration.
 
 ```typescript
 import { getPluginApi } from "@real-router/core/api";
@@ -511,16 +539,29 @@ The page renders what arrived, and the client can load the rest. The server entr
 
 ### `SerializedRouterState<P>`
 
-The parsed shape produced by `serializeRouterState()` after `JSON.parse`. Identical to `State<P>` minus `transition`. Defined in `@real-router/core/types` (re-exported here for convenience) — core owns the shape of its own hydration scratchpad.
+The parsed shape produced by `serializeRouterState()` after `JSON.parse`. Identical to `State<P>` minus `transition`. Defined in `@real-router/core/types` (re-exported here for convenience) — the shape is core's own `State`.
 
 ```typescript
 type SerializedRouterState<P extends Params = Params> = Omit<State<P>, "transition">;
 ```
 
 Under the default serializer a `Date` in a channel comes back as its ISO string,
-and an Invalid Date as `null`. That is the parsed payload only: `hydrateRouter`
-starts the router from its `path`, so the committed state is the one that path
-decodes to.
+and an Invalid Date as `null`. `hydrateRouter` starts the router from the
+payload's `path`: a key that path shows commits the value it decodes to, and a
+key it does not show commits the payload's value — the string.
+
+### `HydrationMark`
+
+What `state.context.hydration` holds on the commit [`completeHydration()`](#routercompletehydration) makes, while that commit's listeners run.
+
+```typescript
+interface HydrationMark {
+  readonly completes: true;
+  readonly keepsPage: boolean;
+}
+```
+
+`keepsPage` is `true` when the commit stays on the page the server rendered — the same route with the same params, the query taken from the address; two not-found pages are one page whatever their paths. The package augments `StateContext` with `hydration?: HydrationMark`.
 
 ### `RequestScope<D>`
 

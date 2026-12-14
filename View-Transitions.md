@@ -46,7 +46,7 @@ bootstrapApplication(AppComponent, {
 });
 ```
 
-The prop is a boolean: utility is either enabled or no-op. No options in this release — customisation is pure CSS.
+The prop is a boolean: utility is either enabled or no-op. It takes no options — customisation is pure CSS.
 
 ## Browser Support
 
@@ -84,6 +84,8 @@ Browser animates between old and new pseudo-elements
 ```
 
 The `setTimeout(0)` in the success path is **load-bearing**: while VT is in its `update-callback-called` phase, Chromium suppresses `requestAnimationFrame`. Using `rAF` would deadlock until VT aborts with `TimeoutError` after 4 s. `setTimeout` runs on the task queue independent of the rendering pipeline.
+
+The commit that [completes hydration](./SSR-Hydration#completing-hydration) on the page the server rendered runs no transition: it belongs to the page load. One that moves to another page runs one, as any navigation does.
 
 ## CSS Customisation
 

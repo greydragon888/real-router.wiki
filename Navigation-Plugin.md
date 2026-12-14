@@ -107,8 +107,8 @@ The plugin implements the following hooks:
 | --------------------- | ----------- | ------------------------------------------------------ |
 | `onStart`             | ✅          | Subscribes to Navigation API `navigate` events         |
 | `onStop`              | ✅          | Unsubscribes from `navigate` events                    |
-| `onTransitionStart`   | ✅          | Takes the record the navigation staged — a browser navigation's or `traverseToLast()`'s, or, for the router's first transition, the activation's — and writes its `NavigationMeta` to `state.context.navigation` (programmatic `router.navigate()` stages none, so its guards see `toState.context.navigation` as `undefined`) |
-| `onTransitionSuccess` | ✅          | Publishes the metadata of the transition that succeeded; updates `NavigationHistoryEntry` state and browser URL |
+| `onTransitionStart`   | ✅          | Takes the record the navigation staged — a browser navigation's or `traverseToLast()`'s, or, for the router's first transition, the activation's (under a held address, the move's, whose commit takes it) — and writes its `NavigationMeta` to `state.context.navigation` (programmatic `router.navigate()` stages none, so its guards see `toState.context.navigation` as `undefined`) |
+| `onTransitionSuccess` | ✅          | Publishes the metadata of the transition that succeeded; updates `NavigationHistoryEntry` state and browser URL, except while the address is held ([Holding the address](#holding-the-address)) |
 | `onTransitionError`   | —           | Not needed: a refused transition's record is never looked up again |
 | `onTransitionCancel`  | —           | Not needed: a cancelled transition's record is never looked up again |
 | `teardown`            | ✅          | Cleans up listeners, removes router extensions         |
@@ -129,12 +129,13 @@ The plugin implements the following hooks:
   - `reload: true` option on the same path
 - Preserves the hash fragment unless the `hash` option says otherwise (tri-state, see [6a](#6a-state-context-statecontexturl))
 - Note: passing `replace: false` on the first navigation forces `push` — this is an explicit user override
+- While the address is held, a commit of the held state writes nothing to the entry ([Holding the address](#holding-the-address))
 
 #### teardown
 
 - Removes event listeners
 - Removes start interceptor
-- Removes router extensions (`buildUrl`, `matchUrl`, `replaceHistoryState`, and all exclusive extensions) via `extendRouter` unsubscribe
+- Removes router extensions (`buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, `replaceHistoryState`, and all exclusive extensions) via `extendRouter` unsubscribe
 - Releases `"navigation"` context namespace claim
 
 ## 6. Router Extensions
@@ -147,9 +148,11 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | --------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `buildUrl(name, params?, search?, options?: { hash? })`            | `string`             | Build full URL with base path. Query channel at position 3, options at 4. Optional `hash` (decoded) is encoded and appended.             |
 | `matchUrl(url)`                                           | `State \| undefined` | Parse URL to router state                                                                            |
+| `getLocation()`                                           | `string`             | The router path of the address the browser shows — what `start()` starts from when it is given no path |
+| `holdAddress()`                                           | `() => void`         | Holds the address bar until the returned function runs or the router commits another state ([Holding the address](#holding-the-address)) |
 | `replaceHistoryState(name, params?, search?, options?: { hash? })` | `void`               | Update browser URL without triggering navigation. Query channel at position 3, options at 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. |
 
-Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — the entry state's `params` AND `search` (`entry.getState()`, [State in NavigationHistoryEntry](#state-in-navigationhistoryentry)). **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot build the address bar from a different state than the entry's. It could before: the URL was built from the arguments you passed, which go through the plain `buildPath` — no `forwardTo` resolution and no `forwardState` seam — so a route forwarding to another wrote the source name in the URL and the target in the record, and a query key injected by `persistent-params` reached the record but not the URL. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
+Both channels of the written record come from the same resolution that picks the target route, so a `forwardTo` chain's own defaults reach both halves — the entry state's `params` AND `search` (`entry.getState()`, [State in NavigationHistoryEntry](#state-in-navigationhistoryentry)). **The URL written beside the record comes from that same resolved triple**, so one `replaceHistoryState` call cannot build the address bar from a different state than the entry's. ⚠ **Which half a hop's default reaches is decided by the SLOT it was written in, not by the target's declaration.** `defaultParams` is the path channel and `defaultSearch` the query channel; the router never moves a key between them. A hop's `defaultParams` naming a key the resolved target declares with `?` is refused with a `TypeError` naming both routes — put it in `defaultSearch`.
 
 ```typescript
 // Route: { name: "users", path: "/users/:id?tab" }, plugin base "/app"
@@ -167,6 +170,12 @@ router.matchUrl("/app/users/123?tab=info");
 // Update URL silently (no transition, no guards)
 router.replaceHistoryState("users", { id: "456" });
 ```
+
+### Holding the address
+
+`router.holdAddress()` keeps the address bar as the browser opened it. The commit that follows the call, and each later commit of that same state, writes nothing to the entry — neither its URL nor its state. The hold ends when the returned function runs, or when the router commits another state — that commit writes as any commit does. [`hydrateRouter`](./ssr-utils#hydraterouterrouter-source-options) holds the address while the server's state is not the one the address shows, until [`completeHydration()`](./ssr-utils#routercompletehydration) moves the router there.
+
+A held commit takes no activation record: its `state.context.navigation.navigationType` is `"replace"`, and the record of the [load](#cross-document-load-priming) goes to the commit that moves the router to the state the address shows — the one `completeHydration()` makes. A navigation to another state before it publishes its own `navigationType`, as without the hold, and once it commits the record is dropped; a navigation the router refuses — yours, or a link, a Back or a `history.pushState()` the browser starts — leaves the record to the move, and so does a move a newer navigation supersedes. A release of the hold drops the record: when the start of a hydration fails, the navigation that commits in its place publishes its own `navigationType`, as without the hold, and so does a `start()` after a hydration refused before its start began a transition, where without the hold that `start()` would publish the load's.
 
 ### `buildUrl` vs `buildPath`
 
@@ -292,7 +301,7 @@ Tri-state semantics for `opts.hash` in `router.navigate(name, params, search, { 
 - `""` — clear the hash
 - `"value"` — set the hash
 
-Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4, after the query channel at position 3. Tri-state replaces the legacy `shouldPreserveHash` heuristic — there is no longer any "hash dropped on cross-path navigation" case.
+Same widening on `router.buildUrl(name, params, search, { hash })` and `router.replaceHistoryState(name, params, search, { hash })` — the option sits at position 4, after the query channel at position 3.
 
 ### Mutual Exclusivity
 
@@ -398,6 +407,8 @@ The metadata belongs to the transition the navigation starts. A browser navigati
 ### Cross-document load priming
 
 After a cross-document navigation (F5, browser back/forward across the JS context boundary, fresh URL bar entry, external link click), the plugin reads [`navigation.activation.navigationType`](https://developer.mozilla.org/en-US/docs/Web/API/NavigationActivation/navigationType) once in its constructor and primes the metadata for the router's first transition or commit — a `start()` refused before it begins one, such as strict mode on a URL no route matches, leaves it to the next `start()`, and a plugin installed on a router whose `getState()` or `getPreviousState()` returns a state primes none. This makes `state.context.navigation.navigationType` correctly report `"reload"` after F5 and `"traverse"` after cross-document back/forward — values that the in-document `navigate` event handler cannot observe (the JS context that handled the outgoing navigation no longer exists).
+
+When `hydrateRouter` holds the address, the record skips the held commit and goes to the commit that moves the router to the address ([Holding the address](#holding-the-address)).
 
 Browser support: Chrome 123+, Edge 123+, Firefox 147+, Safari 26.2+ (Baseline 2026). On Chrome 102–122 the first transition falls back to `"replace"`.
 
