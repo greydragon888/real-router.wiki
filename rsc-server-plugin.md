@@ -488,7 +488,7 @@ The navigation [`completeHydration()`](./ssr-utils#routercompletehydration)
 makes after the first render, when the address shows another state than the
 server's, takes the payload's `rsc` value under the same condition as
 [`ssr-data-plugin`'s](./ssr-data-plugin#10-post-hydration-loader-skip), and
-runs the loader otherwise. Any other `start()` runs the loader again.
+runs the loader otherwise. The loader runs before the target's `canActivate` guards: a target they refuse has run its loader, and a loader that rejects rejects the step in place of the refusal. Any other `start()` runs the loader again.
 Composes with per-route mode: `"client-only"` skips the loader regardless
 of scratchpad contents (mode wins).
 

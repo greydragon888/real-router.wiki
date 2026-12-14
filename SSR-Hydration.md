@@ -25,6 +25,8 @@ This page covers three helpers of `@real-router/ssr-utils` for the SSR transport
 ```tsx
 import { UNKNOWN_ROUTE } from "@real-router/core";
 import { cloneRouter } from "@real-router/core/api";
+import { RouterProvider } from "@real-router/react";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { serializeRouterState } from "@real-router/ssr-utils";
 import { renderToString } from "react-dom/server";
 
@@ -149,7 +151,7 @@ createSSRApp({
 }).mount("#root");
 ```
 
-The same invariant holds: `await hydrateRouter(...)` must complete *before* `mount("#root")`, otherwise Vue's first render reads an unstarted router and you'll see hydration mismatches in the console. See [Vue Integration — Server-Side Rendering](./Vue-Integration#server-side-rendering) for Vue-specific gotchas (per-request `createSSRApp`, blocking `<Suspense>` in SSR, SSG dev-mode factory detection).
+The same invariant holds: `await hydrateRouter(...)` must complete *before* `mount("#root")`, otherwise Vue's first render reads an unstarted router: `useRoute()` throws, and Vue logs hydration mismatches. See [Vue Integration — Server-Side Rendering](./Vue-Integration#server-side-rendering) for Vue-specific gotchas (per-request `createSSRApp`, blocking `<Suspense>` in SSR, SSG dev-mode factory detection).
 
 ### Same flow in Solid
 
@@ -211,7 +213,7 @@ hydrate(
 );
 ```
 
-Two ordering invariants combine on the client: `await hydrateRouter(...)` must complete *before* `hydrate(...)`, **and** the server must inject the `generateHydrationScript()` output into `<head>` before any body chunk that contains hydration markers. Without the script, `_$HY` is undefined and the streamed `<template id="...">` patches have nothing to splice into. See [Solid Integration — Server-Side Rendering](./Solid-Integration#server-side-rendering) for Solid-specific gotchas (`hydrate` ≠ `render`, `<RouteView.NotFound>` hydration-key gap, `vite-plugin-solid({ ssr: true })` requirement).
+Two ordering invariants combine on the client: `await hydrateRouter(...)` must complete *before* `hydrate(...)`, **and** the server must inject the `generateHydrationScript()` output into `<head>` before any body chunk that contains hydration markers. Without the script `_$HY` is undefined: `hydrate()` throws a `TypeError`, and under `renderToStream` each `<template id="...">` patch removes its placeholder and throws before inserting the content. See [Solid Integration — Server-Side Rendering](./Solid-Integration#server-side-rendering) for Solid-specific gotchas (`hydrate` ≠ `render`, `<RouteView.NotFound>` hydration-key gap, `vite-plugin-solid({ ssr: true })` requirement).
 
 ### Same flow in Svelte 5
 
@@ -265,7 +267,7 @@ if (ssrState) {
 hydrate(App, { target: document.querySelector("#root")!, props: { router } });
 ```
 
-The same invariant holds: `await hydrateRouter(...)` must complete *before* `hydrate(App, ...)`, otherwise the first render reads an unstarted router and Svelte's hydration emits `[svelte] hydration_*` warnings. SSG dual-mode mount must branch explicitly (`if (firstElementChild) hydrate(...) else mount(...)`) — `mount({ hydrate: true })` does not exist in Svelte 5.
+The same invariant holds: `await hydrateRouter(...)` must complete *before* `hydrate(App, ...)`, otherwise the first render reads an unstarted router: `useRoute()` throws, and Svelte's hydration emits `[svelte] hydration_*` warnings. SSG dual-mode mount must branch explicitly (`if (firstElementChild) hydrate(...) else mount(...)`) — `mount({ hydrate: true })` does not exist in Svelte 5.
 
 A second platform-specific constraint: do **not** override `resolve.conditions` in `vite.config.ts` (e.g. with `["development"]`). Vite's defaults include `"browser"` for client builds, which is what routes `import { hydrate } from "svelte"` to the client runtime. Replacing the default conditions makes the client build resolve to `index-server.js` and throw `lifecycle_function_unavailable` at boot. See [Svelte Integration — Server-Side Rendering](./Svelte-Integration#server-side-rendering) for Svelte-specific gotchas (`hydrate` ≠ `mount`, `{#await}` ships pending UI not real content, `<svelte:head>` head injection).
 
@@ -366,9 +368,9 @@ bootstrapApplication(AppComponent, {
 }).catch((err: unknown) => console.error(err));
 ```
 
-The same hydration invariant holds, but Angular handles it implicitly: `provideAppInitializer` (registered by `provideRealRouterFactory` internally) runs `await router.start(url)` BEFORE the first component renders — so `<route-view>` already sees the resolved state when Angular claims the server-rendered DOM. No external `await hydrateRouter(...)` step needed; the factory wraps it. For SSG (build-time render), the `ssg-build.ts` script boots the same `server.mjs` in-process on a build-only port and `fetch`-es each URL, then writes static HTML — see [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) for the pattern (avoids the NG0201 trap of `renderApplication` direct + `platformProviders` REQUEST mismatch).
+The same hydration invariant holds, but Angular handles it implicitly: the `provideAppInitializer` that `provideRealRouterFactory` registers runs before the first component renders. On the server it awaits `router.start(path)` and writes the serialized state into `TransferState`; on the client it awaits `hydrateRouter(...)` with that state, so `<route-view>` already sees the server's state when Angular claims the server-rendered DOM, and the step that [completes hydration](#completing-hydration) runs after the first render. No external `await hydrateRouter(...)` step needed. For SSG (build-time render), the `ssg-build.ts` script boots the same `server.mjs` in-process on a build-only port and `fetch`-es each URL, then writes static HTML — see [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) for the pattern.
 
-A platform-specific constraint: `@angular/router` must be a peer dep with a stub `path: "**"` route to satisfy `@angular/ssr`'s URL matching pipeline; the actual app routing uses Real-Router via `<route-view>`, so `@angular/router` is purely a placeholder. See [Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) for Angular-specific gotchas (`provideRealRouterFactory` vs `provideRealRouter` decision matrix, `BootstrapContext` requirement, `withRoutes` + `withAppShell` shape, `security.allowedHosts: ["localhost"]` requirement).
+A platform-specific constraint: `@angular/ssr` requires `@angular/router` (a peer dependency of it), with a stub `path: "**"` route to satisfy `@angular/ssr`'s URL matching pipeline; the actual app routing uses Real-Router via `<route-view>`, so `@angular/router` is purely a placeholder. See [Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) for Angular-specific gotchas (`provideRealRouterFactory` vs `provideRealRouter` decision matrix, `BootstrapContext` requirement, `withRoutes` + `withAppShell` shape, `security.allowedHosts: ["localhost"]` requirement).
 
 ## What gets serialized
 
@@ -377,7 +379,7 @@ A platform-specific constraint: `@angular/router` must be a peer dep with a stub
 - `state.name`
 - `state.params` — path channel
 - `state.search` — query channel
-- `state.path` — canonical URL (server's source of truth)
+- `state.path` — canonical URL; hydration starts the client's router there
 - `state.context` — plugin context namespaces (e.g. `state.context.data` from `ssr-data-plugin`)
 
 `serializeRouterState(state)` strips:
@@ -420,8 +422,8 @@ What the rest of the app sees of that navigation; a part not named here sees a n
 - **Your own navigations** come first: the step waits for one that runs, and after one that commits elsewhere it moves nothing.
 - **Route announcer and view transitions.** A commit that stays on the page the server rendered — the same route with the same params, the query taken from the address — belongs to the page load, and the adapters' announcer and view transitions skip it. A commit that moves to another page is a navigation to them.
 - **Scroll restoration** saves no position on that commit: the position on screen belongs to the entry the browser opened.
-- **SSR loader plugins** answer the navigation from the payload when the payload describes the State the address shows, and otherwise run the route's loader unless its mode is `"client-only"`.
-- **Your own listeners** can tell it apart by `state.context.hydration`, set while they run: `{ completes: true, keepsPage }`.
+- **SSR loader plugins** answer the navigation from the payload when the payload describes the State the address shows, and otherwise run the route's loader unless its mode is `"client-only"`. The loader runs before the target's `canActivate` guards: a target they refuse has run its loader, and a loader that rejects rejects the step in place of the refusal.
+- **Your own listeners** can tell it apart by `state.context.hydration`, set while they run: `{ completes: true, keepsPage }` (type `HydrationMark`, exported by `@real-router/ssr-utils`).
 
 ## Data in a Store
 
@@ -650,9 +652,9 @@ The [`ssr-store` example](https://github.com/greydragon888/real-router/tree/mast
 
 `JSON.stringify` silently loses `Map`, `Set`, `RegExp` (replaced with `{}`), pre-converts `Date` to ISO string, and throws on `BigInt`. Real-router's defaults match this contract — fine for plain JSON-shaped payloads, insufficient when your loader returns `Map` / `Set` / `Date` / `BigInt` and you want them back as live types on the client.
 
-Both helpers accept a custom serializer pair via `options.serialize` / `options.deserialize`. The defaults are `JSON.stringify` / `JSON.parse`; pass `devalue.stringify` / `devalue.parse` (compact, broad type support) or `superjson.stringify` / `superjson.parse` (readable `{json, meta}` shape) — both produce valid JSON strings that travel through the same XSS-escape pipeline.
+Both helpers accept a custom serializer pair via `options.serialize` / `options.deserialize`. The defaults are `JSON.stringify` / `JSON.parse`; pass `devalue.stringify` / `devalue.parse` (broad type support) or `superjson.stringify` / `superjson.parse` (readable `{json, meta}` shape) — both produce valid JSON strings that travel through the same XSS-escape pipeline.
 
-`devalue` and `superjson` are **not bundled**. Install whichever you prefer as a peer dependency.
+`devalue` and `superjson` are **not bundled**. Install whichever you prefer in your application:
 
 ```bash
 pnpm add devalue
@@ -698,6 +700,8 @@ if (ssrState) {
 }
 ```
 
+`deserialize` may also return a promise — a parser loaded on demand, `async (json) => (await import("devalue")).parse(json)` — and `hydrateRouter` awaits it; its rejection rejects `hydrateRouter` with the parser's reason.
+
 After hydration — with ssr-data-plugin registered on the client, which writes the server's data back into `state.context.data` — `state.context.data.fetchedAt instanceof Date === true`, `state.context.data.tags instanceof Set === true`, etc.
 
 ### superjson alternative
@@ -714,7 +718,7 @@ const ssrState = window.__SSR_STATE__;
 if (ssrState) await hydrateRouter(router, ssrState, { deserialize: parse });
 ```
 
-`superjson`'s output shape is `{ json, meta }` — a typed envelope that's easier to inspect manually but ~20–30% larger on the wire than `devalue` for typical payloads. Both round-trip identically through real-router.
+`superjson`'s output shape is `{ json, meta }` — a typed envelope that's easier to inspect manually. Both round-trip identically through real-router.
 
 ### XSS safety with custom serializers
 
@@ -727,11 +731,11 @@ XSS-escape (`<` / `>` / `&` → `\u003c` / `\u003e` / `\u0026`) is applied to th
 | `Date`                                                  | Lost (ISO string only)      | ✓ `Date` instance preserved                   | ✓ `Date` instance preserved                   |
 | `Map` / `Set` / `RegExp`                                | Lost (becomes `{}`)         | ✓ preserved                                   | ✓ preserved                                   |
 | `BigInt`                                                | Throws `TypeError`          | ✓ preserved                                   | ✓ preserved                                   |
-| `undefined` round-trip                                  | becomes `null`              | ✓ `undefined` preserved (`[-1]` encoding)     | ✓ `undefined` preserved (`json: undefined`)   |
-| Wire size                                               | smallest                    | ~10–15% larger                                | ~20–30% larger                                |
-| Inspection                                              | familiar JSON               | flat array (compact, harder to read by hand)  | `{ json, meta }` (readable)                   |
-| Cycles                                                  | throws                      | ✓ supported via reference-by-index            | ✗ throws                                      |
-| Peer-dep weight                                         | 0                           | ~1.5 KB gzip                                  | ~3 KB gzip                                    |
+| `undefined` round-trip                                  | dropped from an object, `null` in an array | ✓ preserved                    | ✓ preserved                                   |
+| Wire size                                               | smallest                    | slightly larger                               | slightly larger                               |
+| Inspection                                              | familiar JSON               | flat array (harder to read by hand)           | `{ json, meta }` (readable)                   |
+| Cycles                                                  | throws                      | ✓ supported via reference-by-index            | ✓ supported                                   |
+| Peer-dep weight                                         | 0                           | ~4 KB gzip                                    | ~5 KB gzip                                    |
 
 If your loader payload is JSON-shape (no `Date`/`Map`/`Set`/`BigInt`), stick with the default — fewer dependencies, smaller wire.
 

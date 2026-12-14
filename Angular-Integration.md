@@ -844,7 +844,7 @@ On the server, after `router.start(path)` resolves, the initializer writes `seri
 
 ### Known constraints
 
-1. **`@angular/router` peer dep with stub wildcard route** required to satisfy `@angular/ssr`'s URL matching. Real-Router does the actual app routing via `<route-view>`; `@angular/router` is purely a placeholder.
+1. **`@angular/router` with a stub wildcard route** required to satisfy `@angular/ssr`'s URL matching: `@angular/ssr` declares `@angular/router` a peer dependency, so the app installs it. Real-Router does the actual app routing via `<route-view>`; `@angular/router` is purely a placeholder.
 2. **`security.allowedHosts: ["localhost"]`** required in `angular.json` `architect.build.options.security` — Angular 22 SSR rejects unrecognized hosts by default (SSRF prevention).
 3. **`server-runner.mjs` Node wrapper** for runtime SSR — `outputMode: "server"` produces a `server.mjs` whose `isMainModule` check is fragile across @angular/ssr versions. The wrapper imports `app` from the compiled bundle and explicitly calls `listen()`.
 4. **SSG via `renderApplication` direct fails** with `NG0201 No provider found for InjectionToken` in @angular/ssr 21.2 (`platformProviders` REQUEST does not propagate cleanly into the application Injector when `provideRealRouterFactory` calls `inject(REQUEST, { optional: true })`). The SSG example works around by booting `server.mjs` in-process and `fetch`-ing each URL.

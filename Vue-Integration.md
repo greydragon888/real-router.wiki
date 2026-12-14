@@ -628,7 +628,7 @@ createSSRApp({
 - **Per-request `createSSRApp(...)`**. Never reuse a Vue app instance across requests — `RouterProvider`'s `provide()` lives on the app instance, and the router clone is per-request anyway.
 - **Composables return `Ref`s on the server too**. Read with `.value` (`route.value.context.data`, not `route.context.data`).
 - **`<Suspense>` in Vue 3 SSR is blocking**, not out-of-order. The render of content placed *after* a `<Suspense>` boundary waits for all `async setup()` children inside the boundary to resolve before any subsequent HTML is emitted. Streaming still helps TTFB by emitting the shell before the boundary, but you don't get React-style "fallback now, real content later" islands. See [Streaming SSR](./Streaming-SSR#vue-counterpart) for the full comparison.
-- **Hydration ordering**. `await hydrateRouter(router, ssrState)` must complete *before* `createSSRApp(...).mount("#root")` — otherwise the first render reads an unstarted router and Vue logs hydration mismatches.
+- **Hydration ordering**. `await hydrateRouter(router, ssrState)` must complete *before* `createSSRApp(...).mount("#root")` — otherwise the first render reads an unstarted router: `useRoute()` throws, and Vue logs hydration mismatches.
 - **SSG entry-client picks the factory**. In SSG, the client may also run during dev (no SSR content present); detect with `rootElement.firstElementChild ? createSSRApp(...) : createApp(...)` and the same `mount()` call works in both modes.
 
 For deeper coverage — `serializeRouterState` semantics, recovery patterns, what hydration takes from the payload — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration).

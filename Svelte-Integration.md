@@ -695,7 +695,7 @@ hydrate(App, { target: document.querySelector("#root")!, props: { router } });
 - **`<Lazy>` ≠ SSR data.** `<Lazy>` uses `$effect` to fire its loader, and `$effect` does not run on the server — SSR HTML contains only the fallback. For SSR-critical data, use `state.context.data` (via `ssr-data-plugin`) or top-level `await` in `<script>`.
 - **Snippet names `notFound` and `self` are reserved** in `RouteView` (see `RESERVED_SLOT_NAMES`).
 - **No `browser-plugin` on the server.** Register it only in `entry-client.ts`.
-- **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(App, ...)` — otherwise the first render reads an unstarted router and you'll see hydration mismatches.
+- **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(App, ...)` — otherwise the first render reads an unstarted router: `useRoute()` throws, and Svelte logs hydration mismatches.
 
 For deeper coverage — `serializeRouterState` semantics, recovery patterns, what hydration takes from the payload — see [SSR](./ssr) and [SSR Hydration](./SSR-Hydration). For the full streaming-model comparison with React/Vue/Solid, see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart).
 
