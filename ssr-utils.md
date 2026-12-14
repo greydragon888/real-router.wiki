@@ -335,7 +335,7 @@ page that would silently go missing:
   `defaultSearch` gives it back. Under `"loose"` a path param lost to
   `decodeParams` or to another route does not throw when the entry's `search`
   carries a key of the same name: the check looks a key up by name in both
-  channels at once ([#3160](https://github.com/greydragon888/real-router/issues/3160)). Under `"default"` and `"strict"` the same
+  channels at once. Under `"default"` and `"strict"` the same
   lookup lets a `search` key named like a path param through: the URL leaves it
   out, so entries that differ only in it build one URL. A value in `search` that
   the query format prints as no key counts as absence, as `undefined` does: an empty array under
