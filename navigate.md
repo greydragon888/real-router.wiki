@@ -216,7 +216,7 @@ parsing, see [search-schema-plugin](./search-schema-plugin).
 - **Unsuccessful result**: Rejects with `RouterError`
 - **Special cases**:
   - For `NOT_STARTED`, `ROUTE_NOT_FOUND`, `SAME_STATES` — Promise rejects, no events emitted for `NOT_STARTED`
-  - The `NOT_STARTED` and `SAME_STATES` rejections are pre-allocated **frozen singletons** shared process-wide (a performance optimization): every router returns the same promise with the same error. Treat both as read-only: an in-place write (`err.retried = true`, or a property set on the promise) throws a `TypeError` in strict mode, and the error's `stack` points at the allocation site, not the call site
+  - The `NOT_STARTED` and `SAME_STATES` rejections are pre-allocated and shared process-wide (a performance optimization): under the platform `Promise` every router returns the same frozen promise with the same error, and a property set on that promise throws a `TypeError` in strict mode. Where the application replaced the global `Promise`, each call returns a new promise of that class, rejecting with the same error. The fields the router wrote on the error refuse a write: `err.code = …` throws a `TypeError` in strict mode. A field you add to the error (`err.retried = true`) lands on the one instance every later caller receives, so annotate a copy. The error's `stack` points at the allocation site, not the call site, unless a tool rewrites it
   - For cancellation — starting a new navigation cancels the previous one; `stop()`, `dispose()`, or aborting an external `AbortSignal` also cancel in-flight transitions. The Promise rejects with `CANCELLED`
 
 ## 5. Side Effects

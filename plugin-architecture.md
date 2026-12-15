@@ -862,9 +862,8 @@ function requireParam(params: Record<string, unknown>, name: string): void {
 
 `type`, `plain`, `ref` and `range` build a `TypeError`, an `Error`, a
 `ReferenceError` and a `RangeError`. `code(code, fields?)` builds a
-`RouterError` with that code and the other fields, frozen for the throw, so
-such a site needs no freeze of its own. A builder RETURNS the error rather than
-throwing it, so `throw` stays at the site.
+`RouterError` with that code and the other fields. A builder RETURNS the error
+rather than throwing it, so `throw` stays at the site.
 
 `type` and `plain` also take `ErrorOptions` before the template —
 ``at.type({ cause })`reading it threw` `` — because a `cause` the constructor
