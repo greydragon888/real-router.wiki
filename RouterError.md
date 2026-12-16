@@ -74,7 +74,7 @@ Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigati
 setCode(code: string): void
 ```
 
-Updates the error code. If the code is a standard error code, the message is also updated.
+Updates the error code. The message follows it when the current message is one of the standard code values. Both are checked before either is written: on an error that does not take a write to `code`, or to the message it would replace — a pre-allocated error, whose fields are locked (see the note on shared errors below) — it throws `TypeError` and leaves the error as it was.
 
 ```typescript
 const error = new RouterError("ROUTE_NOT_FOUND");
@@ -89,7 +89,7 @@ console.log(error.code); // "CANNOT_ACTIVATE"
 setErrorInstance(err: Error): void
 ```
 
-Copies properties from a native Error instance (message, stack, etc.).
+Copies `message`, `cause` and `stack` from a native Error instance. All three are read from it before the first is written: when a read throws, or the error does not take a write to one of them — a pre-allocated error, whose `message` is locked, or a sealed error, which cannot add `cause` — the call throws and leaves the error as it was.
 
 ```typescript
 try {
@@ -108,7 +108,7 @@ try {
 setAdditionalFields(fields: Record<string, unknown>): void
 ```
 
-Adds custom fields to the error. Three property names are reserved — `code`, `segment`, `path` — and passing any of them **throws** `TypeError: [RouterError.setAdditionalFields] Cannot set reserved property "{key}"`; the call is rejected outright, not partially applied. `redirect` is not reserved and can be set this way. The method names `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField` and `toJSON` are skipped silently, so a field with one of those names never shadows the method.
+Adds custom fields to the error. `fields` must be a plain object, such as an object literal or an `Object.create(null)` bag: passing an array, a string, a number, a class instance, `null` or `undefined` **throws** `TypeError: [RouterError.setAdditionalFields] fields must be a plain object, got …`, and nothing is written. To add a class instance's fields, spread it first: `error.setAdditionalFields({ ...details })`. Three property names are reserved — `code`, `segment`, `path` — and passing any of them **throws** `TypeError: [RouterError.setAdditionalFields] Cannot set reserved property "{key}"`; the call is rejected outright, not partially applied. A field the error does not take a write to — one the router locked on a pre-allocated error, such as `message` or `name`, a getter-only field of its own, a new key on a sealed error — throws `TypeError: [RouterError.setAdditionalFields] Cannot set property "{key}": …` the same way: every field is checked before the first is written. `redirect` is not reserved and can be set this way. The method names `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField` and `toJSON` are skipped silently, so a field with one of those names never shadows the method.
 
 ```typescript
 const error = new RouterError("TRANSITION_ERR");
@@ -306,7 +306,7 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 - `setCode(next)` updates the code, and the message follows **only when it is currently one of the standard code values** — i.e. when the message was derived from the code rather than written by hand. Measured: `new RouterError("ROUTE_NOT_FOUND")` carries `message === "ROUTE_NOT_FOUND"`, and `setCode("CANCELLED")` moves both to `"CANCELLED"`; a hand-written `{ message: "Custom text" }` survives the same call untouched; and a non-standard starting code (`new RouterError("MY_OWN_CODE")`) leaves the message alone as well, since it never looked like a code
 - The six method names — `setCode`, `setErrorInstance`, `setAdditionalFields`, `hasField`, `getField`, `toJSON` — are silently skipped in `setAdditionalFields`
 - Error is compatible with JSON serialization via `toJSON()`
-- **An error the router hands you is an ordinary object, and the pre-allocated ones are shared.** An error the router builds for one call stays writable and extensible, so a tool that writes into an error it handles works on it: Node's `fetch` captures a stack trace onto an aborted signal's reason, and Bluebird's long stack traces rewrite `stack`. Every reader of one failure holds the same instance, so an in-place write (`err.retried = true`, `err.setCode(...)`) is seen by the caller's `.catch()`, by the other listeners, and by the router when it decides whether to log the rejection as unexpected — copy first to annotate or re-code. The errors of the `NOT_STARTED`, `SAME_STATES` and `ALREADY_STARTED` rejections are pre-allocated and shared by every router in the process: the fields the router wrote on them refuse a write and a `delete` (a `TypeError` in strict mode), and a field you add lands on the one instance every later caller receives. They also share one stack trace, captured where they are allocated unless a tool rewrites it, so rely on `code` / `message`, not `stack`, for those
+- **An error the router hands you is an ordinary object, and the pre-allocated ones are shared.** An error the router builds for one call stays writable and extensible, so a tool that writes into an error it handles works on it: Node's `fetch` captures a stack trace onto an aborted signal's reason, and Bluebird's long stack traces rewrite `stack`. Every reader of one failure holds the same instance, so an in-place write (`err.retried = true`, `err.setCode(...)`) is seen by the caller's `.catch()`, by the other listeners, and by the router when it decides whether to log the rejection as unexpected — copy first to annotate or re-code. The errors of the `NOT_STARTED`, `SAME_STATES` and `ALREADY_STARTED` rejections are pre-allocated, once per loaded copy of the package, and shared by every router it creates: the fields the router wrote on them refuse a write and a `delete` (a `TypeError` in strict mode; `setCode`, `setErrorInstance` and `setAdditionalFields` throw it in any mode, having written nothing), and a field you add lands on the one instance every later caller receives. They also share one stack trace, captured where they are allocated unless a tool rewrites it, so rely on `code` / `message`, not `stack`, for those
 
 ## Related
 
