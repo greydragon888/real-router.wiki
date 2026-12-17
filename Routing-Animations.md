@@ -26,7 +26,7 @@ The two primary primitives:
 | Per-route customisation               | Free via `view-transition-name`                | Free via `data-route-anim` attribute             | Per-page class names                | Single page-level transition                         |
 | Hero morph between routes             | **Free** (matching VT names)                   | Manual via `getBoundingClientRect` + WAAPI       | Out of scope                        | **Free** (`layoutId` in motion-react)                |
 | List FLIP                             | **Free**                                       | Manual (≈80 LOC ghost recipe)                    | Local FLIP via view-local hook      | **Free** in motion-react / library-dependent         |
-| External dependency                   | None                                           | None                                             | None                                | `motion` / framework's transition primitive (~50 KB if external) |
+| External dependency                   | None                                           | None                                             | None                                | `motion` (~38 KB min+gzip at start, ~18 KB on demand) / framework's transition primitive |
 | Code size                             | ~30 LOC utility + ~120 LOC policy              | ~30 LOC helper + ~250-380 LOC across hooks       | ~120 LOC hook + per-page binding    | ~85-115 LOC App + per-element library props          |
 
 ## The Four Approaches
@@ -96,7 +96,7 @@ Router-coordinated via an animation library: `motion` (React/Preact), Vue's `<Tr
 </AnimatePresence>
 ```
 
-Library-native ergonomics: declarative props for hero morph (`layoutId`), list reorder (`<motion.li layout>`), drag/gesture support. Trade-off: bundle size (~50 KB for `motion`); availability of features depends on the framework's animation primitive (Vue's `<Transition>` is per-element only, no `layoutId` equivalent).
+Library-native ergonomics: declarative props for hero morph (`layoutId`), list reorder (`<motion.li layout>`), drag/gesture support. Trade-off: bundle size (`motion` adds ~38 KB min+gzip at start and ~18 KB more once the first `layout` or `layoutId` element mounts); availability of features depends on the framework's animation primitive (Vue's `<Transition>` is per-element only, no `layoutId` equivalent).
 
 See `examples/web/<adapter>/animation-examples/motion-animations/`.
 
