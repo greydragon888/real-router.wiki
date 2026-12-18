@@ -399,7 +399,7 @@ An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/
 | Deferred-data API | `useMemo(() => fetchX())` + `use(promise)` | `@defer (on viewport\|hover\|interaction\|idle\|timer)` template blocks with `@placeholder` / `@loading` / `@error` |
 | `<Suspense>` semantics in SSR | Non-blocking — emits fallback marker, real content follows in a later chunk | A `@defer` block with a hydrate trigger is rendered server-side, and its component, downloaded as a separate JS chunk, hydrates when that trigger fires; a block without one ships its `@placeholder`, and the browser renders the block on its trigger |
 | Selective hydration | Yes — hydrates resolved islands as chunks arrive | **Yes** — `provideClientHydration()` in the configuration the server and the browser share, which enables incremental hydration by default since Angular 22, + `hydrate on <trigger>` syntax. Each `@defer` block hydrates independently on its trigger; the rest of the tree hydrates eagerly |
-| Network model | Streaming (chunked HTTP) | Streaming HTTP + lazy JS chunks per `@defer` block |
+| Network model | Streaming (chunked HTTP) | One HTTP frame — the body is rendered in full before it is sent — + lazy JS chunks per `@defer` block |
 | Error boundary | `componentDidCatch` (class component) | `@error { ... }` branch in `@defer` blocks |
 | Hydration script | Inlined automatically by `renderToReadableStream` | Inlined automatically by `@angular/ssr` |
 
