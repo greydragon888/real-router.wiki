@@ -68,7 +68,7 @@ bootstrapApplication(AppComponent, {
 });
 ```
 
-Available on both `provideRealRouter` (SPA) and `provideRealRouterFactory` (SSR/SSG); on the SSR path the utility correctly NOOP's on the server pass (`document` is undefined). Options are a snapshot at bootstrap — not reactive to runtime changes.
+Available on `provideRealRouter` (SPA) and on `provideClientRouter` from `@real-router/angular/ssr` (SSR/SSG, in `main.ts`); the server's router, which `startServerRouter` starts, takes no DOM options. Options are a snapshot at bootstrap — not reactive to runtime changes.
 
 Omit `scrollSpy` (or pass `undefined` / `{ selector: "" }`) to disable. No global side-effects until you opt in.
 

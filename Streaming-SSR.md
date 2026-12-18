@@ -391,7 +391,7 @@ For everything that doesn't depend on streaming-primitive semantics — per-requ
 
 ## Angular Counterpart
 
-An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming). Same `provideRealRouterFactory({ baseRouter, plugins })` per request, same `ssrDataPluginFactory(loaders)` for critical data, same `cloneRouter` per-request isolation. The streaming model is **fundamentally different** from React 19/Vue/Solid/Svelte — Angular uses **per-`@defer` block lazy hydration** rather than chunked streaming or pending snippets.
+An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming). Same router per request — `startServerRouter(context, { baseRouter, plugins })` in `main.server.ts` clones the base and starts the clone for each render — and same `ssrDataPluginFactory(loaders)` for critical data. The streaming model is **fundamentally different** from React 19/Vue/Solid/Svelte — Angular uses **per-`@defer` block lazy hydration** rather than chunked streaming or pending snippets.
 
 | | React 19 (this page) | Angular 22 (counterpart) |
 | --- | --- | --- |
@@ -414,7 +414,7 @@ This model is most similar to React 19's selective hydration in spirit, but the 
 
 The reasoning behind documenting Angular's per-defer-block model (rather than aliasing it with React/Vue Suspense semantics) is the same as for Vue/Svelte: framework choice is a load-bearing constraint, and the right router posture is to delegate to native primitives — `@defer`, incremental hydration, `AngularNodeAppEngine` — instead of inventing wrappers. **Standalone Angular SSR with view-agnostic routing through native Angular primitives.**
 
-For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, cookie-based DI — the React and Angular examples are interchangeable. The Angular port required **zero changes to `@real-router/angular` adapter** beyond the `provideRealRouterFactory` API, which gives each request its own DI scope, and **zero changes to `@real-router/ssr-data-plugin`**.
+For everything that doesn't depend on streaming-primitive semantics — per-request isolation, plugin-driven critical data, cookie-based DI — the React and Angular examples are interchangeable. The Angular port takes nothing from `@real-router/angular` beyond `startServerRouter` and `provideClientRouter`, which give each render and the browser a router of its own, and **nothing streaming-specific from `@real-router/ssr-data-plugin`**.
 
 ---
 

@@ -273,46 +273,35 @@ A second platform-specific constraint: do **not** override `resolve.conditions` 
 
 ### Same flow in Angular 22
 
-The hydration contract is identical for Angular 22, but the router-side wiring uses **`provideRealRouterFactory`** instead of `provideRealRouter`. Reason: `AngularNodeAppEngine` owns the per-request lifecycle and exposes `REQUEST: InjectionToken<Request | null>`; a single `useValue` router cannot satisfy per-request scope.
+The hydration contract is identical for Angular 22, and each entry point declares its router, as in the flows above. `startServerRouter` in `main.server.ts` starts the router of each server render before Angular creates the application and writes the state it reached to Angular's `TransferState`; `provideClientRouter` in `main.ts` hydrates the browser's router from that state. Both come from `@real-router/angular/ssr`, which takes `@angular/ssr` 22.2.6 or later ([Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) names the versions with Angular's full set of fixes for a client that closes its request early). The configuration `main.ts` and `main.server.ts` share provides no router.
 
 ```ts
-// app.config.ts — shared providers
-import { provideZonelessChangeDetection } from "@angular/core";
-import { provideRealRouterFactory } from "@real-router/angular";
-import { browserPluginFactory } from "@real-router/browser-plugin";
-import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
-
-const baseRouter = createBaseRouter();
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideZonelessChangeDetection(),
-    provideRealRouterFactory({
-      baseRouter,
-      // Function form — server-only plugins differ from client.
-      plugins: (request) =>
-        request
-          ? [ssrDataPluginFactory(loaders)]
-          : [browserPluginFactory(), ssrDataPluginFactory(loaders)],
-      // Per-request deps from cookies (server) or document.cookie (client).
-      deps: (request) => ({
-        currentUser: request
-          ? parseCookies(request.headers.get("cookie") ?? "")
-          : parseCookies(typeof document !== "undefined" ? document.cookie : ""),
-      }),
-    }),
-  ],
-};
-```
-
-```ts
-// main.server.ts — server bootstrap accepts BootstrapContext
+// main.server.ts — the server bootstrap accepts BootstrapContext
+import { mergeApplicationConfig } from "@angular/core";
 import { bootstrapApplication, type BootstrapContext } from "@angular/platform-browser";
+import { startServerRouter } from "@real-router/angular/ssr";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { AppComponent } from "./app.component";
 import { serverConfig } from "./app.config.server";
 
-const bootstrap = (context: BootstrapContext) =>
-  bootstrapApplication(AppComponent, serverConfig, context);
+const baseRouter = createBaseRouter();
+
+const bootstrap = async (context: BootstrapContext) =>
+  bootstrapApplication(
+    AppComponent,
+    mergeApplicationConfig(
+      serverConfig,
+      await startServerRouter(context, {
+        baseRouter,
+        plugins: [ssrDataPluginFactory(loaders)],
+        // The render's Request, or null in a render without one.
+        deps: (request) => ({
+          currentUser: parseCookies(request?.headers.get("cookie") ?? ""),
+        }),
+      }),
+    ),
+    context,
+  );
 
 export default bootstrap;
 ```
@@ -336,9 +325,14 @@ app.use((req, res, next) => {
       response ? writeResponseToNodeResponse(response, res) : next(),
     )
     .catch((error: unknown) => {
-      // Real-Router's CANNOT_ACTIVATE bubbles up from `provideAppInitializer`
-      // → `bootstrapApplication` rejection. Translate to 302 redirect at the
-      // Express layer (Angular SSR has no built-in redirect-on-guard hook).
+      // A closed request gets no answer and logs no error: the client is gone.
+      if (req.signal.aborted) {
+        return;
+      }
+      // A start that rejects rejects `startServerRouter`, the bootstrap
+      // function and `handle()` with the same value. Translate it to a 302
+      // redirect at the Express layer (Angular SSR has no built-in
+      // redirect-on-guard hook).
       if ((error as { code?: string } | null)?.code === "CANNOT_ACTIVATE") {
         res.redirect(302, "/");
         return;
@@ -352,25 +346,35 @@ export const reqHandler = createNodeRequestHandler(app);
 
 ```ts
 // main.ts — client entry
+import { mergeApplicationConfig } from "@angular/core";
 import {
   bootstrapApplication,
   provideClientHydration,
 } from "@angular/platform-browser";
+import { provideClientRouter } from "@real-router/angular/ssr";
+import { browserPluginFactory } from "@real-router/browser-plugin";
+import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
 import { AppComponent } from "./app.component";
 import { appConfig } from "./app.config";
 
-bootstrapApplication(AppComponent, {
-  ...appConfig,
-  providers: [
-    ...(appConfig.providers ?? []),
-    provideClientHydration(), // incremental hydration is on by default since Angular 22
-  ],
-}).catch((err: unknown) => console.error(err));
+bootstrapApplication(
+  AppComponent,
+  mergeApplicationConfig(appConfig, {
+    providers: [
+      provideClientHydration(), // incremental hydration is on by default since Angular 22
+      provideClientRouter({
+        baseRouter: createBaseRouter(),
+        plugins: [browserPluginFactory(), ssrDataPluginFactory(loaders)],
+        deps: { currentUser: parseCookies(document.cookie) },
+      }),
+    ],
+  }),
+).catch((err: unknown) => console.error(err));
 ```
 
-The same hydration invariant holds, but Angular handles it implicitly: the `provideAppInitializer` that `provideRealRouterFactory` registers runs before the first component renders. On the server it awaits `router.start(path)` and writes the serialized state into `TransferState`; on the client it awaits `hydrateRouter(...)` with that state, so `<route-view>` already sees the server's state when Angular claims the server-rendered DOM, and the step that [completes hydration](#completing-hydration) runs after the first render. No external `await hydrateRouter(...)` step needed. For SSG (build-time render), the `ssg-build.ts` script boots the same `server.mjs` in-process on a build-only port and `fetch`-es each URL, then writes static HTML — see [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) for the pattern.
+The same hydration invariant holds, and Angular keeps it without an external step. On the server the router has started, and its state is in `TransferState`, before `bootstrapApplication` runs. On the client the app initializer `provideClientRouter` registers awaits `hydrateRouter(...)` with that state before the first component renders, so `<route-view>` already sees the server's state when Angular claims the server-rendered DOM, and the step that [completes hydration](#completing-hydration) runs after the first render. A start that rejects on the server rejects the bootstrap function before the application exists, so Angular's `ErrorHandler` prints nothing, and `server.ts` answers the rejection's code. For SSG (build-time render), the `ssg-build.ts` script boots the same `server.mjs` in-process on a build-only port and `fetch`-es each URL, then writes static HTML — see [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) for the pattern.
 
-A platform-specific constraint: `@angular/ssr` requires `@angular/router` (a peer dependency of it), with a stub `path: "**"` route to satisfy `@angular/ssr`'s URL matching pipeline; the actual app routing uses Real-Router via `<route-view>`, so `@angular/router` is purely a placeholder. See [Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) for Angular-specific gotchas (`provideRealRouterFactory` vs `provideRealRouter` decision matrix, `BootstrapContext` requirement, `withRoutes` + `withAppShell` shape, `security.allowedHosts: ["localhost"]` requirement).
+A platform-specific constraint: `@angular/ssr` requires `@angular/router` (a peer dependency of it), with a stub `path: "**"` route to satisfy `@angular/ssr`'s URL matching pipeline; the actual app routing uses Real-Router via `<route-view>`, so `@angular/router` is purely a placeholder. See [Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) for Angular-specific gotchas (`startServerRouter` + `provideClientRouter` vs `provideRealRouter` decision matrix, `BootstrapContext` requirement, renders without a request, configuration errors, `withRoutes` + `withAppShell` shape, `security.allowedHosts: ["localhost"]` requirement).
 
 ## What gets serialized
 
@@ -414,7 +418,7 @@ Outside the SSR loader plugins the router does not carry `state.context` across 
 
 The first render has to match the server's HTML, so the router starts on the server's State even when the address shows another one: a page built once and served for `/products?page=2`, a page a CDN caches whatever the query, a hash route the server never receives. With a URL plugin installed, `hydrateRouter` then commits the server's State without writing its URL and puts [`completeHydration()`](./ssr-utils#routercompletehydration) on the router. Called after the UI's first render, it moves the router to the State the address shows, in one navigation that replaces the entry.
 
-The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, and so do Angular's `provideRealRouter` and `provideRealRouterFactory`: an application on an adapter calls nothing. An integration of your own calls it once the UI has rendered; until then the router stays on the server's State under the address the browser opened.
+The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, and so does Angular's `provideRealRouter`, on which `provideClientRouter` builds: an application on an adapter calls nothing. An integration of your own calls it once the UI has rendered; until then the router stays on the server's State under the address the browser opened.
 
 What the rest of the app sees of that navigation; a part not named here sees a navigation like any other:
 

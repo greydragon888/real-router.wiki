@@ -19,9 +19,11 @@ import { cloneRouter } from "@real-router/core/api";
 const router = createRouter<Dependencies>(routes, options, dependencies);
 const clonedRouter = cloneRouter(router, newDependencies?, opts?);
 
-interface CloneOptions {
+interface CloneOptions<Dependencies> {
   // Merged OVER the base router's resolved logger config; omitted keys inherit it
   logger?: Partial<LoggerConfig>;
+  // Merged OVER newDependencies and the base's dependencies, through the same checks
+  dependencyOverrides?: Partial<Dependencies>;
 }
 ```
 
@@ -43,6 +45,13 @@ const tracedRouter = cloneRouter(
   { traceId },
   { logger: { callback: (level, ns, msg) => log(level, traceId, ns, msg) } },
 );
+
+// SSR: forward the application's bag as it is, and add the request's signal over it
+function scopedRouter(req: Request, appDeps: Record<string, unknown>) {
+  return cloneRouter(router, appDeps, {
+    dependencyOverrides: { abortSignal: req.signal },
+  });
+}
 
 // Testing: fresh router with mock dependencies
 const testRouter = cloneRouter(router, { api: mockApi });
@@ -66,19 +75,23 @@ const clonedRouter = cloneRouter(router);
 - **Type**: `Dependencies`
 - **Default**: `undefined` (original router's dependencies are preserved as-is)
 - **Purpose**: Additional dependencies to merge into the clone. Clone dependencies override originals.
-- **Validation**: With [`@real-router/validation-plugin`](validation-plugin) registered, must be a plain object (no arrays, class instances, Maps) and getters are rejected. Without the plugin these checks are skipped (the override is merged as-is).
+- **Validation**: must be a plain object — `null`, an array, a class instance or a `Map` throws `TypeError` `[router] dependencies must be a plain object` — and an own getter throws `[router] dependencies cannot contain getters: "<key>"`. Core judges the bag as you passed it, before the merge. With [`@real-router/validation-plugin`](validation-plugin) registered, the `TypeError` is the plugin's: `[cloneRouter] Invalid dependencies: expected plain object or undefined` and `[cloneRouter] Getters not allowed in dependencies`.
 
 | Value                    | Result                                                     |
 | ------------------------ | ---------------------------------------------------------- |
 | `undefined` / not passed | Clone inherits original's dependencies (shallow copy)      |
 | `{ token: "abc" }`       | Merged on top of original's dependencies (clone overrides) |
+| `{ token: undefined }`   | Changes nothing: a key whose value is `undefined` keeps the original's value |
 
 ### `opts` (optional) — `CloneOptions`
 
-- **Type**: `{ logger?: Partial<LoggerConfig> }`
-- **Default**: `undefined` (the clone's logger is built from the base's resolved config as-is)
-- **Purpose**: per-clone overrides beyond dependencies. The only key is `logger`, merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's.
-- The override is by **config**, not by logger instance: `RouterLogger` is core-internal (only its `{ log, warn, error }` interface is public), so configuration is the whole surface. See [RouterOptions](RouterOptions) for the `LoggerConfig` shape.
+- **Type**: `{ logger?: Partial<LoggerConfig>; dependencyOverrides?: Partial<Dependencies> }`
+- **Default**: `undefined` (the clone's logger is built from the base's resolved config as-is, and its dependencies are the base's merged with `dependencies`)
+- **`logger`**: merged **over** the base's resolved logger config — omitted keys (`level` / `callback` / `callbackIgnoresLevel`) inherit the base. Primary use: an SSR per-request `traceId`, i.e. a fresh `callback` closed over the request id while the level stays the base's.
+  - The override is by **config**, not by logger instance: `RouterLogger` is core-internal (only its `{ log, warn, error }` interface is public), so configuration is the whole surface. See [RouterOptions](RouterOptions) for the `LoggerConfig` shape.
+- **`dependencyOverrides`**: dependencies the clone carries over the `dependencies` argument and the base's. Primary use: code that forwards an application's bag as `dependencies` and adds keys of its own — [`createRequestScope`](ssr-utils) and Angular's `startServerRouter` add the request's `signal` as `abortSignal` this way, so the application's bag reaches the checks as the application passed it.
+  - They pass the same checks as `dependencies`, with core's messages even when `validation-plugin` is registered: no check of the plugin receives them.
+  - They are in place before the clone runs the base's plugin and guard factories again, so a factory reads them through `getDep`.
 
 ## Return Value
 
@@ -93,7 +106,7 @@ const clonedRouter = cloneRouter(router);
 | Root path (`rootPath`) | Yes  | Carried over — a `setRootPath("/app")` on the base re-applies on the clone, so it builds/matches under the same sub-path (SSR sub-path deployments) |
 | Options              | Yes    | Shallow copy, with four substitutions — the options object is frozen, so sharing it is otherwise safe. The clone builds its own logger config (row below), and it inherits the base's **resolved** `urlParamsEncoding`, `limits` and `queryParams` rather than re-reading them, so a non-string value is not coerced a second time, an accessor-backed `limits` bag cannot give the clone a different cap, and a `queryParams` object you change after `createRouter()` cannot give the clone different URLs. A clone's `getOptions()` therefore reports those resolved values where the base still reports what you passed — for `queryParams`, the format names you set and no other key. The `limits` substitution carries only the keys you supplied, so the clone never gains a default you left out |
 | Logger **config**    | Yes    | The clone builds its OWN `RouterLogger` (per-router isolation) but inherits the base's **resolved** config, so a base configured with a `callback`/`level` keeps logging through it on every clone; `opts.logger` merges on top |
-| Dependencies         | Yes    | Shallow copy, merged with provided `dependencies`              |
+| Dependencies         | Yes    | Shallow copy, merged with the `dependencies` argument, then with `opts.dependencyOverrides` |
 | decoders             | Yes    | Shallow copy (function references)                             |
 | encoders             | Yes    | Shallow copy (function references)                             |
 | defaultParams        | Yes    | Shallow copy — per-route param objects shared by reference     |
@@ -121,11 +134,12 @@ const clonedRouter = cloneRouter(router);
 
 ## SSR multi-tenancy — dependency reference sharing
 
-`cloneRouter` merges `base.dependencies` and the override **by shallow spread**:
+`cloneRouter` copies `base.dependencies` and merges the `dependencies` argument, then `opts.dependencyOverrides`, over the copy **shallowly**, key by key:
 
 ```typescript
-// internal
-const mergedDeps = { ...sourceDeps, ...dependencies };
+// internal, in effect — each bag passes the dependency checks first,
+// and a key whose value is undefined changes nothing
+const mergedDeps = { ...sourceDeps, ...dependencies, ...opts?.dependencyOverrides };
 ```
 
 Top-level keys are new objects, but **values are shared by reference**. A `Map`, `Set`, class instance, function, or nested plain object in `base.dependencies` is the **same instance** in every clone. Mutating it from one clone is visible in the base and in every sibling clone.
@@ -144,7 +158,8 @@ Place values in `base.dependencies` by their lifecycle:
 | Where                                    | Examples                                              | Sharing semantics                                              |
 | ---------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- |
 | `base.dependencies` (createRouter)       | DB client, connection pool, logger, config, feature flags | Shared by reference across all clones — **process-wide pooling depends on it** |
-| Override (`cloneRouter`'s 2nd arg)       | `currentUser`, `traceId`, `sessionId`, `requestId`    | Fresh per call; applied last in the merge — wins over base keys |
+| Override (`cloneRouter`'s 2nd arg)       | `currentUser`, `traceId`, `sessionId`, `requestId`    | Fresh per call; applied over the base's keys — wins over them  |
+| `opts.dependencyOverrides` (3rd arg)     | Keys code adds to an application's bag — `abortSignal` in `createRequestScope` and Angular's `startServerRouter` | Fresh per call; applied last — wins over the 2nd arg and the base |
 | `deps` of [`createRequestScope`](ssr-utils) | Same as above + automatic `abortSignal` injection | Fresh per request                                              |
 
 Cross-request data leaks are **only possible** when per-request mutable state is incorrectly placed in `base.dependencies`. The override slot is the safe channel.
@@ -179,24 +194,25 @@ For Node `http.IncomingMessage` / Web `Request`, prefer [`createRequestScope`](s
 | Condition                       | Error                   | Description                                                                         |
 | ------------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
 | Source router is disposed       | `RouterError(DISPOSED)` | Cannot clone a disposed router — **always enforced**                                |
-| `dependencies` is not plain obj | `TypeError`             | Arrays, class instances, Maps rejected — only with `@real-router/validation-plugin` |
-| Getter in `dependencies`        | `TypeError`             | Getters not allowed — only with `@real-router/validation-plugin`                    |
+| `dependencies` is not plain obj | `TypeError`             | `null`, arrays, class instances, Maps rejected — `[router] dependencies must be a plain object`, or the plugin's message with `@real-router/validation-plugin` |
+| Getter in `dependencies`        | `TypeError`             | Getters rejected — `[router] dependencies cannot contain getters: "<key>"`, or the plugin's message with `@real-router/validation-plugin` |
+| The same in `opts.dependencyOverrides` | `TypeError`      | Core's messages, with or without the plugin                                          |
 
-> Only the disposed-router check is always active. The `dependencies` shape checks run when [`@real-router/validation-plugin`](validation-plugin) is registered; without it an invalid `dependencies` override is merged as-is (the core invariant guard only rejects a value that is still non-plain *after* the shallow merge). `structuredClone` is **not** used on dependencies or `defaultParams`, so there is no `DataCloneError`.
+> Every check here is always active: core judges each bag as you passed it, before the merge. [`@real-router/validation-plugin`](validation-plugin) changes only the message for the `dependencies` argument. `structuredClone` is **not** used on dependencies or `defaultParams`, so there is no `DataCloneError`.
 
 ```typescript
 // Disposed router
 router.dispose();
 cloneRouter(router); // RouterError: DISPOSED
 
-// Invalid dependencies — throws only with @real-router/validation-plugin registered
-cloneRouter(router, [1, 2, 3]); // TypeError: expected plain object
-cloneRouter(router, new Map()); // TypeError: expected plain object
+// Invalid dependencies
+cloneRouter(router, [1, 2, 3]); // TypeError: [router] dependencies must be a plain object
+cloneRouter(router, new Map()); // TypeError: [router] dependencies must be a plain object
 
-// Getter in dependencies — throws only with @real-router/validation-plugin registered
+// Getter in dependencies
 const deps = {};
 Object.defineProperty(deps, "token", { get: () => "secret" });
-cloneRouter(router, deps); // TypeError: Getters not allowed
+cloneRouter(router, deps); // TypeError: [router] dependencies cannot contain getters: "token"
 ```
 
 ## Related

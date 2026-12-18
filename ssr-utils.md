@@ -220,7 +220,7 @@ With a URL plugin and an address that shows another State, `hydrateRouter` puts 
 
 ### `router.completeHydration()`
 
-The step that ends hydration. `hydrateRouter` adds it when a URL plugin is installed and the address shows another State than the server's: the router then shows the server's State under the address the browser opened, and this moves it to the State the address shows. The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, as do Angular's `provideRealRouter` and `provideRealRouterFactory`; an integration of your own calls it once the UI has rendered ([SSR Hydration](./SSR-Hydration#completing-hydration)).
+The step that ends hydration. `hydrateRouter` adds it when a URL plugin is installed and the address shows another State than the server's: the router then shows the server's State under the address the browser opened, and this moves it to the State the address shows. The `<RouterProvider>` of the React, Preact, Solid, Vue and Svelte adapters calls it after its first render, as does Angular's `provideRealRouter`, on which `provideClientRouter` builds; an integration of your own calls it once the UI has rendered ([SSR Hydration](./SSR-Hydration#completing-hydration)).
 
 <!-- doc-code: skip — a signature listing, not a program -->
 ```typescript
@@ -372,7 +372,7 @@ declare function createRequestScope<D extends DefaultDependencies = DefaultDepen
 | --- | --- | --- |
 | `request` | `RequestLike` | Anything whose `signal` is an `AbortSignal`: a Web `Request`, or Node's `http.IncomingMessage` through its `req.signal` |
 | `base` | `Router<D>` | The base/template router to clone per request |
-| `deps` | `Partial<D>` | Per-request dependency overrides, merged over `base`'s dependencies. The request's `signal` is injected as `abortSignal` and wins over any caller-supplied value |
+| `deps` | `Partial<D>` | Per-request dependency overrides, merged over `base`'s dependencies: a plain object of values, or `undefined` for none. Any other value — `null`, a `Map`, an array, a class instance — throws `TypeError` `[router] dependencies must be a plain object`, and an own getter throws `[router] dependencies cannot contain getters: "<key>"`, before a clone is built; with `validation-plugin` on `base`, the `TypeError` is the plugin's. The request's `signal` goes in as `abortSignal` through `cloneRouter`'s `dependencyOverrides` and wins over an `abortSignal` in `deps` |
 
 **Returns:** `RequestScope<D>` — `{ router, signal, dispose }`, plus an
 async-disposal member holding the same function as `dispose`. Its key is a
