@@ -273,7 +273,7 @@ A second platform-specific constraint: do **not** override `resolve.conditions` 
 
 ### Same flow in Angular 22
 
-The hydration contract is identical for Angular 22, and each entry point declares its router, as in the flows above. `startServerRouter` in `main.server.ts` starts the router of each server render before Angular creates the application and writes the state it reached to Angular's `TransferState`; `provideClientRouter` in `main.ts` hydrates the browser's router from that state. Both come from `@real-router/angular/ssr`, which takes `@angular/ssr` 22.2.6 or later ([Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) names the versions with Angular's full set of fixes for a client that closes its request early). The configuration `main.ts` and `main.server.ts` share provides no router.
+The hydration contract is identical for Angular 22, and each entry point declares its router, as in the flows above. `startServerRouter` in `main.server.ts` starts the router of each server render before Angular creates the application and writes the state it reached to Angular's `TransferState`; `provideClientRouter` in `main.ts` hydrates the browser's router from that state. Both come from `@real-router/angular/ssr`, which takes `@angular/ssr` 22.2.6 or later ([Angular Integration — Server-Side Rendering](./Angular-Integration#server-side-rendering) names the versions with Angular's full set of fixes for a client that closes its request early). The configuration `main.ts` and `main.server.ts` share provides no router. It does provide `provideClientHydration()`: without it in the server's configuration, the server writes no hydration data, and the browser renders the page again.
 
 ```ts
 // main.server.ts — the server bootstrap accepts BootstrapContext
@@ -345,12 +345,9 @@ export const reqHandler = createNodeRequestHandler(app);
 ```
 
 ```ts
-// main.ts — client entry
+// main.ts — client entry; appConfig provides provideClientHydration()
 import { mergeApplicationConfig } from "@angular/core";
-import {
-  bootstrapApplication,
-  provideClientHydration,
-} from "@angular/platform-browser";
+import { bootstrapApplication } from "@angular/platform-browser";
 import { provideClientRouter } from "@real-router/angular/ssr";
 import { browserPluginFactory } from "@real-router/browser-plugin";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
@@ -361,7 +358,6 @@ bootstrapApplication(
   AppComponent,
   mergeApplicationConfig(appConfig, {
     providers: [
-      provideClientHydration(), // incremental hydration is on by default since Angular 22
       provideClientRouter({
         baseRouter: createBaseRouter(),
         plugins: [browserPluginFactory(), ssrDataPluginFactory(loaders)],

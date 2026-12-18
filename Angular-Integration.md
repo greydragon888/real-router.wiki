@@ -733,7 +733,7 @@ The anchor still renders correctly (without an `href`) -- only the log is noisy.
 
 ## Server-Side Rendering
 
-An application `@angular/ssr` renders declares its router in each entry point, as the SSR entries of the other adapters do: `startServerRouter` in `main.server.ts` starts the router of each server render before Angular creates the application, and `provideClientRouter` in `main.ts` provides the browser's. Both come from `@real-router/angular/ssr`, and the configuration `main.ts` and `main.server.ts` share provides no router. `provideRealRouter(router)` is the provider of an SPA; the two functions provide their routers through it, so all three give the same `ROUTER`, `NAVIGATOR` and `ROUTE` tokens.
+An application `@angular/ssr` renders declares its router in each entry point, as the SSR entries of the other adapters do: `startServerRouter` in `main.server.ts` starts the router of each server render before Angular creates the application, and `provideClientRouter` in `main.ts` provides the browser's. Both come from `@real-router/angular/ssr`, and the configuration `main.ts` and `main.server.ts` share provides no router. It does provide `provideClientHydration()`: a server render writes hydration data only when its own configuration has the provider, and without that data the browser renders the page again. `provideRealRouter(router)` is the provider of an SPA; the two functions provide their routers through it, so all three give the same `ROUTER`, `NAVIGATOR` and `ROUTE` tokens.
 
 **Peer dependency.** `@angular/ssr` is an optional peer, from 22.2.6 — the first release that handles a rejection of the bootstrap function when the client went away before the render; before it, that rejection, `startServerRouter`'s among them, can reach `unhandledRejection`. Angular's full set of fixes for a client that closes its request early is `@angular/ssr` 22.3.1 with `@angular/core` 22.3.2.
 
@@ -750,6 +750,7 @@ An application `@angular/ssr` renders declares its router in each entry point, a
 ```ts
 // app.config.ts — the configuration main.ts and main.server.ts share; it provides no router
 import { Component, provideZonelessChangeDetection, type ApplicationConfig } from "@angular/core";
+import { provideClientHydration } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 
 @Component({ selector: "ng-router-stub", template: "" })
@@ -758,6 +759,10 @@ class NgRouterStub {}
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
+    // Here, not in main.ts: the server writes hydration data only when its
+    // own configuration has the provider. Incremental hydration is on by
+    // default since Angular 22.
+    provideClientHydration(),
     // Stub Angular Router config — required for @angular/ssr URL matching.
     // Real-Router does the actual app routing via <route-view>.
     provideRouter([{ path: "**", component: NgRouterStub }]),
@@ -820,10 +825,7 @@ export default bootstrap;
 ```ts
 // main.ts — the browser's router, hydrated from the server's state
 import { mergeApplicationConfig } from "@angular/core";
-import {
-  bootstrapApplication,
-  provideClientHydration,
-} from "@angular/platform-browser";
+import { bootstrapApplication } from "@angular/platform-browser";
 import { provideClientRouter } from "@real-router/angular/ssr";
 import { browserPluginFactory } from "@real-router/browser-plugin";
 import { ssrDataPluginFactory } from "@real-router/ssr-data-plugin";
@@ -837,7 +839,6 @@ bootstrapApplication(
   AppComponent,
   mergeApplicationConfig(appConfig, {
     providers: [
-      provideClientHydration(), // incremental hydration is on by default since Angular 22
       provideClientRouter({
         baseRouter: createBaseRouter(),
         plugins: [browserPluginFactory(), ssrDataPluginFactory(loaders)],
@@ -890,7 +891,7 @@ Two applications from one `provideClientRouter` call are not supported: the rout
 
 1. **Per-request `cloneRouter` isolation** — 10+ concurrent requests for `/users/:id` return distinct correct payloads with no state bleed.
 2. **Cookie-based DI through `deps(request)`** — `currentUser` derived per-request from `request.headers.get("cookie")` flows into `canActivate` guards via `getDep("currentUser")`.
-3. **`@defer` lazy hydration** — Reviews component hydrates on viewport, RelatedItems on hover; each downloads its own JS chunk on demand. Incremental hydration, on by default under `provideClientHydration()` since Angular 22, integrates with `provideClientRouter` cleanly.
+3. **`@defer` incremental hydration** — the server renders the `@defer` blocks that have a hydrate trigger; the browser hydrates Reviews on interaction and RelatedItems on hover, each from its own JS chunk, and replays the click that started the hydration. Incremental hydration, on by default under `provideClientHydration()` since Angular 22, integrates with `provideClientRouter` cleanly.
 4. **SSR-only loader contract** — `ssr-data-plugin` intercepts `router.start()`, NOT `router.navigate()`. After hydration, CSR navigations via `realLink` do NOT re-run loaders unless `invalidate(router, "data")` marked the data stale. Same contract as Vue/Solid/Svelte.
 5. **`canActivate` guard in SSR context** — guards run during the server-side start; a refusal rejects `startServerRouter` with `CANNOT_ACTIVATE` → `handle()` rejects → the `.catch` in `server.ts` → 302 redirect.
 6. **Static path generation for SSG** — `getStaticPaths(baseRouter, entries)` enumerates leaf routes; build script boots `server.mjs` in-process on a build-only port and `fetch`-es each URL to capture HTML.
@@ -905,10 +906,10 @@ Two applications from one `provideClientRouter` call are not supported: the rout
 
 ### Working examples
 
-- [`examples/web/angular/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr) — Classical SSR with Express + AngularNodeAppEngine, cookie-based DI, auth guards, nested loaders. **50 e2e scenarios.**
-- [`examples/web/angular/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-mixed) — Mixed SSR/CSR routes — server-rendered + CSR-only in the same app. **9 e2e scenarios.**
-- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with `@defer (on viewport)` for Reviews + `@defer (on hover)` for RelatedItems + incremental hydration. **24 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
-- [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **24 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr) — Classical SSR with Express + AngularNodeAppEngine, cookie-based DI, auth guards, nested loaders. **51 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr-mixed/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-mixed) — Mixed SSR/CSR routes — server-rendered + CSR-only in the same app. **10 e2e scenarios.**
+- [`examples/web/angular/ssr-examples/ssr-streaming/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssr-streaming) — Streaming SSR with incremental hydration: the server renders the `@defer` blocks that have a hydrate trigger, and the browser hydrates Reviews on interaction and RelatedItems on hover. **23 e2e scenarios.** See [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) for the model comparison.
+- [`examples/web/angular/ssr-examples/ssg/`](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/ssr-examples/ssg) — Static site generation via in-process `AngularNodeAppEngine` + `getStaticPaths()` + sirv preview. **25 e2e scenarios.**
 
 `ssr/e2e/ssr-boundaries.spec.ts` covers `<client-only>` and `<server-only>`.
 

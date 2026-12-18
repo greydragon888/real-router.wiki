@@ -397,20 +397,22 @@ An Angular 22 port of this example lives at [`examples/web/angular/ssr-examples/
 | --- | --- | --- |
 | Streaming primitive | `renderToReadableStream` (Web Streams) | `AngularNodeAppEngine.handle(req)` → `Response.body` (`ReadableStream`) + `writeResponseToNodeResponse` bridge to Node `res` |
 | Deferred-data API | `useMemo(() => fetchX())` + `use(promise)` | `@defer (on viewport\|hover\|interaction\|idle\|timer)` template blocks with `@placeholder` / `@loading` / `@error` |
-| `<Suspense>` semantics in SSR | Non-blocking — emits fallback marker, real content follows in a later chunk | `@placeholder` content shipped server-side; the real component is downloaded as a separate JS chunk and hydrated when the trigger fires (viewport, hover, interaction, idle, timer) |
-| Selective hydration | Yes — hydrates resolved islands as chunks arrive | **Yes** — `provideClientHydration()`, which enables incremental hydration by default since Angular 22, + `hydrate on <trigger>` syntax. Each `@defer` block hydrates independently on its trigger; the rest of the tree hydrates eagerly |
+| `<Suspense>` semantics in SSR | Non-blocking — emits fallback marker, real content follows in a later chunk | A `@defer` block with a hydrate trigger is rendered server-side, and its component, downloaded as a separate JS chunk, hydrates when that trigger fires; a block without one ships its `@placeholder`, and the browser renders the block on its trigger |
+| Selective hydration | Yes — hydrates resolved islands as chunks arrive | **Yes** — `provideClientHydration()` in the configuration the server and the browser share, which enables incremental hydration by default since Angular 22, + `hydrate on <trigger>` syntax. Each `@defer` block hydrates independently on its trigger; the rest of the tree hydrates eagerly |
 | Network model | Streaming (chunked HTTP) | Streaming HTTP + lazy JS chunks per `@defer` block |
 | Error boundary | `componentDidCatch` (class component) | `@error { ... }` branch in `@defer` blocks |
 | Hydration script | Inlined automatically by `renderToReadableStream` | Inlined automatically by `@angular/ssr` |
 
-What this means in practice: the streamed HTML body for `/products/1` contains the **critical** product info (name, price, description) plus the `@placeholder` blocks for Reviews and RelatedItems. The browser receives the response, hydrates the eager parts, and then:
+What this means in practice: the HTML body for `/products/1` contains the **critical** product info (name, price, description) plus the content of the `@defer` blocks that have a hydrate trigger, Reviews and RelatedItems among them; the blocks without one come as their `@placeholder`. The browser receives the response, hydrates the eager parts, and then:
 
-- The `@defer (on viewport)` block for Reviews fires its `IntersectionObserver` immediately if the placeholder is in viewport at hydration time → downloads the Reviews chunk → hydrates → `reviews-section` replaces `reviews-fallback`. If the placeholder is below the fold, the trigger fires when the user scrolls.
-- The `@defer (on hover)` block for RelatedItems waits for an actual `mouseenter` event on the placeholder → downloads the RelatedItems chunk → hydrates → `related-section` replaces `related-fallback`.
+- The Reviews block (`hydrate on interaction`) stays dehydrated until the first click or keydown inside it → downloads the Reviews chunk → hydrates → event replay hands that click to the component.
+- The RelatedItems block (`hydrate on hover`) waits for the pointer to move over it → downloads the RelatedItems chunk → hydrates.
 
-The HTTP-level proof in the example's e2e suite checks the raw response body for the **placeholders** (`reviews-fallback`, `related-fallback`) plus the absence of the **resolved sections** (`reviews-section`, `related-section`); browser-level tests then assert that the resolved sections appear after viewport / hover triggers fire.
+Hydrate triggers apply to the first load only: a client render of a block shows its `@placeholder` and runs its regular trigger.
 
-This model is most similar to React 19's selective hydration in spirit, but the trigger granularity is **explicit and per-block** (declared in template syntax via `@defer (on <trigger>)`) rather than implicit per-Suspense-boundary. The trade-off: more upfront declaration, more predictable hydration timing, no out-of-order placeholder swap (the placeholder DOM is replaced atomically when its block hydrates, not progressively as chunks arrive).
+The HTTP-level proof in the example's e2e suite checks the raw response body for the content of the blocks that have a hydrate trigger (`reviews-section`, `related-section`), the placeholders of the rest and the hydration data (`ngh`, `__nghData__`, the event dispatch contract); browser-level tests then assert that each block's chunk loads only when its hydrate trigger fires.
+
+This model is most similar to React 19's selective hydration in spirit, but the trigger granularity is **explicit and per-block** (declared in template syntax via `@defer (hydrate on <trigger>)`) rather than implicit per-Suspense-boundary. The trade-off: more upfront declaration, more predictable hydration timing, no out-of-order placeholder swap (a server-rendered block hydrates in place when its trigger fires; nothing arrives progressively).
 
 The reasoning behind documenting Angular's per-defer-block model (rather than aliasing it with React/Vue Suspense semantics) is the same as for Vue/Svelte: framework choice is a load-bearing constraint, and the right router posture is to delegate to native primitives — `@defer`, incremental hydration, `AngularNodeAppEngine` — instead of inventing wrappers. **Standalone Angular SSR with view-agnostic routing through native Angular primitives.**
 
