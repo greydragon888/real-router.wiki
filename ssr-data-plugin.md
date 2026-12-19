@@ -785,7 +785,7 @@ Each plugin owns its own claims — `data` / `ssrDataMode` / `ssrDataDeferred` /
 - `invalidate(router, "data")` re-runs only `ssr-data-plugin`'s loader; that navigation's `state.context.rsc` stays absent unless `invalidate(router, "rsc")` was also called, because `state.context` is rebuilt empty for every navigation.
 - Teardown of one plugin doesn't touch the other's claims — independent unsubscribe lifecycle.
 - During hydration each plugin checks the payload against its own namespace and warns under its own context, so a client that registers both gets one line per plugin for a payload neither uses.
-- Composition is verified by `rsc-server-plugin`'s property tests (invariants 14-15) and the `composition-with-rsc.test.ts` functional anchor in `ssr-data-plugin`.
+- Composition is verified by `rsc-server-plugin`'s property tests (invariants 14-15) and the `composition-with-ssr-data.test.ts` functional anchor in `rsc-server-plugin`, which runs both plugins on one router.
 
 See [@real-router/rsc-server-plugin](./rsc-server-plugin) for the RSC payload side, and [RSC Integration](./RSC-Integration) for the React-side hydration pattern.
 
