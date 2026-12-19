@@ -688,15 +688,15 @@ The async-guards examples add patterns not covered by combined: guard state togg
 | [vue/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/async-guards/tests)       | `router.test.ts` (6 tests) | `components.test.ts` (3 tests)  |
 | [svelte/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/async-guards/tests) | `router.test.ts` (6 tests) | `components.test.ts` (3 tests)  |
 
-The auth-guards examples add patterns not covered by combined or async-guards: `forwardTo` redirect testing, logout flow (reverse route tree swap), and 404 after route tree change.
+The auth-guards examples add patterns not covered by combined or async-guards: `forwardTo` redirect testing, logout flow (reverse route tree swap), 404 after route tree change, and the return after sign-in — a signed-out visitor sent to the login page with the address in `?returnTo`, and the page reopened after it.
 
-|                                                                                                                  | Unit Tests                 | Integration Tests               |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------- |
-| [react/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/react/auth-guards/tests)   | `router.test.ts` (8 tests) | `components.test.tsx` (5 tests) |
-| [preact/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/auth-guards/tests) | `router.test.ts` (8 tests) | `components.test.tsx` (5 tests) |
-| [solid/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/auth-guards/tests)   | `router.test.ts` (8 tests) | `components.test.tsx` (4 tests) |
-| [vue/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/auth-guards/tests)       | `router.test.ts` (9 tests) | `components.test.ts` (4 tests)  |
-| [svelte/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/auth-guards/tests) | `router.test.ts` (8 tests) | `components.test.ts` (5 tests)  |
+|                                                                                                                      | Unit Tests                  | Integration Tests               |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------- |
+| [react/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/react/auth-guards/tests)   | `router.test.ts` (17 tests) | `components.test.tsx` (4 tests) |
+| [preact/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/auth-guards/tests) | `router.test.ts` (17 tests) | `components.test.tsx` (4 tests) |
+| [solid/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/auth-guards/tests)   | `router.test.ts` (17 tests) | `components.test.tsx` (4 tests) |
+| [vue/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/auth-guards/tests)       | `router.test.ts` (17 tests) | `components.test.ts` (4 tests)  |
+| [svelte/auth-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/auth-guards/tests) | `router.test.ts` (17 tests) | `components.test.ts` (4 tests)  |
 
 The dynamic-routes examples add patterns not covered by other scenarios: incremental `add()` / `remove()`, nested children management, and feature flag toggles.
 

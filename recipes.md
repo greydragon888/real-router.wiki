@@ -359,7 +359,7 @@ Block navigation to protected routes and redirect to login.
 
 ```typescript
 import { createRouter } from "@real-router/core";
-import { getLifecycleApi } from "@real-router/core/api";
+import { getLifecycleApi, getPluginApi } from "@real-router/core/api";
 
 // The login route declares the query name: { name: "login", path: "/login?returnTo" }
 const router = createRouter(routes, {}, { authService });
@@ -369,18 +369,27 @@ const lifecycle = getLifecycleApi(router);
 lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
   const auth = getDep("authService");
   if (!auth.isAuthenticated()) {
-    // Navigate to login after guard rejects; returnTo travels in the query channel
-    setTimeout(() => router.navigate("login", {}, { returnTo: toState.name }), 0);
+    // The navigation started here supersedes this one, start()'s included, so a
+    // deep link reaches login too. returnTo carries the address, path and query
+    void router.navigate("login", {}, { returnTo: toState.path });
     return false;
   }
   return true;
 });
 
-// After login: return to original route
+// After login: return to the address the user asked for, replacing the login page's entry
 async function handleLogin(credentials: Credentials) {
   await authService.login(credentials);
-  const returnTo = String(router.getState()?.search.returnTo ?? "home");
-  router.navigate(returnTo);
+  const returnTo = router.getState()?.search.returnTo;
+  // Matched against the router's own routes, so the address cannot lead out of the app
+  const target =
+    typeof returnTo === "string" ? getPluginApi(router).matchPath(returnTo) : undefined;
+
+  if (target) {
+    await router.navigate(target.name, target.params, target.search, { replace: true });
+  } else {
+    await router.navigate("home", {}, undefined, { replace: true });
+  }
 }
 ```
 
