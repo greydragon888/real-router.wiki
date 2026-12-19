@@ -819,6 +819,8 @@ The [data-loading examples](https://github.com/greydragon888/real-router/tree/ma
 
 Server-rendered with a store: [ssr-store](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) (React) — [Store-Backed Data](#store-backed-data) above.
 
+Nested routes with data at every level: [nested-data](https://github.com/greydragon888/real-router/tree/master/examples/web/react/nested-data) (React). A plugin loads the data of each segment in `toState.transition.segments.activated` once the navigation commits, so a deep link to `/orders/2/payments` loads the list, the order and its payments, another tab loads only the tab, and a segment's load is aborted when a later commit deactivates it.
+
 A list its query loads: [search-list](https://github.com/greydragon888/real-router/tree/master/examples/web/react/search-list) (React). `searchSchema` validates `?q`, `?page` and `?sort`, and `onNavigate` loads them on the hook's `signal`, which the next navigation that commits aborts. The previous rows stay on the screen until the next arrive, and the search input navigates once typing pauses, adding a history entry for the first query only.
 
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
