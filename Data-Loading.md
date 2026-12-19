@@ -819,4 +819,6 @@ The [data-loading examples](https://github.com/greydragon888/real-router/tree/ma
 
 Server-rendered with a store: [ssr-store](https://github.com/greydragon888/real-router/tree/master/examples/web/react/ssr-examples/ssr-store) (React) — [Store-Backed Data](#store-backed-data) above.
 
+A list its query loads: [search-list](https://github.com/greydragon888/real-router/tree/master/examples/web/react/search-list) (React). `searchSchema` validates `?q`, `?page` and `?sort`, and `onNavigate` loads them on the hook's `signal`, which the next navigation that commits aborts. The previous rows stay on the screen until the next arrive, and the search input navigates once typing pauses, adding a history entry for the first query only.
+
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
