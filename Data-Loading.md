@@ -50,7 +50,7 @@ This means your fetching solution must work **outside the UI layer**. Libraries 
 
 ## Simple Approach
 
-The minimal pattern is a small plugin, a shared microstore, and `loadData` in route config. The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) build the same flow from stock plugins instead: a route's `onEnter` hook ([lifecycle-plugin](./lifecycle-plugin)) fetches into a shared microstore, its `onLeave` aborts a fetch still in flight, and its `preload` ([preload-plugin](./preload-plugin)) fetches ahead when a link to the route is hovered or touched.
+The minimal pattern is a small plugin, a shared microstore, and `loadData` in route config. The [data-loading examples](https://github.com/greydragon888/real-router/tree/master/examples/web/react/data-loading) build the same flow from stock plugins instead: a route's `onNavigate` hook ([lifecycle-plugin](./lifecycle-plugin)) fetches into a shared microstore on the `signal` the plugin hands it, which the next navigation that commits aborts, and its `preload` ([preload-plugin](./preload-plugin)) fetches ahead when a link to the route is hovered or touched. The hook skips what the store already holds and waits for a preload still in flight, so the click after a hover sends no second request.
 
 ### Route config with `loadData`
 
