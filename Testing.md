@@ -682,11 +682,11 @@ The async-guards examples add patterns not covered by combined: guard state togg
 
 |                                                                                                                    | Unit Tests                 | Integration Tests               |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------- | ------------------------------- |
-| [react/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/react/async-guards/tests)   | `router.test.ts` (6 tests) | `components.test.tsx` (3 tests) |
-| [preact/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/async-guards/tests) | `router.test.ts` (6 tests) | `components.test.tsx` (3 tests) |
-| [solid/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/async-guards/tests)   | `router.test.ts` (6 tests) | `components.test.tsx` (3 tests) |
-| [vue/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/async-guards/tests)       | `router.test.ts` (6 tests) | `components.test.ts` (3 tests)  |
-| [svelte/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/async-guards/tests) | `router.test.ts` (6 tests) | `components.test.ts` (3 tests)  |
+| [react/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/react/async-guards/tests)   | `router.test.ts` (7 tests) | `components.test.tsx` (3 tests) |
+| [preact/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/async-guards/tests) | `router.test.ts` (7 tests) | `components.test.tsx` (3 tests) |
+| [solid/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/async-guards/tests)   | `router.test.ts` (7 tests) | `components.test.tsx` (3 tests) |
+| [vue/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/async-guards/tests)       | `router.test.ts` (7 tests) | `components.test.ts` (3 tests)  |
+| [svelte/async-guards](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/async-guards/tests) | `router.test.ts` (7 tests) | `components.test.ts` (3 tests)  |
 
 The auth-guards examples add patterns not covered by combined or async-guards: `forwardTo` redirect testing, logout flow (reverse route tree swap), 404 after route tree change, and the return after sign-in — a signed-out visitor sent to the login page with the address in `?returnTo`, and the page reopened after it.
 
@@ -703,20 +703,20 @@ The dynamic-routes examples add patterns not covered by other scenarios: increme
 |                                                                                                                        | Unit Tests                 | Integration Tests               |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------- |
 | [react/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/react/dynamic-routes/tests)   | `router.test.ts` (6 tests) | `components.test.tsx` (2 tests) |
-| [preact/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/dynamic-routes/tests) | `router.test.ts` (5 tests) | `components.test.tsx` (3 tests) |
-| [solid/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/dynamic-routes/tests)   | `router.test.ts` (5 tests) | `components.test.tsx` (3 tests) |
+| [preact/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/dynamic-routes/tests) | `router.test.ts` (6 tests) | `components.test.tsx` (2 tests) |
+| [solid/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/dynamic-routes/tests)   | `router.test.ts` (6 tests) | `components.test.tsx` (2 tests) |
 | [vue/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/dynamic-routes/tests)       | `router.test.ts` (6 tests) | `components.test.ts` (2 tests)  |
 | [svelte/dynamic-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/dynamic-routes/tests) | `router.test.ts` (6 tests) | `components.test.ts` (2 tests)  |
 
 The nested-routes examples add patterns not covered by other scenarios: nested `RouteView` rendering, submenu appearance, active class on ancestor links, and breadcrumbs via `getChain()`.
 
-|                                                                                                                      | Unit Tests                 | Integration Tests               |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------- |
-| [react/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/react/nested-routes/tests)   | `router.test.ts` (4 tests) | `components.test.tsx` (8 tests) |
-| [preact/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/nested-routes/tests) | `router.test.ts` (4 tests) | `components.test.tsx` (8 tests) |
-| [solid/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/nested-routes/tests)   | `router.test.ts` (4 tests) | `components.test.tsx` (8 tests) |
-| [vue/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/nested-routes/tests)       | `router.test.ts` (4 tests) | `components.test.ts` (8 tests)  |
-| [svelte/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/nested-routes/tests) | `router.test.ts` (4 tests) | `components.test.ts` (8 tests)  |
+|                                                                                                                          | Unit Tests                 | Integration Tests                |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------- | -------------------------------- |
+| [react/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/react/nested-routes/tests)   | `router.test.ts` (4 tests) | `components.test.tsx` (10 tests) |
+| [preact/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/nested-routes/tests) | `router.test.ts` (4 tests) | `components.test.tsx` (10 tests) |
+| [solid/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/nested-routes/tests)   | `router.test.ts` (4 tests) | `components.test.tsx` (10 tests) |
+| [vue/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/nested-routes/tests)       | `router.test.ts` (4 tests) | `components.test.ts` (10 tests)  |
+| [svelte/nested-routes](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/nested-routes/tests) | `router.test.ts` (4 tests) | `components.test.ts` (10 tests)  |
 
 The error-handling examples add patterns not covered by other scenarios: `try/catch` with `RouterError`, custom error logger plugin (`onTransitionError` / `onTransitionCancel`), and fire-and-forget navigation.
 
