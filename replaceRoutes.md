@@ -92,7 +92,7 @@ Since this is not merely a preference: `clear()` refuses while a state is commit
 | Condition | Error | Message |
 | ------------------ | ------------- | ------------------------------------------------------- |
 | Router disposed | `RouterError` | `DISPOSED` |
-| Route not object | `TypeError` | `[router.addRoute] Route must be an object, got {type}` |
+| Route not object | `TypeError` | `[router] route must be a non-array object` — **bare core too** |
 | Name not string | `TypeError` | `[router.addRoute] Route name must be a string, got {type}` — **bare core too** |
 | Path not string | `TypeError` | `[router.addRoute] Route path must be a string, got {type}` |
 | Whitespace in path | `Error` | `[router.addRoute] whitespace not allowed` |

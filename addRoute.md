@@ -177,7 +177,7 @@ routesApi.add({
 | -------------------------------- | ------------- | -------------------------------------------------------------- | ---------- |
 | Router disposed                  | `RouterError` | `DISPOSED`                                              | ✅ always  |
 | Reentrant CRUD (from `subscribeChanges`) | `RouterError` | `REENTRANT_TREE_MUTATION`                             | ✅ always  |
-| Route not object                 | `TypeError`   | `[router.addRoute] Route must be an object, got {type}`        | plugin     |
+| Route not object                 | `TypeError`   | `[router] route must be a non-array object`                    | ✅ always  |
 | Name not string                  | `TypeError`   | `[router.addRoute] Route name must be a string, got {type}`    | ✅ always  |
 | Dotted route name                | `TypeError`   | `[router.addRoute] Route name "{name}" cannot contain dots. Use children array or { parent } option in addRoute() instead.` | ✅ always |
 | Reserved `@@` route name         | `Error`       | `[router.addRoute] Route name "{name}" uses the reserved "@@" prefix` | ✅ always |

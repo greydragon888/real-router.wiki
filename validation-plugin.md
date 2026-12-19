@@ -57,7 +57,7 @@ await router.start("/");
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation; warns once per bag when a `defaultParams` / `defaultSearch` bag changed after registration, on the next `navigateToDefault` — which still uses the copy the router took at construction |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
 | Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
-| Retrospective | Existing route tree integrity, `forwardTo` consistency, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
+| Retrospective | `forwardTo` consistency, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.
 
@@ -107,11 +107,10 @@ router.usePlugin(validationPlugin());
 // does not exist in tree (source route: "a")
 ```
 
-Duplicate route names are **not** an example of this — core rejects them at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
+Route structure is **not** an example of this — core rejects a duplicate, nameless or dotted route name and a `forwardTo` cycle at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
 
 The retrospective pass validates:
 
-- Existing route tree integrity (structure; duplicates are core's job, see above)
 - `forwardTo` target existence and param compatibility
 - Decoders/encoders are synchronous — an async one registered before `usePlugin` is refused here, as `add`, `replace` and `update` refuse it once the plugin is installed
 - Resolved limits are integers
