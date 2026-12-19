@@ -188,12 +188,15 @@ it("loads data into the store after navigation", async () => {
   vi.useFakeTimers();
   await router.navigate("products");
 
+  // The list's first page, sorted by name: `?page` and `?sort` pick the key.
+  const firstPage = "products?page=1&sort=name";
+
   // Not in the store yet: the page reads it as loading.
-  expect(store.get("products")).toBeUndefined();
+  expect(store.get(firstPage)).toBeUndefined();
 
   await vi.advanceTimersByTimeAsync(300);
 
-  expect(store.get("products")).toEqual(
+  expect(store.get(firstPage)).toEqual(
     expect.arrayContaining([expect.objectContaining({ name: "Laptop" })]),
   );
   vi.useRealTimers();
@@ -666,12 +669,12 @@ Every pattern shown above has a working test in the combined example across all 
 
 | Framework                                                                                         | Unit Tests                  | Integration Tests               |
 | ------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------- |
-| [React](https://github.com/greydragon888/real-router/tree/master/examples/web/react/combined/tests)   | `router.test.ts` (16 tests) | `components.test.tsx` (4 tests) |
-| [Preact](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/combined/tests) | `router.test.ts` (16 tests) | `components.test.tsx` (3 tests) |
-| [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/combined/tests)   | `router.test.ts` (16 tests) | `components.test.tsx` (3 tests) |
-| [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/combined/tests)       | `router.test.ts` (16 tests) | `components.test.ts` (3 tests)  |
-| [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/combined/tests) | `router.test.ts` (16 tests) | `components.test.ts` (3 tests)  |
-| [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/combined/tests) | `router.test.ts` (16 tests) | `components.test.ts` (7 tests) |
+| [React](https://github.com/greydragon888/real-router/tree/master/examples/web/react/combined/tests)   | `router.test.ts` (18 tests) | `components.test.tsx` (4 tests) |
+| [Preact](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/combined/tests) | `router.test.ts` (18 tests) | `components.test.tsx` (3 tests) |
+| [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/combined/tests)   | `router.test.ts` (18 tests) | `components.test.tsx` (3 tests) |
+| [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/combined/tests)       | `router.test.ts` (18 tests) | `components.test.ts` (3 tests)  |
+| [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/combined/tests) | `router.test.ts` (18 tests) | `components.test.ts` (3 tests)  |
+| [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/combined/tests) | `router.test.ts` (18 tests) | `components.test.ts` (7 tests) |
 
 Angular ships tests for `combined` only — the `async-guards` and `auth-guards` example sets below have no Angular counterpart.
 
