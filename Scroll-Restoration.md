@@ -80,7 +80,7 @@ Push/replace/reload disambiguation is **portable**: `state.transition.replace` a
 | `"top"`     | top                                   | top                         | top       | top      |
 | `"native"`  | browser default                       | browser default             | browser default | browser default |
 
-The `replace` and `reload` columns work under **any URL plugin**, including `@real-router/browser-plugin` — `route.transition.replace` and `route.transition.reload` (set by core from `NavigationOptions`) drive the disambiguation. Under `@real-router/navigation-plugin` the same columns additionally trigger on `state.context.navigation.navigationType === "replace" | "reload"`, which covers events the browser classifies without a `router.navigate(...)` call (e.g. F5 priming, see below).
+The `replace` and `reload` columns work under **any URL plugin**, including `@real-router/browser-plugin` — `route.transition.replace` and `route.transition.reload` (set by core from `NavigationOptions`) drive the disambiguation. Under `@real-router/navigation-plugin` the `reload` column additionally triggers on `state.context.navigation.navigationType === "reload"`, which covers a reload the browser classifies without a `router.navigate(...)` call (F5 priming, see below); the plugin's `"replace"` always comes with `route.transition.replace`.
 
 Under `@real-router/hash-plugin` the `back` / `traverse` column reads as `replace`: the plugin publishes no step through history and commits a popstate as a replace, so Back and Forward leave the scroll where it was.
 
