@@ -81,18 +81,14 @@ React 18+ ships `useSyncExternalStore` natively. Preact has no native equivalent
 function useSyncExternalStore<T>(
   subscribe: (onStoreChange: () => void) => () => void,
   getSnapshot: () => T,
-  _getServerSnapshot?: () => T,
 ): T {
   const [value, setValue] = useState(getSnapshot);
 
   useEffect(() => {
     const sync = (): void => {
-      // Object.is bail-out: when the snapshot is referentially stable,
-      // skip the state update so consumers do not re-render.
-      setValue((prev) => {
-        const next = getSnapshot();
-        return Object.is(prev, next) ? prev : next;
-      });
+      // Preact's state setter skips a snapshot it already holds, so an
+      // unchanged snapshot re-renders nothing.
+      setValue(getSnapshot());
     };
 
     sync();
@@ -103,7 +99,7 @@ function useSyncExternalStore<T>(
 }
 ```
 
-**Impact:** Behavior is equivalent for router use cases, but does not support concurrent rendering (Preact has no Concurrent Mode). The optional `_getServerSnapshot` argument is accepted for signature parity with React's native hook but intentionally ignored — Preact's `preact-render-to-string` calls `useState(getSnapshot)` on the server and does not commit effects, so the initial render already uses `getSnapshot()`. Real-Router's sources return the same value on server and client given the same router, so passing `getSnapshot` itself as the third argument at every call site is the symmetric SSR contract.
+**Impact:** Behavior is equivalent for router use cases, but does not support concurrent rendering (Preact has no Concurrent Mode). The polyfill takes no server snapshot: Preact's `preact-render-to-string` calls `useState(getSnapshot)` on the server and does not commit effects, so the initial render already uses `getSnapshot()`, and Real-Router's sources return the same value on server and client given the same router.
 
 **Stable-reference contract:** `subscribe` and `getSnapshot` are deps of the effect — passing inline closures every render would cause an unsub+resub cycle. All built-in hooks pass cached factories from `@real-router/sources`; mirror that pattern for any external use.
 
