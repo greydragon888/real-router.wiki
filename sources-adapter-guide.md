@@ -359,12 +359,14 @@ function UsersSection() {
 import { createActiveSource } from "@real-router/sources";
 import { useMemo, useSyncExternalStore } from "react";
 
+// The flags have no defaults here: each component that calls the hook (`Link`,
+// `InkLink`) defaults its own `activeStrict` / `ignoreQueryParams` props.
 export function useIsActiveRoute(
   routeName: string,
-  params?: Params,
-  search?: SearchParams,
-  strict = false,
-  ignoreQueryParams = true,
+  params: Params | undefined,
+  search: SearchParams | undefined,
+  strict: boolean,
+  ignoreQueryParams: boolean,
   hash?: string,
 ): boolean {
   const router = useRouter();
@@ -590,8 +592,8 @@ export const Link = memo<LinkProps>(function Link(props) {
     props.routeName,
     props.routeParams,
     props.routeSearch,
-    props.activeStrict,
-    props.ignoreQueryParams,
+    props.activeStrict ?? false,
+    props.ignoreQueryParams ?? true,
   );
 
   const href = buildHref(
