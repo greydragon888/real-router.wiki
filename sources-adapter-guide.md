@@ -232,10 +232,7 @@ export function sourceToSignal<T>(source: RouterSource<T>): Signal<T> {
     sig.set(source.getSnapshot());
   });
 
-  destroyRef.onDestroy(() => {
-    unsubscribe();
-    source.destroy(); // Safe — cached sources treat destroy() as no-op.
-  });
+  destroyRef.onDestroy(unsubscribe);
 
   return sig.asReadonly();
 }
@@ -247,7 +244,7 @@ export function sourceToSignal<T>(source: RouterSource<T>): Signal<T> {
 
 2. **Call `unsubscribe()` in your framework's cleanup hook** (`onCleanup`, `onScopeDispose`, `DestroyRef.onDestroy`). This is non-negotiable — cached sources survive, but without `unsubscribe()` the listener itself leaks in the source's `#listeners` Set.
 
-3. **`source.destroy()` in cleanup is optional but safe.** Cached sources (the default) have a no-op `destroy()`. Non-cached sources (`createRouteSource`, `createTransitionSource`, `createErrorSource`) have real teardown. Calling `destroy()` unconditionally (as Angular does) is the simplest rule that works in both cases.
+3. **`source.destroy()` is for an eager source of your own.** A cached source's `destroy()` is a no-op, and a lazy one (`createRouteSource` and the other lazy factories) lets go of the router with its last listener, so the six adapters unsubscribe and never destroy. A non-cached eager source — `createTransitionSource`, `createErrorSource` — holds its router listeners until `destroy()`.
 
 4. **Don't cache the bridge output at the adapter level.** The source itself is cached by `@real-router/sources`; the bridge just maps one source → one framework reactive. Every hook call should produce a fresh framework-reactive object tied to the current component's lifetime.
 

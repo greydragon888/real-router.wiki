@@ -32,7 +32,7 @@ Non-cached `create*` variants are kept for advanced cases where an isolated inst
 | `createDismissableError` (shared) | `(router,)` | no-op |
 | `createActiveNameSelector` (shared) | `(router,)` | no-op |
 
-Framework adapters (`@real-router/react`, `@real-router/vue`, etc.) always use the cached variants: a single shared source per router survives any number of mount/unmount cycles and any `destroy()` calls from adapter bridges (including Angular's `sourceToSignal` that unconditionally calls `destroy()` in `DestroyRef.onDestroy`).
+Framework adapters (`@real-router/react`, `@real-router/vue`, etc.) always use the cached variants: a single shared source per router survives any number of mount/unmount cycles and any `destroy()` call a consumer makes.
 
 ### Architecture Position
 
