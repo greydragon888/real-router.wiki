@@ -233,6 +233,43 @@ The conceptual shape of a plugin follows from what you want to observe. Most plu
 
 ⚠️ **One exception: `teardown` on the `dispose()` path.** The router zeroes its committed state as part of shutting down, and that happens _before_ plugins are torn down — so `router.getState()` inside `teardown` returns `undefined` when the router is being disposed. (After a plain `usePlugin()` unsubscribe on a live router it still returns the current state.) If your cleanup needs to know where the user ended up — flushing an analytics event, persisting a scroll position — capture the state in `onTransitionSuccess` and read your own copy in `teardown`.
 
+⚠️ **On the same path, a call that changes the router throws.** The router is disposed by the time `teardown` runs, so removing a guard through `getLifecycleApi`, removing a route through `getRoutesApi` and `setRootPath` throw `DISPOSED`, and the router logs a throw that leaves `teardown` as `Error during cleanup`. `dispose()` clears the guards and the routes itself. A plugin that removes its guards in `teardown` — a plain unsubscribe needs it — catches `DISPOSED` around them:
+
+```typescript
+import { errorCodes, RouterError } from "@real-router/core";
+import { getLifecycleApi } from "@real-router/core/api";
+
+import type { PluginFactory } from "@real-router/core";
+
+const guardedRoutes = ["admin", "billing"];
+
+export const accessPluginFactory: PluginFactory = (router) => {
+  const lifecycle = getLifecycleApi(router);
+
+  for (const name of guardedRoutes) {
+    lifecycle.addActivateGuard(name, guardFactory);
+  }
+
+  return {
+    teardown() {
+      try {
+        for (const name of guardedRoutes) {
+          lifecycle.removeActivateGuard(name);
+        }
+      } catch (error) {
+        // On dispose(): the router drops the guards itself.
+        if (
+          !(error instanceof RouterError) ||
+          error.code !== errorCodes.ROUTER_DISPOSED
+        ) {
+          throw error;
+        }
+      }
+    },
+  };
+};
+```
+
 **Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
 
 **Reacting to specific routes leaving or entering** requires choosing the right hook for each direction:
