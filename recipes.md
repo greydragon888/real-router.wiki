@@ -393,6 +393,8 @@ async function handleLogin(credentials: Credentials) {
 }
 ```
 
+A session the API ends under a page that is already open takes the same return: [session-expiry](../tree/master/examples/web/react/session-expiry) (React) reads the 401 in one request helper, signs out, and opens sign-in with the page's path and query in `returnTo`.
+
 ### Role-Based Access
 
 ```typescript
@@ -958,7 +960,7 @@ See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interce
 
 ## Runnable Examples
 
-141 standalone example apps demonstrating every feature across all 6 frameworks:
+142 standalone example apps demonstrating every feature across all 6 frameworks:
 
 | Feature                        | React                                                                | Preact                                                                | Solid                                                                | Vue                                                                | Svelte                                                                | Angular                                                              |
 | ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -968,6 +970,7 @@ See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interce
 | Plugin-based data loading      | [data-loading](../tree/master/examples/web/react/data-loading)           | [data-loading](../tree/master/examples/web/preact/data-loading)           | [data-loading](../tree/master/examples/web/solid/data-loading)           | [data-loading](../tree/master/examples/web/vue/data-loading)           | [data-loading](../tree/master/examples/web/svelte/data-loading)           | — |
 | Nested routes with data        | [nested-data](../tree/master/examples/web/react/nested-data)         | —                                                                     | —                                                                    | —                                                                  | —                                                                     | —                                                                    |
 | Form save and refresh          | [mutations](../tree/master/examples/web/react/mutations)             | —                                                                     | —                                                                    | —                                                                  | —                                                                     | —                                                                    |
+| Session expiry and return      | [session-expiry](../tree/master/examples/web/react/session-expiry)   | —                                                                     | —                                                                    | —                                                                  | —                                                                     | —                                                                    |
 | Code splitting                 | [lazy-loading](../tree/master/examples/web/react/lazy-loading)           | [lazy-loading](../tree/master/examples/web/preact/lazy-loading)           | [lazy-loading](../tree/master/examples/web/solid/lazy-loading)           | [lazy-loading](../tree/master/examples/web/vue/lazy-loading)           | [lazy-loading](../tree/master/examples/web/svelte/lazy-loading)           | [lazy-loading](../tree/master/examples/web/angular/lazy-loading) |
 | Async guards + AbortController | [async-guards](../tree/master/examples/web/react/async-guards)           | [async-guards](../tree/master/examples/web/preact/async-guards)           | [async-guards](../tree/master/examples/web/solid/async-guards)           | [async-guards](../tree/master/examples/web/vue/async-guards)           | [async-guards](../tree/master/examples/web/svelte/async-guards)           | — |
 | Hash-based URLs                | [hash-routing](../tree/master/examples/web/react/hash-routing)           | [hash-routing](../tree/master/examples/web/preact/hash-routing)           | [hash-routing](../tree/master/examples/web/solid/hash-routing)           | [hash-routing](../tree/master/examples/web/vue/hash-routing)           | [hash-routing](../tree/master/examples/web/svelte/hash-routing)           | [hash-routing](../tree/master/examples/web/angular/hash-routing) |

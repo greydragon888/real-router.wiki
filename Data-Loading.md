@@ -825,4 +825,6 @@ A list its query loads: [search-list](https://github.com/greydragon888/real-rout
 
 A form that writes: [mutations](https://github.com/greydragon888/real-router/tree/master/examples/web/react/mutations) (React). The route hooks load the list and the user into a store, and the save runs outside the router, so the URL stays as it is. A field the API refuses shows its error in the form; a saved user makes the list and the user stale, and the screen requests them again, keeping the old values until the new ones arrive and aborting a load still in flight that read the data before the save.
 
+A load the API answers with 401: [session-expiry](https://github.com/greydragon888/real-router/tree/master/examples/web/react/session-expiry) (React). One request helper reads the 401, for a load of `onNavigate` and for a request outside the router alike: it signs out, drops the data the session loaded, and opens sign-in with the page's path and query in `returnTo`. The commit that signs out aborts the page's load still in flight, and after sign-in the page opens again and loads with the new session.
+
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
