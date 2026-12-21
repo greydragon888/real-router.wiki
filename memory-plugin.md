@@ -110,7 +110,7 @@ The plugin extends the router instance with five methods via [`extendRouter()`](
 
 ### Fire-and-Forget Navigation
 
-All navigation methods return `void`, not `Promise`. They call `router.navigate()` internally, but the promise is discarded. To detect completion, subscribe to state changes before calling:
+All navigation methods return `void`, not `Promise`. They commit the stored entry through the plugin API's `navigateToState` and keep its promise to themselves. To detect completion, subscribe to state changes before calling:
 
 ```typescript
 router.subscribe(({ route }) => {
