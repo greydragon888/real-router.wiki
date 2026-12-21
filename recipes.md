@@ -402,16 +402,19 @@ A session the API ends under a page that is already open takes the same return: 
 ```typescript
 const roles: Record<string, string[]> = {
   admin: ["admin"],
-  "admin.users": ["admin"],
   settings: ["admin", "manager"],
 };
 
-lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
-  const user = getDep("authService").getUser();
-  const allowed = roles[toState.name];
-  return !allowed || allowed.includes(user.role);
-});
+// A guard runs when its route is entered, so admin's covers admin.users too
+for (const [name, allowed] of Object.entries(roles)) {
+  lifecycle.addActivateGuard(name, (router, getDep) => () => {
+    const user = getDep("authService").getUser();
+    return allowed.includes(user.role);
+  });
+}
 ```
+
+[route-meta](../tree/master/examples/web/react/route-meta) (React) keeps the roles on the routes instead: a plugin guards every route that declares a `requiredPermissions` field, and its guard reads the field when it runs.
 
 ## Declarative Error Handling with RouterErrorBoundary
 

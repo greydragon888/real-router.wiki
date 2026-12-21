@@ -467,17 +467,19 @@ const dataPlugin: PluginFactory<Dependencies> = (router, getDep) => {
 const router = createRouter(routes, {}, { api, store, auth });
 router.usePlugin(dataPlugin);
 
-// Generic auth guard — getDep is typed by the router's dependency map
+// One guard per route, reading that route's requiredRole — getDep is typed by
+// the router's dependency map
 const lifecycle = getLifecycleApi(router);
-lifecycle.addActivateGuard("admin", (router, getDep) => (toState) => {
-  const { getRouteConfig } = getPluginApi(router);
-  const required = getRouteConfig(toState.name)?.requiredRole as
-    string | undefined;
-  return !required || getDep("auth").hasRole(required);
-});
+for (const { name } of routes) {
+  lifecycle.addActivateGuard(name, (router, getDep) => () => {
+    const { getRouteConfig } = getPluginApi(router);
+    const required = getRouteConfig(name)?.requiredRole as string | undefined;
+    return !required || getDep("auth").hasRole(required);
+  });
+}
 ```
 
-Adding a new route with data loading and access control is a single config entry — no plugin code changes needed.
+Adding a route to `routes` with data loading and access control is a single config entry — no plugin code changes needed. A guard runs when its route is entered: a route nested under a guarded one is covered by its parent's guard, and a route added later with [`getRoutesApi(router).add()`](./addRoute) gets one only from the code that adds it. [route-meta](../tree/master/examples/web/react/route-meta) (React) registers the guards in a plugin that guards every route declaring the field, nested ones and later ones included.
 
 See [Recipes — Config-Driven Plugins](./recipes#config-driven-plugins) for more examples.
 
