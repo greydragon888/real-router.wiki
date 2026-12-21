@@ -232,6 +232,8 @@ const onSwipeRight = () => {
 import { createRouter } from "@real-router/core";
 import { memoryPluginFactory } from "@real-router/memory-plugin";
 
+import type { State } from "@real-router/core";
+
 const router = createRouter(routes);
 router.usePlugin(memoryPluginFactory());
 await router.start("/");
@@ -242,11 +244,20 @@ await router.navigate("settings");
 expect(router.canGoBack()).toBe(true);
 expect(router.canGoForward()).toBe(false);
 
-// Simulate back button
+// Simulate back button: back() returns nothing, so wait for the commit
+const commit = new Promise<State>((resolve) => {
+  const unsubscribe = router.subscribe(({ route }) => {
+    unsubscribe();
+    resolve(route);
+  });
+});
+
 router.back();
-//... wait for state change...
-expect(router.getState()?.name).toBe("dashboard");
+
+await expect(commit).resolves.toMatchObject({ name: "dashboard" });
 ```
+
+For a step that lands on a page with data, see [Testing Back and Forward](./Testing#testing-back-and-forward).
 
 ### Benchmarks (vs browser-plugin)
 

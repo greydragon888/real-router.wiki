@@ -33,7 +33,7 @@ What do I want to verify?
 
 1. **Create a fresh router instance per test.** Don't reuse a singleton from `router.ts` — tests will leak state. In integration tests, use `vi.mock` to replace the singleton or pass the router as a prop.
 
-2. **Don't attach `browserPluginFactory` in unit tests.** There's no real browser — the plugin would fail. Attach only the plugins you're testing (data loaders, error loggers, etc.).
+2. **Don't attach `browserPluginFactory` in unit tests.** There's no real browser — the plugin would fail. Attach only the plugins you're testing (data loaders, error loggers, etc.). To step Back and Forward, attach `memoryPluginFactory` — see [Testing Back and Forward](#testing-back-and-forward).
 
 3. **Clean up shared state between tests.** If your app uses a global store, mutable state objects, or singletons, reset them in `afterEach`. The setup file is the right place: `afterEach(() => { store.clear(); })`.
 
@@ -431,6 +431,58 @@ it("second navigation cancels in-flight first", async () => {
 
 This is a real-world pattern: user clicks "Checkout", then immediately clicks "About" — the checkout guard is cancelled, not both navigations waiting.
 
+### Testing Back and Forward
+
+[`memory-plugin`](./memory-plugin) keeps the history in an array: `back()`, `forward()` and `go()` step through it without a browser. They return nothing: wait for the state the step commits. A step runs the data hook of the page it lands on, as any navigation does — assert that the page shows what the store holds, without a second request:
+
+```ts
+import { lifecyclePluginFactory } from "@real-router/lifecycle-plugin";
+import { memoryPluginFactory } from "@real-router/memory-plugin";
+
+/** The state the next navigation commits: `back()` and `forward()` return nothing. */
+function nextCommit(router: Router): Promise<State> {
+  return new Promise((resolve) => {
+    const unsubscribe = router.subscribe(({ route }) => {
+      unsubscribe();
+      resolve(route);
+    });
+  });
+}
+
+it("shows each page from the store on Back and Forward, without loading it again", async () => {
+  router = createRouter(privateRoutes, { defaultRoute: "dashboard" });
+  router.usePlugin(lifecyclePluginFactory(), memoryPluginFactory());
+  await router.start("/dashboard");
+
+  vi.useFakeTimers();
+  await router.navigate("products");
+  await vi.advanceTimersByTimeAsync(300);
+  await router.navigate("products", {}, { page: 2, sort: "name" });
+  await vi.advanceTimersByTimeAsync(300);
+
+  const getProducts = vi.spyOn(api, "getProducts");
+  let commit = nextCommit(router);
+
+  router.back();
+
+  await expect(commit).resolves.toMatchObject({
+    path: "/products?page=1&sort=name",
+  });
+  expect(store.get("products?page=1&sort=name")).toHaveLength(2);
+
+  commit = nextCommit(router);
+  router.forward();
+
+  await expect(commit).resolves.toMatchObject({
+    path: "/products?page=2&sort=name",
+  });
+  expect(getProducts).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+```
+
+A step also aborts the load of the page it leaves, as any navigation that commits does: Back while a page is loading leaves nothing in the store for it, and Forward loads it again.
+
 ---
 
 ## Integration Testing Components
@@ -669,12 +721,12 @@ Every pattern shown above has a working test in the combined example across all 
 
 | Framework                                                                                         | Unit Tests                  | Integration Tests               |
 | ------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------- |
-| [React](https://github.com/greydragon888/real-router/tree/master/examples/web/react/combined/tests)   | `router.test.ts` (18 tests) | `components.test.tsx` (4 tests) |
-| [Preact](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/combined/tests) | `router.test.ts` (18 tests) | `components.test.tsx` (3 tests) |
-| [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/combined/tests)   | `router.test.ts` (18 tests) | `components.test.tsx` (3 tests) |
-| [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/combined/tests)       | `router.test.ts` (18 tests) | `components.test.ts` (3 tests)  |
-| [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/combined/tests) | `router.test.ts` (18 tests) | `components.test.ts` (3 tests)  |
-| [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/combined/tests) | `router.test.ts` (18 tests) | `components.test.ts` (7 tests) |
+| [React](https://github.com/greydragon888/real-router/tree/master/examples/web/react/combined/tests)   | `router.test.ts` (20 tests) | `components.test.tsx` (4 tests) |
+| [Preact](https://github.com/greydragon888/real-router/tree/master/examples/web/preact/combined/tests) | `router.test.ts` (20 tests) | `components.test.tsx` (3 tests) |
+| [Solid](https://github.com/greydragon888/real-router/tree/master/examples/web/solid/combined/tests)   | `router.test.ts` (20 tests) | `components.test.tsx` (3 tests) |
+| [Vue](https://github.com/greydragon888/real-router/tree/master/examples/web/vue/combined/tests)       | `router.test.ts` (20 tests) | `components.test.ts` (3 tests)  |
+| [Svelte](https://github.com/greydragon888/real-router/tree/master/examples/web/svelte/combined/tests) | `router.test.ts` (20 tests) | `components.test.ts` (3 tests)  |
+| [Angular](https://github.com/greydragon888/real-router/tree/master/examples/web/angular/combined/tests) | `router.test.ts` (20 tests) | `components.test.ts` (7 tests) |
 
 Angular ships tests for `combined` only — the `async-guards` and `auth-guards` example sets below have no Angular counterpart.
 
