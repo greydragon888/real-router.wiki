@@ -439,6 +439,8 @@ for await (const { route } of state$(router)) {
 
 ## Usage Examples
 
+[rx](../tree/master/examples/web/react/rx) (React) runs these patterns in one app: `events$` drives the bar of a pending navigation, the notice of a refused one and a log of the router's events; `state$` with `map` and `distinctUntilChanged` writes the tab's title; a search input wraps its own events in an `RxObservable` and navigates through `debounceTime`; and `from(observable(router))` loads the page's data with RxJS `switchMap`, which aborts the request of a page the user has left. Each of the router's streams ends with `takeUntil` when the router stops.
+
 ### Event Filtering
 
 ```typescript

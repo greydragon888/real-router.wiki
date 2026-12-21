@@ -827,4 +827,6 @@ A form that writes: [mutations](https://github.com/greydragon888/real-router/tre
 
 A load the API answers with 401: [session-expiry](https://github.com/greydragon888/real-router/tree/master/examples/web/react/session-expiry) (React). One request helper reads the 401, for a load of `onNavigate` and for a request outside the router alike: it signs out, drops the data the session loaded, and opens sign-in with the page's path and query in `returnTo`. The commit that signs out aborts the page's load still in flight, and after sign-in the page opens again and loads with the new session.
 
+Data through RxJS: [rx](https://github.com/greydragon888/real-router/tree/master/examples/web/react/rx) (React). `from(observable(router))` maps the route to the store key it needs and compares keys with `distinctUntilChanged`, so another tab of the same user sends no request. `switchMap` aborts the request in flight when the key changes or the user leaves for a page that needs none, and a failed request is a value in the store, so the chain stays open.
+
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
