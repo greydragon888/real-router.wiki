@@ -13,6 +13,7 @@ Practical patterns for using Real-Router as a **data provider** — loading data
 - [Auth Guard with Redirect](#auth-guard-with-redirect)
 - [Declarative Error Handling with RouterErrorBoundary](#declarative-error-handling-with-routererrorboundary)
 - [Loading Indicator](#loading-indicator)
+- [Routes of a Lazily Loaded Module](#routes-of-a-lazily-loaded-module)
 - [Scroll Restoration](#scroll-restoration)
 - [Custom Parameter Serialization](#custom-parameter-serialization)
 - [Scroll Preservation Without keepAlive](#scroll-preservation-without-keepalive)
@@ -497,6 +498,125 @@ const loadingPlugin: PluginFactory = () => {
 };
 ```
 
+## Routes of a Lazily Loaded Module
+
+A feature's routes can ship with its code. The shell declares the feature's mount route, so its links work before the module loads, and the module, loaded with `import()`, adds the routes under it with [`getRoutesApi(router).add(routes, { parent })`](./addRoute#parent-option). Until it has, no route matches an address under the mount, so the router has to load the module before it needs the routes: at `start()`, for a deep link or a reload, and on a navigation into the feature. The router is created with `allowNotFound: true`, so an address no route matches is a 404.
+
+```typescript
+import {
+  getLifecycleApi,
+  getPluginApi,
+  getRoutesApi,
+} from "@real-router/core/api";
+import { errorCodes, RouterError } from "@real-router/core";
+
+import type { PluginFactory, Route } from "@real-router/core";
+import type { Router } from "@real-router/core/types";
+
+/** What a feature's module exports: the routes under its mount route. */
+interface FeatureModule {
+  routes: Route[];
+}
+
+/** Each feature by the name of its mount route, which the shell declares. */
+declare const features: Record<string, () => Promise<FeatureModule>>;
+// e.g. { reports: () => import("./features/reports") }
+
+/** The feature whose mount route's path is `path` or a prefix of it. */
+function featureOf(router: Router, path: string): string | undefined {
+  const target = path.split(/[?#]/, 1)[0];
+
+  return Object.keys(features).find((name) => {
+    const mount = router.buildPath(name);
+
+    return target === mount || target.startsWith(`${mount}/`);
+  });
+}
+
+export const lazyRoutesPluginFactory: PluginFactory = (router) => {
+  const api = getPluginApi(router);
+  const lifecycle = getLifecycleApi(router);
+  // Per router: each one adds the routes to its own tree.
+  const loads = new Map<string, Promise<void>>();
+  const loaded = new Set<string>();
+
+  /** Loads a feature's module once and adds its routes under its mount route. */
+  const loadFeature = (name: string): Promise<void> => {
+    let loading = loads.get(name);
+
+    if (loading === undefined) {
+      loading = features[name]().then((module) => {
+        getRoutesApi(router).add(module.routes, { parent: name });
+        loaded.add(name);
+      });
+      // A failed load is tried again on the next call.
+      loading.catch(() => loads.delete(name));
+      loads.set(name, loading);
+    }
+
+    return loading;
+  };
+
+  // A deep link or a reload: load the feature before the router matches the
+  // address. A failed load leaves the address unmatched, so the start lands
+  // on the 404.
+  const removeInterceptor = api.addInterceptor("start", async (next, path) => {
+    const name =
+      path === undefined || api.matchPath(path) !== undefined
+        ? undefined
+        : featureOf(router, path);
+
+    if (name !== undefined) {
+      await loadFeature(name).catch(() => undefined);
+    }
+
+    return next(path);
+  });
+
+  // A navigation into a feature waits for its module; the guard never
+  // refuses, and it answers at once when the module has loaded.
+  for (const name of Object.keys(features)) {
+    lifecycle.addActivateGuard(
+      name,
+      () => () =>
+        loaded.has(name) ||
+        loadFeature(name).then(
+          () => true,
+          () => true,
+        ),
+    );
+  }
+
+  return {
+    teardown() {
+      removeInterceptor();
+
+      try {
+        for (const name of Object.keys(features)) {
+          lifecycle.removeActivateGuard(name);
+        }
+      } catch (error) {
+        // dispose() refuses the lifecycle API before it tears the plugins
+        // down, and it drops the guards itself.
+        if (
+          !(error instanceof RouterError) ||
+          error.code !== errorCodes.ROUTER_DISPOSED
+        ) {
+          throw error;
+        }
+      }
+    },
+  };
+};
+```
+
+- **Register the plugin before the URL plugin.** `start` interceptors run last-registered first, so the URL plugin's reads the address and hands it to this one. Registered after it, this one receives no address, and a deep link starts on the 404.
+- **The page on screen stays** while a navigation waits on the guard; [`useRouterTransition`](./useRouterTransition) says which route it waits for. Until the module has loaded, [`canNavigateTo()`](./canNavigateTo) answers `false` for the mount route: it asks the guards synchronously, and this guard answers with a promise.
+- **An address the module does not declare** is a 404 once the module has loaded.
+- **Opening the address of a 404 again** once its module has loaded — a deep link whose module failed, say — takes `reload: true`: the router refuses a navigation to the path on screen with `SAME_STATES`.
+
+[lazy-routes](../tree/master/examples/web/react/lazy-routes) (React) runs the pattern with two features, a page that says when a module failed to load, and Retry.
+
 ## Scroll Restoration
 
 > **Builtin utility available.** Scroll restoration is provided by `shared/dom-utils/createScrollRestoration` — opt-in via `RouterProvider.scrollRestoration` on every framework adapter. Prefer the builtin over a custom plugin; it reads the step through history from the URL plugin (browser-, navigation- or memory-plugin), persists positions to `sessionStorage`, re-applies a restore for up to ten more frames, and handles anchor scrolling and custom scroll containers.
@@ -965,7 +1085,7 @@ See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interce
 
 ## Runnable Examples
 
-143 standalone example apps demonstrating every feature across all 6 frameworks:
+144 standalone example apps demonstrating every feature across all 6 frameworks:
 
 | Feature                        | React                                                                | Preact                                                                | Solid                                                                | Vue                                                                | Svelte                                                                | Angular                                                              |
 | ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -985,6 +1105,7 @@ See [Plugin Architecture](./plugin-architecture) for the full lifecycle, interce
 | Search-driven list             | [search-list](../tree/master/examples/web/react/search-list)         | —                                                                     | —                                                                    | —                                                                  | —                                                                     | —                                                                    |
 | Error handling                 | [error-handling](../tree/master/examples/web/react/error-handling)       | [error-handling](../tree/master/examples/web/preact/error-handling)       | [error-handling](../tree/master/examples/web/solid/error-handling)       | [error-handling](../tree/master/examples/web/vue/error-handling)       | [error-handling](../tree/master/examples/web/svelte/error-handling)       | — |
 | Dynamic route management       | [dynamic-routes](../tree/master/examples/web/react/dynamic-routes)       | [dynamic-routes](../tree/master/examples/web/preact/dynamic-routes)       | [dynamic-routes](../tree/master/examples/web/solid/dynamic-routes)       | [dynamic-routes](../tree/master/examples/web/vue/dynamic-routes)       | [dynamic-routes](../tree/master/examples/web/svelte/dynamic-routes)       | [dynamic-routes](../tree/master/examples/web/angular/dynamic-routes) |
+| Lazy feature routes            | [lazy-routes](../tree/master/examples/web/react/lazy-routes)         | —                                                                     | —                                                                    | —                                                                  | —                                                                     | —                                                                    |
 | All features combined          | [combined](../tree/master/examples/web/react/combined)                   | [combined](../tree/master/examples/web/preact/combined)                   | [combined](../tree/master/examples/web/solid/combined)                   | [combined](../tree/master/examples/web/vue/combined)                   | [combined](../tree/master/examples/web/svelte/combined)                   | [combined](../tree/master/examples/web/angular/combined) |
 
 **Framework-specific:** [React keepAlive](../tree/master/examples/web/react/keepAlive) · [Vue keepAlive](../tree/master/examples/web/vue/keep-alive) · [Vue plugin-installation](../tree/master/examples/web/vue/plugin-installation) · [Solid store-based-state](../tree/master/examples/web/solid/store-based-state) · [Svelte snippets-routing](../tree/master/examples/web/svelte/snippets-routing)
