@@ -33,17 +33,27 @@ router.usePlugin(validationPlugin()); // register BEFORE start()
 await router.start("/");
 ```
 
-For production, skip the plugin:
+For production, leave it out. `usePlugin()` skips a falsy entry, so the build's development flag can gate the plugin inline:
 
 ```typescript
 const router = createRouter(routes);
 
-if (process.env.NODE_ENV !== "production") {
-  router.usePlugin(validationPlugin());
-}
+router.usePlugin(__DEV__ && validationPlugin());
 
 await router.start("/");
 ```
+
+`__DEV__` stands for a flag the build replaces with a constant, so the production build drops the plugin's code along with the call:
+
+| Build                                          | Development flag                                   |
+| ---------------------------------------------- | -------------------------------------------------- |
+| Vite                                           | `import.meta.env.DEV`                              |
+| Angular CLI                                    | `typeof ngDevMode === "undefined" \|\| ngDevMode`  |
+| A bundler that replaces `process.env.NODE_ENV` | `process.env.NODE_ENV !== "production"`            |
+
+Under the Angular CLI, `isDevMode()` turns the plugin off in production too, but it is a function call the build does not fold, so the plugin's code stays in the bundle.
+
+The `combined` examples register it this way in every adapter: [React](../tree/master/examples/web/react/combined/src/router.ts), [Preact](../tree/master/examples/web/preact/combined/src/router.ts), [Solid](../tree/master/examples/web/solid/combined/src/router.ts), [Vue](../tree/master/examples/web/vue/combined/src/router.ts), [Svelte](../tree/master/examples/web/svelte/combined/src/main.ts) and [Angular](../tree/master/examples/web/angular/combined/src/router.ts).
 
 ## 3. What It Validates
 
