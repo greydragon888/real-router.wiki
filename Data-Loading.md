@@ -823,4 +823,6 @@ Nested routes with data at every level: [nested-data](https://github.com/greydra
 
 A list its query loads: [search-list](https://github.com/greydragon888/real-router/tree/master/examples/web/react/search-list) (React). `searchSchema` validates `?q`, `?page` and `?sort`, and `onNavigate` loads them on the hook's `signal`, which the next navigation that commits aborts. The previous rows stay on the screen until the next arrive, and the search input navigates once typing pauses, adding a history entry for the first query only.
 
+A form that writes: [mutations](https://github.com/greydragon888/real-router/tree/master/examples/web/react/mutations) (React). The route hooks load the list and the user into a store, and the save runs outside the router, so the URL stays as it is. A field the API refuses shows its error in the form; a saved user makes the list and the user stale, and the screen requests them again, keeping the old values until the new ones arrive and aborting a load still in flight that read the data before the save.
+
 See also: [Config-Driven Plugins](./recipes#config-driven-plugins) in Recipes for the full data lifecycle pattern with cleanup, abort, and AbortController.
