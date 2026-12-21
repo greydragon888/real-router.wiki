@@ -693,7 +693,7 @@ hydrate(App, { target: document.querySelector("#root")!, props: { router } });
 - **`{#await}` blocks ship pending UI on the server, real content lands on the client.** Svelte 5 stable does NOT block the SSR response on `{#await}` resolution. The server emits the pending branch and returns immediately; deferred resolution happens after hydration. This is RSC-like (server shell + client data), not React 19/Solid streaming (chunked HTTP + OOO placeholders) — see [Streaming SSR — Svelte Counterpart](./Streaming-SSR#svelte-counterpart) for the comparison.
 - **SSG dual-mode mount must branch explicitly:** `if (rootElement.firstElementChild) hydrate(...) else mount(...)`. The same client entry serves both pre-rendered SSG output and dev mode (no SSG content).
 - **`<Lazy>` ≠ SSR data.** `<Lazy>` uses `$effect` to fire its loader, and `$effect` does not run on the server — SSR HTML contains only the fallback. For SSR-critical data, use `state.context.data` (via `ssr-data-plugin`) or top-level `await` in `<script>`.
-- **Snippet names `notFound` and `self` are reserved** in `RouteView` (see `RESERVED_SLOT_NAMES`).
+- **Snippet names `notFound` and `self` are reserved** in `RouteView`: they are its named props, so a route literally called either never selects its snippet as a segment.
 - **No `browser-plugin` on the server.** Register it only in `entry-client.ts`.
 - **Hydration ordering.** `await hydrateRouter(router, ssrState)` must complete *before* `hydrate(App, ...)` — otherwise the first render reads an unstarted router: `useRoute()` throws, and Svelte logs hydration mismatches.
 
