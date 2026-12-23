@@ -407,6 +407,7 @@ type GuardFn = (
 - `forwardTo` creates URL aliases, not redirect chains
 - `forwardTo` can be a callback `(getDependency, params) => string` for runtime-conditional routing
 - `forwardTo` must be a string or a function — any other truthy value throws `TypeError` at registration, with or without the validation plugin
+- A string `forwardTo` is the full dotted name of a route in the table: registration throws on one that names no route, with or without the validation plugin. The order of the routes in one table or one `add` does not matter; for a target a later `add` brings, set the forward with [`update`](./updateRoute#forwardto) after it, or use a callback
 - Dynamic `forwardTo` callbacks must be synchronous: an `async` one throws `TypeError` at registration, and one that returns a thenable throws it at its call (`[router] Async forwardTo callbacks are not supported`)
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
 - A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))

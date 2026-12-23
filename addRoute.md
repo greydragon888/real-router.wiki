@@ -141,7 +141,7 @@ routesApi.add({
 | `defaultSearch` | Plain object (if specified). **Query channel** — the slot for a `?`-declared name |
 | `decodeParams`  | Synchronous function (if specified)                     |
 | `encodeParams`  | Synchronous function (if specified)                     |
-| `forwardTo`     | Route-name string or synchronous function. Target **existence** is checked **only with `@real-router/validation-plugin`** — bare core defers a missing target to navigation (`ROUTE_NOT_FOUND`) |
+| `forwardTo`     | Route-name string or synchronous function. A string is the **full dotted name** of a route the table or the batch declares — a missing target is rejected **always**, plugin or not |
 | `parent`        | Non-empty string; **full dotted name** of an existing route (e.g. `"settings.advanced"`) |
 
 ## 4. Return Value
@@ -158,7 +158,7 @@ routesApi.add({
 
 ## 6. Possible Errors
 
-> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `DISPOSED`, the reserved `@@`-prefix name, a definition name carrying a dot, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the matcher refuses a path that resolves to another route's URL, registered or in the batch; an **index route** — `""`, a query-only path such as `"?x"`, or `"/"` under a parent — is the exception: one added where an index route is registered silently takes its URL), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), a truthy `forwardTo` that is neither a string nor a synchronous function, a truthy `decodeParams` / `encodeParams` that is not a function, circular / too-deep `forwardTo` chains, and the **default-channel guard** below. The reserved-`@@`-name, dotted-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The reserved-`@@`-name backstop also **type-checks the name** it is about to test, so a non-string `name` is refused with the same `[router.addRoute] Route name must be a string, got {type}` the plugin would give, at every one of the five population entry points including the constructor — which the plugin cannot reach at all, since it installs through `usePlugin` after construction. The remaining **type/shape** rows — path not a string, whitespace, `canActivate` / `canDeactivate` not a function, `defaultParams` not an object, and **`forwardTo` target existence** — are DX validations that fire **only with the plugin**. Without it: a **string** `forwardTo` naming a route that doesn't exist is **accepted silently** and defers to navigation as `ROUTE_NOT_FOUND`. A **callback** `forwardTo` is different — it is resolved on the match path, and a name the table does not hold is refused there with `[router] Route "{name}" does not exist`, which carries no `code`. Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
+> **Most rows below require `@real-router/validation-plugin`.** Bare core enforces only structural invariant guards, always-on: `DISPOSED`, the reserved `@@`-prefix name, a definition name carrying a dot, a route name/path that collides with an **existing** route or is **duplicated within the batch** (name **and** path — the matcher refuses a path that resolves to another route's URL, registered or in the batch; an **index route** — `""`, a query-only path such as `"?x"`, or `"/"` under a parent — is the exception: one added where an index route is registered silently takes its URL), a missing `parent`, the reentrant-mutation guard (`REENTRANT_TREE_MUTATION`), a truthy `forwardTo` that is neither a string nor a synchronous function, a truthy `decodeParams` / `encodeParams` that is not a function, circular / too-deep `forwardTo` chains, a string `forwardTo` that names no route, and the **default-channel guard** below. The reserved-`@@`-name, dotted-name and within-batch duplicate-name guards also run on the **`createRouter([...])` initial-routes batch**, so all three route-population entry points (constructor / `add` / `replace`) reject these bare-core. The reserved-`@@`-name backstop also **type-checks the name** it is about to test, so a non-string `name` is refused with the same `[router.addRoute] Route name must be a string, got {type}` the plugin would give, at every one of the five population entry points including the constructor — which the plugin cannot reach at all, since it installs through `usePlugin` after construction. The remaining **type/shape** rows — path not a string, whitespace, `canActivate` / `canDeactivate` not a function, `defaultParams` not an object — are DX validations that fire **only with the plugin**. A **callback** `forwardTo` is resolved on the match path, and a name the table does not hold is refused there with `[router] Route "{name}" does not exist`, which carries no `code`. Register `validationPlugin()` (typically `__DEV__`-gated) for the readable messages.
 
 > **Default-channel guard — always on.** A route whose `defaultParams` names a key its own `path` declares with `?` is rejected at registration, with or without the plugin. The slot is the channel: put the value in `defaultSearch`.
 >
@@ -195,7 +195,7 @@ routesApi.add({
 | `defaultParams` not object       | `TypeError`   | `[router.addRoute] defaultParams must be an object for route "{name}", got {type}` | plugin |
 | truthy `decodeParams` not function | `TypeError` | `[router] Route "{name}" decodeParams must be a function` | ✅ always |
 | truthy `encodeParams` not function | `TypeError` | `[router] Route "{name}" encodeParams must be a function` | ✅ always |
-| `forwardTo` target doesn't exist | `ReferenceError` | `[router.addRoute] forwardTo target "{name}" does not exist for route "{source}"` | plugin |
+| `forwardTo` target doesn't exist | `Error` | `[router] forwardTo target "{name}" does not exist for route "{source}"`; the plugin heads it `[router.addRoute]` | ✅ always |
 | `forwardTo` target needs a param the source lacks | `Error` | `[router.addRoute] forwardTo target "{name}" requires params [{list}] that are not available in source route "{source}"` | plugin |
 | Circular redirect                | `Error`       | `[router] Circular forwardTo: {chain}`                                  | ✅ always  |
 | Chain depth exceeded             | `Error`       | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}`       | ✅ always  |
@@ -368,7 +368,7 @@ routesApi.add(
 );
 ```
 
-Under `{ parent }`, a batch route `item` is the table's `home.item`, and `forwardTo` names it that way, as it names every route. `@real-router/validation-plugin` checks the batch's forwards by those full names: a short `forwardTo: "item"` is refused as `[router.addRoute] forwardTo target "item" does not exist for route "home.list"`.
+Under `{ parent }`, a batch route `item` is the table's `home.item`, and `forwardTo` names it that way, as it names every route. A short `forwardTo: "item"` is refused: `[router] forwardTo target "item" does not exist for route "home.list"`.
 
 ### Atomicity
 
@@ -386,7 +386,7 @@ expect(() => {
 routesApi.has("new"); // false
 ```
 
-> **Atomic for malformed guards too.** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. With `@real-router/validation-plugin` installed, the per-type lifecycle-handler limit (`maxLifecycleHandlers`) is also pre-flighted before the swap, so an at-limit batch that adds a new guard slot aborts **before** any mutation rather than throwing after it. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, circular or async `forwardTo`, invalid path), throwing guard factories, *and* the handler-limit `RangeError`.
+> **Atomic for malformed guards too.** The new routes are built into temporary structures and guard factories are compiled **before** the tree swap, so a guard factory that throws on compile (or returns a non-function) aborts `add`/`replace` with the store untouched — the route does **not** leak into the tree. With `@real-router/validation-plugin` installed, the per-type lifecycle-handler limit (`maxLifecycleHandlers`) is also pre-flighted before the swap, so an at-limit batch that adds a new guard slot aborts **before** any mutation rather than throwing after it. Atomicity holds for every error class: core build errors (duplicate/missing-parent/reserved-name, a `forwardTo` that is circular, async or names no route, invalid path), throwing guard factories, *and* the handler-limit `RangeError`.
 
 ### forwardTo Chains
 
@@ -397,6 +397,11 @@ routesApi.add([
   { name: "B", path: "/b", forwardTo: "C" },
   { name: "C", path: "/c" },
 ]);
+
+// A target a later add brings: set the forward once it is there
+routesApi.add({ name: "help", path: "/help" });
+routesApi.add({ name: "faq", path: "/faq" }, { parent: "help" });
+routesApi.update("help", { forwardTo: "help.faq" });
 
 // Dynamic redirect based on dependencies
 routesApi.add({

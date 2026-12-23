@@ -253,8 +253,13 @@ Beyond `name` and `path`, routes accept several configuration options:
 **`forwardTo`** — Redirects navigation to another route. Useful for URL aliases and default child routes. Guards on the source route are skipped; only guards on the destination run. Accepts a static string or a callback `(getDependency, params) => string` for dynamic redirects.
 
 ```typescript
-// Static alias
-{ name: "users", path: "/users", forwardTo: "users.list" }
+// Static alias — the full name of a route the table holds
+{
+  name: "users",
+  path: "/users",
+  forwardTo: "users.list",
+  children: [{ name: "list", path: "/list" }],
+}
 ```
 
 ```typescript

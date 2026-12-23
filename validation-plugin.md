@@ -67,7 +67,7 @@ The `combined` examples register it this way in every adapter: [React](../tree/m
 | Navigation    | `navigate` args, `navigateToDefault` args, `NavigationOptions` shape, `params` validation (navigate, buildPath, canNavigateTo), `start` path validation; warns once per bag when a `defaultParams` / `defaultSearch` bag changed after registration, on the next `navigateToDefault` — which still uses the copy the router took at construction |
 | State         | `makeState` args, `areStatesEqual` args                                                                                                                                                       |
 | Event bus     | Listener count vs `maxListeners` — proactive `warn@20% / error@50%` on `subscribe` / `addEventListener` / `usePlugin` (a plugin's hooks)                                             |
-| Retrospective | `forwardTo` consistency, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
+| Retrospective | `forwardTo` param compatibility, async decoders/encoders, resolved limits are integers, limits consistency, static `defaultRoute` resolves to an existing route           |
 
 Operation names above are the ones the **messages** print. The route-CRUD trio is not on the router object — reach it through `getRoutesApi` (see [addRoute](./addRoute)): `getRoutesApi(router).add(...)` / `.update(...)` / `.remove(...)` report as `[router.addRoute]` / `[router.updateRoute]` / `[router.removeRoute]`. Likewise `addEventListener` is a plugin-API door (`getPluginApi(router)`), both from `@real-router/core/api`.
 
@@ -96,6 +96,9 @@ Examples:
 | `ReferenceError` | Resource not found (route, dependency)                             |
 | `RangeError`     | Limit exceeded (maxPlugins, maxLifecycleHandlers, maxDependencies) |
 
+A `forwardTo` target the route table does not hold is an `Error`, the class core
+throws for it.
+
 An argument a check cannot read — a getter, a `Proxy` trap or a revoked proxy
 throws when the check reads it — is refused as a `TypeError` that names it, with
 what the read threw as its `cause`: `[router.navigate] options cannot be read`.
@@ -109,19 +112,22 @@ The forward-chain checks are a third spelling: they hand the map to core's `reso
 When you register the plugin, it immediately validates the current state of the router:
 
 ```typescript
-const router = createRouter([{ name: "home", path: "/" }, { name: "a", path: "/a", forwardTo: "ghost" }]);
+const router = createRouter([
+  { name: "a", path: "/a", forwardTo: "b" },
+  { name: "b", path: "/b/:id" },
+]);
 
 router.usePlugin(validationPlugin());
 // throws here:
-// [validation-plugin] validateForwardToConsistency: forwardTo target "ghost"
-// does not exist in tree (source route: "a")
+// [validation-plugin] validateForwardToConsistency: forwardTo target "b"
+// requires params [id] not available in source route "a"
 ```
 
-Route structure is **not** an example of this — core rejects a duplicate, nameless or dotted route name and a `forwardTo` cycle at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
+Route structure is **not** an example of this — core rejects a duplicate, nameless or dotted route name, a `forwardTo` cycle and a `forwardTo` that names no route at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
 
 The retrospective pass validates:
 
-- `forwardTo` target existence and param compatibility
+- `forwardTo` param compatibility: the source has every path param its target needs
 - Decoders/encoders are synchronous — an async one registered before `usePlugin` is refused here, as `add`, `replace` and `update` refuse it once the plugin is installed
 - Resolved limits are integers
 - Limits consistency

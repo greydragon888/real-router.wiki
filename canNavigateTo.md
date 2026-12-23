@@ -74,7 +74,10 @@ router.canNavigateTo('admin.users');
 // Returns false if ANY guard fails
 
 // Forwarded routes (resolves forwarding first)
-getRoutesApi(router).add({ name: 'old-url', path: '/old', forwardTo: 'new-url' });
+getRoutesApi(router).add([
+  { name: 'old-url', path: '/old', forwardTo: 'new-url' },
+  { name: 'new-url', path: '/new' },
+]);
 lifecycle.addActivateGuard('new-url', false);
 
 router.canNavigateTo('old-url'); // false (checks new-url guard)
@@ -339,11 +342,10 @@ expect(router.canNavigateTo("admin")).toBe(false);
 #### Forwarded Routes
 
 ```typescript
-getRoutesApi(router).add({
-  name: "old-url",
-  path: "/old",
-  forwardTo: "new-url",
-});
+getRoutesApi(router).add([
+  { name: "old-url", path: "/old", forwardTo: "new-url" },
+  { name: "new-url", path: "/new" },
+]);
 getLifecycleApi(router).addActivateGuard("new-url", false);
 
 // Resolves forwarding first, then checks new-url guard
