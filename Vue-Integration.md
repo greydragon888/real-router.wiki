@@ -714,6 +714,26 @@ const homeLink = withDirectives(h("a", "Home"), [[vLink, { name: "home" }]]);
 
 To use `v-link` in templates without importing it, register it app-wide with `app.directive("link", vLink)`.
 
+### The router it navigates
+
+A click or <kbd>Enter</kbd> navigates the router of the nearest provider above the element: the one that `useRouter()` returns to a component in that place, and that `<Link>` navigates there.
+
+```vue
+<template>
+  <RouterProvider :router="page">
+    <a v-link="{ name: 'home' }">Home</a>
+    <!-- navigates `page` -->
+
+    <RouterProvider :router="widget">
+      <a v-link="{ name: 'home' }">Home</a>
+      <!-- navigates `widget` -->
+    </RouterProvider>
+  </RouterProvider>
+</template>
+```
+
+A library can show content outside your app, as a toast or a grid cell does. A link there navigates the router of the component that wrote it. If no provider is above that component either, the link takes the router of the provider around it on the page or, outside them all, of the provider mounted last when the link mounted or got its latest value. On a page with no provider at all `v-link` throws `v-link directive requires a RouterProvider ancestor` when it mounts; an app with [`createRouterPlugin`](#createrouterplugin--plugin-installation) counts as a provider.
+
 ---
 
 ## `createRouterPlugin` — Plugin Installation
