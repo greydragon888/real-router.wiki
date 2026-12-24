@@ -266,8 +266,12 @@ to, so a query-only change (pagination, sorting) is not mistaken for a path one:
 [logger-plugin]  search Changed: { page: 1 → "2" }, Removed: {"sort":"asc"}
 ```
 
-A channel with no differences prints no line at all. The `Added` / `Changed` /
+A channel with no differences prints no line at all. The `Changed` / `Added` /
 `Removed` groups appear on one line per channel, in that order.
+
+A key is listed under `Changed` when the router tells its two values apart.
+Values compare as in [`areStatesEqual`](./areStatesEqual#comparison-logic), so
+a new array of the same elements, or `"1"` after `1`, is not listed.
 
 ### Edge Cases
 
@@ -288,7 +292,7 @@ A channel with no differences prints no line at all. The `Added` / `Changed` /
 
 - **Production**: Recommended to disable (`level: "none"`) or use `level: "errors"` in production for performance
 - **usePerformanceMarks**: Disabled by default, requires explicit enabling
-- **Shallow diff**: Params diff performs only shallow comparison
+- **Whole values in the diff**: A changed key prints its whole old and new value, not the element or field inside it that changed
 - **Performance API**: Safe fallback if Performance API unavailable
 
 ## 10. Performance Marks and Measures
