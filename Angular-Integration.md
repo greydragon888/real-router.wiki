@@ -210,6 +210,15 @@ React/Preact/Solid/Vue use a `<Link>` component. Angular uses the `realLink` dir
 <a realLink routeName="home">Home</a>
 ```
 
+A button inside a link keeps the route closed with both calls, `preventDefault()` for the browser and `stopPropagation()` for the directive:
+
+```html
+<a realLink routeName="cart">
+  Cart
+  <button (click)="clear(); $event.preventDefault(); $event.stopPropagation()">Clear</button>
+</a>
+```
+
 Path values go in `[routeParams]`, query values in `[routeSearch]`:
 
 ```html

@@ -539,14 +539,27 @@ Call `createLinkAction()` while the component initialises, where Svelte's `getCo
 
 ### Event delegation
 
-`use:link` does **not** attach listeners per element. Every `use:link` node for
-one router shares **one** delegated `click` + `keydown` listener on `document`
-(O(1) listeners for any number of links — the same technique sv-router uses),
-which is part of why it is the light path for link-heavy pages. Two edge-case
-consequences to be aware of: a descendant that calls `event.stopPropagation()`
-before the click reaches `document` blocks navigation, and an element removed
-from the DOM _without_ Svelte unmount (`element.remove()`) stops navigating.
-Under the normal `use:` lifecycle neither applies.
+`use:link` does **not** attach listeners per element. All `use:link` nodes of a
+page share **one** delegated set of `click` and `keydown` listeners on `document`
+(O(1) listeners for any number of links — the same technique sv-router uses), which
+is part of why it is the light path for link-heavy pages. An element removed from the
+DOM _without_ Svelte unmount (`element.remove()`) stops navigating; under the normal
+`use:` lifecycle this does not apply.
+
+The route opens after the handlers of the page have run. It stays closed if a handler
+of the link or of something inside it called `event.preventDefault()` — see [Which
+clicks the router takes](./Link#which-clicks-the-router-takes) — or if:
+
+- a handler inside the link called `event.stopPropagation()`. On an `<a href>` this is
+  not enough, because the browser follows the `href`: call `event.preventDefault()`;
+- a handler around the link called both, as a carousel does after a drag;
+- a handler inside the link took the link off the page, as the × of a card does. This is
+  not enough on an `<a href>`, or where the card stays on the page for a `transition:`:
+  call `event.preventDefault()` in that handler.
+
+The link's own handler can close the menu that the link is in: the route opens all the
+same. If the item has an icon or a label inside, make it an `<a href>` with `use:link`, or
+a `<Link>`. On a `<button use:link>` that has gone, a click on the icon opens nothing.
 
 ---
 

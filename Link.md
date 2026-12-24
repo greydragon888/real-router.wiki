@@ -193,7 +193,7 @@ These provide low-level navigation control for custom elements. On an element ot
 
 ## Which clicks the router takes
 
-A link click is the router's only when the gesture and the markup both say so.
+A link click is the router's only when the gesture, the markup and the handlers of the page all say so.
 
 **The gesture.** A middle- or right-click, or a click with <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> / <kbd>Shift</kbd> / <kbd>Alt</kbd> held, is a browser shortcut — open in a new tab, open in a new window, save the target. The router never intercepts those.
 
@@ -222,9 +222,32 @@ The router cannot open a tab or reach a parent frame, so anything it cannot hono
 
 ⚠ The rule is **anchor-only**. `target` is anchor-specific HTML, so the `use:link` / `v-link` directive forms still navigate in-app on a `<button target="_blank">` or `<div target="_blank">` — the browser would do nothing with the attribute there, and deferring would leave the activation unhandled by anyone.
 
-⚠ Svelte's `use:link` and Vue's `v-link` also apply the rule to <kbd>Enter</kbd>, because both carry their own keydown handler for non-anchor elements. Solid's `use:link` registers a click listener only, so it has no keyboard path to gate. The `<Link>` components need none: the browser synthesises a click from <kbd>Enter</kbd> on an anchor, which goes through the same gate.
+⚠ Svelte's `use:link` and Vue's `v-link` also apply the rule to <kbd>Enter</kbd>, because both carry a keydown handler of their own, for elements that the browser does not click on <kbd>Enter</kbd>, such as a `<div>`. It counts the key only when it is pressed on the element itself, so <kbd>Enter</kbd> in a field inside a card does not open the card. Solid's `use:link` registers a click listener only, so it has no keyboard path to gate. The `<Link>` components need none: the browser synthesises a click from <kbd>Enter</kbd> on an anchor, which goes through the same gate.
 
 ⚠ `download` is **not** consulted. `<Link download="report.pdf">` performs a route transition rather than a download; use a plain `<a download>` for that.
+
+**The handlers.** A link opens its route after the click handlers of what is inside it and its own have run. One that calls `preventDefault()` keeps the route closed, so a button inside a link can do something of its own:
+
+```tsx
+<Link routeName="product" routeParams={{ id: product.id }}>
+  {product.title}
+  <button
+    onClick={(event) => {
+      event.preventDefault();
+      addToCart(product.id);
+    }}
+  >
+    Add to cart
+  </button>
+</Link>
+```
+
+- `stopPropagation()` is not enough inside a `<Link>`: the link does not hear the click, and the browser follows the `href` by a full page load.
+- Of two links that open in this tab, one inside the other, only the inner one opens its route.
+- A handler of the link itself can close the menu that the link is in: the route opens all the same.
+- A library that calls `preventDefault()` on the click before the link hears it keeps the route closed too, as Bootstrap does for `data-bs-dismiss` on a link. Close the panel from the link's own `onClick` instead.
+
+⚠ Angular's `realLink` opens its route before its own `(click)` handlers run, and does not consult `preventDefault()`: Angular calls it by itself when a `(click)` handler returns `false`, as `(click)="open = false"` does, and on a click that it replays after hydrating a block. A button inside such a link calls both `$event.preventDefault()`, for the browser, and `$event.stopPropagation()`, for the directive.
 
 ## 12. Usage Examples
 

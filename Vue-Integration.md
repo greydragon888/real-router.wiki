@@ -714,6 +714,17 @@ const homeLink = withDirectives(h("a", "Home"), [[vLink, { name: "home" }]]);
 
 To use `v-link` in templates without importing it, register it app-wide with `app.directive("link", vLink)`.
 
+The route opens after the handlers of the element and of what is inside it, and stays closed if one of them has `.prevent`, or calls `preventDefault()` — see [Which clicks the router takes](./Link#which-clicks-the-router-takes):
+
+```vue
+<template>
+  <li v-link="{ name: 'users.profile', params: { id: user.id } }">
+    {{ user.name }}
+    <button @click.prevent="follow(user)">Follow</button>
+  </li>
+</template>
+```
+
 ### The router it navigates
 
 A click or <kbd>Enter</kbd> navigates the router of the nearest provider above the element: the one that `useRouter()` returns to a component in that place, and that `<Link>` navigates there.

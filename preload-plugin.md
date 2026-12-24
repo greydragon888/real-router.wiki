@@ -423,7 +423,7 @@ function FastLink(props: LinkProps) {
 }
 ```
 
-The same pattern works in Preact, Solid, Vue, Svelte, and Angular — adapt the click-handler binding to your framework.
+The same pattern works in Preact, Solid, Vue and Svelte — adapt the click-handler binding to your framework. In Angular, put the handler on a plain `<a [href]>`: a `realLink` opens its route before its own `(click)` handlers run.
 
 ### Bound size
 

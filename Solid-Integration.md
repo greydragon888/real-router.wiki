@@ -547,6 +547,8 @@ import { link } from "@real-router/solid";
 
 The directive sets `href` on an `<a>`. It reads the router from the nearest `RouterProvider` and throws outside one: `useRouter must be used within a RouterProvider`.
 
+The route opens after the `onClick` of what is inside the link and its own, and stays closed if one of them called `event.preventDefault()` — see [Which clicks the router takes](./Link#which-clicks-the-router-takes). Call it in a handler that navigates by itself too, or the link navigates after it. Write an `on:click` of the element before `use:link`: Solid adds the one written after it earlier, and if it takes a `<button>` off the page, the link opens nothing.
+
 ### LinkDirectiveOptions
 
 | Option | Type | Description |

@@ -607,6 +607,7 @@ export const Link = memo<LinkProps>(function Link(props) {
 
   const onClick = (evt: MouseEvent<HTMLAnchorElement>) => {
     props.onClick?.(evt);
+    if (evt.defaultPrevented) return;
     if (!shouldNavigate(evt.nativeEvent)) return;
     if (targetsAnotherContext(props.target)) return;
     evt.preventDefault();
@@ -635,6 +636,10 @@ The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every ad
 | `shouldNavigate(evt)` | Returns `false` for middle-click, Ctrl/Cmd/Shift/Alt + click, non-left buttons. Prevents hijacking browser-native "open in new tab" behavior. |
 | `targetsAnotherContext(target)` | Returns `true` for any anchor `target` but unset / `""` / `_self` — `_blank`, `_parent`, `_top`, a named frame. Those name a browsing context the router cannot reach, so the click belongs to the browser. Ask it only about an `<a>`: the attribute is inert elsewhere. |
 | `anchorTargetsAnotherContext(element)` | The same question about an element, for a directive/action form that attaches to markup the consumer wrote and has no prop to read. Narrows with `tagName === "A"` rather than `instanceof HTMLAnchorElement`, so an anchor from an iframe `contentDocument` or a micro-frontend still answers; anything that is not an HTML anchor answers `false`. |
+| `isLinkActivation(evt, element)` | Whether a click or <kbd>Enter</kbd> on an element opens its route, for a directive/action form that attaches to markup the consumer wrote. Ask it in the link's turn, after the handlers inside the element and its own. Answers `false` for a prevented event, for an `<a>` whose `target` names another browsing context, for a click on such a hyperlink inside, and for a key pressed on something inside or one that the browser turns into a click. |
+| `isInHyperlink(evt, element)` | Whether the browser follows a hyperlink for the event: the element or one around it. There the directive prevents the event it takes. |
+| `leadsAway(element)` | Whether the browser loads a page for a click on the element, even off the page: an `<a href>` other than `#…` and `javascript:`. |
+| `isPropagationStopped(evt)` | Whether a handler has stopped the event. |
 | `buildHref(router, routeName, params, search?, hash?)` | Tries `router.buildUrl` (if a URL plugin added it) first. Without one, resolves the route through `forwardState` and prints it with `buildPathResolved`; `router.buildPath` answers only when that resolution throws. Returns `undefined` for invalid route names, logs a console error. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
 
@@ -732,10 +737,11 @@ The fast path wins on `router.subscribe` handle count (1 vs M), which matters wh
 ### Click handling rules (applies to all frameworks)
 
 1. Let user's `onClick` handler run first — they may `preventDefault()` to cancel.
-2. Return early if `shouldNavigate(evt)` returns false — respect modifier keys.
-3. Return early if `targetsAnotherContext(target)` — the markup named a browsing context the router cannot reach, so the browser owns the click.
-4. `evt.preventDefault()` only when you're actually navigating.
-5. Use fire-and-forget navigation (`void router.navigate(...)`) — don't block on the promise inside an event handler.
+2. Return early if `evt.defaultPrevented` — that handler, or one of something inside the link, called the click off. Read it whether or not the link has an `onClick` of its own. Angular's `realLink` marks the clicks that it takes instead, because Angular calls `preventDefault()` by itself.
+3. Return early if `shouldNavigate(evt)` returns false — respect modifier keys.
+4. Return early if `targetsAnotherContext(target)` — the markup named a browsing context the router cannot reach, so the browser owns the click.
+5. `evt.preventDefault()` only when you're actually navigating.
+6. Use fire-and-forget navigation (`void router.navigate(...)`) — don't block on the promise inside an event handler.
 
 ### Params stabilization
 
