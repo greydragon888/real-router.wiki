@@ -30,7 +30,7 @@ interface RouterError extends Error {
 | `code`      | `string`                    | Error code identifier (see [Error Codes](error-codes))                                                                             |
 | `segment`   | `string \| undefined`       | Route segment where the error occurred                                                                                             |
 | `path`      | `string \| undefined`       | Path being navigated to when the error occurred                                                                                    |
-| `routeName` | `string \| undefined`       | The route a NAVIGATION failure is about — `navigateToState`'s own refusals (`ROUTE_NOT_FOUND`, `WRONG_CHANNEL`) and the commit door when a route vanished mid-navigation. ⚠ NOT on every `ROUTE_NOT_FOUND`: `navigate("missing")` leaves it `undefined` |
+| `routeName` | `string \| undefined`       | The route a NAVIGATION failure is about — `navigate()` to a name no route has, `navigateToState`'s own refusals (`ROUTE_NOT_FOUND`, `WRONG_CHANNEL`) and the commit door when a route vanished mid-navigation. ⚠ NOT on every `ROUTE_NOT_FOUND`: a URL no route matches fills `path` instead, and `navigateToDefault()` with no default route fills neither |
 | `reason`    | `unknown`                   | **The original error, when this one is a restatement.** See [Reading a restated failure](#reading-a-restated-failure) below         |
 | `message`   | `string`                    | Error message (inherited from Error)                                                                                               |
 | `name`      | `string`                    | Always `"RouterError"`                                                                                                             |
@@ -218,7 +218,7 @@ router
     if (error.code === "CANNOT_ACTIVATE") {
       console.log("Access denied");
     } else if (error.code === "ROUTE_NOT_FOUND") {
-      console.log("Route does not exist:", error.path);
+      console.log("Route does not exist:", error.routeName);
     }
   });
 ```
