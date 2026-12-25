@@ -152,7 +152,7 @@ For full implementation details — including reduced-motion handling, abort saf
 
 ## Direction tracker
 
-`createDirectionTracker(router)` — exported by every adapter: `@real-router/react`, `@real-router/preact`, `@real-router/solid`, `@real-router/vue`, `@real-router/svelte`, `@real-router/angular` — writes `data-nav-direction` on `<html>` on every leave: `"back"` when the leave was caused by `popstate` (the browser's back/forward), `"forward"` otherwise. The API is unstable — it may change in a minor release.
+`createDirectionTracker(router)` — exported by every adapter: `@real-router/react` and its `/legacy`, `@real-router/preact`, `@real-router/solid`, `@real-router/vue`, `@real-router/svelte`, `@real-router/angular` — writes `data-nav-direction` on `<html>` on every leave: `"back"` when the leave was caused by `popstate` (the browser's back/forward), `"forward"` otherwise. The API is unstable — it may change in a minor release.
 
 **Install it before the URL plugin.** Both listen to `popstate`, and listeners run in registration order:
 

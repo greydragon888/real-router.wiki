@@ -1,12 +1,12 @@
 # Ink Integration
 
-`@real-router/react/ink` — subpath of the React adapter for building terminal UIs with [Ink](https://github.com/vadimdemedes/ink) v7+. Same hooks as the DOM adapter, plus two terminal-specific primitives: `InkRouterProvider` and `InkLink`.
+`@real-router/react/ink` — subpath of the React adapter for building terminal UIs with [Ink](https://github.com/vadimdemedes/ink) v8+. Same hooks and `RouteView` as the DOM adapter, plus two terminal-specific primitives: `InkRouterProvider` and `InkLink`.
 
 ```bash
 npm install @real-router/react @real-router/core @real-router/memory-plugin ink
 ```
 
-**Peer dependencies:** `react` >= 19.2.0 **and** `ink` >= 7.0.0 (Ink v7 itself pins React 19.2+). `ink` is an **optional** peer — DOM consumers of `@real-router/react` are not prompted to install it.
+**Peer dependencies:** `react` >= 19.3.0 **and** `ink` >= 8.0.0 (Ink v8 itself pins React 19.3+). `ink` is an **optional** peer — DOM consumers of `@real-router/react` are not prompted to install it.
 
 ---
 
@@ -19,7 +19,8 @@ The official Ink routing recipe ([vadimdemedes/ink#874](https://github.com/vadim
 - **`InkLink`** — focus-aware text link. Joins Ink's focus ring via `useFocus`, listens for Enter via `useInput`, renders colored `<Text>` reflecting focus + active state. No per-menu-item boilerplate.
 - **`InkRouterProvider`** — drop-in provider with no DOM dependencies and no `aria-live` announcer.
 - **`@real-router/memory-plugin`** — replaces `MemoryRouter`. Pure JS history stack, no `window.history`.
-- **All the shared hooks** — `useRouter`, `useRoute`, `useRouteNode`, `useNavigator`, `useRouteUtils`, `useRouterTransition`. Identical to the DOM adapter.
+- **[`RouteView`](#composing-routes-with-routeview)** — the DOM adapter's component. With `keepAlive` a page keeps its state while another one is on the screen.
+- **All the shared hooks** — `useRouter`, `useRoute`, `useRouteNode`, `useNavigator`, `useRouteUtils`, `useRouterTransition`, `useRouteExit`, `useRouteEnter`. Identical to the DOM adapter.
 
 ---
 
@@ -31,7 +32,7 @@ import { memoryPluginFactory } from "@real-router/memory-plugin";
 import {
   InkLink,
   InkRouterProvider,
-  useRouteNode,
+  RouteView,
 } from "@real-router/react/ink";
 import { Box, Text, render, useApp, useInput } from "ink";
 
@@ -65,21 +66,22 @@ const Menu = () => (
   </Box>
 );
 
-const Body = () => {
-  const { route } = useRouteNode("");
-  const top = route?.name.split(".")[0];
-
-  switch (top) {
-    case "home":
-      return <Text>Home</Text>;
-    case "users":
-      return <Text>Users</Text>;
-    case "about":
-      return <Text>About</Text>;
-    default:
-      return <Text>Unknown: {top ?? "—"}</Text>;
-  }
-};
+const Body = () => (
+  <RouteView nodeName="">
+    <RouteView.Match segment="home">
+      <Text>Home</Text>
+    </RouteView.Match>
+    <RouteView.Match segment="users">
+      <Text>Users</Text>
+    </RouteView.Match>
+    <RouteView.Match segment="about">
+      <Text>About</Text>
+    </RouteView.Match>
+    <RouteView.NotFound>
+      <Text>Unknown route</Text>
+    </RouteView.NotFound>
+  </RouteView>
+);
 
 const App = () => {
   const { exit } = useApp();
@@ -115,6 +117,7 @@ import {
   // Components
   InkRouterProvider,
   InkLink,
+  RouteView,
   RouterErrorBoundary,
 
   // Hooks (shared with DOM adapter)
@@ -124,10 +127,22 @@ import {
   useNavigator,
   useRouteUtils,
   useRouterTransition,
+  useRouteExit,
+  useRouteEnter,
 
   // Types
   InkLinkProps,
   InkRouterProviderProps,
+  RouteViewProps,
+  RouteViewMatchProps,
+  RouteViewSelfProps,
+  RouteViewNotFoundProps,
+  RouteExitContext,
+  RouteExitHandler,
+  UseRouteExitOptions,
+  RouteEnterContext,
+  RouteEnterHandler,
+  UseRouteEnterOptions,
   RouterErrorBoundaryProps,
   Navigator,
   RouterTransitionSnapshot,
@@ -139,7 +154,8 @@ What is **not** exported from `/ink` (and why):
 | Missing export       | Reason                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------- |
 | `Link`               | DOM-only — renders `<a>` and filters `MouseEvent<HTMLAnchorElement>`. Use `InkLink`.                    |
-| `RouteView`          | `<Activity>` behavior in terminal UIs is untested. Compose routes with `useRouteNode("")` + switch.     |
+| `RouterProvider`     | DOM-only — runs the announcer, the scroll features and view transitions. Use `InkRouterProvider`.       |
+| `createDirectionTracker` | DOM-only — writes `data-nav-direction` on `<html>`.                                                 |
 | `announceNavigation` | `InkRouterProvider` does not forward it; `createRouteAnnouncer` uses `document.querySelector` + `rAF`.  |
 | `scrollRestoration`  | DOM-only — `createScrollRestoration` reads `window.scrollY` / `history.scrollRestoration`. No terminal equivalent. `InkRouterProvider` does not forward this prop. |
 | `scrollSpy`          | DOM-only — `createScrollSpy` uses `IntersectionObserver` on viewport anchors. No terminal equivalent. `InkRouterProvider` does not forward this prop. |
@@ -239,29 +255,58 @@ Inline `<InkLink routeParams={{ id: "alice" }}>` is cheap. Nested objects inside
 
 ---
 
-## Composing Routes Without `RouteView`
+## Composing Routes with `RouteView`
 
-`RouteView` is absent from `/ink`. Use `useRouteNode("")` at the root and `switch` on `route.name` or its top segment:
+[`RouteView`](./RouteView) is the DOM adapter's component: `Match`, `Self`, `NotFound`, `fallback` and `keepAlive` work in a terminal as they do on a page.
 
 ```tsx
-const Body = () => {
-  const { route } = useRouteNode("");
-  const top = route?.name.split(".")[0];
+const Body = () => (
+  <RouteView nodeName="">
+    <RouteView.Match segment="home">
+      <HomePage />
+    </RouteView.Match>
+    <RouteView.Match segment="users" keepAlive>
+      <UsersPage />
+    </RouteView.Match>
+    <RouteView.Match segment="about">
+      <AboutPage />
+    </RouteView.Match>
+    <RouteView.NotFound>
+      <Text>Unknown route</Text>
+    </RouteView.NotFound>
+  </RouteView>
+);
+```
 
-  switch (top) {
-    case "home":
-      return <HomePage />;
-    case "users":
-      return <UsersPage />;
-    case "about":
-      return <AboutPage />;
-    default:
-      return <Text>Unknown route: {top ?? "—"}</Text>;
-  }
+With `keepAlive` a page keeps its state while another one is on the screen: the selected row, the offset of a scroll view, a half-typed field. Hidden, it prints nothing, its `useInput` handlers hear no key, and Tab passes its `InkLink`s by.
+
+### Focus after a Return
+
+Ink's focus is not part of that state. A page that leaves takes its links out of the focus ring, and a page entered again puts them at the end of the Tab order, after the links that stayed on the screen. That holds without `keepAlive` too. Two ways to give the focus back:
+
+- `autoFocus` on a link of the page takes the focus on return if no other link holds it.
+- `focus(id)` of Ink's `useFocusManager`, called from [`useRouteEnter`](./useRouteEnter), takes it in either case:
+
+```tsx
+import { InkLink, useRouteEnter } from "@real-router/react/ink";
+import { useFocusManager } from "ink";
+
+const UsersPage = () => {
+  const { focus } = useFocusManager();
+
+  useRouteEnter(() => focus("user-alice"));
+
+  return (
+    <InkLink id="user-alice" routeName="users.view" routeParams={{ id: "alice" }}>
+      Alice
+    </InkLink>
+  );
 };
 ```
 
-Nested routes follow the same pattern per subtree:
+### A Page That Reads Its Own Node
+
+A page can also choose what to show by itself, from the node it subscribes to:
 
 ```tsx
 const UsersPage = () => {
@@ -356,11 +401,11 @@ Auto-resets on the next successful transition. `resetError()` is also available 
 
 | Constraint                              | Detail                                                                                               |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| React version                           | 19.2+ (Ink v7 requires it — there is no `/legacy/ink`)                                               |
-| Ink version                             | 7.0.0+ (optional peer — not installed unless you use `/ink`)                                         |
+| React version                           | 19.3+ (Ink v8 requires it — there is no `/legacy/ink`)                                               |
+| Ink version                             | 8.0.0+ (optional peer — not installed unless you use `/ink`)                                         |
 | ESM-only subpath                        | `import` only — `require("@real-router/react/ink")` fails. From CommonJS, `await import("@real-router/react/ink")` resolves and type-checks |
 | No `<Link>`                             | DOM-only primitive; use `InkLink`                                                                    |
-| No `<RouteView>`                        | `<Activity>` in terminal UIs is untested; use `useRouteNode("")` + switch                            |
+| Focus on return                         | Ink drops it when a page leaves — see [Focus after a Return](#focus-after-a-return)                  |
 | No `announceNavigation`                 | `createRouteAnnouncer` depends on `document.querySelector` and `requestAnimationFrame`               |
 | History API                             | Unavailable in terminals — use `@real-router/memory-plugin`                                          |
 | `ignoreQueryParams` default             | `true` (same as DOM `Link`)                                                                          |
@@ -397,8 +442,9 @@ The full Ink test suite lives alongside the DOM tests in [`packages/react/tests/
 ## See Also
 
 - [React Integration — Entry Points](./React-Integration#entry-points) — the `/ink` entry beside the host package's other entries, and what it leaves out
+- [RouteView](./RouteView) — every prop and the matching rules
 - [Link](./Link) · [RouterProvider](./RouterProvider) — DOM counterparts
-- [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouterTransition](./useRouterTransition) — shared hooks
+- [useRouteNode](./useRouteNode) · [useNavigator](./useNavigator) · [useRouterTransition](./useRouterTransition) · [useRouteExit](./useRouteExit) · [useRouteEnter](./useRouteEnter) — shared hooks
 - [memory-plugin](./memory-plugin) — required history backend for terminal apps
 - [RouterErrorBoundary](./RouterErrorBoundary) — navigation error handling (works unchanged in Ink)
 - [View-Agnostic Design](./view-agnostic-design) — why a single router powers DOM and terminal alike

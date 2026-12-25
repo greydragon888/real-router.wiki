@@ -11,7 +11,7 @@ npm install @real-router/react @real-router/core @real-router/browser-plugin
 - `@real-router/core`
 - `react` + `react-dom` ≥ 19.2.0 for the main entry (`<Activity>` API), ≥ 18.0.0 for `/legacy`
 - `@types/react` + `@types/react-dom` ≥ 18.0.0
-- `ink` ≥ 7.0.0 (for the `/ink` entry only, optional)
+- `ink` ≥ 8.0.0, which pins `react` ≥ 19.3.0 (for the `/ink` entry only, optional)
 
 For other frameworks, see [Preact](./Preact-Integration) · [Solid](./Solid-Integration) · [Vue](./Vue-Integration) · [Svelte](./Svelte-Integration) · [Angular](./Angular-Integration) · [Ink (terminal UI)](./Ink-Integration).
 
@@ -83,9 +83,9 @@ Five entry points via `package.json` `exports` (plus a `react-server` condition 
 | ----------- | -------------------------------- | ------------- | --------- | -------------------------------------------------------------------------- |
 | **Main**    | `@real-router/react`             | 19.2+         | DOM       | Full client API including `RouteView` with `keepAlive` (React `<Activity>`). **No SSR-feature components** — those live at `/ssr` |
 | **SSR**     | `@real-router/react/ssr`         | 19.2+         | DOM (SSR-aware) | `<ClientOnly>`, `<ServerOnly>`, `<Await>`, `<Streamed>`, `useDeferred`, `<HttpStatusCode>`, `<HttpStatusProvider>`, `createHttpStatusSink` — what takes part in the SSR pipeline |
-| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | Client API for React 18 (no `RouteView`, `useRouteExit`, `useRouteEnter` or SSR helpers) |
+| **Legacy**  | `@real-router/react/legacy`      | 18+           | DOM       | Client API for React 18 (no `RouteView` or SSR helpers) |
 | **Legacy SSR** | `@real-router/react/legacy/ssr` | 18+        | DOM (SSR-aware) | SSR-feature subset for React 18 — same as `/ssr` minus `<Await>` (which depends on React 19's `use(promise)`) |
-| **Ink**     | `@real-router/react/ink`         | 19.2+ + Ink 7+ | Terminal  | `InkRouterProvider` + `InkLink` + hooks; no `Link`, no `RouteView`, no `announceNavigation` |
+| **Ink**     | `@real-router/react/ink`         | 19.3+ + Ink 8+ | Terminal  | `InkRouterProvider` + `InkLink` + `RouteView` + hooks; no `Link`, no `announceNavigation` |
 
 <!-- doc-code: skip — the imports of each entry point, alternatives in one fence -->
 ```tsx
@@ -101,8 +101,8 @@ import { RouterProvider, useRouteNode, Link } from "@real-router/react/legacy";
 // React 18+ — SSR-feature subset (no <Await> — uses React 19's use())
 import { ClientOnly, ServerOnly, Streamed, useDeferred } from "@real-router/react/legacy/ssr";
 
-// Terminal UIs via Ink v7+
-import { InkRouterProvider, useRouteNode, InkLink } from "@real-router/react/ink";
+// Terminal UIs via Ink v8+
+import { InkRouterProvider, RouteView, InkLink } from "@real-router/react/ink";
 ```
 
 **Decision matrix:**
@@ -118,14 +118,14 @@ All entries share the same underlying source — switching between them is a pur
 
 ### Moving to React 18 (`/legacy`)
 
-The import path changes; `RouterProvider`, `Link`, `RouterErrorBoundary` and the other six hooks are the same:
+The import path changes; everything except `RouteView` is the same:
 
 ```diff
 - import { useRouteNode, Link } from "@real-router/react";
 + import { useRouteNode, Link } from "@real-router/react/legacy";
 ```
 
-`/legacy` exports no `RouteView`: render with `useRouteNode` and a `switch` on `route.name`. Nor does it export `useRouteExit` or `useRouteEnter`: call `router.subscribeLeave()` for work on leaving, and `useEffect` for work on mounting. `createDirectionTracker` is in the main entry only.
+`/legacy` exports no `RouteView`, which stands on React 19.2's `<Activity>`: render with `useRouteNode` and a `switch` on `route.name`.
 
 ```tsx
 function UsersLayout() {
@@ -304,7 +304,7 @@ Tree-shakeable — importing from `/legacy` doesn't pull the `<Activity>`-based 
 | Export                                                 | Description                                                      |
 | ------------------------------------------------------ | ---------------------------------------------------------------- |
 | [`Link`](./Link)                                       | Navigation link with memo + active state                         |
-| [`RouteView`](./RouteView)                             | Declarative route matching (main entry only, supports `keepAlive`) — compound `.Match` / `.Self` / `.NotFound` |
+| [`RouteView`](./RouteView)                             | Declarative route matching (main and `/ink` entries, supports `keepAlive`) — compound `.Match` / `.Self` / `.NotFound` |
 | [`RouterErrorBoundary`](./RouterErrorBoundary)         | Declarative navigation error handling                            |
 | `InkRouterProvider` / `InkLink` (`/ink` entry)         | Terminal UI primitives — see [Ink Integration](./Ink-Integration) |
 

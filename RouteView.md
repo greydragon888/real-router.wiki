@@ -5,7 +5,7 @@
 - **Name**: `RouteView`
 - **Purpose**: Declarative route matching component with optional state preservation via `keepAlive`
 - **When to use**: For rendering content based on the active route segment without manual `switch/case`
-- **Availability**: All 6 framework adapters — `@real-router/react` (React 19.2+ for `keepAlive` via Activity), `@real-router/preact` (without `keepAlive`), `@real-router/solid` (without `keepAlive`), `@real-router/vue` (with `keepAlive` via native `<KeepAlive>`), `@real-router/svelte` (named snippets pattern instead of `<Match>`/`<NotFound>`), and `@real-router/angular`. Not available in `@real-router/react/legacy`.
+- **Availability**: All 6 framework adapters — `@real-router/react` (React 19.2+ for `keepAlive` via Activity; the same component in `@real-router/react/ink`, for terminals), `@real-router/preact` (without `keepAlive`), `@real-router/solid` (without `keepAlive`), `@real-router/vue` (with `keepAlive` via native `<KeepAlive>`), `@real-router/svelte` (named snippets pattern instead of `<Match>`/`<NotFound>`), and `@real-router/angular`. Not available in `@real-router/react/legacy`.
 
 ## 2. Import and Basic Usage
 
