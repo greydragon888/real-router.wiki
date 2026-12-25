@@ -109,7 +109,7 @@ import {
 } from "@real-router/angular/ssr";
 ```
 
-Built as an **ng-packagr secondary entry-point** — sources in `packages/angular/src/ssr/`, entry config in `packages/angular/ssr/ng-package.json` — separate FESM2022 bundle and `.d.ts`. **Asymmetric Angular**: no `<Await>` / `<Streamed>` adapter components — Angular has no native `<Suspense>` / `use(promise)` analogue. `injectDeferred<T>(key)` returns `Signal<T | undefined>` (starts undefined, updates when the deferred promise settles); compose with `@if (signal()) { … } @else { … }`, the `async` pipe, or native `@defer` blocks. The Angular streaming example uses native `@defer` directly — see [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#14-defer-critical-deferred---critical--streamed-split).
+An **entry point of its own** — sources in `packages/angular/src/ssr/`, a separate FESM2022 bundle and `.d.mts`. **Asymmetric Angular**: no `<Await>` / `<Streamed>` adapter components — Angular has no native `<Suspense>` / `use(promise)` analogue. `injectDeferred<T>(key)` returns `Signal<T | undefined>` (starts undefined, updates when the deferred promise settles); compose with `@if (signal()) { … } @else { … }`, the `async` pipe, or native `@defer` blocks. The Angular streaming example uses native `@defer` directly — see [Streaming SSR — Angular Counterpart](./Streaming-SSR#angular-counterpart) and [@real-router/ssr-data-plugin §11](./ssr-data-plugin#14-defer-critical-deferred---critical--streamed-split).
 
 **HTTP status decision (render-time):** Drop `<http-status-code [code]="404" />` inside a not-found template — it writes to the optional `HttpStatusSink` injected via `provideHttpStatusSink(sink)`. On the server, read `sink.code` after `await bootstrapApplication(...)` to set the response status. Loader-driven errors (`LoaderNotFound`, `LoaderRedirect`) keep working as before; `<http-status-code>` covers render-time decisions only. The sink is optional: without `provideHttpStatusSink`, `<http-status-code>` renders nothing and writes nowhere, so the same template is safe on the client.
 
@@ -324,9 +324,9 @@ Angular uses **structural directives** on `ng-template` elements: `routeMatch`, 
 
 ---
 
-## Build: ng-packagr
+## Build: ngc + tsdown
 
-The Angular adapter uses **ng-packagr** for partial compilation mode -- the standard Angular library build tool. This produces Angular-specific output with partial Ivy compilation that gets finalized by the consuming application's build.
+**ngc**, Angular's compiler, compiles the adapter in partial compilation mode, and **tsdown** bundles what it emits, one file per entry point. This produces Angular-specific output with partial Ivy compilation that gets finalized by the consuming application's build.
 
 Output structure:
 
@@ -335,12 +335,9 @@ dist/
 ├── fesm2022/
 │   ├── real-router-angular.mjs       # Flat ESM bundle, main entry
 │   └── real-router-angular-ssr.mjs   # Flat ESM bundle, /ssr entry
-├── types/
-│   ├── real-router-angular.d.ts
-│   └── real-router-angular-ssr.d.ts
-├── package.json
-└── ssr/
-    └── package.json                  # Manifest of the /ssr secondary entry
+└── types/
+    ├── real-router-angular.d.mts
+    └── real-router-angular-ssr.d.mts
 ```
 
 **FESM2022 is ESM-only** -- the Angular adapter does not ship a CJS build (unlike React/Preact/Solid/Vue). Partial Ivy artifacts are linked at the consuming application's build time.
