@@ -122,7 +122,7 @@ A link can also print the URL you are on with values other than the page's — f
 </nav>
 ```
 
-`hash` is part of `areLinkPropsEqual` — re-renders only when active state actually flips.
+When the active tab changes, only two of these links render: the one that was active and the one that becomes active.
 
 ### Solid
 

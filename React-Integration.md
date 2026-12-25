@@ -170,13 +170,12 @@ Combines with `fallback` for lazy-loaded routes — `<Activity>` wraps the `<Sus
 
 ### Memoized `<Link>`
 
-`Link` uses `React.memo()` with a custom `areLinkPropsEqual` comparator:
+`Link` uses `React.memo()`: it renders with its parent only when one of its props has changed, the ones it hands to its `<a>` included (`title`, `aria-*`, `data-*`, handlers).
 
-- Primitive props (`routeName`, `className`, etc.) compared via `Object.is`.
-- `routeParams` / `routeOptions` compared via `shallowEqual` (Object.is per key, key-order insensitive).
-- 99% of Links pass `routeParams=undefined` and hit the `Object.is(undefined, undefined)` fast path.
+- `routeParams`, `routeSearch`, `to`, `routeOptions` and `dangerouslySetInnerHTML` are compared by content: `Object.is` per key, key-order insensitive. A new object with the same content is not a change.
+- Every other prop is compared with `Object.is`. An inline function, an inline `style` and a child element are new on every render, so a link with one of them renders with its parent.
 
-Nested objects in params are not deep-compared — stabilize via `useMemo` if needed.
+Nested objects are not deep-compared — [stabilize them via `useMemo`](#stabilizing-params-for-link) if needed.
 
 ### Hook caching via `@real-router/sources`
 
@@ -436,16 +435,16 @@ function UsersHeader() {
 
 ### Stabilizing Params for `<Link>`
 
-Link is memoized, but nested params objects change reference on every parent render. Stabilize via `useMemo` if needed:
+Link is memoized, but an object inside an inline object changes reference on every parent render, as the `params` of an inline `to` do. Stabilize via `useMemo` if needed:
 
 ```tsx
 function UserLink({ id }: { id: string }) {
-  const params = useMemo(() => ({ id }), [id]);
-  return <Link routeName="users.profile" routeParams={params}>View</Link>;
+  const to = useMemo(() => ({ name: "users.profile", params: { id } }), [id]);
+  return <Link to={to}>View</Link>;
 }
 ```
 
-For primitive-only params (`{ id: "123" }`), inline is fine — `shallowEqual` handles it at ~40ns.
+For primitive-only `routeParams` (`{ id: "123" }`), inline is fine — comparing the content takes ~40ns.
 
 ---
 
@@ -552,7 +551,7 @@ Runnable: [`examples/web/react/ssr-examples/ssr`](https://github.com/greydragon8
 - `useRouterTransition` uses `getTransitionSource` — shared eager source per router.
 - `RouterErrorBoundary` uses `createDismissableError` — shared error source with integrated dismissal state.
 - The active state of `Link` and `InkLink` goes through `createActiveSource`: default options share the per-router `createActiveNameSelector`, anything else takes a cached `createActiveRouteSource` — params hashed via `canonicalJson` (the bag's key order ignored).
-- `Link` uses `memo()` with custom `areLinkPropsEqual` — primitive compare + `shallowEqual` for `routeParams`/`routeOptions`.
+- `Link` and `InkLink` use `memo()`: a link whose props are the same does not render with its parent. What counts as the same: [Memoized `<Link>`](#memoized-link).
 - All WeakMap caches live in `@real-router/sources` — auto-evicted on router GC.
 
 ---

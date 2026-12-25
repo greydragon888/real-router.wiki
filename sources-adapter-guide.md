@@ -584,6 +584,7 @@ import {
   targetsAnotherContext,
   buildHref,
   buildActiveClassName,
+  areLinkPropsEqual,
 } from "../dom-utils";
 
 export const Link = memo<LinkProps>(function Link(props) {
@@ -645,6 +646,7 @@ The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every ad
 | `isPropagationStopped(evt)` | Whether a handler has stopped the event. |
 | `buildHref(router, routeName, params, search?, hash?)` | Tries `router.buildUrl` (if a URL plugin added it) first. Without one, resolves the route through `forwardState` and prints it with `buildPathResolved`; `router.buildPath` answers only for a router `getPluginApi` does not know, such as a test double. Returns `undefined` when the URL cannot be built, and logs the cause with `console.error`: a route the router does not have, or the error that stopped the build. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
+| `areLinkPropsEqual(prev, next)` | The comparator for a `memo()` around a link. Compares every prop of the two objects, known to the link or not, because the link hands the rest to its `<a>`: with `Object.is`, and by content for `routeParams`, `routeSearch`, `to`, `routeOptions` and `dangerouslySetInnerHTML`, which a parent often writes inline. |
 
 Third-party adapters can depend on these via the `shared/dom-utils/` symlink (same as the official adapters) or copy the small helpers inline.
 

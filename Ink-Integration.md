@@ -246,12 +246,12 @@ Same rule for `inverse` / `activeInverse` / `focusInverse`. This lets you specif
 
 ### Memoization
 
-`InkLink` is wrapped in `memo()` with a custom `areInkLinkPropsEqual` comparator — identical strategy to the DOM `Link`:
+`InkLink` is wrapped in `memo()` and compares its props as the DOM `Link` does:
 
-- `===` for primitives (`routeName`, `activeStrict`, `ignoreQueryParams`, colors, inverse flags, `id`, `autoFocus`, `onSelect`, `children`).
-- `shallowEqual` (Object.is per key, order-insensitive) for `routeParams` and `routeOptions`.
+- `routeParams`, `routeSearch` and `routeOptions` by content: `Object.is` per key, order-insensitive.
+- Every other prop (`routeName`, `activeStrict`, `ignoreQueryParams`, colors, inverse flags, `id`, `autoFocus`, `onSelect`, `children`) with `Object.is`.
 
-Inline `<InkLink routeParams={{ id: "alice" }}>` is cheap. Nested objects inside params are not deep-compared — stabilize with `useMemo` if necessary (the standard React pattern).
+Inline `<InkLink routeParams={{ id: "alice" }}>` is cheap. An inline `onSelect` is a new function on every render, so a link with one renders with its parent. Nested objects inside params are not deep-compared — stabilize with `useMemo` if necessary (the standard React pattern).
 
 ---
 

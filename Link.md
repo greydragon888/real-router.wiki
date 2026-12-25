@@ -56,7 +56,7 @@ function Navigation() {
 | `onClick`           | `MouseEventHandler` | No       | —          | Custom click handler                          |
 | `onMouseOver`       | `MouseEventHandler` | No       | —          | Mouse over handler                            |
 | `target`            | `string`            | No       | —          | HTML `target` attribute. Rendered on the `<a>`, and consulted before intercepting: see [Which clicks the router takes](#which-clicks-the-router-takes) |
-| `style`             | `CSSProperties`     | No       | —          | Inline styles. Inherited from `HTMLAttributes<HTMLAnchorElement>` and tracked by Link's memo comparator (`areLinkPropsEqual`) — passing a stable object reference avoids re-renders |
+| `style`             | `CSSProperties`     | No       | —          | Inline styles |
 | `children`          | `ReactNode`         | No       | —          | Link content                                  |
 
 ### Two ways to name the target
@@ -92,7 +92,7 @@ The TypeScript union rejects mixing them at compile time. If both slip through a
 ### What It Renders
 
 - **HTML element**: `<a>`
-- **Attributes**: `href`, `className`, `onClick`
+- **Attributes**: `href`, `className`, `onClick`, and every other attribute or handler that the link is given: `title`, `aria-*`, `data-*`, `onFocus`
 
 ```html
 <a href="/users/123" class="nav-link active"> User Profile </a>
@@ -172,7 +172,7 @@ The TypeScript union rejects mixing them at compile time. If both slip through a
 ### Guarantees
 
 - Automatic router retrieval from context
-- Memoized rendering — only re-renders when active state or props change
+- Memoized rendering — only re-renders when active state or props change, the attributes and handlers of its `<a>` included. What counts as a change in React and Preact: [Memoized `<Link>`](./React-Integration#memoized-link)
 
 ## 11. Related Components
 
