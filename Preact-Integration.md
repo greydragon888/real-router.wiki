@@ -522,6 +522,7 @@ import { Suspense } from "preact/compat";
 Declarative error handling for navigation errors. Shows a fallback alongside children when a navigation error occurs (guard rejections, route not found, and other transition errors).
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/preact";
 
 function Navigation() {
@@ -529,7 +530,8 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div class="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {error instanceof RouterError ? error.code : error.name}
+          <button onClick={resetError}>×</button>
         </div>
       )}
     >
@@ -550,11 +552,13 @@ Use `onError` for logging or analytics without affecting the UI:
 <RouterErrorBoundary
   fallback={(error, resetError) => (
     <div class="toast">
-      {error.code} <button onClick={resetError}>Dismiss</button>
+      {error.message} <button onClick={resetError}>Dismiss</button>
     </div>
   )}
   onError={(error, toRoute, fromRoute) => {
-    analytics.track("navigation_error", { code: error.code });
+    analytics.track("navigation_error", {
+      code: error instanceof RouterError ? error.code : error.name,
+    });
   }}
 >
   <AppNavigation />

@@ -68,7 +68,7 @@ const state = await router.start(req.originalUrl);
 // state.params => { id: "42" }
 ```
 
-If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. Except in the one build [start → Guarantees](start#guarantees) names, the router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map:
+If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. Except in the one build [start → Guarantees](start#guarantees) names, the router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map. An error a route's `decodeParams` throws on the URL is one of them:
 
 ```typescript
 try {
@@ -84,7 +84,7 @@ try {
 }
 ```
 
-If `allowNotFound: true` and the URL doesn't match any route, `start()` resolves with `UNKNOWN_ROUTE` — you return HTTP 404:
+If `allowNotFound: true` and the URL doesn't match any route, `start()` resolves with `UNKNOWN_ROUTE` — you return HTTP 404. A URL whose route throws [`noMatch()`](./noMatch) from `decodeParams` matches no route either, unless a catch-all takes it:
 
 ```typescript
 import { UNKNOWN_ROUTE } from "@real-router/core";
@@ -361,7 +361,7 @@ const paths = await getStaticPaths(router, {
 // → ["/", "/users/1", "/users/2", "/users/3"] (leaf routes only — "users" has a child)
 ```
 
-`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. A route with children that renders a page of its own — `/users` here — is not in the list: add its URL yourself. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it. So do a key the route's `decodeParams` drops and a key the URL loses to another route (a static `/about` takes the URL `/:slug` builds for `about`). A name the entry puts in both channels escapes the check, which looks a key up by name in both: under `"loose"` a path param the URL loses does not throw, and under `"default"` and `"strict"` the `search` key is left out of the URL, so entries that differ only in it build one URL. A value in `search` the query format prints as no key, such as an empty array or `null` under `nullFormat: "hidden"`, counts as absence, as `undefined` does.
+`getStaticPaths` walks the route tree, finds all leaf routes (routes with no children), and builds their URLs. A route with children that renders a page of its own — `/users` here — is not in the list: add its URL yourself. For static routes (no parameters), paths are built directly. For dynamic routes you provide an `entries` map, and each entry names its CHANNELS — `params` for path slots (`:id`), `search` for `?`-declared query names, both optional, so a route like `/doc/:id?rev` uses both. A key that cannot reach the URL — the wrong channel, or one the route declares nowhere that the active `queryParamsMode` will not print — throws instead of silently generating the same page for every entry that differs only in it. So do a key the route's `decodeParams` drops and a key the URL loses to another route (a static `/about` takes the URL `/:slug` builds for `about`). An entry whose URL the router refuses, because the route's `decodeParams` or `encodeParams` throws on it, rejects the call with that error. A name the entry puts in both channels escapes the check, which looks a key up by name in both: under `"loose"` a path param the URL loses does not throw, and under `"default"` and `"strict"` the `search` key is left out of the URL, so entries that differ only in it build one URL. A value in `search` the query format prints as no key, such as an empty array or `null` under `nullFormat: "hidden"`, counts as absence, as `undefined` does.
 
 ### SSG Build Script
 

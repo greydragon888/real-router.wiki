@@ -43,7 +43,7 @@ What do I want to verify?
 
 6. **In integration tests: `await router.start()` before `render()`.** The router must be in a valid state before components try to read it. Rendering before start leads to null route state.
 
-7. **Assert on rejection codes, not error messages.** Use `.rejects.toMatchObject({ code: errorCodes.CANNOT_ACTIVATE })` — codes are stable, messages may change.
+7. **Assert on rejection codes, not error messages.** Use `.rejects.toMatchObject({ code: errorCodes.CANNOT_ACTIVATE })` — codes are stable, messages may change. A guard that throws an error of its own rejects with that error: assert on its class, `.rejects.toBeInstanceOf(AuthError)`.
 
 8. **Use `vi.spyOn(globalThis, "confirm")` for canDeactivate tests.** The guard calls `window.confirm()` — mock it to control the result without a real dialog.
 
@@ -335,7 +335,7 @@ it("onTransitionError receives errors from guard rejections", async () => {
 
   const errorLoggerPlugin: PluginFactory = () => ({
     onTransitionError(_toState, _fromState, err) {
-      errors.push({ code: err.code });
+      errors.push({ code: err instanceof RouterError ? err.code : err.name });
     },
   });
 

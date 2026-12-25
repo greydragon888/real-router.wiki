@@ -101,6 +101,7 @@ Since this is not merely a preference: `clear()` refuses while a state is commit
 | `forwardTo` chain longer than the cap | `Error` | `[router] forwardTo chain exceeds maximum depth ({max}): {chain}` — **bare core too** |
 | `forwardTo` target the batch does not declare | `Error` | `[router] forwardTo target "{target}" does not exist for route "{name}"` — **bare core too**; the plugin heads it `[router.addRoute]` |
 | `forwardTo` target needs a param the source lacks | `Error` | `[router.addRoute] forwardTo target "{target}" requires params [{params}] that are not available in source route "{name}"` |
+| The current URL cannot be read under the new routes | the error itself | What the route's `decodeParams`, `encodeParams` or `forwardTo` threw, or the refusal of a state that does not print — **bare core too**, and after the swap: see [State Revalidation](#state-revalidation) |
 
 > **The plugin judges the batch as the whole new table.** `replace()` discards the current routes, so a route the batch declares again is not a duplicate — the HMR recipes below hand `replace()` the edited routes module, which declares most of the current names and paths again, and it passes. A `forwardTo` target has to be a route the batch itself declares: a route only the replaced table holds is gone after the swap. Its route checks give the batch the verdict they give the same batch on `add()` to an empty router with the same root path.
 
@@ -163,7 +164,7 @@ router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 
 > **A `replace()` from a `TRANSITION_SUCCESS` listener is announced after that dispatch.** A plugin's `onTransitionSuccess`, a `TRANSITION_SUCCESS` listener or a `router.subscribe` listener that calls `replace()` commits the revalidated state at once. Once that dispatch returns, before `navigate()` settles, the router announces the revalidated state: every listener, the caller included, receives it after the navigation's state. A revalidation equal by value to the state announced before it is not announced, so a listener that applies the same table on every announcement stops once the state no longer changes. Nothing more is announced once a listener stops the router or the error sink throws, and a listener that changes the state on every announcement is cut off after 100 deferred announcements in one dispatch, with an error logged. A listener of that announcement may call `replace()` again; it may not navigate.
 >
-> **The revalidation window refuses route-CRUD and navigation.** `replace()` runs your code between matching the URL and committing the result: the route's own `decodeParams` (called by that match), your `subscribeChanges` handlers, and — on a route-identity change — the activation guards it consults. All of it runs while the router still holds a state it has not revalidated, so both are refused there:
+> **The revalidation window refuses route-CRUD and navigation.** `replace()` runs your code between matching the URL and committing the result: the codecs that match calls (`decodeParams`, then `encodeParams`), your `subscribeChanges` handlers, and — on a route-identity change — the activation guards it consults. All of it runs while the router still holds a state it has not revalidated, so both are refused there:
 >
 > | from the window | refused with |
 > | --- | --- |
@@ -173,7 +174,9 @@ router.getState()?.name; // UNKNOWN_ROUTE — "users.profile" no longer matches
 > Both throw **synchronously**, and both messages name the remedy —
 > `queueMicrotask(() => routes.replace(...))`, `queueMicrotask(() => router.navigate(...))`.
 >
-> ⚠ **A decoder is not isolated**, so a refusal you do not catch leaves through `replace()` itself rather than being reported beside it. That is the intended loud outcome; catch it only if you have something better to do than let it surface.
+> ⚠ **A codec is not isolated**, so a refusal you do not catch leaves through `replace()` itself rather than being reported beside it. That is the intended loud outcome; catch it only if you have something better to do than let it surface.
+>
+> ⚠ **The same holds for any error the match ends in**: `replace()` throws it when a codec throws on the current URL, or when the state the new routes make of that URL does not print (see [matchPath](./matchPath#path-normalization)). The new routes are in place by then, the router keeps the state it had, and no `TRANSITION_SUCCESS` fires. A `decodeParams` that throws [`noMatch()`](./noMatch) causes no error: the URL goes to a catch-all route or to `UNKNOWN_ROUTE`.
 >
 > ⚠ The rule is about the PHASE, not about what the mutation touches. Removing an unrelated route from the window is refused too — the window does not ask whether your mutation would have corrupted the state, because deciding that is what it exists to avoid.
 >
@@ -315,8 +318,8 @@ routesApi.replace([{ name: "home", path: "/" }]);
 
 ### Guarantees
 
-- Validation happens BEFORE any changes (atomicity)
-- On error, router state is not changed
+- Validation of the new routes happens BEFORE any changes (atomicity)
+- On error, router state is not changed. An error of the revalidation leaves the new routes in place
 - Exactly one tree rebuild per call
 - State is preserved if current route exists in new set
 - External guards are never lost

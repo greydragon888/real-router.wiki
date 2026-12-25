@@ -376,12 +376,12 @@ unsubscribe();
 | `TRANSITION_LEAVE_APPROVE` | `true` | `true` | target `State` | current `State` or `null` |
 | `TRANSITION_SUCCESS` | `false` | `false` | `null` | `null` |
 | `TRANSITION_ERROR` of the transition in flight | `false` | `false` | `null` | `null` |
-| `TRANSITION_ERROR` of a refusal that starts no transition | unchanged | unchanged | unchanged | unchanged |
+| `TRANSITION_ERROR` of a failure that starts no transition | unchanged | unchanged | unchanged | unchanged |
 | `TRANSITION_CANCEL` | `false` | `false` | `null` | `null` |
 
 `isLeaveApproved` flips to `true` after `TRANSITION_LEAVE_APPROVE` (deactivation guards passed, activation pending) and resets to `false` on every terminal event. UIs can use it to distinguish "loading next route" from "evaluating guards".
 
-A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a plugin's `emitTransitionError` are reported on `TRANSITION_ERROR` too, and can arrive while a transition is in flight. The source tells the transition's own error by the `context` of its `toState`, which is the one that transition's `TRANSITION_START` carried.
+A navigation that fails before it starts is reported on `TRANSITION_ERROR` too, and can arrive while a transition is in flight: one refused with `SAME_STATES` or for an unknown route name, one whose `forwardTo` callback throws, or a plugin's [`readPath(path).navigate()`](./readPath) that the router refuses. The source tells the transition's own error by the `context` of its `toState`, which is the one that transition's `TRANSITION_START` carried.
 
 **Sync navigations:** When all guards are synchronous, `TRANSITION_START` and `TRANSITION_SUCCESS` fire in the same microtask. Subscribers may never observe `isTransitioning: true` because the snapshot resets to idle before the next render cycle.
 
@@ -414,7 +414,7 @@ declare function createErrorSource(router: Router): RouterSource<RouterErrorSnap
 **Example:**
 
 ```typescript
-import { createRouter } from "@real-router/core";
+import { createRouter, RouterError } from "@real-router/core";
 import { getErrorSource } from "@real-router/sources";
 
 const router = createRouter([
@@ -427,7 +427,8 @@ const source = getErrorSource(router);
 const unsubscribe = source.subscribe(() => {
   const { error, toRoute, fromRoute } = source.getSnapshot();
   if (error) {
-    console.error(`Navigation failed: ${error.code}`, {
+    const label = error instanceof RouterError ? error.code : error.name;
+    console.error(`Navigation failed: ${label}`, {
       to: toRoute?.name,
       from: fromRoute?.name,
     });
@@ -443,7 +444,7 @@ unsubscribe(); // source.destroy() is a no-op on the cached wrapper.
 | Event | `error` | `toRoute` | `fromRoute` | `version` |
 | -------------------- | ------------- | ------------------------ | ------------------------- | ---------- |
 | (idle) | `null` | `null` | `null` | `0` |
-| `TRANSITION_ERROR` | `RouterError` | target `State` or `null` | current `State` or `null` | increments |
+| `TRANSITION_ERROR` | `RouterError` or `Error` | target `State` or `null` | current `State` or `null` | increments |
 | `TRANSITION_SUCCESS` | `null` | `null` | `null` | unchanged |
 
 The `version` field increments on every error, even when the same `RouterError` instance is reused. This allows consumers to detect repeated errors of the same type (e.g., clicking the same blocked link twice after dismissing the first error).
@@ -488,7 +489,7 @@ primeErrorSource(router); // safe on any router-like
 
 Derived source wrapping `getErrorSource` with integrated dismissal state. Returns a `DismissableErrorSnapshot` including a `resetError` callback that advances an internal `dismissedVersion` — the error, `toRoute`, and `fromRoute` are exposed as `null` while `version <= dismissedVersion`.
 
-**Use case:** UI error boundaries where the user (or code) can dismiss the current error without waiting for the next successful navigation. Consolidates the per-adapter `dismissedVersion` state that previously lived in each framework's `RouterErrorBoundary`.
+**Use case:** UI error boundaries where the user (or code) can dismiss the current error without waiting for the next successful navigation. It holds the `dismissedVersion` state for the `RouterErrorBoundary` of every framework adapter.
 
 **Per-router cached.** `destroy()` is a no-op. It connects lazily to the eager `getErrorSource`: a read while it has no listener, and its first subscribe, catch up with an error raised or cleared meanwhile.
 
@@ -504,7 +505,7 @@ declare function createDismissableError(
 
 ```typescript
 interface DismissableErrorSnapshot {
-  error: RouterError | null;
+  error: RouterError | Error | null;
   toRoute: State | null;
   fromRoute: State | null;
   version: number;
@@ -529,7 +530,7 @@ source.subscribe(() => {
 });
 ```
 
-**Framework adapter usage:** Every framework adapter's `RouterErrorBoundary` now bridges this source through its standard external-store adapter (`useSyncExternalStore` for React/Preact, `createSignalFromSource` for Solid, `useRefFromSource` for Vue, `createReactiveSource` for Svelte, `sourceToSignal` for Angular). No local `dismissedVersion` signal needed.
+**Framework adapter usage:** Every framework adapter's `RouterErrorBoundary` bridges this source through its standard external-store adapter (`useSyncExternalStore` for React/Preact, `createSignalFromSource` for Solid, `useRefFromSource` for Vue, `createReactiveSource` for Svelte, `sourceToSignal` for Angular). No local `dismissedVersion` signal needed.
 
 ---
 
@@ -698,7 +699,7 @@ interface RouteSnapshot<P extends Params = Params> {
 }
 ```
 
-- `route` — current router state (frozen `State` object), or `undefined` if the router hasn't started. The optional generic `P` typesafes `route.params` for typed-route consumers (added in 0.7.0).
+- `route` — current router state (frozen `State` object), or `undefined` if the router hasn't started. The optional generic `P` typesafes `route.params` for typed-route consumers.
 - `previousRoute` — state before the last navigation, or `undefined`
 
 ---
@@ -768,15 +769,15 @@ Error state returned by `createErrorSource`.
 
 ```typescript
 interface RouterErrorSnapshot {
-  error: RouterError | null;
+  error: RouterError | Error | null;
   toRoute: State | null;
   fromRoute: State | null;
   version: number;
 }
 ```
 
-- `error` — the `RouterError` from the failed navigation, or `null` when no error is active
-- `toRoute` — the target route of the failed navigation, or `null` if the route was not found
+- `error` — what the failed navigation rejected with, or `null` when no error is active. A refusal of the router's own is a `RouterError`; an error that a guard or another route callback throws is here as it was thrown, so check `error instanceof RouterError` before you read `code`
+- `toRoute` — the target route of the failed navigation, or `null` if it failed before its target was known: an unknown route name, a `forwardTo` callback that throws
 - `fromRoute` — the source route at the time of failure, or `null` on the first navigation
 - `version` — monotonically increasing counter. Increments on every `TRANSITION_ERROR` event, even when the same error instance is reused. Use this to detect repeated errors of the same type.
 
@@ -788,7 +789,7 @@ Same shape as `RouterErrorSnapshot` plus `resetError`. Returned by `createDismis
 
 ```typescript
 interface DismissableErrorSnapshot {
-  error: RouterError | null;
+  error: RouterError | Error | null;
   toRoute: State | null;
   fromRoute: State | null;
   version: number;

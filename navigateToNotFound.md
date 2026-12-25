@@ -28,7 +28,7 @@ router.navigateToNotFound(path: string): State;
 
 - **Type**: `State` (synchronous — not a Promise)
 - **Successful result**: Returns the new `State` object with `name: UNKNOWN_ROUTE`
-- **No rejection**: it is synchronous, so failures are thrown, never rejected. It throws `NOT_STARTED`, `DISPOSED`, or `CANNOT_DEACTIVATE` when a guard refuses the departure (see Possible Errors)
+- **No rejection**: it is synchronous, so failures are thrown, never rejected. It throws `NOT_STARTED`, `DISPOSED`, `CANNOT_DEACTIVATE` when a guard refuses the departure, or the error that guard throws (see Possible Errors)
 
 ## 5. Side Effects
 
@@ -38,7 +38,7 @@ router.navigateToNotFound(path: string): State;
   - Plugins receive `onTransitionSuccess(toState, fromState, opts)` where `opts.replace === true`
   - Subscribers (`router.subscribe`) see the same intent via `state.transition.replace === true` on the resulting state — symmetric with plugin visibility. Portable across URL plugins (browser, hash, navigation, memory, none).
 - **Browser history**: Always uses `replaceState` — the not-found entry replaces the current history entry
-- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards). It is asked synchronously and without a `signal`: an async guard counts as a refusal whatever its promise settles to, and a rejection of its promise is logged as a throw is. It cannot redirect: a navigation it starts throws `REENTRANT_NAVIGATION`, and its own answer then decides
+- **Guards**: `canActivate` is not executed (nothing is activated at `UNKNOWN_ROUTE`); the current route's `canDeactivate` **is** consulted and can refuse — see [guards](./guards). It is asked synchronously and without a `signal`: an async guard counts as a refusal whatever its promise settles to, and a rejection of its promise is logged as a warning. A synchronous guard that throws refuses with its own error. It cannot redirect: a navigation it starts throws `REENTRANT_NAVIGATION`, and its own answer then decides
 
 ## 6. Possible Errors
 
@@ -47,7 +47,8 @@ router.navigateToNotFound(path: string): State;
 | Router not started, still starting, or stopped | `NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
 | Router disposed | `DISPOSED` | Create a new router instance |
 | A `canDeactivate` guard on the current route refused | `CANNOT_DEACTIVATE` | The state is untouched — this is the guard doing its job |
-| A navigation started from that `canDeactivate` guard | `REENTRANT_NAVIGATION`, thrown inside the guard | Return `false` to stay, or defer: `queueMicrotask(() => router.navigate(...))`. A refusal the guard lets escape refuses the 404 |
+| That guard threw | none — the guard's own error, thrown as it is; a value that is not an `Error` is the `cause` of one | The state is untouched too. `onTransitionError` receives the error, and the router logs `[router.navigateToNotFound] Unexpected navigation error`. A `RouterError` coded `CANNOT_DEACTIVATE` is not logged; one coded `TRANSITION_CANCELLED` is neither logged nor reported |
+| A navigation started from that `canDeactivate` guard | `REENTRANT_NAVIGATION`, thrown inside the guard | Return `false` to stay, or defer: `queueMicrotask(() => router.navigate(...))`. A `REENTRANT_NAVIGATION` the guard lets escape refuses the 404, as any error it throws does |
 
 ## 7. Usage Examples
 
@@ -209,7 +210,7 @@ lifecycle.addActivateGuard("secret", () => (toState) => {
 ### Key Points
 
 - `navigateToNotFound()` is **synchronous** — it returns `State` directly, not a `Promise`
-- It **bypasses the transition pipeline** — no `TRANSITION_START`, no activation guards, no `AbortController`. Only `TRANSITION_SUCCESS` is emitted. Two things it no longer bypasses: it takes a `SYSTEM_COMMIT` FSM edge (so the committed pair shifts for it like it does for a navigation), and it asks the current route's `canDeactivate` — leaving is still leaving, and this is the primitive the URL plugins call on an unmatched Back
+- It **bypasses the transition pipeline** — no `TRANSITION_START`, no activation guards, no `AbortController`. Only `TRANSITION_SUCCESS` is emitted. Two things it does not bypass: it takes a `SYSTEM_COMMIT` FSM edge (so the committed pair shifts for it like it does for a navigation), and it asks the current route's `canDeactivate` — leaving is still leaving, and the URL plugins commit the same page on an unmatched Back
 - `replace: true` is **always used** — 404 entries don't pollute browser history
 - `params` is **always `{}`** — the path is in `state.path`, not `state.params.path`
 - When navigating away from `UNKNOWN_ROUTE` via `navigate()`, `replace: true` is automatically forced to prevent history accumulation

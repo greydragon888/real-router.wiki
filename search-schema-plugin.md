@@ -210,6 +210,8 @@ router.navigate("users", {}, { page: 2, limit: 50 })
 
 Both URL→State (matching) and State→URL (navigation) pass through `forwardState`. Schema validation happens at application-data level, after `decodeParams` and before `encodeParams`. This means schemas see deserialized values — `z.number().positive()` validates the number `2`, not the string `"2"`.
 
+What the schema outputs has to print. A match prints the state it makes, as `buildPath()` does, so an output the query format has no form for — a list of dates or of objects — refuses the URL: `start()` and a navigation to it fail with `TypeError: [router] Invalid query value: …`, as `navigate()` and `buildPath()` do. Print such a value as text in the route's `encodeParams`, or keep the text in the schema's output and parse it where you read it.
+
 ### Schema ↔ Format Coercion
 
 The plugin validates **decoded** values. Coercion from URL string to typed value happens at the `search-params` layer, controlled by `queryParams` on the router. Align schema types with `queryParams` options:

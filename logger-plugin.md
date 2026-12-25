@@ -112,7 +112,7 @@ The plugin implements **all** lifecycle hooks:
 | `onTransitionStart`        | ✅          | Opens console.group, logs transition start, shows params diff |
 | `onTransitionLeaveApprove` | ✅          | Creates mark router:leave-approved, logs "Leave approved"     |
 | `onTransitionSuccess`      | ✅          | Logs success with timing, closes group                        |
-| `onTransitionError`        | ✅          | Logs error with code; the transition's own also with timing, closes group |
+| `onTransitionError`        | ✅          | Logs error with its code or name; the transition's own also with timing, closes group |
 | `onTransitionCancel`       | ✅          | Logs cancellation with timing, closes group                   |
 | `teardown`                 | ✅          | Closes open groups, resets timing                             |
 
@@ -165,11 +165,13 @@ For the transition's own error — the one whose `toState` has the `context` `on
 
 - Creates mark `router:transition-error:{label}`
 - Creates measure `router:transition-failed:{label}`
-- Logs error "Transition error: {code} (X.XXms)" with error/stack
+- Logs error "Transition error: {code or name} (X.XXms)" with error/stack
 - Closes console.group
 - Resets timing
 
-A navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`) reaches this hook too, possibly while another transition is in flight. It is logged as "Transition error: {code}" without timing — inside that transition's group when one is open — and leaves the transition's marks, timing and group to its own terminal event.
+The line names the error by its own `code` when that is a string, as `CANNOT_ACTIVATE` is, and by its `name` otherwise: a `TypeError` that a guard throws is logged as "Transition error: TypeError", and an `AbortError`, whose `code` is a number, as "Transition error: AbortError".
+
+A navigation that fails before it starts — refused with `SAME_STATES` or `ROUTE_NOT_FOUND`, or stopped by a `forwardTo` callback that throws — reaches this hook too, possibly while another transition is in flight. It is logged as "Transition error: {code or name}" without timing — inside that transition's group when one is open — and leaves the transition's marks, timing and group to its own terminal event.
 
 #### teardown
 
@@ -243,7 +245,7 @@ router.usePlugin(persistentParamsPluginFactory(["lang"]));
 
 - **Router start/stop**: Logged with performance marks
 - **Transition success**: Logged with timing and states
-- **Transition error**: Logged with error code and stack trace; the transition's own error also with timing
+- **Transition error**: Logged with the error's `code` or name and stack trace; the transition's own error also with timing
 - **Transition cancel**: Logged as warning with timing
 - **Nested routes**: Full route name (e.g., "users.view")
 - **Parameters**: Included in logged state objects

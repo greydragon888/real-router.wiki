@@ -147,8 +147,9 @@ lifecycle.addDeactivateGuard("document", (router) => {
 ### Main Scenarios
 
 - **Blocking navigation**: If guard answers anything but `true` — `false`, a non-boolean, or a Promise that settles on either — navigation FROM the route is cancelled with `CANNOT_DEACTIVATE` error code
+- **A guard that throws or rejects**: navigation FROM the route fails with what it threw, not with `CANNOT_DEACTIVATE` — see [When a guard throws](./guards#when-a-guard-throws)
 - **Allowing navigation**: If guard returns `true` or a Promise that resolves to `true`, navigation continues
-- **The synchronous asks**: [`navigateToNotFound()`](./navigateToNotFound) — which the URL plugins call under `allowNotFound` when the browser lands on a URL no route matches — and [`canNavigateTo()`](./canNavigateTo) call the guard without a `signal` and cannot wait: only `true` allows there, so a Promise refuses even when it would resolve to `true`. A guard like the autosave one above refuses every such departure; one that answers `true` synchronously when there is nothing to save lets them through
+- **The synchronous asks**: [`navigateToNotFound()`](./navigateToNotFound) — the URL plugins commit its page under `allowNotFound` when the browser lands on a URL no route matches — and [`canNavigateTo()`](./canNavigateTo) call the guard without a `signal` and cannot wait: only `true` allows there, so a Promise refuses even when it would resolve to `true`. A guard like the autosave one above refuses every such departure; one that answers `true` synchronously when there is nothing to save lets them through
 - **Overwriting**: New guard replaces previous one (with warning)
 - **Guards return boolean only**: No redirect support -- guards can only allow (`true`) or block (anything else)
 

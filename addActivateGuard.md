@@ -170,6 +170,8 @@ try {
 }
 ```
 
+A guard that throws or rejects fails the navigation with what it threw, not with this code; a `RouterError` coded `CANNOT_ACTIVATE` is how a guard refuses with a message or data. See [When a guard throws](./guards#when-a-guard-throws).
+
 ### Allowing Navigation
 
 When a guard returns `true` (or the boolean shorthand `true` is used), navigation proceeds normally:
@@ -225,7 +227,7 @@ lifecycle.addActivateGuard(
 ```
 
 - If the signal is aborted (concurrent navigation, `stop()`, `dispose()`, or external `AbortController.abort()`), the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch()` rejects with.
-- An `AbortError` from a controller of the guard's own — a timer of its own that calls `abort()`, say — fails a navigation still running with `CANNOT_ACTIVATE`, as any other error does. To cancel quietly instead, throw `new RouterError(errorCodes.TRANSITION_CANCELLED)`.
+- An `AbortError` from a controller of the guard's own — a timer of its own that calls `abort()`, say — fails a navigation still running, which rejects with that `AbortError`, as with any other error a guard throws. To cancel quietly instead, throw `new RouterError(errorCodes.TRANSITION_CANCELLED)`.
 - Guards that don't use the signal continue to work as before — the parameter is optional.
 
 ### External guards win over config guards

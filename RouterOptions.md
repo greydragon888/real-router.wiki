@@ -321,9 +321,9 @@ format as `null` (which is what `JSON.parse` and YAML produce; they never produc
 
 The four strategies are resolved once, when the matcher is constructed, so the
 error names the bad option at the line that supplied it. No later call can raise
-it — `buildPath()`, `matchPath()` and `start()` are past the check, which matters
-because URL plugins call `matchPath()` from popstate and hover handlers where
-nothing catches. `cloneRouter()` cannot raise it either: a clone is built from
+it — `buildPath()`, `matchPath()` and `start()` are past the check, so a typo in
+the config never surfaces as the failure of a URL somebody opens.
+`cloneRouter()` cannot raise it either: a clone is built from
 the formats its base already resolved, not from your `queryParams` object, so a
 config that changes after `createRouter()` — through an accessor or a write —
 changes the URLs of neither the base nor any clone. This covers ordinary typos and names that happen to belong to
@@ -418,7 +418,9 @@ const router = createRouter(routes, {
 // navigate() to an unknown route NAME still rejects with ROUTE_NOT_FOUND.
 ```
 
-When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state via `navigateToNotFound()`. The unmatched URL is preserved.
+When `true` (default), unmatched paths during `start()` and popstate events produce UNKNOWN_ROUTE state, committed as `navigateToNotFound()` commits it. The unmatched URL is preserved.
+
+A URL whose route's `decodeParams` throws [`noMatch()`](./noMatch) is unmatched too, under either value, unless a catch-all route takes it. A URL that throws anything else while it is read — in `decodeParams`, `encodeParams`, `forwardTo` — is not: `start()` and a navigation to it fail with that error, under `true` as well.
 
 When `false`, every entry point treats an unmatched URL as an error — consistently across `start()`, popstate (browser-plugin / hash-plugin), and Navigation API events (navigation-plugin):
 
@@ -430,9 +432,11 @@ When `false`, every entry point treats an unmatched URL as an error — consiste
 `defaultRoute` is **not** consulted as a fallback in strict mode — it is only the target of an explicit `router.navigateToDefault()` call. If you want strict-mode unmatched URLs to redirect to the default, wire it up in userland:
 
 ```ts
+import { RouterError } from "@real-router/core";
+
 router.usePlugin(() => ({
   onTransitionError(_toState, _fromState, err) {
-    if (err.code === "ROUTE_NOT_FOUND") {
+    if (err instanceof RouterError && err.code === "ROUTE_NOT_FOUND") {
       // deferred: a navigation started inside a router event throws REENTRANT_NAVIGATION
       queueMicrotask(() => {
         void router.navigateToDefault({ replace: true }).catch(() => {});
@@ -450,7 +454,7 @@ router.usePlugin(() => ({
 
 When `true` (the default), `matchPath()` returns `state.path` rebuilt via `buildPath()` — applying `forwardTo` aliases, encoders, `defaultParams` merging, and trailing-slash normalization per `trailingSlash`. When `false`, `state.path` is the original URL verbatim.
 
-Under `true` the encoder works on a shallow copy of the matched values, and a rebuild that throws keeps the original URL, as `false` does. See [matchPath — Path Normalization](./matchPath#path-normalization).
+The option decides only which path the state carries. Under either value a match prints the state it makes, through the route's `encodeParams`, and a state that does not print refuses the URL: `matchPath()` throws, and `start()` and a navigation to the URL fail with the error. See [matchPath — Path Normalization](./matchPath#path-normalization).
 
 See [`trailingSlash: "preserve"`](#trailingslash) for how these two options interact (the source path's trailing-slash choice wins).
 
@@ -622,7 +626,7 @@ Without the plugin these cases produce no warning at construction.
 
 > **Logger config validation is not a cross-field check.** `options.logger` is consumed by the Router constructor, which builds this router's logger before any plugin runs, so the validation plugin never sees it. Logger config — including `level: "none"` and `callbackIgnoresLevel` — is validated structurally by core itself at construction (invalid types throw `TypeError`), with or without the plugin.
 
-`{ allowNotFound: false, defaultRoute: "" }` is no longer a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate events, and navigate events that stay in the document) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allownotfound) for the full error contract.
+`{ allowNotFound: false, defaultRoute: "" }` is not a dead-end configuration: strict-mode unmatched URLs consistently raise `ROUTE_NOT_FOUND` via `onTransitionError` (popstate events, and navigate events that stay in the document) or Promise rejection (`start()`), regardless of whether `defaultRoute` is set. See [`allowNotFound`](#allownotfound) for the full error contract.
 
 ---
 

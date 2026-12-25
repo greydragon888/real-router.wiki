@@ -784,17 +784,19 @@ SFC template — pass `fallback` as a prop (typically via a `<script setup>` ren
 <script setup lang="ts">
 import { h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
-function errorFallback(error: RouterError, resetError: () => void) {
+function errorFallback(error: RouterError | Error, resetError: () => void) {
   return h("div", { class: "error-toast" }, [
-    error.code,
+    error instanceof RouterError ? error.code : error.name,
     h("button", { onClick: resetError }, "×"),
   ]);
 }
 
-function handleError(error: RouterError) {
-  analytics.track("navigation_error", { code: error.code });
+function handleError(error: RouterError | Error) {
+  analytics.track("navigation_error", {
+    code: error instanceof RouterError ? error.code : error.name,
+  });
 }
 </script>
 ```
@@ -804,13 +806,13 @@ With `h()` only:
 ```typescript
 import { defineComponent, h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
 const Navigation = defineComponent({
   setup() {
-    const errorFallback = (error: RouterError, resetError: () => void) =>
+    const errorFallback = (error: RouterError | Error, resetError: () => void) =>
       h("div", { class: "error-toast" }, [
-        error.code,
+        error instanceof RouterError ? error.code : error.name,
         h("button", { onClick: resetError }, "×"),
       ]);
 

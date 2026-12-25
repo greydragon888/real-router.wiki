@@ -37,6 +37,7 @@ import { RouterErrorBoundary } from "@real-router/angular";
 ### Basic Usage (React / Preact)
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary } from "@real-router/react";
 
 function Navigation() {
@@ -44,7 +45,7 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div className="toast">
-          Navigation failed: {error.code}
+          Navigation failed: {error instanceof RouterError ? error.code : error.name}
           <button onClick={resetError}>Dismiss</button>
         </div>
       )}
@@ -63,8 +64,10 @@ When a `<Link>` triggers a navigation that fails (e.g., a guard returns `false`)
 | Prop       | Type                                                                             | Required | Description                                                                           |
 | ---------- | -------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
 | `children` | `ReactNode`                                                                      | Yes      | Content to render. Remains visible even when an error occurs.                         |
-| `fallback` | `(error: RouterError, resetError: () => void) => ReactNode`                      | Yes      | Renders error UI alongside children. Receives the error and a function to dismiss it. |
-| `onError`  | `(error: RouterError, toRoute: State \| null, fromRoute: State \| null) => void` | No       | Side-effect callback for logging or analytics. Called once per error occurrence.      |
+| `fallback` | `(error: RouterError \| Error, resetError: () => void) => ReactNode`             | Yes      | Renders error UI alongside children. Receives the error and a function to dismiss it. |
+| `onError`  | `(error: RouterError \| Error, toRoute: State \| null, fromRoute: State \| null) => void` | No       | Side-effect callback for logging or analytics. Called once per error occurrence.      |
+
+`error` is the object the navigation's promise rejects with. A refusal of the router's own is a [`RouterError`](./RouterError) with a `code`. An error that a guard or a `forwardTo` callback throws arrives as it was thrown, so ask for its class before you read its fields: `error instanceof RouterError`, or `error instanceof AuthError` for a class of your own.
 
 ## 4. Children
 
@@ -72,7 +75,7 @@ When a `<Link>` triggers a navigation that fails (e.g., a guard returns `false`)
 - **Description**: Any content — links, forms, navigation menus. Children remain mounted and interactive when an error is showing. The fallback renders in addition to children, not instead of them.
 
 ```tsx
-<RouterErrorBoundary fallback={(error) => <Toast message={error.code} />}>
+<RouterErrorBoundary fallback={(error) => <Toast message={error.message} />}>
   <nav>
     <Link routeName="home">Home</Link>
     <Link routeName="admin">Admin</Link>
@@ -99,7 +102,7 @@ The `resetError` callback lets users dismiss the error without navigating:
 <RouterErrorBoundary
   fallback={(error, resetError) => (
     <div className="alert">
-      {error.code}
+      {error instanceof RouterError ? error.code : error.name}
       <button onClick={resetError}>×</button>
     </div>
   )}
@@ -116,10 +119,10 @@ Use `onError` for side-effects that should not affect the UI:
 
 ```tsx
 <RouterErrorBoundary
-  fallback={(error) => <Toast message={error.code} />}
+  fallback={(error) => <Toast message={error.message} />}
   onError={(error, toRoute, fromRoute) => {
     analytics.track("navigation_error", {
-      code: error.code,
+      code: error instanceof RouterError ? error.code : error.name,
       to: toRoute?.name,
       from: fromRoute?.name,
     });
@@ -137,13 +140,16 @@ Use `onError` for side-effects that should not affect the UI:
 
 `RouterErrorBoundary` subscribes to `onTransitionError` events from the router:
 
-| Error Code             | Trigger                               | Captured?        |
+| Error                  | Trigger                               | Captured?        |
 | ---------------------- | ------------------------------------- | ---------------- |
-| `CANNOT_ACTIVATE`      | Guard refuses (not `true`) or throws  | Yes              |
-| `CANNOT_DEACTIVATE`    | Deactivation guard rejects            | Yes              |
+| `CANNOT_ACTIVATE`      | Activation guard refuses (not `true`) | Yes              |
+| `CANNOT_DEACTIVATE`    | Deactivation guard refuses (not `true`) | Yes            |
+| The error itself       | A guard, a `forwardTo` callback or other code the navigation runs throws, or a path param is missing | Yes |
 | `ROUTE_NOT_FOUND`      | Navigate to unknown route name        | Yes              |
 | `SAME_STATES`          | Navigate to the current path          | Yes              |
 | `CANCELLED` | New navigation replaces in-flight one | No (normal flow) |
+
+The fallback also shows for a navigation that fails before its transition starts. If its target is not known by then — an unknown route name, `navigateToDefault()` with no default route, a `forwardTo` callback that throws, a missing path param — `onError` gets `null` for `toRoute`.
 
 ## 7. Scope
 
@@ -170,6 +176,7 @@ Every framework adapter bridges this source through its standard external-store 
 ### Basic: Toast on Guard Rejection
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/react";
 
 function Navigation() {
@@ -177,7 +184,8 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div className="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {error instanceof RouterError ? error.code : error.name}
+          <button onClick={resetError}>×</button>
         </div>
       )}
     >
@@ -196,13 +204,13 @@ function Navigation() {
 <RouterErrorBoundary
   fallback={(error, resetError) => (
     <div className="toast">
-      Navigation failed: {error.code}
+      Navigation failed: {error instanceof RouterError ? error.code : error.name}
       <button onClick={resetError}>Dismiss</button>
     </div>
   )}
   onError={(error, toRoute, fromRoute) => {
     analytics.track("navigation_error", {
-      code: error.code,
+      code: error instanceof RouterError ? error.code : error.name,
       to: toRoute?.name,
       from: fromRoute?.name,
     });
@@ -215,11 +223,14 @@ function Navigation() {
 ### Inline Error Display
 
 ```tsx
+// `AuthError` is your own class: the guard of "protected" throws it
 function ProtectedSection() {
   return (
     <RouterErrorBoundary
       fallback={(error) => (
-        <p className="error-message">Cannot navigate: {error.code}</p>
+        <p className="error-message">
+          Cannot navigate: {error instanceof AuthError ? "sign in first" : error.message}
+        </p>
       )}
     >
       <Link routeName="protected.dashboard">Dashboard</Link>
@@ -235,7 +246,7 @@ function ProtectedSection() {
 // Don't use RouterErrorBoundary outside RouterProvider
 function Bad() {
   return (
-    <RouterErrorBoundary fallback={(err) => <div>{err.code}</div>}>
+    <RouterErrorBoundary fallback={(err) => <div>{err.message}</div>}>
       <Link routeName="home">Home</Link>
     </RouterErrorBoundary>
   ); // Error: requires RouterProvider
@@ -245,7 +256,7 @@ function Bad() {
 function Good() {
   return (
     <RouterProvider router={router}>
-      <RouterErrorBoundary fallback={(err) => <div>{err.code}</div>}>
+      <RouterErrorBoundary fallback={(err) => <div>{err.message}</div>}>
         <Link routeName="home">Home</Link>
       </RouterErrorBoundary>
     </RouterProvider>
@@ -261,10 +272,10 @@ import { RouterError } from "@real-router/core";
 function Bad() {
   return (
     <>
-      <RouterErrorBoundary fallback={(err) => <div>Section A: {err.code}</div>}>
+      <RouterErrorBoundary fallback={(err) => <div>Section A: {err.message}</div>}>
         <Link routeName="a">Section A</Link>
       </RouterErrorBoundary>
-      <RouterErrorBoundary fallback={(err) => <div>Section B: {err.code}</div>}>
+      <RouterErrorBoundary fallback={(err) => <div>Section B: {err.message}</div>}>
         <Link routeName="b">Section B</Link>
       </RouterErrorBoundary>
       {/* Both fallbacks show when any navigation fails */}
@@ -310,6 +321,7 @@ function Good() {
 JSX with a `fallback` render prop:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/react";
 // or: import { RouterErrorBoundary, Link } from "@real-router/preact";
 
@@ -318,7 +330,8 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div className="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {error instanceof RouterError ? error.code : error.name}
+          <button onClick={resetError}>×</button>
         </div>
       )}
     >
@@ -336,6 +349,7 @@ function Navigation() {
 JSX with `props.fallback` — remember not to destructure props:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/solid";
 
 function Navigation() {
@@ -343,7 +357,8 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div class="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {error instanceof RouterError ? error.code : error.name}
+          <button onClick={resetError}>×</button>
         </div>
       )}
     >
@@ -367,13 +382,13 @@ With `h()` only:
 ```typescript
 import { defineComponent, h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
 const Navigation = defineComponent({
   setup() {
-    const errorFallback = (error: RouterError, resetError: () => void) =>
+    const errorFallback = (error: RouterError | Error, resetError: () => void) =>
       h("div", { class: "error-toast" }, [
-        error.code,
+        error instanceof RouterError ? error.code : error.name,
         h("button", { onClick: resetError }, "×"),
       ]);
 
@@ -383,7 +398,7 @@ const Navigation = defineComponent({
         {
           fallback: errorFallback,
           onError: (error, toRoute, fromRoute) => {
-            console.error(error.code, toRoute?.name, fromRoute?.name);
+            console.error(error.message, toRoute?.name, fromRoute?.name);
           },
         },
         {
@@ -412,17 +427,17 @@ SFC template — `fallback` passed as a prop (defined in `<script setup>` as a r
 <script setup lang="ts">
 import { h } from "vue";
 import { RouterErrorBoundary, Link } from "@real-router/vue";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
-function errorFallback(error: RouterError, resetError: () => void) {
+function errorFallback(error: RouterError | Error, resetError: () => void) {
   return h("div", { class: "error-toast" }, [
-    error.code,
+    error instanceof RouterError ? error.code : error.name,
     h("button", { onClick: resetError }, "×"),
   ]);
 }
 
-function handleError(error: RouterError) {
-  console.error("Navigation error:", error.code);
+function handleError(error: RouterError | Error) {
+  console.error("Navigation error:", error);
 }
 </script>
 ```
@@ -433,13 +448,14 @@ Named snippet `{#snippet fallback(error, resetError)}`:
 
 ```svelte
 <script lang="ts">
+  import { RouterError } from "@real-router/core";
   import { RouterErrorBoundary, Link } from "@real-router/svelte";
 </script>
 
 <RouterErrorBoundary>
   {#snippet fallback(error, resetError)}
     <div class="error-toast">
-      {error.code}
+      {error instanceof RouterError ? error.code : error.name}
       <button onclick={resetError}>×</button>
     </div>
   {/snippet}
@@ -462,7 +478,7 @@ Template with `[errorTemplate]` input and `ng-template`:
 </router-error-boundary>
 <ng-template #errTpl let-error let-reset="resetError">
   <div class="toast">
-    {{ error.code }} <button (click)="reset()">Dismiss</button>
+    {{ labelOf(error) }} <button (click)="reset()">Dismiss</button>
   </div>
 </ng-template>
 ```
@@ -470,7 +486,7 @@ Template with `[errorTemplate]` input and `ng-template`:
 ```typescript
 import { Component } from "@angular/core";
 import { RouterErrorBoundary, RealLink } from "@real-router/angular";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
 @Component({
   selector: "app-navigation",
@@ -478,8 +494,12 @@ import type { RouterError } from "@real-router/core";
   template: `<!-- see template above -->`,
 })
 export class NavigationComponent {
-  handleError(error: RouterError): void {
-    console.error("Navigation error:", error.code);
+  labelOf(error: RouterError | Error): string {
+    return error instanceof RouterError ? error.code : error.name;
+  }
+
+  handleError(error: RouterError | Error): void {
+    console.error("Navigation error:", this.labelOf(error));
   }
 }
 ```

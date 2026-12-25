@@ -610,6 +610,7 @@ Declarative error handling for navigation errors. Shows a fallback alongside chi
 In Solid, remember not to destructure props — access them via `props.fallback`, `props.onError`, etc.:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/solid";
 
 function Navigation() {
@@ -617,7 +618,8 @@ function Navigation() {
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div class="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {error instanceof RouterError ? error.code : error.name}
+          <button onClick={resetError}>×</button>
         </div>
 )}
     >
@@ -638,11 +640,13 @@ Use `onError` for logging or analytics without affecting the UI:
 <RouterErrorBoundary
   fallback={(error, resetError) => (
     <div class="toast">
-      {error.code} <button onClick={resetError}>Dismiss</button>
+      {error.message} <button onClick={resetError}>Dismiss</button>
     </div>
 )}
   onError={(error, toRoute, fromRoute) => {
-    analytics.track("navigation_error", { code: error.code });
+    analytics.track("navigation_error", {
+      code: error instanceof RouterError ? error.code : error.name,
+    });
   }}
 >
   <AppNavigation />

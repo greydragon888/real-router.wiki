@@ -471,16 +471,17 @@ Combines with `keepAlive` — `<Activity>` wraps the whole match, including the 
 
 ## RouterErrorBoundary
 
-Declarative handling of navigation errors — rejected guards, missing routes, thrown handlers:
+Declarative handling of navigation errors — a refusal of a guard, an unknown route, an error that a guard or another route callback throws:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary } from "@real-router/react";
 
 <RouterProvider router={router}>
   <RouterErrorBoundary
     fallback={(error, resetError) => (
       <div role="alert">
-        <h2>Navigation error: {error.code}</h2>
+        <h2>Navigation error: {error instanceof RouterError ? error.code : error.name}</h2>
         <button onClick={resetError}>Dismiss</button>
       </div>
     )}
@@ -498,11 +499,13 @@ Use `onError` for logging or analytics without affecting the UI:
 <RouterErrorBoundary
   fallback={(error, resetError) => (
     <div className="toast">
-      {error.code} <button onClick={resetError}>Dismiss</button>
+      {error.message} <button onClick={resetError}>Dismiss</button>
     </div>
   )}
   onError={(error, toRoute, fromRoute) => {
-    analytics.track("navigation_error", { code: error.code });
+    analytics.track("navigation_error", {
+      code: error instanceof RouterError ? error.code : error.name,
+    });
   }}
 >
   <AppNavigation />

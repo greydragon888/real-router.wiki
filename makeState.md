@@ -146,24 +146,29 @@ It can still fail there for a different reason: `dispose()` tears the route tree
 **Reconstructing state from `popstate` event**:
 
 ```typescript
-// shared/browser-env/popstate-utils.ts — getRouteFromEvent, simplified: the real
-// one reads each field of the entry once into a snapshot before validating it
-function getRouteFromEvent(
-  evt: PopStateEvent | HashChangeEvent,
+// What a Back or a Forward opens, simplified
+function openEntry(
+  evt: PopStateEvent,
   api: PluginApi,
   location: string,
-): State | undefined {
-  const entry = "state" in evt ? evt.state : undefined;
+): Promise<State> {
+  const entry = evt.state;
 
   if (isState(entry)) {
-    // Both channels are restored; an entry written before the split has no
-    // `search`, and makeState reuses the frozen empty bag for it.
-    return api.makeState(entry.name, entry.params, entry.search, entry.path);
+    // An entry the plugin wrote: both channels are restored, and neither codec
+    // of the route runs. An entry written before the split has no `search`,
+    // and makeState reuses the frozen empty bag for it.
+    const state = api.makeState(entry.name, entry.params, entry.search, entry.path);
+
+    return api.navigateToState(state, { replace: true });
   }
 
-  return api.matchPath(location);
+  // An entry another script wrote: its URL decides
+  return api.readPath(location).navigate({ replace: true });
 }
 ```
+
+[`readPath`](./readPath) needs no `makeState`: it reads the URL and navigates to what the URL shows.
 
 **NOT for replacing history state.** `replaceHistoryState` needs no `makeState`:
 `buildNavigationState` already returns a complete state, path included, and
@@ -200,4 +205,5 @@ already resolved them for you, use what it returned.
 
 - [State](./State) -- State object structure
 - [buildNavigationState](./buildNavigationState) -- High-level State builder (forward + build + make)
+- [readPath](./readPath) -- Reads a URL and navigates to what it shows
 - [NavigationOptions](./NavigationOptions) -- Navigation options reference

@@ -84,7 +84,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 
 - **Type**: `Promise<State>`
 - **Successful result**: Promise resolves with the resulting `State` object
-- **Unsuccessful result**: Promise rejects with `RouterError`
+- **Unsuccessful result**: Promise rejects with a `RouterError` when the router refuses or cancels the navigation, and with the error itself when an option callback, a guard or another callback throws
 - **Special cases**:
   - If `defaultRoute` is not set, Promise rejects with `ROUTE_NOT_FOUND`
   - If a `defaultRoute`, `defaultParams` or `defaultSearch` callback returns a thenable, Promise rejects with a `TypeError` that has no `code` (see §6)
@@ -96,7 +96,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 - **Event triggers**:
   - `TRANSITION_START` — at transition start
   - `TRANSITION_SUCCESS` — on successful completion
-  - `TRANSITION_ERROR` — on navigation error
+  - `TRANSITION_ERROR` — on navigation error, one before the transition starts included: `defaultRoute` not set, an option callback that throws. `toState` is then `undefined`
   - `TRANSITION_CANCEL` — on navigation cancellation
 - **Previous navigation cancellation**: If there was an active navigation, it is cancelled
 
@@ -111,6 +111,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 | Called from a plugin's `onStart` or a `$start` listener | **Throws** `RouterError` with code `REENTRANT_NAVIGATION` synchronously | The `$start` emit is a counted dispatch — defer with `queueMicrotask` / `await`, or navigate after `start()` resolves |
 | Called from a **start interceptor**, before `next()` | Promise rejects with `RouterError` with code `NOT_STARTED` | The boot has not committed yet and would overwrite it — the message names that window |
 | Guard returned `false` | Promise rejects with `RouterError` with code `CANNOT_ACTIVATE` | Check canActivate guards logic |
+| Guard threw or rejected | Promise rejects with the guard's own error, logged as `Unexpected navigation error` | Fix the guard — see [When a guard throws](./guards#when-a-guard-throws) |
 | Navigation cancelled | Promise rejects with `RouterError` with code `CANCELLED` | Expected with concurrent navigation or `stop()`/`dispose()` |
 | Already at the target path (without `force`/`reload`) | Promise rejects with `RouterError` with code `SAME_STATES` | Use `{ force: true }` or `{ reload: true }` |
 | Invalid options type | `TypeError` is thrown | Pass only object |
@@ -140,7 +141,7 @@ await roleRouter.navigateToDefault(); // navigates to "admin.dashboard"
 
 - **Without `defaultRoute`**: If `defaultRoute` is not set in router options (or callback returns `""`), the returned Promise rejects with `ROUTE_NOT_FOUND`
 - **Options are immutable**: `defaultRoute` and `defaultParams` are set at creation time via `createRouter()` and cannot be changed afterwards. However, callback functions allow dynamic behavior by reading dependencies at resolution time
-- **Callback throws synchronously**: If a `DefaultRouteCallback` throws while resolving the default route, the error is converted to a `Promise.reject` — `navigateToDefault()` honours its declared `Promise<State>` return type and never escapes a sync exception
+- **Callback throws synchronously**: If a `DefaultRouteCallback` throws while resolving the default route, the Promise rejects with that error, and `onTransitionError` receives it — `navigateToDefault()` honours its declared `Promise<State>` return type and never escapes a sync exception
 - **Callback returns unknown route**: If `DefaultRouteCallback` returns a name absent in the route tree, `navigate()` rejects with `ROUTE_NOT_FOUND`. With [@real-router/validation-plugin](./validation-plugin) installed, the rejection carries an explicit message identifying the `defaultRoute` callback as the source
 - **Concurrent calls**: With multiple simultaneous calls previous navigations are automatically cancelled
 - **After restart**: Works correctly after `router.stop()` and repeated `router.start()`

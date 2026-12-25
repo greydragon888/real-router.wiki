@@ -352,9 +352,10 @@ function ScreenTransition({ children }: { children: ReactNode }) {
 | Browser required | No | Yes (or JSDOM) | Yes (or JSDOM) |
 | `buildUrl()` | Not available | Yes | Yes |
 | `matchUrl()` | Not available | Yes | Yes |
+| `urlToPath()` | Not available | Yes | Yes |
 | `start(path?)` optional | No (path required) | Yes (injects location) | Yes (injects hash) |
 
-**Key difference:** `memory-plugin` does not synchronize with browser URL. The address bar won't update, browser back/forward buttons won't work, and `buildUrl()`/`matchUrl()` are not available. Use `browser-plugin` or `hash-plugin` for web applications where URL visibility matters.
+**Key difference:** `memory-plugin` does not synchronize with browser URL. The address bar won't update, browser back/forward buttons won't work, and `buildUrl()`/`matchUrl()`/`urlToPath()` are not available. Use `browser-plugin` or `hash-plugin` for web applications where URL visibility matters.
 
 ## 9. Interaction with Other Plugins
 

@@ -571,13 +571,14 @@ Svelte uses a named `{#snippet fallback(error, resetError)}` to define the error
 
 ```svelte
 <script lang="ts">
+  import { RouterError } from "@real-router/core";
   import { RouterErrorBoundary, Link } from "@real-router/svelte";
 </script>
 
 <RouterErrorBoundary>
   {#snippet fallback(error, resetError)}
     <div class="error-toast">
-      {error.code}
+      {error instanceof RouterError ? error.code : error.name}
       <button onclick={resetError}>×</button>
     </div>
   {/snippet}
@@ -591,20 +592,20 @@ Svelte uses a named `{#snippet fallback(error, resetError)}` to define the error
 
 The fallback renders **alongside** children — links remain interactive while the error is showing. The error clears automatically on the next successful navigation.
 
-Use the `onError` prop for logging or analytics without affecting the UI. The signature is `(error, toRoute, fromRoute) => void` — you receive the destination route the user attempted to reach and the previously active route as well as the error itself:
+Use the `onError` prop for logging or analytics without affecting the UI. The signature is `(error, toRoute, fromRoute) => void` — you receive the destination route the user attempted to reach (`null` when the navigation failed before its target was known) and the previously active route as well as the error itself:
 
 ```svelte
 <script lang="ts">
   import { RouterErrorBoundary, Link } from "@real-router/svelte";
-  import type { RouterError, State } from "@real-router/core";
+  import { RouterError, type State } from "@real-router/core";
 
   function handleError(
-    error: RouterError,
+    error: RouterError | Error,
     toRoute: State | null,
     fromRoute: State | null,
   ) {
     analytics.track("navigation_error", {
-      code: error.code,
+      code: error instanceof RouterError ? error.code : error.name,
       to: toRoute?.name,
       from: fromRoute?.name,
     });
@@ -614,7 +615,7 @@ Use the `onError` prop for logging or analytics without affecting the UI. The si
 <RouterErrorBoundary onError={handleError}>
   {#snippet fallback(error, resetError)}
     <div class="toast">
-      {error.code}
+      {error.message}
       <button onclick={resetError}>Dismiss</button>
     </div>
   {/snippet}

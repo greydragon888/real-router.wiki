@@ -119,7 +119,7 @@ type RouterEvent =
       type: "TRANSITION_ERROR";
       toState?: State;
       fromState?: State;
-      error: RouterError;
+      error: RouterError | Error;
     }
   | { type: "TRANSITION_CANCEL"; toState: State; fromState?: State }
   | { type: "ROUTER_START" }
@@ -139,6 +139,8 @@ events$(router)
 ```
 
 > `TRANSITION_LEAVE_APPROVE` fires in the LEAVE_APPROVED phase — after all deactivation guards pass (departure confirmed) but before activation guards run. Use it to observe a confirmed route departure.
+
+> `TRANSITION_ERROR` carries what the failed navigation rejected with: a `RouterError` when the router refused it, or the error that a guard or another route callback threw — check `event.error instanceof RouterError` before you read `code`. A navigation that fails before its transition starts, as when a `forwardTo` callback throws, emits it without a `TRANSITION_START` before it.
 
 ---
 

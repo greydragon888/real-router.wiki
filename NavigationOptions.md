@@ -179,7 +179,7 @@ lifecycle.addActivateGuard(
 
 **Pre-aborted signal**: If the signal is already aborted when `navigate()` is called, the navigation rejects immediately without starting a transition.
 
-**A guard's rejection after the abort**: once the signal aborts, the navigation ends with `CANCELLED` whatever its guard throws or rejects with — a `fetch()` on the guard's `signal` included. An `AbortError` from a controller of the guard's own, on a navigation still running, is a guard failure: `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`.
+**A guard's rejection after the abort**: once the signal aborts, the navigation ends with `CANCELLED` whatever its guard throws or rejects with — a `fetch()` on the guard's `signal` included. An `AbortError` from a controller of the guard's own, on a navigation still running, fails it like any error a guard throws: the navigation rejects with that `AbortError`.
 
 ## Usage Examples
 
@@ -257,7 +257,7 @@ router.navigate(
 );
 ```
 
-> **Breaking change**: The index signature (`[key: string]: ...`) has been removed from `NavigationOptions`. Only known fields listed above are accepted at the TypeScript level. This is enforced at the type level only; the runtime guard still allows extra keys for backward compatibility with plugins that pass custom options (e.g., `browser-plugin` passes `{ source: "popstate" }`).
+> `NavigationOptions` has no index signature, so TypeScript accepts only the known fields listed above. This is enforced at the type level only; at runtime extra keys are allowed, for plugins that pass custom options (e.g., `browser-plugin` passes `{ source: "popstate" }`).
 
 ## Related Methods
 

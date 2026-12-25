@@ -155,9 +155,18 @@ Even **without** this plugin, core runs these invariant guards, and they always 
 - **channel guard** — a key the route declares as a **query** param (`/x?page`) supplied in the **path** bag. It **detects, never moves** the key.
   - `navigateToState` **rejects** with `WRONG_CHANNEL` (and emits `TRANSITION_ERROR`, exactly like its `ROUTE_NOT_FOUND` neighbour). It takes a ready-made `State`, and a hand-written one in the pre-M2 layout commits silently corrupt — the key sits in `state.params` and never reaches `state.path`, so `getState()` disagrees with the URL. `start()` commits through the same primitive, so this covers SSR hydration too; a state produced by core is channel-correct by construction, so healthy flows pay nothing.
   - `navigate`, `makeState` and `buildNavigationState` **throw** a `TypeError`, synchronously, on the caller's raw argument before interceptors. The legacy single-bag form `navigate("x", { page: 2 })` is no longer accepted — pass the value in `search`: `navigate("x", {}, { page: 2 })`. The throw is synchronous even on `navigate`, which otherwise reports failure through a rejected promise: this is an argument-shape defect at the API boundary, and a `.catch()` written for navigation failures must not swallow it.
-  - The **predicates** (`buildPath` / `isActiveRoute` / `canNavigateTo`) are deliberately NOT guarded: they run on every `<Link>` render, their answer is read immediately and corrupts nothing, and throwing inside a render across six adapters is not a trade this guard is worth. `canNavigateTo` still answers `false` for that shape, since `navigate` would throw.
+  - The **predicates** (`buildPath` / `isActiveRoute` / `canNavigateTo`) are deliberately NOT guarded: an application asks them while it renders — is this link active, may this item be shown — their answer is read immediately and corrupts nothing, and throwing inside a render is not a trade this guard is worth. `canNavigateTo` still answers `false` for that shape, since `navigate` would throw.
 
-    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; against an active `/x?page=2`, `isActiveRoute("x", { page: 2 }, undefined, false, false)` — the arm that compares the query — answers `false` where the same value in `search` answers `true`. Bare core neither throws nor warns, it hands back a URL missing what you passed; with this plugin installed, `buildPath` and `isActiveRoute` log a warning through the router's logger naming the route and the key, once per route and key. The producers reject this shape outright, so it survives only on the predicate path — which is exactly where an `href` is built.
+    Accepted is not the same as honoured, and this is the part worth knowing: a query key left in the params bag is **ignored**. Measured on `/x?page` — `buildPath("x", { page: 2 })` returns `"/x"` while `buildPath("x", {}, { page: 2 })` returns `"/x?page=2"`; against an active `/x?page=2`, `isActiveRoute("x", { page: 2 }, undefined, false, false)` — the arm that compares the query — answers `false` where the same value in `search` answers `true`. Bare core neither throws nor warns, it hands back a URL missing what you passed; with this plugin installed, `buildPath` and `isActiveRoute` log a warning through the router's logger naming the route and the key, once per route and key:
+
+    ```text
+    [router] Route "x" declares `page` as a query param, but it was given in the
+    `params` bag — the path channel. `router.buildPath` prints the URL without it
+    and `router.isActiveRoute` does not compare it with the page's query, while
+    `router.navigate` throws on the same arguments. Pass it in `search` instead.
+    ```
+
+    The producers reject this shape outright, and an adapter's link renders no `href` for it and logs why, so it survives only where the application calls a predicate itself.
   - `undefined` is not a mis-channel (`navigate("x", { page: undefined })` — the documented persistent-key removal marker), and a name that occupies both a path slot and a query twin (`/items/:id?id`) stays legitimately path-owned.
 
 ## 6a. The mode gate's diagnostic
@@ -227,9 +236,8 @@ Bare core does not check it. This plugin does: for each state `navigate`,
 `navigateToDefault` or `buildNavigationState` builds on a route with a codec, it reloads the state's
 URL through `matchPath`, under the router's own options — the router's query
 formats parse it, `decodeParams` and the `forwardState` interceptors run, the
-route's defaults merge, and under the default `rewritePathOnMatch` the path is
-rebuilt, so `encodeParams` runs too — and compares the answer with the state,
-key by key.
+route's defaults merge, and the state they make is printed through
+`encodeParams` — and compares the answer with the state, key by key.
 
 A decoder that derives a key — `({ params, search }) => ({ params: { ...params,
 kind: "car" }, search })` on `/cars/:slug` — commits `{ slug }` after a link and
@@ -245,7 +253,8 @@ it.
 - Names the **route, the channel and the key**, and what the round trip did:
   the codec **adds** a key, **changes** a value, or **drops** a path slot or a
   query key. A message about a changed or dropped key ends with what to
-  change.
+  change. A path slot the decoder leaves out and the encoder does not fill in
+  makes the reload throw instead, which has a message of its own below.
 - **A value compares by the rule [`areStatesEqual`](./areStatesEqual)
   compares values by**, so `42` and `"42"` are one value, and a `Date` decoded
   into a fresh `Date` of the same instant is not reported. An object comes back
@@ -256,9 +265,11 @@ it.
   hint to give it a key.
 - **The reload is the URL's own.** The decoder gets the path slots the URL
   prints, the parent route's and the root's included, each as a string, and no
-  other params key. A decoder that rebuilds `params` from its own slot alone is
-  therefore reported on a child route:
-  `[router] Route "shop.product": its codec drops "shopId" from state.params …`.
+  other params key. A decoder that rebuilds `params` from its own slot alone
+  leaves out the parent's slot on a child route, and the state it makes does not
+  print: the reload throws `[router.buildPath] Missing required param 'shopId'`,
+  and the plugin reports that. Spread the rest:
+  `{ ...params, id: Number(params.id) }`.
   A key the route declares nowhere is never reported as dropped: no URL carries
   it (see [Route](./Route#a-key-declared-nowhere-does-not-round-trip)). Under
   the default `numberFormat: "auto"`, `"2"` comes back as `2`. A value the
@@ -288,20 +299,49 @@ it.
   `"none"` keeps it off the console.
 - **A reload that throws is reported**, once per route, under the route of
   the link, with what it threw as the warning's argument. The decoder can throw
-  there, an interceptor can, and so can a check that refuses what they return,
-  this plugin's included. Nothing else of that state is judged. A route `day`
-  whose decoder refuses what its encoder prints logs:
+  there, an interceptor can, the encoder can as it prints what they made, and so
+  can a check that refuses what they return, this plugin's included. A state
+  without a path param its route declares throws there too. Nothing else of that
+  state is judged. A route `day` whose decoder refuses what its encoder prints
+  logs:
 
   ```text
   [router] Route "day": a reload of the URL a link builds throws. The reload
-  runs decodeParams and the forwardState interceptors over that URL; the error
-  follows.
+  runs decodeParams and the forwardState interceptors over that URL, then prints
+  the state they make through encodeParams; the error follows.
   ```
+
+  The message names the half of the codec the route has. An encoder with no
+  decoder, one that calls `params.day.toISOString()` on the URL's string, say,
+  logs:
+
+  ```text
+  [router] Route "day": a reload of the URL a link builds throws. The reload
+  runs the forwardState interceptors over that URL, then prints the state they
+  make through encodeParams, with no decodeParams to undo it; the error follows.
+  ```
+
+- **A URL the route's own decoder declines is reported**, once per route. A
+  navigation by name runs no decoder, so `navigate("user", { id: "abc" })` opens
+  the page also when `decodeParams` of `user` answers [`noMatch()`](./noMatch)
+  for `/users/abc`, while a reload of that page matches no route:
+
+  ```text
+  [router] Route "user": its decodeParams answers noMatch() for "/users/abc",
+  the URL a link builds, so a reload of that URL matches no route. Navigate with
+  params whose URL decodeParams takes, or have it take every URL a link to the
+  route builds.
+  ```
+
+  With a catch-all route the message names the route the reload opens instead:
+  `so a reload of that URL goes to a catch-all and opens route "notFound"`.
 
 - **Never fails the navigation.** A codec or an interceptor that throws later
   in the check is skipped, and the navigation commits as it would without the
   plugin.
-- **Not judged:** a state whose URL matches no route or another route.
+- **Not judged:** a state whose URL matches no route or another route, unless
+  the route's own decoder declines that URL — `/users/new` beside `/users/:id`
+  is not reported.
 - **Blind to an encoder that drops a slot.** An `encodeParams` that rebuilds
   `params` from its own slot alone fails earlier: `navigate` builds the URL
   before it reaches the check and throws

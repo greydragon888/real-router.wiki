@@ -4,9 +4,10 @@
 
 - **What it does**: Matches a URL path against the route tree and returns a `State` object
 - **When to use**:
-  - Popstate event with no `history.state` — plugin needs to determine the route from the URL
+  - A caller that hands an error on — `router.matchUrl()` of the URL plugins, for one: what a route's callback throws on the URL leaves the call
   - Deep link handling — resolve a URL to a route state
   - SSR initial state — match the incoming request URL to a route
+- **When to use [`readPath`](./readPath) instead**: a plugin about to navigate to a URL, such as a `popstate` location, or one that only looks at a URL and wants no `catch`
 - **Access**: `getPluginApi(router).matchPath(path)` — this is a plugin API method, not a router method
 
 ## 2. Signature
@@ -23,10 +24,10 @@ pluginApi.matchPath<P extends Params = Params>(
 ```
 
 > **An own `__proto__` key in the URL is DROPPED, never thrown.** A URL is not
-> your code, and `matchPath` must never throw on INPUT — a link from anywhere
-> would otherwise crash a `popstate` handler. The key is removed from the query
-> bag and the rest of the URL matches normally. The same happens to a bag YOU
-> write: it is dropped there too, not refused.
+> your code, and a link from anywhere may carry that key. It is removed from the
+> query bag and the rest of the URL matches normally. The same happens to a bag
+> YOU write: it is dropped there too, not refused. What does throw is your
+> route's own code on the values of a URL — see [Possible Errors](#3-possible-errors).
 >
 > ⚠ Under `queryParamsMode: "strict"` that URL does not match at all — but for
 > the ordinary reason, not this one: strict rejects any key the route does not
@@ -47,7 +48,7 @@ pluginApi.matchPath<P extends Params = Params>(
 ### Return Value
 
 - **Match found**: Frozen `State` object with route information
-- **No match**: `undefined`
+- **No match**: `undefined`. A URL whose route's `decodeParams` throws [`noMatch()`](./noMatch) matches no route either, unless a catch-all route takes it: the state is that route's then
 
 <!-- doc-code: skip — the State matchPath returns, printed; { … } stands for the transition meta -->
 ```typescript
@@ -68,8 +69,8 @@ pluginApi.matchPath<P extends Params = Params>(
 | Condition           | Error                                                             |
 | ------------------- | ----------------------------------------------------------------- |
 | `path` not a string | `TypeError: [router.matchPath] path must be a string, got {type}` |
-| Decoder throws, or returns a thenable | Error propagated (not suppressed); a thenable is refused with `TypeError: [router] Async codecs are not supported: decodeParams of route "{name}" returned a thenable. …` |
-| Encoder throws or returns a thenable, or what it returns cannot be printed (`rewritePathOnMatch: true`) | Not thrown — the match keeps the source path, as under `rewritePathOnMatch: false` |
+| Decoder throws, or returns a thenable | Error propagated (not suppressed), except [`noMatch()`](./noMatch), which is an answer and not an error; a thenable is refused with `TypeError: [router] Async codecs are not supported: decodeParams of route "{name}" returned a thenable. …` |
+| The state of the match does not print, whatever `rewritePathOnMatch` is: the encoder throws or returns a thenable, a path param is missing, a value has no printed form | The error [`buildPath`](./buildPath) throws for that state, propagated: the encoder's own, or `Error: [router.buildPath] Missing required param '{name}'`, for example |
 | A matched route has a dynamic `forwardTo` | the forward-resolution refusals of [forwardState](./forwardState) propagate — `matchPath` resolves the forward, and they throw synchronously out of it |
 
 Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin there is no argument check, so a non-string reaches the matcher and fails there instead — measured, `matchPath(42)` in bare core throws `TypeError: path.codePointAt is not a function`.
@@ -80,6 +81,7 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Method                                         | Description                           |
 | ---------------------------------------------- | ------------------------------------- |
+| [`readPath`](readPath)                         | Read a URL and navigate to it         |
 | [`forwardState`](forwardState)                 | Resolve forwarding and merge params   |
 | [`buildPath`](buildPath)                       | Reverse operation — route name to URL |
 | [`buildNavigationState`](buildNavigationState) | Build full State without navigation   |
@@ -111,6 +113,8 @@ const state = api.matchPath("/user/123");
 // state.params.id === 123 (number, not string)
 ```
 
+This decoder makes `NaN` of `/user/abc`, and the route opens with it. For a value that is not the route's, throw [`noMatch()`](./noMatch).
+
 ### URL Decoding
 
 Parameters are automatically URL-decoded:
@@ -125,6 +129,8 @@ api.matchPath("/user/%E6%97%A5%E6%9C%AC%E8%AA%9E");
 ### Forwarding
 
 If the matched route has `forwardTo`, the returned state reflects the target route. Forwarding is resolved through the `forwardState` function on the router internals, so plugins that override `forwardState` (e.g., `persistent-params-plugin`) can intercept during path matching.
+
+The decoder that runs is that of the route the URL matched, and the encoder that prints the state is the target's. When the target has a codec, give the forwarding route the same `decodeParams`.
 
 ```typescript
 import { getPluginApi, getRoutesApi } from "@real-router/core/api";
@@ -152,7 +158,15 @@ const state = api.matchPath("/user/123/");
 
 The `"preserve"` case is honoured even though the matcher builds the canonical path without a trailing slash: the source path's trailing-slash choice is re-attached afterwards. See [RouterOptions — trailingSlash](./RouterOptions#trailingslash).
 
-The encoder works on a shallow copy of each channel, as at [`buildPath`](./buildPath): writing a channel's keys does not reach the returned `params` or `search`, though a nested value it edits in place still does. A rebuild that throws keeps the source path, as `rewritePathOnMatch: false` does: an encoder that cannot print what its decoder made of a URL — an Invalid Date from `/day/garbage` — does not fail the match.
+The encoder works on a shallow copy of each channel, as at [`buildPath`](./buildPath): writing a channel's keys does not reach the returned `params` or `search`, though a nested value it edits in place still does.
+
+A match prints the state it makes whatever `rewritePathOnMatch` is, and the option decides only which path the state carries: the printed one, or the URL that was matched. A state that does not print refuses the URL, and `matchPath` throws:
+
+- `encodeParams` throws on what `decodeParams` returned — an Invalid Date from `/day/garbage`. Throw [`noMatch()`](./noMatch) for such a value.
+- The route has `encodeParams` and no `decodeParams`, and the encoder does not take the URL's strings: `params.day.toISOString()`. Add `decodeParams`.
+- A codec leaves out a path param, a parent route's included. Spread the rest: `{ ...params, id: Number(params.id) }`.
+- `forwardTo` leads to a route with a path param that neither the URL nor a default supplies.
+- The query holds a value its format does not print, such as a list of dates.
 
 ### Router Options That Affect Matching
 
@@ -161,4 +175,4 @@ The encoder works on a shallow copy of each channel, as at [`buildPath`](./build
 | `caseSensitive`      | Whether `/Users` matches route `/users`                                                                                                                                                                                                                                                                                                                                          |
 | `trailingSlash`      | How trailing slashes are handled                                                                                                                                                                                                                                                                                                                                                 |
 | `queryParamsMode`    | Governs both MATCHING and what becomes state. `"strict"` rejects a URL carrying an undeclared query key; `"default"` still matches it but **drops** the key from `state.search`; `"loose"` keeps it. Under `"default"` / `"strict"` a key the mode does not print never enters `state.search`; the rule reads key names, so a value that prints as no key, or a key a route's `encodeParams` leaves out, can still sit in `state.search` with nothing in `state.path` — see [RouterOptions](./RouterOptions#queryparamsmode) |
-| `rewritePathOnMatch` | Whether `state.path` is rebuilt from the matched route                                                                                                                                                                                                                                                                                                                           |
+| `rewritePathOnMatch` | Whether `state.path` is the printed path or the URL matched; the state is printed, and can refuse the URL, either way                                                                                                                                                                                                                                                            |

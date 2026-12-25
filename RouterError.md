@@ -4,6 +4,8 @@
 
 The `RouterError` class represents errors that occur during router operations. It extends the native `Error` class with additional properties for error codes, route segments and paths, and it carries any custom field you attach.
 
+Not every failed navigation carries one. A `RouterError` is the router's own answer — a guard that did not answer `true`, a route that is not there, a cancellation. An error that a guard or another callback throws arrives as it was thrown, so ask `error instanceof RouterError` before reading `code`. A thrown value that is not an `Error`, or that the router cannot read, arrives as the `cause` of an `Error`.
+
 ## Type Definition
 
 ```typescript
@@ -28,8 +30,8 @@ interface RouterError extends Error {
 | Property    | Type                        | Description                                                                                                                        |
 | ----------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `code`      | `string`                    | Error code identifier (see [Error Codes](error-codes))                                                                             |
-| `segment`   | `string \| undefined`       | Route segment where the error occurred                                                                                             |
-| `path`      | `string \| undefined`       | Path being navigated to when the error occurred                                                                                    |
+| `segment`   | `string \| undefined`       | The route segment whose guard refused, on the router's own `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`                                 |
+| `path`      | `string \| undefined`       | The URL the refusal is about: one no route matches, or one `navigateToNotFound()` was refused for                                  |
 | `routeName` | `string \| undefined`       | The route a NAVIGATION failure is about — `navigate()` to a name no route has, `navigateToState`'s own refusals (`ROUTE_NOT_FOUND`, `WRONG_CHANNEL`) and the commit door when a route vanished mid-navigation. ⚠ NOT on every `ROUTE_NOT_FOUND`: a URL no route matches fills `path` instead, and `navigateToDefault()` with no default route fills neither |
 | `reason`    | `unknown`                   | **The original error, when this one is a restatement.** See [Reading a restated failure](#reading-a-restated-failure) below         |
 | `message`   | `string`                    | Error message (inherited from Error)                                                                                               |
@@ -59,11 +61,13 @@ const rootCode = (error: RouterError): string | undefined => {
   // a property — `error.reason` does not type-check.
   const wrapped = error.getField("reason");
 
+  // An error of its own that the guard threw is here as it was thrown, with no
+  // code of the router's.
   return wrapped instanceof RouterError ? wrapped.code : undefined;
 };
 ```
 
-Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation was cancelled rather than on the fact that it was. A navigation's own failure is not restated: a route removed by the activation guard of the navigation heading for it rejects `ROUTE_NOT_FOUND` on the synchronous and the asynchronous guard walk alike, the code `onTransitionError` reports.
+Use `rootCode` (or the equivalent) whenever a decision depends on WHY a navigation was cancelled rather than on the fact that it was. Once a navigation has waited on a promise — an async guard's, a leave listener's — what its guards answer or throw after the cancellation is dropped, and `reason` is absent. A navigation's own failure is not restated: a route removed by the activation guard of the navigation heading for it rejects `ROUTE_NOT_FOUND` on the synchronous and the asynchronous guard walk alike, the code `onTransitionError` reports.
 
 ## Methods
 
@@ -240,6 +244,8 @@ const authGuard: GuardFnFactory = (router) => (toState, fromState) => {
 };
 ```
 
+The error reaches the caller of `navigate()` as the guard threw it, fields included, and with this code the router does not log it. An error of another class reaches the caller as it is too, but it has no `code`, and the router logs it.
+
 ### Error Handling with Promises
 
 ```typescript
@@ -258,6 +264,8 @@ try {
     if (returnUrl) {
       console.log("Return to:", returnUrl);
     }
+  } else {
+    throw error; // what a guard or another callback threw
   }
 }
 ```
@@ -265,21 +273,20 @@ try {
 ### Event Listeners
 
 ```typescript
-import { events } from "@real-router/core";
+import { events, RouterError } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
 // `events.TRANSITION_ERROR` is `"$$error"` — the CONSTANT KEY is not the event
 // name, and core refuses a name outside the seven.
 // The listener receives positional arguments: (toState, fromState, error)
 getPluginApi(router).addEventListener(events.TRANSITION_ERROR, (toState, fromState, error) => {
-  // Log error for monitoring
-  logError({
-    code: error.code,
-    message: error.message,
-    path: error.path,
-    segment: error.segment,
-    ...error.toJSON(),
-  });
+  // Log error for monitoring. toJSON() holds code, message, segment, path and
+  // the custom fields; an error a guard threw has a name and a message.
+  logError(
+    error instanceof RouterError
+      ? error.toJSON()
+      : { code: error.name, message: error.message },
+  );
 });
 ```
 
@@ -293,8 +300,8 @@ See [Error Codes](error-codes) for a complete list of error codes and their mean
 | `ALREADY_STARTED`        | Router already started      |
 | `ROUTE_NOT_FOUND`        | Route doesn't exist         |
 | `SAME_STATES`            | Navigating to current state |
-| `CANNOT_DEACTIVATE`      | Deactivation guard rejected |
-| `CANNOT_ACTIVATE`        | Activation guard rejected   |
+| `CANNOT_DEACTIVATE`      | Deactivation guard refused  |
+| `CANNOT_ACTIVATE`        | Activation guard refused    |
 | `TRANSITION_ERR`         | Transition error            |
 | `CANCELLED`              | Navigation cancelled        |
 

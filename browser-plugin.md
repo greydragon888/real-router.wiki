@@ -108,7 +108,7 @@ The plugin implements the following hooks:
 
 - Removes event listeners
 - Removes start interceptor
-- Removes router extensions (`buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, `replaceHistoryState`) via `extendRouter` unsubscribe
+- Removes router extensions (`buildUrl`, `matchUrl`, `urlToPath`, `getLocation`, `holdAddress`, `replaceHistoryState`) via `extendRouter` unsubscribe
 - Releases `"browser"` context namespace claim
 
 ## 5. Router Interaction
@@ -120,7 +120,8 @@ The plugin adds the following methods to the router instance via [`extendRouter(
 | Method/Property | Signature | Purpose |
 | --------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `buildUrl` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => string` | Builds full URL with base path. Query channel at position 3, options at 4. Optional `hash` (decoded) is encoded and appended. |
-| `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state |
+| `matchUrl` | `(url: string) => State \| undefined` | Matches URL to router state. Reads the path of any URL, one of another site included, and throws what reading it fails with: an error of the route's `decodeParams`, for one ([`noMatch()`](./noMatch) aside) |
+| `urlToPath` | `(url: string) => string \| undefined` | The router path of a link of the application, `base` removed: `/app/users/1?tab=posts` is `/users/1?tab=posts` under `base: "/app"`. Takes an absolute URL, such as `anchor.href`, or a path, and answers `undefined` for one of another origin or outside `base`. Matches no route and calls no callback of one, so it never throws |
 | `getLocation` | `() => string` | The router path of the address the browser shows — what `start()` starts from when it is given no path |
 | `holdAddress` | `() => () => void` | Holds the address bar until the returned function runs or the router commits another state ([Holding the address](#holding-the-address)) |
 | `replaceHistoryState` | `(name: string, params?: Params, search?: SearchParams, options?: { hash?: string }) => void` | Replaces `history.state` without navigation. Query channel at position 3, options at 4. Tri-state `hash`: `undefined` preserves, `""` clears, value sets. |
@@ -144,7 +145,7 @@ The two halves are independent — the interceptor provides the runtime value, t
 
 | Method | Purpose |
 | -------------------- | -------------------------------------------------------------------------- |
-| `navigateToNotFound` | Set not-found state on unmatched popstate (only when `allowNotFound: true`) |
+| `navigateToNotFound` | Restoring the not-found page an entry of the plugin recorded, on a Back or Forward to it (only when `allowNotFound: true`) |
 | `getState` | Reading the entry's state: the `position` a return is measured from, and whether a write after Back/Forward would change anything |
 
 ### Used Plugin API Methods (`getPluginApi(router)`)
@@ -154,9 +155,10 @@ The two halves are independent — the interceptor provides the runtime value, t
 | `buildPathResolved` | Printing the path of the route `forwardState` resolved, which `buildUrl` prefixes |
 | `forwardState` | Resolving the route `buildUrl` prints: its `forwardTo` and the `forwardState` interceptors |
 | `buildNavigationState` | Resolving the target route **and both channels** for `replaceHistoryState` |
-| `makeState` | Creating full state object |
-| `matchPath` | Matching path to route |
-| `navigateToState` | Navigation triggered by a popstate event to a matched URL |
+| `makeState` | Creating the full state of the entry a popstate restores |
+| `matchPath` | Matching the URL `matchUrl` is given |
+| `navigateToState` | Restoring the state an entry of the plugin recorded, on a Back or Forward to it |
+| [`readPath`](./readPath) | Reading the URL of any other entry a Back or Forward reaches, and navigating to it |
 
 ## 5a. State Context: `state.context.browser`
 
@@ -329,8 +331,8 @@ if (isState(history.state)) {
 
 ### Console
 
-- **Warnings**: URL parsing errors
-- **Errors**: Critical errors in `popstate` handler
+- **Warnings**: a `popstate` deferred while the transition of an earlier one runs, and its replay
+- **Errors**: `[browser-plugin] Critical error in onPopState`, for a failure of the plugin's own, such as a `history.replaceState()` the browser refuses while the address goes back. What a Back or Forward itself fails with is the router's to report, through its `logger`, as for `router.navigate()`
 
 ### SSR Compatibility
 
@@ -339,7 +341,7 @@ The plugin is SSR-safe:
 - Automatically detects absence of `window`/`history`
 - In non-browser environment returns fallback implementation with no-op methods
 - Warns once on first method call in SSR
-- `buildUrl` and `matchUrl` read nothing from the browser, so they answer on the server as they do in the browser, `base` included
+- `buildUrl` and `matchUrl` read nothing from the browser, so they answer on the server as they do in the browser, `base` included. `urlToPath` answers for a path there, and `undefined` for an absolute URL: there is no page whose origin it could compare
 - On the server, pass `router.start()` the path: without one it reads a location the server does not have, warns, and starts from an empty path. The path carries no `base` — `start("/users/1")` under `base: "/app"`; `start("/app/users/1")` matches no route
 
 ## 7. Integration with Other Plugins
@@ -367,15 +369,19 @@ Plugins execute in registration order. The browser plugin writes the history ent
 
 - **Concurrent transitions**: Deferred popstate handling during active transition
 - **A refused Back or Forward returns to the entry it started from**: the plugin calls `history.go()` with the distance to it, measured by the `position` each entry it writes carries in `history.state`. Every entry stays where it was — the page a refused Back left behind is still one Back away — and a second Back pressed while a guard decides is dropped with the first. A Back a guard cancels quietly — a thrown `TRANSITION_CANCELLED` — returns the same way. A Back a newer navigation cancels — a link clicked while a guard decides — waits for that navigation's end, whenever it comes: one that commits writes its entry after the entry the Back reached — a push keeps that entry's page, a replace overwrites it; one that is refused, or cancelled with nothing newer behind it, returns the Back as a refused one does. A redirect the application commits in reaction to that end — from a `.catch()`, an `await`, a listener's `setTimeout(0)` — owns the URL: the plugin waits a task after that end, so such a redirect is there first and no `history.go()` is sent. One that commits later, behind an async guard of its own, stands too: the plugin holds its write until the return lands, a replace takes the place of the entry the Back started from, and a push comes after it. Until then `location` and `history.state` lag `router.getState()`, up to about a second when the browser ignores the return. Two Backs that overlap keep every entry's page whichever order they settle in: the transition of a traversal the browser has since left writes nothing over the entry the browser stands on. A navigation the router commits between the refusal and the recovery — a redirect a `TRANSITION_ERROR` listener queues — owns the URL, and nothing is written. Where the distance cannot be measured — an entry the browser or other code wrote, a custom `Browser` without `go` or `getState`, a `go` that throws — the plugin rewrites the entry the browser stands on with the router's state. A page the router refuses to enter — an authenticated one after logout — stays in history and turns Back away each time; the user steps past it from the browser's history menu.
-- **Missing state / unmatched URL**: When `allowNotFound: true` — calls `navigateToNotFound(browser.getLocation())` to preserve the URL. When `allowNotFound: false` — emits `$$error` with `ROUTE_NOT_FOUND` (observable via the `onTransitionError` plugin hook) and takes the browser back to the entry the traversal started from, as a refusal does. Router state is unchanged. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
+- **A URL that cannot be read is refused**: a Back or Forward to an entry another script wrote is read from its URL. When a callback throws on that URL — the route's `decodeParams`, a `forwardTo` callback, a `forwardState` interceptor — or the state it makes [does not print](./matchPath), the router stays and the address goes back, as after a guard's refusal. `onTransitionError` hears the error once, and the router logs one line, `[router] Unexpected navigation error`. For a URL that is not the route's, throw [`noMatch()`](./noMatch) from `decodeParams`. An entry the plugin wrote is restored from `history.state`: its URL is not read, and none of these callbacks runs.
+- **Missing state / unmatched URL**: When `allowNotFound: true` — the not-found page opens at the URL, as `router.navigateToNotFound()` opens it: the current route's `canDeactivate` is asked, and the page stays when the router already shows it at that URL. When `allowNotFound: false` — the navigation is refused with `ROUTE_NOT_FOUND`, which the `onTransitionError` plugin hook hears, and the browser goes back to the entry the traversal started from, as after any refusal. Router state is unchanged. A redirect that hook defers with `queueMicrotask()` commits before the browser goes back: pass `{ replace: true }`, or the URL stays one Back behind the new page, and Back to it is refused again. `defaultRoute` is **not** consulted as an implicit fallback — see [RouterOptions#allowNotFound](./RouterOptions#allowNotFound) for the userland migration snippet.
 
-  ⚑ **A 404 restored from `history.state` obeys the same rule.** Under
-  `allowNotFound: true` this plugin persists an unmatched URL as a
-  `@@router/UNKNOWN_ROUTE` entry; Back to such an entry takes the branch a
-  live unmatched URL takes, so with the option off it does not commit — an
-  entry written while the option was on included.
+  ⚑ **A 404 restored from `history.state` obeys the same option.** This plugin
+  records a not-found page as a `@@router/UNKNOWN_ROUTE` entry. Under
+  `allowNotFound: true` Back to such an entry restores the page without reading
+  its URL, so a page `router.navigateToNotFound()` opened at a route's address
+  comes back as it was. With the option off it does not: the URL is read, as a
+  reload reads it. A route that matches it opens, and otherwise the Back is
+  refused with `ROUTE_NOT_FOUND` — an entry written while the option was on
+  included.
 - **Custom URL schemes**: `safeParseUrl` is scheme-agnostic — it extracts the path segment from any URL regardless of scheme (`http(s)://`, `tauri://`, `app://`, `file://`, etc.). A scheme is only read in first position and must have the RFC 3986 shape, so a `://` inside a query or fragment is part of the value, not a scheme. Security does **not** come from a protocol allow-list — unsafe inputs like `javascript:alert(1)` simply do not match any defined route and `matchUrl` returns `undefined`. If your app defines catch-all routes (e.g. `:path*`), validate inputs at the application layer.
-- **Error recovery**: Synchronizing browser state with router state on critical errors
+- **Error recovery**: whatever a Back or Forward fails with, the address goes back to the page the router shows ([Console](#console) says who logs what)
 
 ### Guarantees
 

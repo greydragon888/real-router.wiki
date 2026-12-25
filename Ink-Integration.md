@@ -329,6 +329,7 @@ See the [memory-plugin page](./memory-plugin) for full options.
 `RouterErrorBoundary` works identically to the DOM adapter — it subscribes to `createDismissableError(router)` with no DOM assumptions. Render a fallback `<Box>` + `<Text>` alongside your main tree:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary } from "@real-router/react/ink";
 import { Box, Text } from "ink";
 
@@ -336,12 +337,12 @@ import { Box, Text } from "ink";
   fallback={(error, resetError) => (
     <Box borderStyle="round" borderColor="red" paddingX={1}>
       <Text color="red">
-        {error.code}: {error.message}
+        {error instanceof RouterError ? error.code : error.name}: {error.message}
       </Text>
       <Text dimColor>Press "r" to dismiss.</Text>
     </Box>
   )}
-  onError={(error) => log(`navigation error: ${error.code}`)}
+  onError={(error) => log(`navigation error: ${error.message}`)}
 >
   <App />
 </RouterErrorBoundary>;

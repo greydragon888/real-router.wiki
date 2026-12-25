@@ -55,6 +55,7 @@
 ### URL & Path
 
 - [buildPath](./buildPath)
+- [noMatch](./noMatch)
 - [isActiveRoute](./isActiveRoute)
 - [shouldUpdateNode](./shouldUpdateNode)
 
@@ -106,6 +107,7 @@
 - [buildNavigationState](./buildNavigationState)
 - [forwardState](./forwardState)
 - [matchPath](./matchPath)
+- [readPath](./readPath)
 - [setRootPath](./setRootPath)
 - [getRootPath](./getRootPath)
 - [navigateToState](./navigateToState)

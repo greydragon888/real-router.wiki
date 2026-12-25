@@ -109,6 +109,29 @@ const goodGuard = () => {
 
 Guards are wrapped in a factory function that receives the router and a dependency accessor. See [Guards and Dependencies](#guards-and-dependencies) below.
 
+### When a guard throws
+
+A guard that throws or rejects fails the navigation with what it threw. `navigate()` rejects with that error, `onTransitionError` receives it, and the router logs it as `[router] Unexpected navigation error`, whether or not the caller catches the rejection ([`start()`](./start#guarantees) logs only a rejection nothing handles). `CANNOT_ACTIVATE` and `CANNOT_DEACTIVATE` are the router's answer to a guard that does not answer `true`, so a crash does not read as a refusal. A thrown value that is not an `Error`, or that the router cannot read, arrives as the `cause` of an `Error`.
+
+To refuse with a message or data, throw a `RouterError` with the code of the phase. It reaches the caller with its fields, and nothing is logged:
+
+```typescript
+import { errorCodes, RouterError } from "@real-router/core";
+
+lifecycle.addActivateGuard("admin", (router, getDependency) => (toState) => {
+  if (!getDependency("auth").isLoggedIn()) {
+    throw new RouterError(errorCodes.CANNOT_ACTIVATE, {
+      message: "Not signed in",
+      returnUrl: toState.path,
+    });
+  }
+
+  return true;
+});
+```
+
+Two `RouterError`s end otherwise: `TRANSITION_CANCELLED` cancels the navigation quietly, and the refusal of another navigation the guard awaited fails this one with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. See [Async Guards and Cancellation](#async-guards-and-cancellation).
+
 For full API details, see [addActivateGuard](./addActivateGuard) and [addDeactivateGuard](./addDeactivateGuard).
 
 ## Two Ways to Register Guards
@@ -204,7 +227,7 @@ lifecycle.addActivateGuard("dashboard", () => {
 
 If the signal fires while `fetch()` is in flight, the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch()` rejects with. Your guard doesn't need to handle it explicitly.
 
-A guard can also cancel the navigation itself without reporting an error: throw, or reject with, `new RouterError(errorCodes.TRANSITION_CANCELLED)`. `navigate()` rejects with `CANCELLED`, `onTransitionCancel` fires and `onTransitionError` does not — the outcome of a navigation a newer one cancels. An `AbortError` is not that cancel: one from a controller other than the router's `signal` — a timer of the guard's own that calls `abort()`, a cache that aborts a request it shares — fails a navigation still running with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`, as any other error does; catch it and throw the `RouterError` to cancel quietly instead. A guard that waits on another navigation's work — a request deduplicated across navigations, or that navigation's promise — and receives the cancellation the router created for that navigation (what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's `CANCELLED` rejection) fails its own navigation with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead of cancelling it quietly. A cancel the application handed in stays its own: one `RouterError` a guard throws on every navigation, or one the application aborted an `opts.signal` with, is a quiet cancel wherever it comes back — and the `AbortError` of an `opts.signal` aborted without a reason fails a navigation it comes back to, as any `AbortError` does.
+A guard can also cancel the navigation itself without reporting an error: throw, or reject with, `new RouterError(errorCodes.TRANSITION_CANCELLED)`. `navigate()` rejects with `CANCELLED`, `onTransitionCancel` fires and `onTransitionError` does not — the outcome of a navigation a newer one cancels. An `AbortError` is not that cancel: one from a controller other than the router's `signal` — a timer of the guard's own that calls `abort()`, a cache that aborts a request it shares — fails a navigation still running, which rejects with that `AbortError`, as with any other error a guard throws; catch it and throw the `RouterError` to cancel quietly instead. A guard that waits on another navigation's work — a request deduplicated across navigations, or that navigation's promise — and receives the cancellation the router created for that navigation (what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's `CANCELLED` rejection), or its refusal, `SAME_STATES` for one, fails its own navigation with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead of cancelling it quietly. A cancel the application handed in stays its own: one `RouterError` a guard throws on every navigation, or one the application aborted an `opts.signal` with, is a quiet cancel wherever it comes back — and the `AbortError` of an `opts.signal` aborted without a reason fails a navigation it comes back to, as any `AbortError` does.
 
 You can also check `signal.aborted` manually if you need to bail out of non-fetch async work:
 
@@ -265,11 +288,11 @@ lifecycle.addActivateGuard("admin", (router, getDependency) => {
 
 The factory runs at registration time, and the returned `GuardFn` runs on every navigation to that route. So you can do one-time setup (like grabbing a service reference) in the factory and keep the actual guard function lean.
 
-> **The factory runs once per registration, per router — but "per registration" is not "once ever", so keep it side-effect-free with respect to the router.** It re-runs whenever the guard is REGISTERED again: [`cloneRouter()`](./clone) compiles every definition guard afresh per clone, and route CRUD (`add` / `update` / [`replace`](./replaceRoutes)) compiles the batch it installs. It does **not** re-run when the router merely re-derives a slot internally — clearing one origin while the other survives reads the survivor's already-compiled guard (since), so the post-leave cleanup of a navigation no longer executes your factory at an unpredictable moment.
+> **The factory runs once per registration, per router — but "per registration" is not "once ever", so keep it side-effect-free with respect to the router.** It re-runs whenever the guard is REGISTERED again: [`cloneRouter()`](./clone) compiles every definition guard afresh per clone, and route CRUD (`add` / `update` / [`replace`](./replaceRoutes)) compiles the batch it installs. It does **not** re-run when the router merely re-derives a slot internally — clearing one origin while the other survives reads the survivor's already-compiled guard, so the post-leave cleanup of a navigation does not execute your factory.
 >
 > Two practical consequences:
 >
-> - A factory that calls `navigate()`, `dispose()`, `stop()` or mutating route CRUD is still **out of contract** — it just no longer has a mid-navigation window to do damage from. Keep it side-effect-free; the guarantee is about when the router calls you, not a licence to do anything in there.
+> - A factory that calls `navigate()`, `dispose()`, `stop()` or mutating route CRUD is **out of contract**. Keep it side-effect-free; the guarantee is about when the router calls you, not a licence to do anything in there.
 > - A factory that captures a dependency at compile time (`const auth = getDependency("auth")`) keeps the instance it captured until something re-registers the guard. If you need guards to pick up fresh per-request dependencies, use [`cloneRouter()`](./clone) — that is the supported way, and it re-runs every factory.
 >
 > Read-only calls (`getState()`, `buildPath()`, `isActiveRoute()`) are safe.
@@ -368,11 +391,11 @@ This is intentional. Guards are a binary gate: allow or block. Redirect logic be
 
 See [Route](./Route) for `forwardTo` documentation, [error-codes](./error-codes) for the full list of error codes, and [navigate](./navigate) for navigation options.
 
-Guard rejections (`CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`) can be handled declaratively with [RouterErrorBoundary](./RouterErrorBoundary) — no `try/catch` needed.
+Guard rejections (`CANNOT_ACTIVATE`, `CANNOT_DEACTIVATE`) and the errors guards throw can be handled declaratively with [RouterErrorBoundary](./RouterErrorBoundary) — no `try/catch` needed.
 
 ## navigateToNotFound() Asks canDeactivate, Skips canActivate
 
-`navigateToNotFound()` runs **no `canActivate` guards** — there is nothing to activate at `UNKNOWN_ROUTE`. It **does** consult the current route's `canDeactivate` guards: leaving is still leaving, and this is the primitive the URL plugins call whenever the browser hands them a URL that no longer matches a route — under navigation-plugin, one that stays in the document; one that would load a new document is left to the browser, and no guard runs for it. A refusal throws `RouterError(CANNOT_DEACTIVATE)`, emits `TRANSITION_ERROR`, and leaves the committed state untouched.
+`navigateToNotFound()` runs **no `canActivate` guards** — there is nothing to activate at `UNKNOWN_ROUTE`. It **does** consult the current route's `canDeactivate` guards: leaving is still leaving, and the URL plugins commit the same page whenever the browser hands them a URL that no longer matches a route — under navigation-plugin, one that stays in the document; one that would load a new document is left to the browser, and no guard runs for it. A refusal throws `RouterError(CANNOT_DEACTIVATE)`, emits `TRANSITION_ERROR`, and leaves the committed state untouched. A synchronous guard that throws refuses the page too, and `navigateToNotFound()` throws the guard's own error.
 
 An **async** `canDeactivate` resolves to *refuse*: a synchronous primitive returning a `State` cannot await one, and for a guard whose job is preventing loss "cannot ask" has to mean "do not leave" (same rule as [canNavigateTo](./canNavigateTo)).
 

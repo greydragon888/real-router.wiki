@@ -9,8 +9,8 @@ Real Router uses specific error codes to identify different types of navigation 
 ```typescript
 import { errorCodes, RouterError } from "@real-router/core";
 
-// Use error codes
-if (error.code === errorCodes.ROUTE_NOT_FOUND) {
+// Use error codes. An error a guard threw is no RouterError and has none
+if (error instanceof RouterError && error.code === errorCodes.ROUTE_NOT_FOUND) {
   // Handle not found
 }
 ```
@@ -78,11 +78,11 @@ if (!router.isActive()) {
 **When thrown / emitted**:
 
 - When navigating to a non-existent route name
-- When matching a path that doesn't correspond to any route
+- When matching a path that doesn't correspond to any route, one whose route's `decodeParams` throws [`noMatch()`](./noMatch) included, unless a catch-all route takes it
 - When the route a navigation is heading for is removed during it — on the synchronous and the asynchronous guard walk alike, as `onTransitionError` reports it
 - **Strict-mode entry points** (`allowNotFound: false`) — all three surface this code consistently for the navigations they take:
   - `router.start(path)` rejects its Promise
-  - `browser-plugin` / `hash-plugin` popstate handlers emit `$$error` (via `PluginApi.emitTransitionError`) and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state
+  - `browser-plugin` / `hash-plugin` popstate handlers navigate to the address as they [read it](./readPath), which emits `$$error`, and take the browser back to the entry the traversal started from; where they cannot measure the distance to it, they rewrite the entry with the last-known state
   - `navigation-plugin` navigate handler emits `$$error`, takes the browser back to the entry the navigation started from and rejects `event.intercept()` for a navigation that stays in the document. A navigation that would load a new document is left to the browser and raises nothing
 
 **How to fix / observe**: Ensure the route exists. For a URL no route matches, `allowNotFound` commits `UNKNOWN_ROUTE` instead; a name no route has is refused under either value. Subscribe to `onTransitionError` for strict-mode entry-point failures.
@@ -105,7 +105,7 @@ await lenientRouter.start("/no-such-page"); // state.name: "@@router/UNKNOWN_ROU
 // ✅ Option 3: Observe via onTransitionError in strict mode
 router.usePlugin(() => ({
   onTransitionError(_toState, _fromState, err) {
-    if (err.code === "ROUTE_NOT_FOUND") {
+    if (err instanceof RouterError && err.code === "ROUTE_NOT_FOUND") {
       // e.g., report to analytics, or redirect — deferred, because a navigation
       // started inside a router event throws REENTRANT_NAVIGATION
       queueMicrotask(() => {
@@ -190,7 +190,7 @@ router.navigate("users", { id: "123" }, undefined, { force: true });
 
 **Description**: A `canDeactivate` guard blocked the navigation.
 
-**When thrown**: When a route's deactivation guard rejects the navigation (e.g., unsaved form changes), or throws or rejects while the navigation is still running — an `AbortError` from a controller of its own included.
+**When thrown**: When a route's deactivation guard answers anything but `true` (e.g., unsaved form changes), or throws a `RouterError` with this code. Any other error it throws or rejects with is not this code: the navigation fails with [that error](./guards#when-a-guard-throws).
 
 **How to fix**: Satisfy guard conditions or use `forceDeactivate: true` option.
 
@@ -217,7 +217,7 @@ router.navigate("home", {}, undefined, { forceDeactivate: true });
 
 **Description**: A `canActivate` guard blocked the navigation.
 
-**When thrown**: When a route's activation guard rejects the navigation (e.g., unauthorized access), or throws or rejects while the navigation is still running — an `AbortError` from a controller of its own included.
+**When thrown**: When a route's activation guard answers anything but `true` (e.g., unauthorized access), or throws a `RouterError` with this code. Any other error it throws or rejects with is not this code: the navigation fails with [that error](./guards#when-a-guard-throws).
 
 **How to fix**: Satisfy guard conditions (e.g., authenticate user).
 
@@ -248,15 +248,18 @@ router.navigate("dashboard").catch((error) => {
 
 **Description**: Reserved generic failure code.
 
-**When thrown**: Core's navigation pipeline does **not** currently emit `TRANSITION_ERR`. Guard failures — whether a guard answers anything but `true`, throws, or rejects — surface as `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`; cancellations surface as `CANCELLED`. You only encounter `TRANSITION_ERR` if you construct it yourself (e.g. in a plugin).
+**When thrown**: Core's navigation pipeline does **not** currently emit `TRANSITION_ERR`. A guard that answers anything but `true` surfaces as `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`, an error a guard throws or rejects with as that error; cancellations surface as `CANCELLED`. You only encounter `TRANSITION_ERR` if you construct it yourself (e.g. in a plugin).
 
-**How to fix**: Match on the specific code (`CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` / `CANCELLED`). When a guard threw, the original message is on `error.message` and its `cause` (if the thrown error had one) on `error.cause`.
+**How to fix**: Match on the specific code (`CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` / `CANCELLED`). An error a guard threw arrives as it was thrown, with its own class and fields; a value that is not an `Error`, or that the router cannot read, is on the `cause` of one.
 
 ```typescript
 router.navigate("users").catch((error) => {
-  // Guard failures arrive as CANNOT_ACTIVATE / CANNOT_DEACTIVATE — never TRANSITION_ERR
-  if (error.code === "CANNOT_ACTIVATE") {
+  // A guard's refusal arrives as CANNOT_ACTIVATE / CANNOT_DEACTIVATE — never TRANSITION_ERR
+  if (error instanceof RouterError && error.code === "CANNOT_ACTIVATE") {
     console.error("Activation blocked:", error.message);
+  } else if (!(error instanceof RouterError)) {
+    // What a guard threw, as it was thrown
+    console.error("Navigation crashed:", error);
     if (error.cause) {
       console.error("Caused by:", error.cause);
     }
@@ -311,8 +314,8 @@ router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not d
 - External `AbortSignal` was aborted (via `opts.signal`)
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
 - A guard throws or rejects with `RouterError(TRANSITION_CANCELLED)` — a quiet cancel — or a `subscribeLeave` listener does. The navigation ends with `TRANSITION_CANCEL`, never `TRANSITION_ERROR`, as one a newer navigation cancels does. The exception is the cancellation the router created for another navigation — what it aborted that navigation's signal with when a newer navigation superseded it, or that navigation's rejection: a guard or a `subscribeLeave` listener holding one was waiting on that navigation's work, and its own navigation fails with `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` instead — a listener's with `CANNOT_DEACTIVATE`
-- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE`. A `fetch()` the guard's `signal` aborted is one such case, whatever it rejects with. Includes the guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`), whether or not an async guard holds the redirect's target.
-- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — a guard's refusal or error that arrives after its navigation was cancelled. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks. Classify on `reason` when the cause of a cancellation matters.
+- A guard blocked or threw, but the navigation had **already** been cancelled — cancellation outranks the guard verdict, so this wins over `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` and over the error the guard threw. A `fetch()` the guard's `signal` aborted is one such case, whatever it rejects with. Includes the guard-redirect (`router.navigate(...)` from inside a guard that then returns `false`), whether or not an async guard holds the redirect's target.
+- ⚑ **Whatever the restatement wrapped is kept whole on [`error.reason`](./RouterError#reading-a-restated-failure)** — what a guard refused with or threw once its navigation was cancelled. Once the navigation has waited on a promise, an async guard's say, what comes after the cancellation is dropped, and the error has no `reason` for it. A navigation's own failure is not restated: a `ROUTE_NOT_FOUND` from the commit door, raised because the route it heads for was removed mid-navigation, rejects `ROUTE_NOT_FOUND` on both guard walks. Classify on `reason` when the cause of a cancellation matters.
 
 **How to fix**: This is often intentional; handle gracefully.
 
@@ -548,7 +551,7 @@ if (router.getState()?.name === constants.UNKNOWN_ROUTE) {
 ### Global Error Handler
 
 ```typescript
-import { events } from "@real-router/core";
+import { events, RouterError } from "@real-router/core";
 import { getPluginApi } from "@real-router/core/api";
 
 // The listener takes positional arguments, and a navigation started inside a
@@ -556,13 +559,30 @@ import { getPluginApi } from "@real-router/core/api";
 getPluginApi(router).addEventListener(
   events.TRANSITION_ERROR,
   (toState, fromState, error) => {
+    // What a guard or another callback threw: it has no code of the router's
+    if (!(error instanceof RouterError)) {
+      captureException(error); // your error monitoring
+      return;
+    }
+
     switch (error.code) {
       case "CANNOT_ACTIVATE":
         queueMicrotask(() => void router.navigate("login").catch(() => {}));
         break;
-      case "ROUTE_NOT_FOUND":
-        queueMicrotask(() => void router.navigate("not-found").catch(() => {}));
+      case "ROUTE_NOT_FOUND": {
+        // An unknown address (`error.path`) is replaced: left in the history, it is
+        // refused again on Back. An unknown name (`error.routeName`) is pushed: a
+        // replace would erase the user's page.
+        const replace = error.path !== undefined;
+
+        queueMicrotask(
+          () =>
+            void router
+              .navigate("not-found", {}, undefined, { replace })
+              .catch(() => {}),
+        );
         break;
+      }
       case "CANCELLED":
         // Ignore - user initiated new navigation
         break;

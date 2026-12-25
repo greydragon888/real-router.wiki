@@ -162,7 +162,7 @@ Two shapes are deliberately **not** mis-channels, in the predicate and in
 - **Async-guard diagnostic**: An async guard on the path resolves to `false`. The warning that the guard is async is logged **only** when `@real-router/validation-plugin` is registered — async-in-a-sync-predicate is a usage mismatch, and runtime DX diagnostics are opt-in via the plugin. A guard whose promise **rejects** is a crashed guard, and core logs it as it logs a throw (below), once the promise rejects — after `canNavigateTo` has returned `false`
 - **Non-boolean diagnostic**: A guard that answers neither a boolean nor a promise — a string, an object, `undefined` — resolves to `false`, the answer `navigate()` gives it too (it refuses the navigation). Core stays **silent**; `@real-router/validation-plugin` names the guard and the type of its answer: `[router.canNavigateTo] Guard for "admin" must answer true or false, got string — read as a refusal.`
 - **Throwing-guard diagnostic**: A guard that _throws_ — or answers a value whose `then` throws on read — resolves to `false` and core logs a `logger.warn` **directly** (no plugin required) — a crashed guard is an operational fault, not a clean block, so it is never silent. A guard whose promise rejects, or whose `then` throws when called, gets the same `logger.warn` once the promise settles. `navigate()` surfaces the same throw via `TRANSITION_ERROR`
-- **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, and the **argument bags themselves**. The bags matter because the predicate reads them key by key, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render — and an ABSENT bag counts, in both spellings: `canNavigateTo(name, null)` answers exactly what `canNavigateTo(name, undefined)` answers, on a route that declares query params as much as on one that does not. This is bare core's property: with [`@real-router/validation-plugin`](./validation-plugin) registered, an argument its check refuses throws a `TypeError` (§6), and so does a `params` or `search` bag whose shape cannot be read.
+- **Total — no input makes it throw**: the same `false` + `logger.warn` covers everything that runs user code while the predicate answers, not just guards: a dynamic `forwardTo` callback, a plugin's `forwardState` interceptor, the route's `encodeParams`, and the **argument bags themselves**. The line comes with every call, so an encoder that reads a param the caller did not pass logs on every render of a menu: `[router.canNavigateTo] Printing route "day" threw while answering the predicate; treating the route as unreachable.` — pass the param, or check it in the encoder. The bags matter because the predicate reads them key by key, so a `Proxy`, a getter, or a framework's reactive object whose read throws is answered rather than propagated into your render — and an ABSENT bag counts, in both spellings: `canNavigateTo(name, null)` answers exactly what `canNavigateTo(name, undefined)` answers, on a route that declares query params as much as on one that does not. This is bare core's property: with [`@real-router/validation-plugin`](./validation-plugin) registered, an argument its check refuses throws a `TypeError` (§6), and so does a `params` or `search` bag whose shape cannot be read.
 
 ## 6. Possible Errors
 
@@ -170,12 +170,12 @@ Nothing the predicate _evaluates_ can make it throw — every routing outcome, a
 every crash in user code it runs while answering, comes back as `false`:
 
 - Non-existent route → `false`
-- Missing required path param (target path can't be built) → `false`
+- Missing required path param (target path can't be built) → `false`, with nothing logged
 - Declared query key handed in the `params` bag → `false`
 - Async guard encountered → `false` (the async warning is logged only under `@real-router/validation-plugin`; core logs a rejection of its promise, as it logs a throw)
 - Guard answers neither a boolean nor a promise → `false`, as `navigate()` refuses it (warning logged only under `@real-router/validation-plugin`; core is silent)
 - Guard throws error, or its answer's `then` throws on read → `false` (core logs a `logger.warn` — the guard crashed rather than cleanly blocked)
-- A dynamic `forwardTo`, a `forwardState` interceptor, or an argument bag that throws on read → `false` + `logger.warn`
+- A dynamic `forwardTo`, a `forwardState` interceptor or the route's `encodeParams` that throws, or an argument bag that throws on read → `false` + `logger.warn`
 - A dynamic `forwardTo` that returns **cleanly** but names a route the table does not hold, closes a cycle, or hands back a non-string → `false` + `logger.warn` as well. Nothing in user code threw here: CORE refuses from inside the same `try`, and the swallowed message is one of the four in [forwardState](./forwardState)
 
 Two things outside that set **do** throw, and both matter because this predicate
@@ -401,7 +401,7 @@ expect(router.canNavigateTo("admin")).toBe(true);
 - **Synchronous**: Always returns immediately (no async operations)
 - **No side effects**: Does not modify router state or trigger events
 - **Consistent**: Same result for same input (unless guards depend on external state)
-- **Total on what it evaluates**: no routing outcome and no throw from user code it runs (guards, dynamic `forwardTo`, `forwardState` interceptors, the argument bags) escapes as an exception — all of it answers `false`. Argument-**shape** validation under `@real-router/validation-plugin`, and any call after `dispose()`, are the two exceptions — see §6
+- **Total on what it evaluates**: no routing outcome and no throw from user code it runs (guards, dynamic `forwardTo`, `forwardState` interceptors, `encodeParams`, the argument bags) escapes as an exception — all of it answers `false`. Argument-**shape** validation under `@real-router/validation-plugin`, and any call after `dispose()`, are the two exceptions — see §6
 - **Parity with `navigate`**: Checks exactly the guards `navigate` would run — the parent and child guards along the transition, trimming any ancestor shared with the current route (it stays mounted, so it is not re-checked)
 
 ## Use Cases

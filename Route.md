@@ -52,8 +52,8 @@ type UrlChannels = ParamsSearch<
 | `canDeactivate` | `GuardFnFactory`              | No       | Factory function returning deactivation guard                                                                    |
 | `forwardTo`     | `string \| ForwardToCallback` | No       | Redirect to another route (static or dynamic)                                                                    |
 | `children`      | `Route[]`                     | No       | Nested child routes                                                                                              |
-| `encodeParams`  | `(channels: ParamsSearch) => ParamsSearch` | No | State → URL. Receives the state's two channels `{ params, search }` and returns what the URL prints |
-| `decodeParams`  | `(channels: UrlChannels) => ParamsSearch`  | No | URL → state. Receives the URL's values — path slots as strings, query values as the parser typed them — and returns [state values](State#params): a `Date`, an object, any `ParamValue` |
+| `encodeParams`  | `(channels: ParamsSearch) => ParamsSearch` | No | State → URL. Receives the state's two channels `{ params, search }` and returns what the URL prints. A URL that matches is printed too, so it must take whatever `decodeParams` returns |
+| `decodeParams`  | `(channels: UrlChannels) => ParamsSearch`  | No | URL → state. Receives the URL's values — path slots as strings, query values as the parser typed them — and returns [state values](State#params): a `Date`, an object, any `ParamValue`. For a value that is not the route's it throws [`noMatch()`](./noMatch) |
 | `defaultParams` | `Params`                      | No       | Default values for this route's parameters — see **Default values and channels** below                           |
 | `defaultSearch` | `SearchParams`                | No       | Default values for the route's **query** parameters                                                              |
 | `searchSchema`  | `StandardSchemaV1`            | No       | Standard Schema V1 object for runtime search parameter validation (requires `@real-router/search-schema-plugin`) |
@@ -361,6 +361,16 @@ const routes: Route[] = [
 ];
 ```
 
+**Spread the rest of the params**, in both codecs. `params` holds every path slot of the URL, a parent route's included. A codec that returns only its own key leaves out a param the URL needs, and the URL is refused with `[router.buildPath] Missing required param`.
+
+**A value that is not the route's** — `/day/2026-13-45`, or `/users/abc` where ids are numbers — is `decodeParams`'s to answer, in one of three ways:
+
+- Throw [`noMatch()`](./noMatch): the URL is not this route's. It goes to a catch-all route, or else to the not-found page.
+- Leave the key out: for a query value the route can do without. The URL opens as one without the key.
+- Throw any other error: the URL is refused, and `start()` or the navigation that read it fails with that error.
+
+Only the decoder of the route the URL matches runs. A child route whose URL carries the param, and a route that forwards here, need the same check.
+
 ### With Default Parameters
 
 ```typescript
@@ -412,9 +422,10 @@ type GuardFn = (
 - Static `forwardTo` chains are cached (O(1)), dynamic chains are resolved per-navigation
 - A dynamic `forwardTo` callback is never cached by the router — it must be side-effect-free and cheap; memoize inside it if resolution is expensive ([contract](#with-dynamic-redirects))
 - Guards (`canActivate`, `canDeactivate`) on `forwardTo` source routes are NOT executed (warning emitted)
-- `encodeParams` is called whenever a URL is built — `buildPath`, every navigation, and the path `matchPath` rebuilds under the default `rewritePathOnMatch` — so it runs more than once over the same values. It receives copies of the two bags, not of the values in them: return new arrays and objects (`[...ids].sort()`) instead of changing the ones it is handed
+- `encodeParams` is called whenever a URL is built — `buildPath`, every navigation, and every `matchPath`, which prints the state it makes of a URL whatever `rewritePathOnMatch` is — so it runs more than once over the same values. It receives copies of the two bags, not of the values in them: return new arrays and objects (`[...ids].sort()`) instead of changing the ones it is handed
 - `decodeParams` is called when matching URLs, and only then: `navigate` and `buildPath` take params in the form it returns, so it must undo `encodeParams` and add no key ([the rules](recipes#custom-parameter-serialization))
-- `encodeParams` and `decodeParams` answer synchronously. A thenable answer is refused with `TypeError: [router] Async codecs are not supported: …` and its promise is consumed; a door that swallows the codec's own throw — `canNavigateTo`, the path `matchPath` rebuilds — swallows the refusal too
+- A URL whose state `encodeParams` cannot print is refused: `matchPath` throws the encoder's error, and `start()` rejects with it. Unless the encoder takes the URL's own strings, the route needs a `decodeParams` that returns what the encoder takes, and so does a route that forwards to it
+- `encodeParams` and `decodeParams` answer synchronously. A thenable answer is refused with `TypeError: [router] Async codecs are not supported: …` and its promise is consumed; `canNavigateTo` answers `false` to the refusal, as it does to an encoder's own throw, and logs a `warn` with it
 - `encodeParams` / `decodeParams` must be functions — any other truthy value throws `TypeError` at registration, with or without the validation plugin
 
 ## Related Methods

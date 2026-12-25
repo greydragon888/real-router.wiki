@@ -41,7 +41,7 @@ addEventListener<E extends EventName>(
 | `events.TRANSITION_LEAVE_APPROVE` | `"$$leaveApprove"` | `onTransitionLeaveApprove` | `(toState: State, fromState?: State) => unknown` |
 | `events.TRANSITION_CANCEL` | `"$$cancel"` | `onTransitionCancel` | `(toState: State, fromState?: State) => unknown` |
 | `events.TRANSITION_SUCCESS` | `"$$success"` | `onTransitionSuccess` | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => unknown` |
-| `events.TRANSITION_ERROR` | `"$$error"` | `onTransitionError` | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => unknown` |
+| `events.TRANSITION_ERROR` | `"$$error"` | `onTransitionError` | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError \| Error) => unknown` |
 
 ### Usage Examples
 
@@ -86,12 +86,12 @@ pluginApi.addEventListener(events.TRANSITION_SUCCESS, transitionLogger);
 - **Type**: `EventName`
 - **Purpose**: Event type to subscribe to
 - **Allowed values** (use the `events` constant from `@real-router/core`):
-  - `events.ROUTER_START` — emitted when `router.start()` succeeds
+  - `events.ROUTER_START` — emitted when `router.start()` enters its navigation, before the transition
   - `events.ROUTER_STOP` — emitted when `router.stop()` is called
   - `events.TRANSITION_START` — emitted when navigation begins
   - `events.TRANSITION_LEAVE_APPROVE` — emitted after `canDeactivate` guards pass (before `canActivate` guards run)
   - `events.TRANSITION_SUCCESS` — emitted when navigation completes successfully
-  - `events.TRANSITION_ERROR` — emitted when navigation fails, and for a navigation refused before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`), which can arrive while another transition is in flight. A transition's own error carries a `toState` with the `context` its `TRANSITION_START` did — see [Plugin architecture](./plugin-architecture)
+  - `events.TRANSITION_ERROR` — emitted when navigation fails, and for a navigation that fails before it starts (`SAME_STATES`, `ROUTE_NOT_FOUND`, a `forwardTo` callback that throws), which can arrive while another transition is in flight. `err` is what the caller's promise rejects with: a `RouterError` when the router refused, otherwise what was thrown, so ask `err instanceof RouterError` before reading `code`. A transition's own error carries a `toState` with the `context` its `TRANSITION_START` did — see [Plugin architecture](./plugin-architecture)
   - `events.TRANSITION_CANCEL` — emitted when navigation is cancelled
 - **Error behavior**: `Error` if the event name is not one of the values above
 

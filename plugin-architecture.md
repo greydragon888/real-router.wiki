@@ -49,7 +49,7 @@ All eight hooks are optional. Implement only what you need.
 | `onTransitionStart`        | `(toState: State, fromState?: State) => unknown`                                         | At the beginning of navigation, before guards run                                   |
 | `onTransitionLeaveApprove` | `(toState: State, fromState?: State) => unknown`                                         | After deactivation guards pass, before activation guards run (LEAVE_APPROVED phase) |
 | `onTransitionSuccess`      | `(toState: State, fromState: State \| undefined, opts: NavigationOptions) => unknown`    | After successful navigation, state already updated                                  |
-| `onTransitionError`        | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError) => unknown` | When navigation fails, or is refused before it starts                               |
+| `onTransitionError`        | `(toState: State \| undefined, fromState: State \| undefined, err: RouterError \| Error) => unknown` | When navigation fails, or is refused before it starts                               |
 | `onTransitionCancel`       | `(toState: State, fromState?: State) => unknown`                                         | When a navigation is cancelled — by a newer navigation or `navigateToNotFound()`, `stop()` / `dispose()`, an aborted `opts.signal`, or a guard or `subscribeLeave` listener that cancels it quietly |
 | `teardown`                 | `() => unknown`                                                                          | When the plugin is removed via the unsubscribe function or `router.dispose()`       |
 
@@ -68,9 +68,11 @@ Only the bag's **own enumerable** keys are carried over. An option supplied thro
 
 **`onTransitionSuccess` can fire without a preceding `onTransitionStart`.** When `navigateToNotFound()` is called, `onTransitionSuccess` fires directly — there is no `onTransitionStart` before it. Plugin authors should not assume that every `onTransitionSuccess` is preceded by `onTransitionStart`. The `opts` parameter will have `replace: true` and no `signal`.
 
-**`onTransitionError` receives `toState: State | undefined`.** If navigation fails because the route doesn't exist, there's no valid target state to report. Your error handler needs to account for that. `createErrorSource` from `@real-router/sources` subscribes to `onTransitionError` events to power [RouterErrorBoundary](./RouterErrorBoundary).
+**`onTransitionError` receives `toState: State | undefined`.** A navigation that fails before the router has a state for it reports none: an unknown route name, a missing path param, a `forwardTo`, `encodeParams` or `default*` callback that throws, a URL no route matches. Your error handler needs to account for that. `createErrorSource` from `@real-router/sources` subscribes to `onTransitionError` events to power [RouterErrorBoundary](./RouterErrorBoundary).
 
-**`onTransitionError` can fire without a preceding `onTransitionStart` — and while another transition is in flight.** A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a plugin's `emitTransitionError` are reported here too, and nothing keeps them from arriving while a transition is still pending. Every event of a transition carries a `toState` with that transition's `context` — the object `onTransitionStart` received, or the committed copy of it — while a refusal's `toState` is `undefined` or a state with a `context` of its own. A plugin that tracks the transition in flight — a loading indicator, a timer, a console group — ends it only on an error whose `toState.context` is the one `onTransitionStart` received; the [loading-indicator recipe](./recipes#with-vanilla-js-plugin) does exactly that.
+**`onTransitionError` receives what failed the navigation: `err` is `RouterError | Error`.** A refusal of the router — a guard that does not answer `true`, `SAME_STATES`, an unknown route — is a `RouterError` with a `code`. An error your code throws, in a guard or a codec, arrives as it was thrown, with its own class and fields, and a thrown value that is no `Error` arrives as the `cause` of one. Ask `err instanceof RouterError` before you read `code`.
+
+**`onTransitionError` can fire without a preceding `onTransitionStart` — and while another transition is in flight.** A navigation refused before it starts (`SAME_STATES` or an unknown route name, for instance) and a URL a plugin could not open with [`readPath`](./readPath) are reported here too, and nothing keeps them from arriving while a transition is still pending. Every event of a transition carries a `toState` with that transition's `context` — the object `onTransitionStart` received, or the committed copy of it — while a refusal's `toState` is `undefined` or a state with a `context` of its own. A plugin that tracks the transition in flight — a loading indicator, a timer, a console group — ends it only on an error whose `toState.context` is the one `onTransitionStart` received; the [loading-indicator recipe](./recipes#with-vanilla-js-plugin) does exactly that.
 
 **Synchronous navigation from a hook is banned.** A **synchronous** `router.navigate()` (or `navigateToDefault` / `navigateToState` / `navigateToNotFound`) called from inside ANY `onTransition*` handler throws `RouterError(REENTRANT_NAVIGATION)` — plugin hooks subscribe to the same transition events as `router.subscribe`, so the reentrancy ban applies to them identically. The throw is surfaced **non-fatally** via `onListenerError`, so a naive auth-redirect (`onTransitionError` → synchronous `router.navigate("login")`) **silently never redirects**. Defer instead — `queueMicrotask`, `await`, or `.then()` on the settled promise:
 
@@ -78,12 +80,14 @@ Only the bag's **own enumerable** keys are carried over. An option supplied thro
 ```typescript
 // WRONG — throws REENTRANT_NAVIGATION, the redirect is silently dropped
 onTransitionError(toState, fromState, err) {
-  if (err.code === "CANNOT_ACTIVATE") router.navigate("login");
+  if (err instanceof RouterError && err.code === "CANNOT_ACTIVATE") router.navigate("login");
 }
 
 // CORRECT — defer past the settled transition (FSM is READY again)
 onTransitionError(toState, fromState, err) {
-  if (err.code === "CANNOT_ACTIVATE") queueMicrotask(() => router.navigate("login"));
+  if (err instanceof RouterError && err.code === "CANNOT_ACTIVATE") {
+    queueMicrotask(() => router.navigate("login"));
+  }
 }
 ```
 
@@ -136,7 +140,7 @@ sequenceDiagram
 
     Note over Router,Plugin: On guard failure or error:
     Router->>Plugin: onTransitionError(toState?, fromState, err)
-    Router-->>App: Promise rejects with RouterError
+    Router-->>App: Promise rejects with err
 
     Note over Router,Plugin: On concurrent navigation:
     Router->>Plugin: onTransitionCancel(toState, fromState)
@@ -179,6 +183,7 @@ A plain object can't access the router or your app's services. The factory solve
 `getDependency` retrieves values registered with [setDependency](./setDependency). It's typed against your `Dependencies` generic, so TypeScript knows what each key returns.
 
 ```typescript
+import { RouterError } from "@real-router/core";
 import type { PluginFactory } from "@real-router/core";
 
 interface AppDependencies {
@@ -208,7 +213,7 @@ const analyticsPlugin: PluginFactory<AppDependencies> = (
     onTransitionError(toState, fromState, err) {
       analytics.trackError({
         attempted: toState?.name,
-        error: err.code,
+        error: err instanceof RouterError ? err.code : err.name,
       });
     },
 
@@ -270,7 +275,7 @@ export const accessPluginFactory: PluginFactory = (router) => {
 };
 ```
 
-**Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A route-not-found failure won't have a valid target state, so guard against that before accessing `toState.name`.
+**Handling errors gracefully** means checking `toState` for `undefined` in `onTransitionError`. A failure before the transition starts, such as an unknown route or a `forwardTo` callback that throws, has no target state, so guard against that before accessing `toState.name`.
 
 **Reacting to specific routes leaving or entering** requires choosing the right hook for each direction:
 
@@ -338,6 +343,9 @@ const routeReactionsPlugin: PluginFactory = (router) => {
 A minimal but complete example:
 
 ```typescript
+import { RouterError } from "@real-router/core";
+import type { PluginFactory } from "@real-router/core";
+
 const pageTrackingPlugin: PluginFactory<{ tracker: Tracker }> = (
   router,
   getDependency,
@@ -363,7 +371,10 @@ const pageTrackingPlugin: PluginFactory<{ tracker: Tracker }> = (
 
     onTransitionError(toState, fromState, err) {
       if (toState) {
-        tracker.recordFailedNavigation(toState.name, err.code);
+        tracker.recordFailedNavigation(
+          toState.name,
+          err instanceof RouterError ? err.code : err.name,
+        );
       }
     },
 
@@ -421,7 +432,7 @@ Before you ship a plugin, check it against three rules:
 
 Three plugins ship with real-router, each demonstrating a different use of the lifecycle hooks:
 
-**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router instance.
+**[Browser Plugin](./browser-plugin)** (`@real-router/browser-plugin`) — Synchronizes router state with the browser's History API. Uses `onStart` to set up `popstate` listeners, `onTransitionSuccess` to call `pushState`/`replaceState`, and `teardown` to remove listeners and restore the original `router.start` method. Also adds `buildUrl`, `matchUrl`, `urlToPath`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router instance.
 
 **[Logger Plugin](./logger-plugin)** (`@real-router/logger-plugin`) — Logs all router events to the console for debugging. Implements every hook to give a complete picture of what the router is doing during development.
 
@@ -730,28 +741,34 @@ const removeExtensions = pluginApi.extendRouter({
 
 For TypeScript support, combine with `declare module` augmentation so that `router.buildUrl(...)` type-checks without casts. See [extendRouter](./extendRouter) for the full API.
 
-The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router.
+The [browser-plugin](./browser-plugin) uses `extendRouter` to add `buildUrl`, `matchUrl`, `urlToPath`, `getLocation`, `holdAddress`, and `replaceHistoryState` to the router.
 
-## Emitting Errors from a Plugin
+## Opening a URL from a Plugin
 
-Some plugins detect errors outside a running navigation — e.g., an unmatched URL on popstate in strict mode, or a synchronous failure in a custom navigation handler. `PluginApi.emitTransitionError(error)` emits the `$$error` event so the standard `onTransitionError` hook fires without having to synthesize a fake navigation.
+Some plugins get a URL from outside the router — a `popstate` location, a link, a message of the host application. [`PluginApi.readPath(path)`](./readPath) reads it as `router.start()` reads its own, and `navigate()` of what it returns opens it:
 
 ```typescript
-import { errorCodes, RouterError } from "@real-router/core";
+import { getPluginApi } from "@real-router/core/api";
 
 const pluginApi = getPluginApi(router);
 
-function onExternalNavigateUnknown(path: string) {
-  const err = new RouterError(errorCodes.ROUTE_NOT_FOUND, { path });
-
-  pluginApi.emitTransitionError(err);
-  // …also restore URL, revert UI, etc. as appropriate
+async function onExternalNavigate(path: string) {
+  try {
+    await pluginApi.readPath(path).navigate({ replace: true });
+  } catch {
+    // Not opened, and the router has reported why
+    // …restore URL, revert UI, etc. as appropriate
+  }
 }
 ```
 
-The current `router.getState()` is used as `fromState`; `toState` is `undefined` because no transition was attempted. Safe to call at any FSM state — it is a **report to observers, not a machine failure**, so it emits `TRANSITION_ERROR` directly and never drives an FSM transition. A plugin does not know, and must not decide, whether a transition is in flight.
+The URL opens its route, or the not-found page under `allowNotFound: true`. Otherwise `navigate()` rejects: with `ROUTE_NOT_FOUND`, with the error a callback of the route threw on the URL, or with what refused the route itself, a guard for one. The router reports the rejection as it reports a failed `router.navigate()`, so the plugin reports nothing: `onTransitionError` hears it once, with `toState` `undefined` for a URL that gave no state, and an error the router does not expect is written to its logger.
 
-Used by `@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` to surface strict-mode (`allowNotFound: false`) unmatched URLs — instead of silently falling back to `navigateToDefault()`, which hides errors from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
+A plugin that only looks at a URL, as [preload-plugin](./preload-plugin) does, calls `readPath(path)` and reads `state` and `refused` of the answer: nothing moves, nothing is reported, and nothing is thrown.
+
+`@real-router/browser-plugin`, `@real-router/navigation-plugin`, and `@real-router/hash-plugin` open the URLs they get this way — a strict-mode (`allowNotFound: false`) unmatched URL is an error, not a silent fallback to `navigateToDefault()`, which would hide it from logs and analytics. See [RouterOptions#allowNotFound](./RouterOptions#allowNotFound).
+
+An error of the plugin's own — a listener that failed, a storage the host refused — is not a failed navigation, and `onTransitionError` does not hear it. Write it to the router's logger: `pluginApi.logger.error("my-plugin", message, error)`.
 
 ## Storing a Caller's Params in a Record of Your Own
 

@@ -66,7 +66,7 @@ See: [getDependency](./getDependency), [setDependency](./setDependency)
 
 ### extendRouter
 
-A method on the [Plugin API](./plugin-architecture) that formally adds properties to the router instance. Performs conflict detection (throws `PLUGIN_CONFLICT` if a key already exists) and returns an unsubscribe function for cleanup. Used by the [browser-plugin](./browser-plugin) to add `buildUrl`, `matchUrl`, `getLocation`, `holdAddress`, and `replaceHistoryState`.
+A method on the [Plugin API](./plugin-architecture) that formally adds properties to the router instance. Performs conflict detection (throws `PLUGIN_CONFLICT` if a key already exists) and returns an unsubscribe function for cleanup. Used by the [browser-plugin](./browser-plugin) to add `buildUrl`, `matchUrl`, `urlToPath`, `getLocation`, `holdAddress`, and `replaceHistoryState`.
 
 See: [extendRouter](./extendRouter), [Plugin Architecture](./plugin-architecture)
 
@@ -190,7 +190,7 @@ See: [core-concepts](./core-concepts)
 
 ### RouterError
 
-The error object thrown when a navigation fails or is blocked. Contains a `code` field (string), the optional fields `segment` and `path`, and any custom field whoever raised it attached. Use the [error-codes](./error-codes) reference to handle specific failure cases.
+The error a navigation rejects with when the router refuses it. Contains a `code` field (string), the optional fields `segment` and `path`, and any custom field whoever raised it attached. An error your own code throws, a guard's for one, arrives as it was thrown, so ask `instanceof RouterError` before reading `code`. Use the [error-codes](./error-codes) reference to handle specific failure cases.
 
 See: [RouterError](./RouterError), [error-codes](./error-codes)
 
@@ -262,7 +262,7 @@ See: [addEventListener](./addEventListener), [LEAVE_APPROVED](#leave_approved)
 
 ### UNKNOWN_ROUTE
 
-A special route name (`"@@router/UNKNOWN_ROUTE"`) used when the router cannot match a URL to any registered route.
+A special route name (`"@@router/UNKNOWN_ROUTE"`) used when the router cannot match a URL to any registered route, a URL its route declines with [`noMatch()`](./noMatch) included.
 Unlike regular routes, UNKNOWN_ROUTE is not registered in the route tree.
 Set programmatically via `navigateToNotFound()` or automatically during `start()` / popstate when `allowNotFound: true`.
 Import the constant from `@real-router/core`:

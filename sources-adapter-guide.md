@@ -480,7 +480,7 @@ Use cases: loading spinners, progress bars, blocking UI during async guards.
 
 ```typescript
 interface DismissableErrorSnapshot {
-  error: RouterError | null;        // null while version ≤ dismissedVersion
+  error: RouterError | Error | null; // null while version ≤ dismissedVersion
   toRoute: State | null;
   fromRoute: State | null;
   version: number;                  // monotonic — bumps on every TRANSITION_ERROR
@@ -503,9 +503,12 @@ import type { ReactElement, ReactNode } from "react";
 
 export interface RouterErrorBoundaryProps {
   readonly children: ReactNode;
-  readonly fallback: (error: RouterError, resetError: () => void) => ReactNode;
+  readonly fallback: (
+    error: RouterError | Error,
+    resetError: () => void,
+  ) => ReactNode;
   readonly onError?: (
-    error: RouterError,
+    error: RouterError | Error,
     toRoute: State | null,
     fromRoute: State | null,
   ) => void;
@@ -552,7 +555,7 @@ No local `useState(dismissedVersion)`. No local `resetError` closure. The shared
 | Svelte | `createReactiveSource(source)` → `{ current }` getter |
 | Angular | `sourceToSignal(source)` → Signal |
 
-**Why `version` and not `error` identity:** if the user clicks the same blocked link twice, the router emits the same `RouterError` instance both times. Without `version`, the second click wouldn't re-trigger the boundary. With `version`, every `TRANSITION_ERROR` advances the counter, so the boundary re-renders even for repeated errors.
+**Why `version` and not `error` identity:** if the user clicks a link to the page already shown, and clicks it again, the router emits the same `SAME_STATES` instance both times. Without `version`, the second click wouldn't re-trigger the boundary. With `version`, every `TRANSITION_ERROR` advances the counter, so the boundary re-renders even for repeated errors.
 
 **Reset semantics:** `snapshot.resetError()` captures the current underlying `version` into `dismissedVersion` and emits an update. Subsequent errors bump `version` beyond the captured value, making `snapshot.error` truthy again — no additional plumbing needed.
 
@@ -640,7 +643,7 @@ The monorepo ships these helpers in `shared/dom-utils/` (symlinked into every ad
 | `isInHyperlink(evt, element)` | Whether the browser follows a hyperlink for the event: the element or one around it. There the directive prevents the event it takes. |
 | `leadsAway(element)` | Whether the browser loads a page for a click on the element, even off the page: an `<a href>` other than `#…` and `javascript:`. |
 | `isPropagationStopped(evt)` | Whether a handler has stopped the event. |
-| `buildHref(router, routeName, params, search?, hash?)` | Tries `router.buildUrl` (if a URL plugin added it) first. Without one, resolves the route through `forwardState` and prints it with `buildPathResolved`; `router.buildPath` answers only when that resolution throws. Returns `undefined` for invalid route names, logs a console error. |
+| `buildHref(router, routeName, params, search?, hash?)` | Tries `router.buildUrl` (if a URL plugin added it) first. Without one, resolves the route through `forwardState` and prints it with `buildPathResolved`; `router.buildPath` answers only for a router `getPluginApi` does not know, such as a test double. Returns `undefined` when the URL cannot be built, and logs the cause with `console.error`: a route the router does not have, or the error that stopped the build. |
 | `buildActiveClassName(isActive, activeClassName, baseClassName)` | Concatenates class strings with proper whitespace handling. No double spaces. |
 
 Third-party adapters can depend on these via the `shared/dom-utils/` symlink (same as the official adapters) or copy the small helpers inline.

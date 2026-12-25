@@ -199,7 +199,7 @@ Real Router is built around a few ideas that shape how everything works.
 
 ### The router is a state machine
 
-Navigation isn't a side effect — it's a state transition. When you call `navigate()`, the router moves through a well-defined sequence: deactivate guards run, the `LEAVE_APPROVED` phase fires departure hooks, activate guards run, segments activate/deactivate, state updates. The result is always a new immutable `State` object or a rejected `Promise` with a clear error code.
+Navigation isn't a side effect — it's a state transition. When you call `navigate()`, the router moves through a well-defined sequence: deactivate guards run, the `LEAVE_APPROVED` phase fires departure hooks, activate guards run, segments activate/deactivate, state updates. The result is always a new immutable `State` object or a rejected `Promise`: with a `RouterError` and a clear code when the router refuses, with the error itself when your own code throws.
 
 This makes the router predictable and testable. You can reason about what will happen before it happens.
 
@@ -272,7 +272,7 @@ Beyond `name` and `path`, routes accept several configuration options:
 
 **`defaultParams` / `defaultSearch`** — Values merged in when this route is active and the caller doesn't provide them: `defaultParams` fills path slots, `defaultSearch` fills query params. The slot decides the channel — a key declared with `?` belongs in `defaultSearch`, and putting it in `defaultParams` is refused at registration. Useful for pagination defaults, filter presets, and similar cases.
 
-**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Both take and return **both channels** — `({ params, search }) => ({ params, search })` — so a codec can rewrite either side. `decodeParams` runs on the way in: it receives the URL's values (path slots as strings, query values as the parser typed them) and returns [state values](./State#params) — a `Date`, an object, an array. `encodeParams` runs on the way out and turns them back into what the URL prints. Useful when params carry complex types (dates, arrays, objects) that need custom URL encoding.
+**`encodeParams` / `decodeParams`** — Custom serialization for route parameters. Both take and return **both channels** — `({ params, search }) => ({ params, search })` — so a codec can rewrite either side. `decodeParams` runs on the way in: it receives the URL's values (path slots as strings, query values as the parser typed them) and returns [state values](./State#params) — a `Date`, an object, an array. `encodeParams` runs on the way out and turns them back into what the URL prints. Useful when params carry complex types (dates, arrays, objects) that need custom URL encoding. For a value that is not the route's, such as `/day/2026-13-45`, `decodeParams` throws [`noMatch()`](./noMatch), and the URL goes to a catch-all route or to the not-found page.
 
 **`canActivate` / `canDeactivate`** — Guards defined inline on the route config. These are factory functions: `(router, getDependency) => (toState, fromState, signal?) => boolean | Promise<boolean>`. See [addActivateGuard](./addActivateGuard) for the full guard API.
 

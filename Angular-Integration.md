@@ -425,7 +425,7 @@ The integration adds an `applicationRef.tick()` listener on `router.subscribe` t
 | Export                     | Description                                          |
 | -------------------------- | ---------------------------------------------------- |
 | `RouteSignals`             | `{ routeState: Signal<RouteSnapshot>, navigator }`   |
-| `ErrorContext`             | `{ $implicit: RouterError, resetError: () => void }` |
+| `ErrorContext`             | `{ $implicit: RouterError \| Error, resetError: () => void }` |
 | `Navigator`                | Re-exported from `@real-router/core`                 |
 | `RouterTransitionSnapshot` | Re-exported from `@real-router/sources`              |
 | `RealRouterOptions`        | Options of `provideRealRouter(router, options?)`: `scrollRestoration`, `scrollSpy`, `viewTransitions` |
@@ -590,7 +590,7 @@ import {
   RealLink,
   type ErrorContext,
 } from "@real-router/angular";
-import type { RouterError } from "@real-router/core";
+import { RouterError } from "@real-router/core";
 
 @Component({
   selector: "app-navigation",
@@ -608,23 +608,27 @@ import type { RouterError } from "@real-router/core";
 
     <ng-template #errorTpl let-error let-reset="resetError">
       <div class="error-toast">
-        {{ error.code }}
+        {{ labelOf(error) }}
         <button (click)="reset()">Dismiss</button>
       </div>
     </ng-template>
   `,
 })
 export class NavigationComponent {
+  labelOf(error: RouterError | Error): string {
+    return error instanceof RouterError ? error.code : error.name;
+  }
+
   // `onError` is an Angular output() that emits `{ error, toRoute, fromRoute }`
-  // — NOT a bare `RouterError`. Destructure the payload to grab the bits you
+  // — NOT the bare error. Destructure the payload to grab the bits you
   // need.
   handleError(payload: {
-    error: RouterError;
+    error: RouterError | Error;
     toRoute: State | null;
     fromRoute: State | null;
   }): void {
     analytics.track("navigation_error", {
-      code: payload.error.code,
+      code: this.labelOf(payload.error),
       from: payload.fromRoute?.name,
       to: payload.toRoute?.name,
     });
@@ -636,7 +640,7 @@ The template context is typed as `ErrorContext`:
 
 ```typescript
 interface ErrorContext {
-  $implicit: RouterError; // the navigation error
+  $implicit: RouterError | Error; // the navigation error, as it was thrown
   resetError: () => void; // dismiss the error
 }
 ```
@@ -713,7 +717,7 @@ In `RealLink` / `RealLinkActive` the `[routeParams]` read is content-stabilized 
 
 ### Empty `routeName` Emits `console.error`
 
-`buildHref` is called inside `RealLink` on every DOM update. When `routeName=""` (directive default if the input is not bound), `router.buildPath("")` throws, the `try/catch` in `buildHref` returns `undefined`, and a `console.error` is logged:
+`RealLink` builds its `href` from its inputs. With `routeName=""` (directive default if the input is not bound) there is no route to build it for, so the anchor gets no `href`, and a `console.error` is logged:
 
 ```
 [real-router] Route "" is not defined. The element will render without an href attribute.
@@ -726,6 +730,8 @@ To suppress during development, always pass a non-empty `routeName`:
 ```
 
 The anchor still renders correctly (without an `href`) -- only the log is noisy.
+
+A route the router has can lack an `href` too, when its URL cannot be built: `[routeParams]` misses a path param, for one. The line is then `[real-router] The href of route "users.profile" could not be built. The element will render without an href attribute.`, with the error after it. `realLink` removes the `href` an anchor had, and sets it again with the next URL it can build. See [Link](./Link#edge-cases) for the causes.
 
 ### Active Class Deduplication
 

@@ -52,7 +52,7 @@ router.usePlugin(browserPluginFactory(), preloadPluginFactory());
 await router.start();
 ```
 
-**Requirement**: a URL plugin must be registered — `@real-router/browser-plugin`, `@real-router/hash-plugin` or `@real-router/navigation-plugin`. The preload plugin resolves anchor hrefs to route states with the `router.matchUrl()` that plugin adds. Without one, preloading silently degrades to no-op.
+**Requirement**: a URL plugin must be registered — `@real-router/browser-plugin`, `@real-router/hash-plugin` or `@real-router/navigation-plugin`. The preload plugin reads a link's `href` with the `router.urlToPath()` that plugin adds. Without a URL plugin, preloading silently degrades to no-op. A URL plugin that adds `matchUrl()` and no `urlToPath()` preloads nothing either, and one `warn` says so when the router starts: a URL plugin of your own adds [`urlToPath()`](./browser-plugin#router-interface-extension) too.
 
 ## 3. Configuration
 
@@ -147,10 +147,11 @@ declare module "@real-router/core" {
 ```
 1. mouseover / touchstart on document (capture phase)
 2. event.target → closest <a href="...">
-3. router.matchUrl(anchor.href) → State | undefined
-4. api.getRouteConfig(state.name)?.preload → factory | undefined
+3. router.urlToPath(anchor.href) → path | undefined (another origin, outside `base`)
+4. api.readPath(path) → State, or no route, or the error that reading it failed with
+5. api.getRouteConfig(state.name)?.preload → factory | undefined
    → fn = the fn cached from this factory, or factory(router, getDependency), then cached
-5. setTimeout(delay) → fn({ params: state.params, search: state.search })
+6. setTimeout(delay) → fn({ params: state.params, search: state.search })
 ```
 
 ### Data Flow
@@ -170,14 +171,14 @@ Route definition: { name: "users", path: "/users/:id", preload: factory }
 
 ### Event Delegation (Zero Adapter Changes)
 
-All listeners are attached to `document` with `{ capture: true, passive: true }`. No modifications to Link components in any framework adapter. The plugin works with any `<a href="...">` element on the page — framework-rendered or static HTML.
+All listeners are attached to `document` with `{ capture: true, passive: true }`. No modifications to Link components in any framework adapter. The plugin works with any HTML `<a href="...">` element on the page — framework-rendered or static.
 
 ### Hover (Desktop)
 
 1. `mouseover` fires on the hovered element
 2. Plugin finds the closest `<a href>` ancestor
 3. If the anchor changed from the previous hover, cancel any pending timer
-4. Resolve: `matchUrl(href)` → `getRouteConfig(name)` → check `preload` exists
+4. Resolve: `urlToPath(href)` → `readPath(path)` → `getRouteConfig(name)` → check `preload` exists
 5. Start a debounce timer (`delay` ms, default 65)
 6. On timer fire: call the cached fn with `{ params, search }`
 
@@ -243,7 +244,11 @@ Works in all frameworks via prop pass-through:
 | Scenario                                  | Behavior                                                  |
 | ----------------------------------------- | --------------------------------------------------------- |
 | Route without `preload` field             | Silently skipped                                          |
-| External link (different origin)          | `matchUrl` returns `undefined` → skipped                  |
+| Link to another origin, or outside `base` | `urlToPath` answers `undefined` → skipped, and no route is matched |
+| Link whose fragment is no path, under `hash-plugin` | `urlToPath` answers `undefined` → skipped, a link without a fragment included |
+| Link to a URL no route matches            | Silently skipped                                          |
+| Link whose URL cannot be read — the route's `decodeParams` or `forwardTo` throws on it, for one | Nothing is preloaded, and each hover or touch logs one `warn` with the error: `[preload-plugin] The link "…" cannot be read, so it is not preloaded` |
+| Link inside an SVG image                  | Skipped                                                   |
 | Link with `data-no-preload`               | Skipped before route resolution                           |
 | `preload` throws an error                 | Caught silently — data-layer concern. Covers a rejected promise, a **synchronous throw**, and a **non-Promise return** |
 | Hover → leave before delay                | Timer cancelled, preload never fires                      |
@@ -252,7 +257,8 @@ Works in all frameworks via prop pass-through:
 | Touch → synthetic mouseover               | Ghost event suppressed (2500ms window)                    |
 | Save-Data enabled / 2G connection         | All preloading disabled                                   |
 | No `navigator.connection` API             | Preloading works normally                                 |
-| No URL plugin registered                  | `matchUrl` is `undefined` → graceful no-op                |
+| No URL plugin registered                  | Graceful no-op                                            |
+| URL plugin without `urlToPath`            | Nothing is preloaded, and one `warn` says so at the router's start: ``[preload-plugin] The URL plugin of this router adds no `urlToPath`, so no link is preloaded`` |
 | SSR (no `document`)                       | Factory returns a plugin with a `teardown` alone — no listener, no router method; a second registration on the router is still refused |
 | `networkAware: false`                     | Network checks bypassed                                   |
 | Same anchor hovered repeatedly            | Timer not restarted (dedup by tracking `currentAnchor`)   |
@@ -262,9 +268,9 @@ Works in all frameworks via prop pass-through:
 
 | Plugin                                   | Interaction                                                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------- |
-| `@real-router/browser-plugin`            | Provides `matchUrl` for URL → route resolution; one URL plugin is required      |
-| `@real-router/hash-plugin`               | Provides `matchUrl` too                                                         |
-| `@real-router/navigation-plugin`         | Provides `matchUrl` too                                                         |
+| `@real-router/browser-plugin`            | Provides `urlToPath`, which reads a link's URL; one URL plugin is required       |
+| `@real-router/hash-plugin`               | Provides `urlToPath` too                                                        |
+| `@real-router/navigation-plugin`         | Provides `urlToPath` too                                                        |
 | `@real-router/lifecycle-plugin`          | Independent — preload fires on hover intent, lifecycle hooks fire on navigation |
 | `@real-router/logger-plugin`             | Independent — preload is a side-effect, not a transition                        |
 | `@real-router/validation-plugin`         | Independent                                                                     |
@@ -370,7 +376,7 @@ console.log(settings.networkAware); // true
 
 ## 9. Recipe: Pre-resolved State for Faster Click → Commit
 
-When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` to find the route. The resulting `State` is also cached internally by `href` so a subsequent click can skip the `forwardState` + `buildPath` round-trip in `buildNavigateState` and commit the snapshot directly via `getPluginApi(router).navigateToState(state)`.
+When a user hovers a `<Link>`, the plugin already reads the link's URL to find the route. The resulting `State` is also cached internally by `href` so a subsequent click can skip the `forwardState` + `buildPath` round-trip in `buildNavigateState` and commit the snapshot directly via `getPluginApi(router).navigateToState(state)`.
 
 **This is opt-in.** The framework adapter `<Link>` components are unchanged — they go through `router.navigate(...)` as before. To benefit, wrap `<Link>` in a custom `<FastLink>` consumer.
 
@@ -383,9 +389,9 @@ When a user hovers a `<Link>`, the plugin already calls `router.matchUrl(href)` 
 The cached State was minted at hover time. **Activation guards** still run on commit — that is the right place for current-world checks. But:
 
 - If the route's `forwardFn` reads dynamic state (e.g. auth) and you want it re-evaluated **on click**, fall back to `router.navigate(...)`.
-- If a `forwardState` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (It already does not re-fire on browser back/forward, so for most apps this is consistent.)
+- If a `forwardState` interceptor (e.g. `persistent-params-plugin`) is supposed to re-fire on every navigation in your design — same fallback. (Under `browser-plugin` and `hash-plugin` it already does not re-fire on a Back or Forward to an entry the plugin wrote, so for most apps this is consistent.)
 
-In short: the optimization matches the snapshot semantics of `memory-plugin` and the URL plugins. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
+In short: the optimization matches the snapshot semantics of `memory-plugin`, `browser-plugin` and `hash-plugin`. If your code already works with browser back/forward, it'll work with `getPreloadedState`.
 
 ### React example
 
@@ -444,6 +450,6 @@ The cache holds at most 32 entries (insertion-order eviction). This covers viewp
 - [Route](./Route) — Route configuration reference (`preload` is a custom field)
 - [getRouteConfig](./plugin-architecture#getrouteconfig) — How plugins read custom route fields
 - [extendRouter](./extendRouter) — How plugins add methods to the router
-- [@real-router/browser-plugin](./browser-plugin) — One of the URL plugins that provide `matchUrl`
+- [@real-router/browser-plugin](./browser-plugin) — One of the URL plugins that provide `urlToPath`
 - [@real-router/lifecycle-plugin](./lifecycle-plugin) — Route-level lifecycle hooks (same `getRouteConfig` pattern)
 - [Data Loading](./Data-Loading) — Data loading patterns in real-router

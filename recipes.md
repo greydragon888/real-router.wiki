@@ -422,17 +422,22 @@ for (const [name, allowed] of Object.entries(roles)) {
 Show navigation errors as a toast without imperative `try/catch`:
 
 ```tsx
+import { RouterError } from "@real-router/core";
 import { RouterErrorBoundary, Link } from "@real-router/react";
+
+// An error a guard threw arrives as it was thrown, and may have no code
+const labelOf = (error: Error): string =>
+  error instanceof RouterError ? error.code : error.name;
 
 function Navigation() {
   return (
     <RouterErrorBoundary
       fallback={(error, resetError) => (
         <div className="error-toast">
-          {error.code} <button onClick={resetError}>×</button>
+          {labelOf(error)} <button onClick={resetError}>×</button>
         </div>
       )}
-      onError={(error) => console.error("Nav error:", error.code)}
+      onError={(error) => console.error("Nav error:", labelOf(error))}
     >
       <nav>
         <Link routeName="home">Home</Link>
@@ -678,15 +683,16 @@ what the URL prints.
 - `params` — the path slots (`/users/:id`).
 - `search` — the query params (`?page&limit`).
 - `decodeParams` runs on `matchPath` (URL → state); `encodeParams` on
-  `buildPath` (state → URL).
+  `buildPath` (state → URL), and on the state `matchPath` makes: a URL whose
+  state does not print is refused.
 
 > **Three rules.** Return **both** channels — a codec that returns only one drops
 > the other. Treat the input as read-only: build new objects
 > (`{ ...params }`, `{ ...search }`) rather than mutating what you were handed.
 > Spread them, too: `params` holds every slot of the URL, a parent route's and
 > the root path's included, so a codec that rebuilds it from its own key drops
-> the others — a reload commits a state without them, and `buildPath` throws
-> `[router.buildPath] Missing required param` for them. And keep the pair inverse: only the URL side runs `decodeParams` — `navigate`,
+> the others — `buildPath` throws `[router.buildPath] Missing required param` for
+> them, and a reload of the URL is refused with the same error. And keep the pair inverse: only the URL side runs `decodeParams` — `navigate`,
 > `buildPath` and `<Link>` take params in the form it returns — so it must turn
 > what `encodeParams` prints back into exactly what it was given, and add no
 > key. A key only the decoder writes is in `route.params` after a reload and
@@ -735,6 +741,10 @@ job, and it touches the `params` channel only:
 So reach for a codec when the value's shape is something the URL cannot express
 on its own — a date, an object, a custom format — or when a path slot needs a
 type. The recipes below are those cases.
+
+The decoder also decides about a value that is not the route's, `/posts/abc`
+above: throwing [`noMatch()`](./noMatch) sends the URL where a URL no route matches
+goes, and any other throw refuses it.
 
 ### Dates
 

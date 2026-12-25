@@ -75,7 +75,7 @@ flowchart TD
 
 `navigateToNotFound()` bypasses most of the transition pipeline shown above: it emits no `TRANSITION_START` and runs no guard-phase walk. It is still on the state machine — it takes the `SYSTEM_COMMIT` edge, so the committed state shifts through the table like any other commit. On a plain 404 from a settled router `TRANSITION_SUCCESS` is the only event; a 404 that supersedes an in-flight navigation cancels it first, so that one also emits `TRANSITION_CANCEL`.
 
-**It does, however, consult deactivation guards.** A `canDeactivate` on the route you are leaving still runs, and a refusal aborts the 404 commit with `CANNOT_DEACTIVATE`, reported on the same channel a blocked `navigate()` uses — so a popstate handler's `catch` sees it the same way. The guard is asked synchronously and without a `signal`, as [canNavigateTo](./canNavigateTo) asks: only `true` allows, so a guard that answers with a promise refuses the 404 whatever it settles to. "Unsaved changes?" is exactly the case this exists for: the resource being gone is not a reason to discard the user's edits without asking.
+**It does, however, consult deactivation guards.** A `canDeactivate` on the route you are leaving still runs, and a refusal aborts the 404 commit with `CANNOT_DEACTIVATE`, reported on the same channel a blocked `navigate()` uses — so a popstate handler's `catch` sees it the same way. A synchronous guard that throws aborts it with the guard's own error. The guard is asked synchronously and without a `signal`, as [canNavigateTo](./canNavigateTo) asks: only `true` allows, so a guard that answers with a promise refuses the 404 whatever it settles to. "Unsaved changes?" is exactly the case this exists for: the resource being gone is not a reason to discard the user's edits without asking.
 
 Activation guards do not run — there is no route to activate.
 
@@ -151,28 +151,30 @@ Activation runs after deactivation for the same reason: there's no point checkin
 
 ## Error Handling
 
-Navigation can fail at several points. Each failure produces a specific error code and triggers the appropriate events. For the full error reference, see [error-codes](./error-codes).
+Navigation can fail at several points. Each refusal of the router has a specific error code, an error that a callback throws arrives as it was thrown, and both trigger the appropriate events. For the full error reference, see [error-codes](./error-codes).
 
 | When it fails              | Error code             | Events emitted                            |
 | -------------------------- | ---------------------- | ----------------------------------------- |
 | Router not started         | `NOT_STARTED`   | None                                      |
 | Route doesn't exist        | `ROUTE_NOT_FOUND`      | `TRANSITION_ERROR`, `onTransitionError`   |
 | Same state, no reload      | `SAME_STATES`          | `TRANSITION_ERROR`, `onTransitionError`   |
-| Deactivation guard blocked or threw | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
-| Activation guard blocked or threw   | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
+| A `forwardTo` or `encodeParams` callback throws, a path param is missing | none — the error itself | `TRANSITION_ERROR`, `onTransitionError` |
+| Deactivation guard blocked          | `CANNOT_DEACTIVATE`    | `TRANSITION_ERROR`, `onTransitionError`   |
+| Activation guard blocked            | `CANNOT_ACTIVATE`      | `TRANSITION_ERROR`, `onTransitionError`   |
+| A guard threw or rejected           | none — the guard's own error | `TRANSITION_ERROR`, `onTransitionError` |
 | Navigation cancelled                | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 | A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
-| A guard holds the cancellation the router created for another navigation — what it aborted that navigation's signal with, or that navigation's rejection | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
+| A guard lets out another navigation's end — what the router aborted that navigation's signal with, or its refusal or cancellation | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
 
 **NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
 
 **CANNOT_DEACTIVATE** and **CANNOT_ACTIVATE** both carry a `segment` field on the error, telling you which route segment's guard blocked the navigation. This is useful for debugging when you have guards on multiple segments.
 
-A guard that **throws** (instead of returning `false`) still rejects with its phase code — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE`, not a separate `TRANSITION_ERR`. The thrown error's `message` is preserved on the `RouterError`, and its `cause` is carried through when the thrown error had one.
+A guard that **throws** (instead of returning `false`) fails the navigation with what it threw: the promise and `onTransitionError` get that error, with its class and fields and with no `segment` of the router's, and the router logs it. A value that is not an `Error`, or that the router cannot read, arrives as the `cause` of one. See [When a guard throws](./guards#when-a-guard-throws).
 
-When a guard blocks navigation, the router emits `TRANSITION_ERROR` and calls `onTransitionError(toState, fromState, err)` on all plugins. Note that `toState` can be `undefined` in some edge cases (for example, when the route doesn't exist and no target state could be constructed).
+When a guard blocks navigation, the router emits `TRANSITION_ERROR` and calls `onTransitionError(toState, fromState, err)` on all plugins. Note that `toState` is `undefined` when the navigation failed before a target state could be constructed (for example, when the route doesn't exist or its `forwardTo` callback throws).
 
-**Cancellation outranks a guard verdict.** The guard rows above describe a navigation that is still the one in flight. If the navigation has been **cancelled** by the time its guard's verdict arrives — superseded by a newer `navigate()`, or ended by `stop()`/`dispose()`/an aborted `opts.signal` — the outcome is `CANCELLED` with `TRANSITION_CANCEL`, and **no** `TRANSITION_ERROR` is emitted. Every navigation gets exactly one terminal event, never a cancel followed by an error. The original guard error is kept on the rejection's `reason` if you need it.
+**Cancellation outranks a guard verdict.** The guard rows above describe a navigation that is still the one in flight. If the navigation has been **cancelled** by the time its guard's verdict arrives — superseded by a newer `navigate()`, or ended by `stop()`/`dispose()`/an aborted `opts.signal` — the outcome is `CANCELLED` with `TRANSITION_CANCEL`, and **no** `TRANSITION_ERROR` is emitted. Every navigation gets exactly one terminal event, never a cancel followed by an error. What the guard refused with or threw is kept on the rejection's `reason` if you need it, unless the navigation had already waited on a promise, an async guard's say: what comes after the cancellation is then dropped.
 
 ```typescript
 // Handling guard failures
@@ -247,7 +249,7 @@ lifecycle.addActivateGuard(
 );
 ```
 
-If the signal fires, the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch` rejects with. You don't need to catch it in the guard. An `AbortError` from a controller of the guard's own is another matter: on a navigation still running it is a guard failure, `CANNOT_ACTIVATE`.
+If the signal fires, the router has already cancelled the navigation, and it ends with `CANCELLED` whatever `fetch` rejects with. You don't need to catch it in the guard. An `AbortError` from a controller of the guard's own is another matter: on a navigation still running it fails the navigation, which rejects with that `AbortError`.
 
 If you pass a signal that's already aborted, the navigation rejects immediately without starting a transition at all.
 
@@ -262,7 +264,7 @@ canDeactivate ✓  →  canActivate ✗  →  nothing changed, still on the orig
 canDeactivate ✓  →  canActivate ✓  →  state updated, route was actually left
 ```
 
-However, the transition pipeline now has a named intermediate phase: after all `canDeactivate` guards pass, the FSM enters `LEAVE_APPROVED`. At this point the current route has not yet changed, and departure is **approved but still tentative** — an activation guard can still reject.
+However, the transition pipeline has a named intermediate phase: after all `canDeactivate` guards pass, the FSM enters `LEAVE_APPROVED`. At this point the current route has not yet changed, and departure is **approved but still tentative** — an activation guard can still reject.
 
 This is the window for leave side-effects: `router.subscribeLeave()` callbacks fire here, giving code a chance to save scroll positions, abort fetch requests, and track analytics. Because the departure is tentative, the payload `signal` aborts (with the failure reason) if activation fails — use it to roll back non-idempotent effects.
 

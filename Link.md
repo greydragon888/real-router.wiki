@@ -165,6 +165,9 @@ The TypeScript union rejects mixing them at compile time. If both slip through a
 
 - Works correctly when router not started (href is generated)
 - Works with `defaultRoute` router option
+- Has no `href`, and so takes no focus, when its URL cannot be built. A `console.error` names the cause:
+  - `[real-router] Route "user" is not defined. The element will render without an href attribute.` — the router has no route of that name
+  - `[real-router] The href of route "user" could not be built. The element will render without an href attribute.`, followed by the error — a missing path param, a query param given in `routeParams` instead of `routeSearch`, an `encodeParams` or a `forwardTo` callback that throws, among others
 
 ### Guarantees
 

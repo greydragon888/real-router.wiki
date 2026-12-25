@@ -163,7 +163,7 @@ await hydrateRouter(router, json, { deserialize: devalue.parse });
 
 Hydrates a fresh router from server-serialized state. Accepts either a JSON string (parsed via `JSON.parse` by default, or `options.deserialize`) or an already-parsed `{ path: string }`-shaped object, and reads its `name`, `params`, `search`, `path` and `context` once each, an inherited one included.
 
-The router starts at `state.path` and commits the server's State: the State that path matches, each `params` or `search` key it lacks taken from the payload, so a key a route's `encodeParams` leaves out of the URL is hydrated as the server rendered it. A payload whose own `name`, `params` and `search` print another path than the State its `path` matches describes another State, and nothing of it is taken. The parsed state is handed to the SSR loader plugins for that first start, so `@real-router/ssr-data-plugin` reuses the server's `state.context.data` instead of running the loader again.
+The router starts at `state.path` and commits the server's State: the State that path matches, each `params` or `search` key it lacks taken from the payload, so a key a route's `encodeParams` leaves out of the URL is hydrated as the server rendered it. A payload whose own `name`, `params` and `search` print another path than the State its `path` matches describes another State, and nothing of it is taken. Nor is anything taken from a payload whose State its route cannot print, when `encodeParams` throws on it: the router then starts on the State the URL gives, and one `warn` has the error, `[ssr-utils] The server's state of route "day" cannot be printed, so its params and search are read from the URL alone.` A route whose codec holds a `Date` gets there with the default pair, since `JSON.parse` hands the encoder a string: keep the type with [`serialize`](#serializerouterstatestate-options) on the server and `deserialize` here. The parsed state is handed to the SSR loader plugins for that first start, so `@real-router/ssr-data-plugin` reuses the server's `state.context.data` instead of running the loader again.
 
 With a URL plugin installed, the router reads the address first. When it shows the server's State, the router starts at the address itself, and the URL plugin writes the URL that State prints, as for any start. When it shows another State, the start writes no URL — the address bar keeps what the browser opened — and the router gains [`completeHydration()`](#routercompletehydration), the step the adapters take after the first render to move the router to the address.
 
@@ -231,8 +231,11 @@ The member is typed through a `Router` augmentation in this package, and it is o
 
 - **Present** from just before the start until the step runs, the router stops, or `hydrateRouter` rejects; a rejection after the start committed — a loader that fails at boot — leaves the router on the server's State under the address the browser opened. A call made while the start runs waits for the start to end.
 - **One promise.** Every call returns the same promise, and the step runs once, a microtask after the first call. It removes the member when it runs, so a later `router.completeHydration?.()` does nothing. Code that runs after the call in the same synchronous pass still sees the server's State.
-- **One navigation, after yours.** The step waits for a navigation that runs, then commits the State the address `hydrateRouter` read shows — the not-found page at that address, under `allowNotFound` — with `navigateToState(target, { replace: true, force: true, forceDeactivate: true })`: its `canActivate` guards run, and the server's page is left without asking its `canDeactivate` guards. It moves only while the router is still on the server's State and the browser still shows the address it opened, so after a navigation of yours that committed it moves nothing, and an address a script rewrote in place to the server's path ends it without a move. It reads the address, not the entry: under `browser-plugin` and `hash-plugin` an entry pushed at the same address before the step is the one its commit replaces. When a newer navigation supersedes the step's own and leaves the router on the server's State, the step moves once more.
-- **Resolves or rejects.** The promise resolves once the router shows what the address shows, or the router has stopped. It rejects with what kept the router on the server's State: a guard's refusal or cancel, an error of its navigation such as a loader's, an address no route matches under `allowNotFound: false`, a newer navigation that supersedes its second move, a navigation of the browser's own the router refused — a Back, a Forward, or under `navigation-plugin` a link — when the step runs before the browser shows the address it opened again, an address rewritten in place to another path, or the failure of the start the call waited for. Each failure of the step is one line of the router's logger — under the `ssr-utils` context, or the router's own error for a rejection it does not expect; the start's failure rejects `hydrateRouter` too, and the step adds no line for it. The address keeps what the browser opened until the next navigation, which writes its URL.
+- **One navigation, after yours.** The step waits for a navigation that runs, then commits the State the address `hydrateRouter` read shows — the not-found page at that address, under `allowNotFound` — with `navigateToState(target, { replace: true, force: true, forceDeactivate: true })`: its `canActivate` guards run, and the server's page is left without asking its `canDeactivate` guards. It moves only while the router is still on the server's State and the browser still shows the address it opened, so after a navigation of yours that committed it moves nothing — it only reads the address, and rejects when that cannot be read — and an address a script rewrote in place to the server's path ends it without a move. It reads the address, not the entry: under `browser-plugin` and `hash-plugin` an entry pushed at the same address before the step is the one its commit replaces. When a newer navigation supersedes the step's own and leaves the router on the server's State, the step moves once more.
+- **Resolves or rejects.** The promise resolves once the router shows what the address shows, a navigation of yours has taken it elsewhere, or it has stopped. It rejects with what kept the router on the server's State: a guard's refusal or cancel, an error of its navigation such as a guard's or a loader's, an address no route matches under `allowNotFound: false`, a newer navigation that supersedes its second move, a navigation of the browser's own the router refused — a Back, a Forward, or under `navigation-plugin` a link — when the step runs before the browser shows the address it opened again, an address rewritten in place to another path, or the failure of the start the call waited for. The address keeps what the browser opened until the next navigation, which writes its URL.
+- **An address that cannot be read rejects**, also when the router has left the server's State. When a callback throws on the address — the `decodeParams` of its route, a `forwardTo` callback, a `forwardState` interceptor — or the State it makes [does not print](./matchPath), the promise rejects with that error. A navigation of yours that ran before the step, such as a redirect to sign in, does not change that: the router stays on the page that navigation opened, and the promise still rejects. A call of your own that awaits the promise catches the error. For a value that is not the route's, throw [`noMatch()`](./noMatch) from `decodeParams`: the address then matches no route.
+- **Who hears it.** `onTransitionError` hears what the step's navigation fails with and an address that cannot be read, as it hears a failed `router.navigate()`; under `allowNotFound: false`, `ROUTE_NOT_FOUND` for an address no route matches too. An adapter's [`RouterErrorBoundary`](./RouterErrorBoundary) shows its fallback for the error, over the page the application has gone to by then, until the next navigation or a reset.
+- **Who logs it.** A failure is at most one line of the router's logger. An error the router does not expect, one thrown while the address is read included, is the router's own `[router] Unexpected navigation error`. A refusal or a cancel is a `warn`, `[ssr-utils] completeHydration: the router stays on the page the server rendered`, written only while the router is still on the server's State: none is written when a redirect of the application has committed by then, or the router has stopped. A check or a URL plugin that throws before the navigation begins is `[ssr-utils] Unexpected completeHydration error`. The start's failure rejects `hydrateRouter` too, and the step adds no line for it.
 - **A dropped promise is not reported.** The adapters call the step without awaiting it, and its rejection reaches no `unhandledrejection` handler. A promise chained from it without a rejection handler is reported, as one chained from `navigate()` is.
 
 While the listeners of its commit run, `state.context.hydration` holds a [`HydrationMark`](#hydrationmark): `{ completes: true, keepsPage }`. When another plugin holds the `hydration` context namespace, the step commits unmarked and logs a warning; the SSR loader plugins then treat it as an ordinary navigation.
@@ -328,14 +331,13 @@ page that would silently go missing:
 - **A supplied key that cannot reach the URL** — a name the route declares with
   `?` handed in `params`, or one it declares nowhere that the active
   `queryParamsMode` will not print. Every entry differing only in that key would
-  generate the same file. A key the route's `decodeParams` drops throws as well,
+  generate the same file. A query key the route's `decodeParams` drops throws as well,
   and so does one the URL loses to another route: `/:slug` given `about` builds
   `/about`, which a static `/about` takes. So does a value the route's
   `encodeParams` leaves out of the URL, unless the route's `decodeParams` or
-  `defaultSearch` gives it back. Under `"loose"` a path param lost to
-  `decodeParams` or to another route does not throw when the entry's `search`
-  carries a key of the same name: the check looks a key up by name in both
-  channels at once. Under `"default"` and `"strict"` the same
+  `defaultSearch` gives it back. Under `"loose"` a path param lost to another
+  route does not throw when the entry's `search` carries a key of the same name:
+  the check looks a key up by name in both channels at once. Under `"default"` and `"strict"` the same
   lookup lets a `search` key named like a path param through: the URL leaves it
   out, so entries that differ only in it build one URL. A value in `search` that
   the query format prints as no key counts as absence, as `undefined` does: an empty array under
@@ -349,6 +351,14 @@ page that would silently go missing:
   target's URL. An entry supplied for the source alone writes a file nobody
   visits and leaves the one they do visit missing. Enumerate the target, or drop
   the source from `entries` and let the link resolve at runtime.
+
+**It rejects for an entry whose URL the router refuses.** Each URL built from an
+entry is matched back, and what the match throws rejects the call, which fails
+the build: an error of the route's `decodeParams` or `encodeParams`, or
+`[router.buildPath] Missing required param` when `decodeParams` leaves out a path
+param, a parent's included. `start()` at that URL rejects with the same error, so
+no page could be rendered there. An entry whose URL `decodeParams` answers with
+[`noMatch()`](./noMatch) is refused too, as one whose keys the URL loses.
 
 ---
 
@@ -548,7 +558,9 @@ type SerializedRouterState<P extends Params = Params> = Omit<State<P>, "transiti
 Under the default serializer a `Date` in a channel comes back as its ISO string,
 and an Invalid Date as `null`. `hydrateRouter` starts the router from the
 payload's `path`: a key that path shows commits the value it decodes to, and a
-key it does not show commits the payload's value — the string.
+key it does not show commits the payload's value — the string. When the route's
+`encodeParams` throws on such a string, nothing is taken from the payload
+([`hydrateRouter`](#hydraterouterrouter-source-options)).
 
 ### `HydrationMark`
 

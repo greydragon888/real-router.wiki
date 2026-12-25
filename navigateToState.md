@@ -8,6 +8,7 @@
   - SSR hydration with a pre-built `State`
   - Restoring state from external storage (session, localStorage, etc.)
   - Any plugin scenario where the `State` is already constructed and should not be rebuilt
+- **When not to use**: a plugin that holds a URL rather than a `State` reads it with [`readPath()`](./readPath), whose `navigate()` commits what the URL shows
 - **Who should use it**: Plugin authors. Application code should use [`navigate()`](./navigate) instead
 
 ## 2. Signature
@@ -97,7 +98,7 @@ See [NavigationOptions](./NavigationOptions) for full reference.
 ## 3. Return Value
 
 - **On success**: `Promise` resolves with the final `State` after navigation
-- **On error**: `Promise` rejects — with a `RouterError` when the router refuses the navigation, and with your own error, unchanged, when reading the `State` you passed throws (a getter, a `Proxy` trap)
+- **On error**: `Promise` rejects — with a `RouterError` when the router refuses or cancels the navigation, and with the error itself, unchanged, when a guard throws or reading the `State` you passed does (a getter, a `Proxy` trap)
 
 ## 4. Side Effects
 
@@ -137,15 +138,16 @@ Validation requires [@real-router/validation-plugin](./validation-plugin). Witho
 
 | Code                | When                                                         |
 | ------------------- | ------------------------------------------------------------ |
-| `CANNOT_ACTIVATE`   | A `canActivate` guard returned `false`, threw, or rejected   |
-| `CANNOT_DEACTIVATE` | A `canDeactivate` guard returned `false`, threw, or rejected |
+| `CANNOT_ACTIVATE`   | A `canActivate` guard answered anything but `true`           |
+| `CANNOT_DEACTIVATE` | A `canDeactivate` guard answered anything but `true`         |
+| — the guard's own error | A guard threw or rejected                                |
 | `CANCELLED`         | Another navigation started before this one completed         |
 | `NOT_STARTED`       | The router has not started                                   |
 | `ROUTE_NOT_FOUND`   | `state.name` names a route the router does not have — removed since the `State` was built, say. Also emits `TRANSITION_ERROR` |
 | `WRONG_CHANNEL`     | `state.params` carries a key the route declares as a query param. Also emits `TRANSITION_ERROR` |
-| — your own error    | Reading the `State` you passed throws — a getter, a `Proxy` trap. No events. With `@real-router/validation-plugin` installed, its entry check reads `name`, `params` and `path` first, and a read there that throws is refused synchronously instead (above) |
+| — your own error    | Reading the `State` you passed throws — a getter, a `Proxy` trap. Also emits `TRANSITION_ERROR`, with no `toState`. With `@real-router/validation-plugin` installed, its entry check reads `name`, `params` and `path` first, and a read there that throws is refused synchronously instead (above) |
 
-A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_ACTIVATE` or `CANNOT_DEACTIVATE` — with the thrown error's `message` preserved (and its `cause`, if any). The router does **not** emit a separate `TRANSITION_ERR` for guard failures.
+A guard that throws (or rejects) surfaces as **what it threw**, for the caller and for `onTransitionError` alike; a value that is not an `Error`, or that the router cannot read, as the `cause` of one. See [When a guard throws](./guards#when-a-guard-throws).
 
 ## 6. Related Methods
 
@@ -153,6 +155,7 @@ A guard that throws (or rejects) surfaces under its **phase code** — `CANNOT_A
 | ---------------------------------------------- | ------------------------------------------------------------------------ |
 | [navigate](./navigate)                         | Takes route name + params, builds State internally. For application code |
 | [navigateToDefault](./navigateToDefault)       | Navigates to the configured default route                                |
+| [readPath](./readPath)                         | Reads a URL and navigates to what it shows. For a URL without a `State`  |
 | [makeState](./makeState)                       | Creates a `State` object for use with `navigateToState`                  |
 | [buildNavigationState](./buildNavigationState) | Builds a complete frozen `State` without triggering navigation           |
 
@@ -178,7 +181,7 @@ pluginApi.navigateToState(state, opts)
    Promise resolves with final State
 ```
 
-On error at any step: FSM send(`FAIL`) --> `emitTransitionError()` --> Promise rejects with `RouterError`.
+On error at any step: FSM send(`FAIL`) --> `TRANSITION_ERROR` --> Promise rejects with the same error.
 
 ### Options Passed to Events
 
@@ -222,14 +225,19 @@ import type { PluginFactory } from "@real-router/core";
 const browserPlugin: PluginFactory = (router) => {
   const pluginApi = getPluginApi(router);
 
-  async function onPopState() {
-    // The URL the browser now shows decides the target
-    const toState = pluginApi.matchPath(location.pathname + location.search);
-
-    if (!toState) return;
-
+  async function onPopState({ state: recorded }: PopStateEvent) {
     try {
-      await pluginApi.navigateToState(toState, { replace: true });
+      if (isRecordedState(recorded)) {
+        // The entry holds a State this plugin wrote: it is the target
+        await pluginApi.navigateToState(recorded, { replace: true });
+      } else {
+        // The entry has only its URL: read it as start() reads its own. One no
+        // route matches shows the not-found page, or rejects under
+        // allowNotFound: false
+        await pluginApi
+          .readPath(location.pathname + location.search)
+          .navigate({ replace: true });
+      }
     } catch (err) {
       handleNavigationError(err);
     }
@@ -251,6 +259,7 @@ const browserPlugin: PluginFactory = (router) => {
 | Scenario                           | Use `navigateToState`?                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Popstate with State from history   | Yes                                                                                                          |
+| Popstate with a URL alone          | No -- use [`readPath()`](./readPath) and its `navigate()`                                                    |
 | SSR hydration with pre-built State | Yes                                                                                                          |
 | Restoring state from storage       | Yes                                                                                                          |
 | User navigates via UI              | No -- use [`navigate()`](./navigate)                                                                         |

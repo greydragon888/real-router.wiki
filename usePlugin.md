@@ -37,7 +37,7 @@ interface Plugin {
   onTransitionError?: (
     toState: State | undefined,
     fromState: State | undefined,
-    err: RouterError,
+    err: RouterError | Error,
   ) => unknown;
   onTransitionSuccess?: (
     toState: State,
@@ -156,11 +156,13 @@ Factory function must:
 | `onTransitionStart`        | `(toState, fromState) => unknown`       | Transition start           |
 | `onTransitionLeaveApprove` | `(toState, fromState) => unknown`       | Leave approved             |
 | `onTransitionSuccess`      | `(toState, fromState, opts) => unknown` | Successful transition      |
-| `onTransitionError`        | `(toState, fromState, err) => unknown`  | Transition error           |
+| `onTransitionError`        | `(toState, fromState, err) => unknown`  | Navigation error           |
 | `onTransitionCancel`       | `(toState, fromState) => unknown`       | Transition cancelled       |
 | `teardown`                 | `() => unknown`                         | Called on unsubscribe      |
 
 A hook may be `async`. Nothing waits for its promise, and a rejection is logged as a throw is.
+
+`err` of `onTransitionError` is what the caller's promise rejects with: a `RouterError` when the router refused the navigation, otherwise what a guard or another callback threw, so ask `err instanceof RouterError` before reading `code`. The hook also hears a navigation that fails before its transition starts — a route that does not exist, a `forwardTo` callback that throws — with `toState` `undefined`.
 
 ## 4. Return Value
 

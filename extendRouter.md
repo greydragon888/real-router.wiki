@@ -6,7 +6,7 @@
 
 - **What it does**: Assigns properties directly to the router instance, with conflict detection and automatic cleanup. Returns an unsubscribe function that removes all added properties.
 - **When to use**:
-  - Adding convenience methods to the router from a plugin (e.g., `buildUrl`, `matchUrl`)
+  - Adding convenience methods to the router from a plugin (e.g., `buildUrl`, `matchUrl`, `urlToPath`)
   - Extending the router's public API surface from a plugin
   - Any case where a plugin needs to add properties to the router instance
 
