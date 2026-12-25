@@ -757,8 +757,13 @@ const toDay = (date: Date): string =>
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
 
-// A date-time string without an offset parses as local time.
-const fromDay = (day: string): Date => new Date(`${day}T00:00`);
+// A date-time string without an offset parses as local time. A value that is no
+// day gives nothing, and the page opens without it.
+const fromDay = (day: string): Date | undefined => {
+  const date = new Date(`${day}T00:00`);
+
+  return Number.isNaN(date.getTime()) ? undefined : date;
+};
 ```
 
 ```typescript
@@ -804,6 +809,17 @@ const fromDay = (day: string): Date => new Date(`${day}T00:00`);
 When you need to pass an object (e.g. a filter) as a single query parameter:
 
 ```typescript
+// A value that is no JSON gives nothing, and the page opens without it.
+const fromJson = (text: string) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+```
+
+```typescript
 {
   name: "catalog",
   path: "/catalog?filter",
@@ -811,7 +827,7 @@ When you need to pass an object (e.g. a filter) as a single query parameter:
     params,
     search: {
       ...search,
-      filter: search.filter ? JSON.parse(search.filter as string) : undefined,
+      filter: search.filter ? fromJson(search.filter as string) : undefined,
     },
   }),
   encodeParams: ({ params, search }) => ({
@@ -827,6 +843,10 @@ When you need to pass an object (e.g. a filter) as a single query parameter:
 // URL: /catalog?filter=%7B%22status%22%3A%22active%22%2C%22category%22%3A%22tools%22%7D
 // state.search: { filter: { status: "active", category: "tools" } }
 ```
+
+> **Anyone can edit a URL.** A bare `JSON.parse` in the decoder throws on
+> `?filter=garbage`, and the router refuses the whole URL: `start()` rejects over a
+> filter the page can do without.
 
 > **Trade-off:** JSON in a URL is compact and self-contained but produces long,
 > hard-to-read URLs. Good for internal state; poor for URLs shared with users.
@@ -921,7 +941,7 @@ const decodeValue = (raw: unknown, type: ValueType): unknown => {
     case "date":
       return fromDay(raw as string); // toDay and fromDay: see "Dates" above
     case "json":
-      return JSON.parse(raw as string);
+      return fromJson(raw as string); // see "JSON-Encoded Objects" above
   }
 };
 
