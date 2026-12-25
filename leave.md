@@ -37,7 +37,7 @@ Use `subscribeLeave()` for side-effects tied to an **approved** route departure 
 - Scroll position preservation (sync)
 - Form draft saving (sync)
 - Fetch request abort (sync)
-- Analytics / time-on-page tracking (sync)
+- Analytics of a departure (sync) — time on page is [counted on the commit](./recipes#analytics-time-on-page), since the next page can still refuse
 
 > **Contract:** async `subscribeLeave` is intended for short-lived navigation side-effects (exit animations, View Transitions). For server requests use guards; for data fetching use plugins. An async listener blocks the navigation pipeline — a long-running listener means a stuck navigation.
 

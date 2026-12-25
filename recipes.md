@@ -207,7 +207,10 @@ Track page views on every navigation.
 
 ```typescript
 const analyticsPlugin: PluginFactory = () => ({
-  onTransitionSuccess(toState) {
+  onTransitionSuccess(toState, _fromState, { revalidate }) {
+    // A replace() of the route table is not a visit
+    if (revalidate) return;
+
     gtag("event", "page_view", {
       page_title: toState.name,
       page_path: toState.path,
@@ -221,18 +224,24 @@ router.usePlugin(analyticsPlugin);
 **With transition tracking** — measure navigation duration:
 
 ```typescript
+import type { PluginFactory, State } from "@real-router/core";
+
 const analyticsPlugin: PluginFactory = () => {
-  let startTime: number;
+  // A not-found page and a replace() of the route table reach
+  // onTransitionSuccess with no start before them. Only a transition's own
+  // success carries the context its start did.
+  let started: { context: State["context"]; at: number } | undefined;
 
   return {
-    onTransitionStart() {
-      startTime = performance.now();
+    onTransitionStart(toState) {
+      started = { context: toState.context, at: performance.now() };
     },
     onTransitionSuccess(toState) {
-      const duration = performance.now() - startTime;
+      if (toState.context !== started?.context) return;
+
       gtag("event", "navigation", {
         page_path: toState.path,
-        duration_ms: Math.round(duration),
+        duration_ms: Math.round(performance.now() - started.at),
       });
     },
   };
@@ -1068,27 +1077,29 @@ This pairs naturally with `canDeactivate` — the guard asks the user to confirm
 
 ## Analytics: Time on Page
 
-Track accurate time-on-page. Because `subscribeLeave` fires only on confirmed departures, the duration reflects actual time spent — not aborted navigation attempts:
+Track accurate time-on-page. `subscribe` fires when a navigation has committed, so an attempt that a guard refuses does not end the visit:
 
 ```typescript
-const pageEnterTime = new Map<string, number>();
+let enteredAt = 0;
 
-router.subscribe(({ route }) => {
-  pageEnterTime.set(route.name, Date.now());
-});
+router.subscribe(({ route, previousRoute }) => {
+  // A reload and a replace() of the route table leave the user on the page.
+  if (previousRoute?.path === route.path) return;
 
-router.subscribeLeave(({ route }) => {
-  const enter = pageEnterTime.get(route.name);
-  if (enter) {
+  const now = Date.now();
+
+  if (previousRoute) {
     analytics.track("page_time", {
-      page: route.name,
-      duration: Date.now() - enter,
+      page: previousRoute.name,
+      duration: now - enteredAt,
     });
   }
+
+  enteredAt = now;
 });
 ```
 
-`subscribe` records the entry time on every successful navigation. `subscribeLeave` computes the duration when the user actually leaves. If a `canDeactivate` guard blocks the departure, the timer keeps running — the user is still on the page.
+`previousRoute` is the page the user has left. [`subscribeLeave`](./leave) is too early for this: it fires before the `canActivate` guards of the next page, and one of them can still refuse and keep the user where they are.
 
 ## Combining Recipes
 

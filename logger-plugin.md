@@ -46,7 +46,7 @@ The plugin uses default configuration from `DEFAULT_CONFIG`. All logging is done
 | `"errors"`      | —                        | —           | —                              | ✅                       |
 | `"none"`        | —                        | —           | —                              | —                        |
 
-"Transitions" covers the transition group, the "Transition:", "Leave approved" and "Transition success" lines and the params diff. At `"errors"` and `"none"` the plugin opens no console group either.
+"Transitions" covers the transition group, the "Transition:", "Leave approved", "Transition success" and "State revalidated" lines and the params diff. At `"errors"` and `"none"` the plugin opens no console group either.
 
 ### Types
 
@@ -111,10 +111,10 @@ The plugin implements **all** lifecycle hooks:
 | `onStop`                   | ✅          | Logs "Router stopped", creates measure router:lifetime        |
 | `onTransitionStart`        | ✅          | Opens console.group, logs transition start, shows params diff |
 | `onTransitionLeaveApprove` | ✅          | Creates mark router:leave-approved, logs "Leave approved"     |
-| `onTransitionSuccess`      | ✅          | Logs success with timing, closes group                        |
+| `onTransitionSuccess`      | ✅          | Logs success; the transition's own also with timing, closes group |
 | `onTransitionError`        | ✅          | Logs error with its code or name; the transition's own also with timing, closes group |
 | `onTransitionCancel`       | ✅          | Logs cancellation with timing, closes group                   |
-| `teardown`                 | ✅          | Closes open groups, resets timing                             |
+| `teardown`                 | ✅          | Closes open groups, resets timing, clears its marks           |
 
 ### Hook Implementation Details
 
@@ -130,6 +130,8 @@ The plugin implements **all** lifecycle hooks:
 - Creates measure `router:lifetime` between start and stop
 - Logs "Router stopped"
 
+A plugin registered on a running router has heard no start: it logs the line and creates neither the mark nor the measure.
+
 #### onTransitionStart
 
 - Opens console.group "Router transition" — only when the level logs transitions (`"all"`/`"transitions"`); suppressed at `"errors"`/`"none"` so the plugin stays completely silent (a `console.group` is itself output)
@@ -143,13 +145,22 @@ The plugin implements **all** lifecycle hooks:
 - Creates mark `router:leave-approved:{label}`
 - Logs "Leave approved" with to/from objects
 
+For a navigation whose start the plugin has not heard, it logs the line alone.
+
 #### onTransitionSuccess
+
+For the transition's own success — the one whose `toState` has the `context` `onTransitionStart` received:
 
 - Creates mark `router:transition-end:{label}`
 - Creates measure `router:transition:{label}`
 - Logs "Transition success (X.XXms)"
 - Closes console.group
 - Resets timing
+
+A success can come with no start before it. It is one line with to/from objects, without timing, marks or measures:
+
+- "State revalidated: {from} → {to}" — [`replace()`](./replaceRoutes) of the route table announces the state it revalidated
+- "Transition success" — a not-found page, opened by [`navigateToNotFound()`](./navigateToNotFound), by a `start()` on a URL no route matches, or by a Back or a Forward to one
 
 #### onTransitionCancel
 
@@ -158,6 +169,8 @@ The plugin implements **all** lifecycle hooks:
 - Logs warning "Transition cancelled (X.XXms)"
 - Closes console.group
 - Resets timing
+
+For a navigation whose start the plugin has not heard, it logs the line alone, without timing.
 
 #### onTransitionError
 
@@ -176,7 +189,8 @@ A navigation that fails before it starts — refused with `SAME_STATES` or `ROUT
 #### teardown
 
 - Closes open console groups
-- Resets transitionStartTime
+- Resets timing
+- Clears the marks of the router's lifetime and of a transition still running
 
 ## 5. Router Interaction
 
@@ -213,11 +227,16 @@ When `usePerformanceMarks` is enabled:
 
 - **performance.mark()**: Creating marks
 - **performance.measure()**: Creating measurements between marks
+- **performance.getEntriesByName()**: Checking that the last start mark under a name is the plugin's own
+- **performance.clearMarks() / clearMeasures()**: [Clearing](#buffer-cleanup) what it has made
+
+Where `performance` lacks `mark`, `measure` or `getEntriesByName`, the plugin makes no marks and no measures.
 
 ### Console Groups Logic
 
 - Group opens on `onTransitionStart`
-- Group closes on `onTransitionSuccess`, `onTransitionCancel`, the transition's own `onTransitionError`, `onStop`, `teardown` — a refusal that starts no transition leaves it open
+- Group closes on the transition's own `onTransitionSuccess` or `onTransitionError`, on `onTransitionCancel`, `onStop` and `teardown`, and on the next `onTransitionStart` if it is still open — a refusal that starts no transition and a revalidation after `replace()` leave it open
+- The console has one stack of groups: transitions of two routers that overlap are nested, and the first to end closes the inner group
 - Double group opening is prevented
 - Closing unclosed group is prevented
 
@@ -244,7 +263,8 @@ router.usePlugin(persistentParamsPluginFactory(["lang"]));
 ### Main Scenarios
 
 - **Router start/stop**: Logged with performance marks
-- **Transition success**: Logged with timing and states
+- **Transition success**: Logged with timing and states; a not-found page that opens without a transition has no timing
+- **Route table replaced**: Logged as "State revalidated: {from} → {to}" with states, without timing
 - **Transition error**: Logged with the error's `code` or name and stack trace; the transition's own error also with timing
 - **Transition cancel**: Logged as warning with timing
 - **Nested routes**: Full route name (e.g., "users.view")
@@ -286,7 +306,7 @@ a new array of the same elements, or `"1"` after `1`, is not listed.
 ### Guarantees
 
 - **No side effects on router**: Plugin only reads, doesn't modify router
-- **Group balance**: Groups always close (success, error, cancel, stop, teardown)
+- **Group balance**: A group always closes — with its transition, with the next start, on stop or on teardown
 - **Timing reset**: Timing resets after each transition
 - **Single group**: Multiple groups don't open for one transition
 
@@ -322,17 +342,22 @@ When `usePerformanceMarks: true`:
 | `router:transition-cancelled:{label}` | transition-start | transition-cancel |
 | `router:transition-failed:{label}`    | transition-start | transition-error  |
 
+A leave approval and an end are marked, and an end is measured, only when the plugin heard the start. A not-found page that opens without a transition and a revalidation after [`replace()`](./replaceRoutes) have none; a plugin registered on a running router has not heard the start of the router, nor that of the navigation in flight.
+
+Two routers of one page that run the same transition share the names of its marks. Each of them gets a measure of its own length, and a mark that the application clears costs no measure.
+
 ### Buffer cleanup
 
 The User Timing buffer is unbounded per spec, so the plugin clears **its own**
-marks and measures by name as each transition terminates (the `measure()` call
-reclaims its start/end marks and the measure; the standalone `leave-approved`
-mark is cleared on reset). This keeps a long dev session bounded without
-touching the app's own marks. The trace events for an in-progress DevTools
-recording are emitted when the mark/measure is created, so clearing does not
-remove them from the timeline — it only affects programmatic
-`performance.getEntriesByType()` reads, which will not retain the router's
-entries.
+marks and measures by name: a transition's as it ends, the router's on stop, and
+those still open when the plugin is removed. This keeps a long dev session
+bounded without touching the marks the app makes under other names; the marks
+of another router under the same names go too, and its measures stay right. The
+trace events for an in-progress DevTools recording are emitted when the
+mark/measure is created, so clearing does not remove them from the timeline —
+it only affects programmatic `performance.getEntriesByType()` reads, which see
+the marks of what is still running: `router:start` until the router stops, and
+those of a transition in flight.
 
 ## 11. Usage Examples
 
