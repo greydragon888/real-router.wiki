@@ -378,8 +378,8 @@ The same split applies to `<Link>`: path values go in `routeParams`, query value
 ```tsx
 function ProtectedRoute() {
   const { route } = useRoute();
-  // route is non-nullable — useRoute() throws if there is no active state
-  // (router unstarted/stopped/disposed). No defensive `if (!route)` needed.
+  // route is non-nullable — useRoute() throws while the router shows no page.
+  // No defensive `if (!route)` needed.
   return <div>Page: {route.name}</div>;
 }
 ```

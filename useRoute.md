@@ -138,7 +138,7 @@ const userName = useMemo(() => route.params.name, [route.params.name]);
 | Condition                            | Error                                                                                                                              | How to Avoid                                                                                                          |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Hook called outside `RouterProvider` | `"useRoute must be used within a RouterProvider"`                                                                                  | Wrap component in `RouterProvider`                                                                                    |
-| Router not started yet               | `"useRoute called with no active route. Did you forget to await router.start() before rendering, or is the router stopped/disposed?"` | `await router.start()` **before** mounting the React/Preact/Solid/Vue/Svelte/Angular tree that contains `useRoute`. |
+| Router not started yet, or its first page did not open | `"useRoute called with no active route. Did you forget to await router.start() before rendering, or is the router stopped/disposed?"` | `await router.start()` **before** mounting the React/Preact/Solid/Vue/Svelte/Angular tree that contains `useRoute`. |
 
 ## 8. Behavior
 
@@ -150,19 +150,19 @@ const userName = useMemo(() => route.params.name, [route.params.name]);
 
 ### Edge Cases
 
-- **Pre-start mount**: throws clearly instead of returning `undefined` route. Mount the provider only after `await router.start()` resolves.
+- **Pre-start mount**: throws clearly instead of returning `undefined` route. Mount the provider only after `await router.start()` resolves. An application that renders after a `start()` that rejected reads the page through `useRouteNode("")`, whose `route` may be `undefined`.
 - **Stop/dispose during live UI**: subsequent renders throw on `useRoute()`. Apps that stop the router should also unmount the provider.
 - **Initial render**: `previousRoute` is `undefined` on the very first nav.
 
 ### Why throw instead of returning `undefined`?
 
-`route === undefined` for `useRoute()` is a **lifecycle error**, not a data state — it can only happen pre-start, stopped, or disposed. Returning `undefined` forced every consumer to write defensive `route?.x` and `if (!route) return null` checks for an unreachable case (production code awaits `router.start()` before rendering). Throwing surfaces the misuse at the call site with a clear message instead of letting `undefined` propagate silently.
+`route === undefined` for `useRoute()` is a **lifecycle error**, not a data state — it can only happen while the router shows no page: before the first one opens, and after `stop()` or `dispose()`. Returning `undefined` forced every consumer to write defensive `route?.x` and `if (!route) return null` checks for an unreachable case (production code awaits `router.start()` before rendering). Throwing surfaces the misuse at the call site with a clear message instead of letting `undefined` propagate silently.
 
 `useRouteNode(name)` is the opposite case: `route === undefined` there means "this node is not currently active" — a legitimate business state. That hook stays nullable.
 
 | Hook                 | `route === undefined` means                            | Throws? |
 | -------------------- | ------------------------------------------------------- | ------- |
-| `useRoute()`         | Lifecycle: router not started / stopped / disposed      | ✅      |
+| `useRoute()`         | Lifecycle: the router shows no page                     | ✅      |
 | `useRouteNode(name)` | Business: the specific node is currently inactive       | ❌      |
 
 ### Guarantees

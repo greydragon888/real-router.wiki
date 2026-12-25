@@ -50,19 +50,17 @@ await router.navigate("users");
 
 **Description**: Router has already been started.
 
-**When thrown**: When `router.start()` is called on an already running router.
+**When thrown**: When `router.start()` is called on a router that shows a page, while a navigation runs, or before the previous `start()` has begun its own. A router whose first page did not open runs and shows none: there `start()` begins anew.
 
-**How to fix**: Check `router.isActive()` before calling start, or call `router.stop()` first. A `stop()` + `start()` from inside a router listener is refused with [`REENTRANT_NAVIGATION`](#reentrant_navigation) — restart from a microtask instead.
+**How to fix**: Navigate instead, or call `router.stop()` first. A `stop()` + `start()` from inside a router listener is refused with [`REENTRANT_NAVIGATION`](#reentrant_navigation) — restart from a microtask instead.
 
 ```typescript
 // ❌ This will throw ALREADY_STARTED
 router.start("/home");
 router.start("/home");
 
-// ✅ Check first or stop
-if (!router.isActive()) {
-  await router.start("/home");
-}
+// ✅ Navigate, or stop first
+await router.navigate("home");
 ```
 
 ---
@@ -309,7 +307,7 @@ router.buildPath("users", { id: "123" }); // [router.buildPath] 'users' is not d
 
 **When thrown**:
 
-- User initiated new navigation before current one completed
+- User initiated new navigation before current one completed — the superseded `navigate()` rejects with it, while a superseded `start()` [settles as the newer navigation does](./start#4-return-value)
 - `stop()` or `dispose()` called during active transition
 - External `AbortSignal` was aborted (via `opts.signal`)
 - Pre-aborted signal passed to `navigate()` (immediate rejection)
@@ -432,7 +430,7 @@ See [plugin-architecture](./plugin-architecture) and [State](./State) for the fu
 
 **Description**: A navigation was started synchronously from inside a navigation the router had not finished with.
 
-**When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`, and a `start()` on a router that is not running (after `stop()`, or after a `start()` that failed before its boot began), called synchronously from inside a navigation the router has not finished with —
+**When thrown**: `navigate()` / `navigateToDefault()` / `navigateToState()` / `navigateToNotFound()`, and a `start()` that would not reject with [`ALREADY_STARTED`](#router_already_started), called synchronously from inside a navigation the router has not finished with —
 
 - **during dispatch**: a `subscribe` callback, a `subscribeLeave` listener, a plugin `onTransition*` hook, a plugin `onStart` hook / a raw `ROUTER_START` listener, a plugin `onStop` hook / a raw `ROUTER_STOP` listener while `dispose()` stops the router, or an `abort` listener of the `signal` a guard or a `subscribeLeave` listener was handed, while the router cancels that navigation (a superseding navigation, `navigateToNotFound()`, `stop()`, `dispose()`, an aborted `opts.signal`, a guard or `subscribeLeave` listener that cancels it quietly) or settles its synchronous failure (a guard that refuses or throws, a `subscribeLeave` listener that throws, a commit that fails);
 - **while the navigation is being prepared**: a `forwardState` interceptor, a route's `encodeParams` or dynamic `forwardTo` callback, or a `defaultRoute` / `defaultParams` / `defaultSearch` option callback. **Not** `decodeParams` — it runs from `matchPath`, which prepares no navigation;
@@ -441,8 +439,6 @@ See [plugin-architecture](./plugin-architecture) and [State](./State) for the fu
 - **during [`replace()`](./replaceRoutes)'s revalidation**: a `subscribeChanges` handler, the route's `decodeParams` the revalidating `matchPath` invokes, and — on a route-identity change — the activation guards it consults.
 
 Unlike most codes here this one **throws synchronously** rather than rejecting the promise. Thrown from inside a router listener it is surfaced non-fatally by the router's listener-error isolation — so the navigation is simply never made, silently, unless you look at the log. Thrown from inside an `abort` listener it reaches the platform, which reports it as an uncaught exception — in Node that ends the process.
-
-A `start()` on a router that is already started is answered [`ROUTER_ALREADY_STARTED`](#router_already_started) inside these windows too.
 
 **How to fix**: defer past the current call. Since the error says this itself, and says which window you are in — each has a message of its own, because an interceptor, the logger's callback and a consulted guard are not listeners.
 

@@ -48,7 +48,7 @@ What the hook covers that ad-hoc `useEffect` over `useRoute()` doesn't:
 
 | Built-in guard | Behaviour |
 | --- | --- |
-| **Skip-initial** | Handler is skipped for the first state. The gate refuses on two separate counts: a state with no `route.transition.from` (only the very first state `router.start()` commits) and a missing `previousRoute`. Most consumers want side effects on real navigations, not on hydration. |
+| **Skip-initial** | Handler is skipped for the first state. The gate refuses on two separate counts: a state with no `route.transition.from` (the first state the router commits after it starts) and a missing `previousRoute`. Most consumers want side effects on real navigations, not on hydration. |
 | **Same-route skip** (default `true`) | Handler is skipped when `route.transition.from === route.name`. Sort/filter/query-only navigations re-run the effect (because `route` reference changes), but they aren't "entries" in the animation/analytics sense — the component instance has stayed mounted throughout. Opt out with `{ skipSameRoute: false }`. |
 | **Re-run immunity** (all adapters) | The gate remembers the last handled `route` reference and answers `null` for a second pass over the same one — so a re-running effect fires the handler once. This is what makes React's StrictMode double-mount harmless in dev, and it is not React-specific: the dedupe lives in the shared `createRouteEnterGate`, which every adapter holds across effect re-runs. |
 | **Latest-handler ref** (React / Preact) | Handler can change identity on every render without re-running the effect. |

@@ -166,7 +166,7 @@ Navigation can fail at several points. Each refusal of the router has a specific
 | A guard or `subscribeLeave` listener cancels quietly (`RouterError(TRANSITION_CANCELLED)`) | `CANCELLED` | `TRANSITION_CANCEL`, `onTransitionCancel` |
 | A guard lets out another navigation's end — what the router aborted that navigation's signal with, or its refusal or cancellation | `CANNOT_ACTIVATE` / `CANNOT_DEACTIVATE` | `TRANSITION_ERROR`, `onTransitionError` |
 
-**NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet.
+**NOT_STARTED** is special: it rejects the promise but emits no events, because the event system isn't running yet. A router whose first page did not open is started: `navigate()` works there.
 
 **CANNOT_DEACTIVATE** and **CANNOT_ACTIVATE** both carry a `segment` field on the error, telling you which route segment's guard blocked the navigation. This is useful for debugging when you have guards on multiple segments.
 
@@ -195,7 +195,7 @@ A navigation can be cancelled at any point during the guard phase. Cancellation 
 
 ### Concurrent navigation
 
-Starting a new navigation while one is in progress cancels the previous one. The router aborts the in-flight transition's internal signal, which causes any awaited guard to stop. The first promise rejects with `CANCELLED`. The second navigation proceeds normally.
+Starting a new navigation while one is in progress cancels the previous one. The router aborts the in-flight transition's internal signal, which causes any awaited guard to stop. The first promise rejects with `CANCELLED` — unless it is that of `start()`, which settles as the navigation that replaced its own. The second navigation proceeds normally.
 
 ```typescript
 const p1 = router.navigate("users");

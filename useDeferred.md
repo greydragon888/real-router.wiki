@@ -57,7 +57,7 @@ export function useDeferred<T = unknown>(key: string): Promise<T> {
 ```
 
 - Reads `state.context.ssrDataDeferred` from the current route, populated by `@real-router/ssr-data-plugin`'s `defer()` helper.
-- Calls `useRoute()` — throws if no active state (unstarted/stopped/disposed) or outside a `<RouterProvider>`.
+- Calls `useRoute()` — throws while the router shows no page, or outside a `<RouterProvider>`.
 - Returns the Promise verbatim, or a forever-pending `NEVER_PROMISE` singleton if the key is missing.
 
 ### Forever-pending on missing key (intentional)

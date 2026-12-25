@@ -34,7 +34,7 @@ See: [browser-plugin](./browser-plugin), [Plugin Architecture](./plugin-architec
 
 ### Cancellation
 
-The act of aborting an in-flight navigation before it completes. Triggered by starting a new `navigate()` call while one is already running, calling `stop()`, or passing an `AbortSignal` that fires. The cancelled transition rejects with a `CANCELLED` error code.
+The act of aborting an in-flight navigation before it completes. Triggered by starting a new `navigate()` call while one is already running, calling `stop()`, or passing an `AbortSignal` that fires. The cancelled transition rejects with a `CANCELLED` error code; a `start()` whose navigation a newer one replaced settles as that one does.
 
 See: [navigation-lifecycle](./navigation-lifecycle), [error-codes](./error-codes)
 

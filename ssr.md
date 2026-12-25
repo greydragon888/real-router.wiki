@@ -68,7 +68,7 @@ const state = await router.start(req.originalUrl);
 // state.params => { id: "42" }
 ```
 
-If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. Except in the one build [start → Guarantees](start#guarantees) names, the router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map. An error a route's `decodeParams` throws on the URL is one of them:
+If guards block (e.g., auth required), `start()` rejects with `CANNOT_ACTIVATE` — you catch it and redirect. A guard that navigates to another page itself does not reject the start: `start()` resolves with that page's State, so a server that answers with an HTTP redirect compares `state.path` with the path it asked for. Except in the one build [start → Guarantees](start#guarantees) names, the router logs nothing for a `start()` rejection your code catches, so rethrow what you do not map. An error a route's `decodeParams` throws on the URL is one of them:
 
 ```typescript
 try {

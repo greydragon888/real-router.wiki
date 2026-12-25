@@ -86,8 +86,8 @@ pluginApi.addEventListener(events.TRANSITION_SUCCESS, transitionLogger);
 - **Type**: `EventName`
 - **Purpose**: Event type to subscribe to
 - **Allowed values** (use the `events` constant from `@real-router/core`):
-  - `events.ROUTER_START` — emitted when `router.start()` enters its navigation, before the transition
-  - `events.ROUTER_STOP` — emitted when `router.stop()` is called
+  - `events.ROUTER_START` — emitted when the router has started, before its first navigation
+  - `events.ROUTER_STOP` — emitted when the router stops: by `stop()`, by `dispose()`, or by a `start()` that begins anew
   - `events.TRANSITION_START` — emitted when navigation begins
   - `events.TRANSITION_LEAVE_APPROVE` — emitted after `canDeactivate` guards pass (before `canActivate` guards run)
   - `events.TRANSITION_SUCCESS` — emitted when navigation completes successfully

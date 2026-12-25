@@ -152,8 +152,8 @@ The router's lifecycle is a finite state machine. At any moment, the router is i
 stateDiagram-v2
     [*] --> IDLE
     IDLE --> STARTING : start()
-    STARTING --> READY : initialization complete
-    STARTING --> IDLE : initialization failed / stop()
+    STARTING --> READY : launch complete
+    STARTING --> IDLE : stop()
     STARTING --> DISPOSED : dispose() (safety net)
     READY --> TRANSITION_STARTED : navigate()
     READY --> READY : 404 commit / replace() revalidation
@@ -173,15 +173,15 @@ stateDiagram-v2
 
 > **A transition never goes straight to `IDLE`.** `stop()` and `dispose()` first cancel whatever is in flight — the machine returns to `READY` on the current route — and only then leave it. So a `stop()` during a navigation is two steps, not one edge, and the navigation rejects with `CANCELLED`.
 >
-> `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects with `CANCELLED` — as does any `start()` whose router is stopped before its promise settles: after the commit while a start interceptor still runs, from a listener of that commit, or right after a `start()` whose chain committed synchronously. The direct `STARTING → DISPOSED` edge is the safety net that lets `dispose()` terminate the router even if a start interceptor threw and left the machine mid-initialization.
+> `stop()` also works while the router is still `STARTING`: a `start()` parked in an async start interceptor is cancelled rather than ignored, and its promise rejects with `CANCELLED` — as does any `start()` whose router is stopped before its promise settles: after the commit while a start interceptor still runs, from a listener of that commit, or right after a `start()` whose chain committed synchronously. The direct `STARTING → DISPOSED` edge lets `dispose()` terminate the router while a start interceptor still waits.
 
 ### What each state means for you
 
 **`IDLE`** — The router exists but hasn't started. Calling `navigate()` will fail with `NOT_STARTED`. This is the initial state and also where the router returns after `stop()`.
 
-**`STARTING`** — `start()` was called and the router is performing its initial navigation. Guards run, plugins initialize. If initialization fails, the router returns to `IDLE`.
+**`STARTING`** — `start()` was called and its interceptors run, a URL plugin reading the address among them. The router leaves this state before its first navigation, and whatever that navigation ends with, it runs: a first page that a guard refuses leaves the router in `READY` with no State.
 
-**`READY`** — The router is active and ready for navigation. This is the normal operating state. `router.isActive()` returns `true` here.
+**`READY`** — The router is active and ready for navigation. This is the normal operating state. `router.isActive()` returns `true` here, and in every state but `IDLE` and `DISPOSED`.
 
 **`TRANSITION_STARTED`** — A navigation is in progress. `canDeactivate` guards are running. Starting a new navigation here cancels the current one.
 

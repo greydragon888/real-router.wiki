@@ -152,7 +152,7 @@ Factory function must:
 | Property                   | Type                                    | Description                |
 | -------------------------- | --------------------------------------- | -------------------------- |
 | `onStart`                  | `() => unknown`                         | Called on `router.start()` |
-| `onStop`                   | `() => unknown`                         | Called on `router.stop()`  |
+| `onStop`                   | `() => unknown`                         | The router stops: `stop()`, `dispose()`, or a `start()` that begins anew |
 | `onTransitionStart`        | `(toState, fromState) => unknown`       | Transition start           |
 | `onTransitionLeaveApprove` | `(toState, fromState) => unknown`       | Leave approved             |
 | `onTransitionSuccess`      | `(toState, fromState, opts) => unknown` | Successful transition      |

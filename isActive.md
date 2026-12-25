@@ -2,9 +2,8 @@
 
 ## 1. Overview
 
-- **What it does**: Checks if the router is active. Returns `true` if the router is either started or in the process of starting (async transition not yet completed). Used to protect against concurrent `start()` calls and to cancel transitions on `stop()`.
+- **What it does**: Checks if the router is active. Returns `true` if the router is either started or in the process of starting (async transition not yet completed). Used to cancel transitions on `stop()`.
 - **When to use**:
-  - To protect against concurrent `start()` calls during async transition
   - To check if current transition can be cancelled
   - In transition to determine `isCancelled()` state
   - To understand if the router is in initialization process
@@ -35,11 +34,6 @@ router.usePlugin(() => ({
 // After successful start
 await router.start("/users");
 console.log(router.isActive()); // true
-
-// Protection against concurrent start
-if (!router.isActive()) {
-  void router.start("/");
-}
 ```
 
 ## 3. Parameters
@@ -76,7 +70,7 @@ The method does not throw exceptions and does not return errors. It always retur
 
 - **Before `start()`**: Returns `false`
 - **During async transition in `start()`**: Returns `true`
-- **After successful `start()`**: Returns `true`
+- **After `start()`**: Returns `true`, whether or not the first page opened
 - **After `stop()`**: Returns `false` immediately
 
 ### State Table
@@ -86,7 +80,7 @@ The method does not throw exceptions and does not return errors. It always retur
 | Before `start()`                  | `false`    |
 | During async `start()` transition | `true`     |
 | After successful `start()`        | `true`     |
-| After `start()` fails before its commit (no match, a guard refuses) | `false` |
+| After `start()` whose first page did not open (no match, a guard refuses) | `true` |
 | After a start interceptor fails after the commit | `true` |
 | After `stop()`                    | `false`    |
 
@@ -102,29 +96,21 @@ const isCancelled = () => cancelled || !router.isActive();
 - If `isActive() === false`, transition is considered cancelled
 - This happens when `stop()` is called during async transition
 
-### Protection Against Concurrent start() Calls
+### No Condition for a start() Call
 
-```typescript
-// In start():
-if (router.isActive()) {
-  throw new RouterError(errorCodes.ROUTER_ALREADY_STARTED);
-}
-```
-
-Checking `isActive()` blocks second `start()` during async transition of first `start()`.
+`isActive()` does not say whether `start()` is allowed. A second `start()` rejects with `ALREADY_STARTED` while a navigation runs, before the first one has begun its own, and on a router that shows a page; after a first page that did not open the router is active, and `start()` begins anew. So `if (!router.isActive()) await router.start("/home")` is no retry: it does nothing there. Navigate instead, or call `start()` without the check.
 
 ### Edge Cases
 
-- **Concurrent start() calls**: Second `start()` receives `ALREADY_STARTED` if first is still in progress
 - **stop() during async start()**: `isActive()` resets, transition is cancelled with `CANCELLED`
-- **After a guard refusal or another failure before the commit**: `isActive()` resets to `false`. A start interceptor that fails after the commit leaves it `true`, with the committed state — see [start](./start)
+- **After a guard refusal or another failure of the first page**: `isActive()` stays `true` and `getState()` is `undefined` — the router runs, and `navigate()` opens a page. To ask whether the router shows one, read `getState()`. See [start](./start)
 
 ### Guarantees
 
 - Always returns `boolean`
 - `isActive() === true` guarantees router is either started or starting
 - `isActive() === false` guarantees router is completely stopped
-- Changes atomically together with router state
+- Says nothing of the page: `getState()` is `undefined` on an active router until its first page opens
 
 There is no public `isTransitioning()` on the router. A view layer reads a transition in flight from [useRouterTransition](./useRouterTransition), built on [`getTransitionSource`](./sources-package#createtransitionsourcerouter--gettransitionsourcerouter).
 
@@ -150,8 +136,9 @@ router created
 ┌───────────────────────────────────┐
 │  Error                            │
 │       ↓                           │
-│  isActive() === false             │
-│  FSM: STARTING → IDLE            │
+│  isActive() === true              │
+│  getState() === undefined         │
+│  FSM: STARTING → READY           │
 └───────────────────────────────────┘
        ↓
    stop() called

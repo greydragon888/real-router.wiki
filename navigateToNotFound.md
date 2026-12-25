@@ -22,7 +22,7 @@ router.navigateToNotFound(path: string): State;
 
 | Parameter | Type | Required | Description |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `path` | `string` | No | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation does**: a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
+| `path` | `string` | No | The URL path to record in the not-found state. Defaults to the current committed state's path if not provided. **Neither form commits before the start navigation begins**: a 404 landing there would be overwritten by the boot a tick later, and subscribers would have seen a `TRANSITION_SUCCESS` for a state that never survived. From a plugin's `onStart` or a `$start` listener it throws `REENTRANT_NAVIGATION` (the `$start` emit is a counted dispatch); from a start interceptor it throws `NOT_STARTED` with a message naming the boot window. Await `start()` first. A call from a **guard of the start navigation** still commits — the primitive aborts that navigation first, so its 404 displaces the boot's commit instead of being overwritten. |
 
 ## 4. Return Value
 
@@ -45,6 +45,7 @@ router.navigateToNotFound(path: string): State;
 | Condition | Error Code | How to Handle |
 | ------------------------------------------------------------ | -------------------- | ---------------------------------------------------------------- |
 | Router not started, still starting, or stopped | `NOT_STARTED` | Await `router.start()`; nothing can be committed before it lands |
+| No `path` given, and the first page did not open | `NOT_STARTED` | There is no State to take the path from: pass the path |
 | Router disposed | `DISPOSED` | Create a new router instance |
 | A `canDeactivate` guard on the current route refused | `CANNOT_DEACTIVATE` | The state is untouched — this is the guard doing its job |
 | That guard threw | none — the guard's own error, thrown as it is; a value that is not an `Error` is the `cause` of one | The state is untouched too. `onTransitionError` receives the error, and the router logs `[router.navigateToNotFound] Unexpected navigation error`. A `RouterError` coded `CANNOT_DEACTIVATE` is not logged; one coded `TRANSITION_CANCELLED` is neither logged nor reported |

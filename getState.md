@@ -94,7 +94,7 @@ The method takes no parameters.
 ## 4. Return Value
 
 - **Type**: `State<P> | undefined`
-- **`undefined`**: If router is not started or was stopped
+- **`undefined`**: If router is not started or was stopped, or its first page has not opened — a guard refused it, for one
 - **`State`**: If router is started and has current state
 
 ### State Structure

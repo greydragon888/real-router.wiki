@@ -105,7 +105,7 @@ const { route } = useRouteNode("users");
 
 | Hook                 | `route === undefined` means                            | Throws? |
 | -------------------- | ------------------------------------------------------- | ------- |
-| `useRoute()`         | Lifecycle: router not started / stopped / disposed      | ✅      |
+| `useRoute()`         | Lifecycle: the router shows no page                     | ✅      |
 | `useRouteNode(name)` | Business: the specific node is currently inactive       | ❌      |
 
 ## 5. Dependencies and Context

@@ -3,7 +3,7 @@
 ## 1. Overview
 
 - **What it does**: Removes ALL routes from the router. Resets the route store (tree, definitions, matcher), and clears all lifecycle handlers (`canActivate`, `canDeactivate`) including external guards. It does **not** touch the committed state: `getState()` is already `undefined` (the precondition below refuses otherwise) and `getPreviousState()` survives, exactly as it survives `stop()`.
-- **⚠ Requires a router with no committed state.** `clear()` is a **teardown** primitive: it is legal **before `start()`** and **after `stop()`**, and throws `RouterError(NOT_STOPPED)` otherwise. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
+- **⚠ Requires a router with no committed state.** `clear()` is a **teardown** primitive: it is legal **before `start()`**, **after `stop()`** and after a first page that did not open, and throws `RouterError(NOT_STOPPED)` while the router shows a page. To swap the tree on a **running** router use [`replace(routes)`](replaceRoutes) — it is atomic, it notifies subscribers, and it preserves external guards.
 - **When to use**:
   - Resetting a not-yet-started router to a different tree
   - Tearing a router down (`stop()` → `clear()`)
@@ -86,7 +86,7 @@ Method takes no parameters.
 | Router disposed | `RouterError` | `DISPOSED` |
 | A state is committed | `RouterError` | `NOT_STOPPED` — `[router.clear] Cannot clear routes while a state is committed. Use replace(routes) to swap the tree on a running router, or stop() first.` |
 
-The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the window where a navigation is in flight and **no** state is committed yet — a guard or `onTransitionStart` of the initial `start()`.
+The two preconditions hand over to each other rather than overlapping: with a state committed the throw above wins, because waiting will never help. The log-and-no-op below remains for the window where a navigation is in flight and **no** state is committed yet — a guard or `onTransitionStart` of the navigation that opens the first page.
 
 ⚠ `start()` has **two further arms** where neither precondition fires. From an async `start` interceptor, or from a plugin's `onStart` / a raw `$start` listener, the transition has not begun — `isTransitioning()` is `false` — so `clear()` **applies**. The boot then reports the consequence rather than pretending nothing happened: with `allowNotFound` it lands on `UNKNOWN_ROUTE` (the same answer any unmatched URL gets, announced through `router.subscribe`), and without it `start()` rejects `ROUTE_NOT_FOUND`. If you clear the tree from your own boot code, re-add the route you are starting into, or handle the not-found state.
 
@@ -94,7 +94,7 @@ The two preconditions hand over to each other rather than overlapping: with a st
 
 | Condition | Action |
 | ---------------------------------------- | -------------------------------------------------------------- |
-| The `start()` navigation is in progress | `console.error()`, operation blocked, returns without clearing |
+| A navigation is in progress and no page is shown yet | `console.error()`, operation blocked, returns without clearing |
 
 ```typescript
 import { createRouter } from "@real-router/core";
