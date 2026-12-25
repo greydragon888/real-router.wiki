@@ -304,7 +304,7 @@ dist/
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime via `watch([router, announceNavigation], …)`. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime. See [Accessibility](./Accessibility) for full details.
 
 ```vue
 <RouterProvider :router="router" announceNavigation>

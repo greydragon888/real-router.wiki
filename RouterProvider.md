@@ -124,7 +124,8 @@ in React, Preact, Solid, Vue and Svelte:
 ```
 
 `getAnnouncementText` falls back to the default `h1 → title → route-name` chain
-when it returns an empty string or throws.
+when it returns an empty string or throws. Both options are read at each announcement,
+so the text follows a language switch.
 
 See [Accessibility](./Accessibility) for full details, customization options, and design decisions.
 
@@ -308,6 +309,7 @@ Does not require other providers. Is itself the root provider for all router hoo
 - `useMemo` — store memoization for subscription + navigator derivation
 - `useSyncExternalStore` — router state synchronization with React
 - `useEffect` — lifecycle for `announceNavigation` (WCAG aria-live region)
+- `useRef` and `useInsertionEffect` — the options that the announcer and the scroll restoration read when they need them
 
 ### Provides Context For
 

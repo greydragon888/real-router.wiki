@@ -133,7 +133,7 @@ This choice is deliberate: `history.state.key` (Navigation API) is plugin-intern
 
 ## Virtual Scroll Recipe
 
-Pass a function that returns the scrollable element. It is called whenever the utility reads or writes the position, so an element that mounts after the provider is picked up once it exists.
+Pass a function that returns the scrollable element. It is called whenever the utility reads or writes the position, so an element that mounts after the provider is picked up once it exists. The function can also return an element that your component keeps in its state.
 
 ```tsx
 <RouterProvider

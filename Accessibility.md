@@ -186,6 +186,10 @@ export class AppComponent {
 `getAnnouncementText` overrides the whole resolution chain; `prefix` only replaces
 the `"Navigated to "` lead while keeping the `h1 → title → route-name` fallback.
 
+Both are read when a page is announced, not when the provider mounts. The function can
+read the state of the component that renders the provider, such as the current language:
+after a language switch the next page is announced in the new one.
+
 The adapters build the announcer with `createRouteAnnouncer`, an internal utility of `shared/dom-utils`. No package exports it, so the [`announceNavigation` options](#customizing-the-announcement-text) (or Angular's `<navigation-announcer>` inputs) are how you configure it.
 
 ## Design Decisions

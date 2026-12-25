@@ -275,7 +275,7 @@ dist/
 </RouterProvider>
 ```
 
-`RouterProvider` also accepts an optional `scrollRestoration` prop. The Svelte adapter uses `$derived` + `untrack` to guard against thrash — an inline object with unchanged primitive fields does not re-create the utility. See [Scroll Restoration](./Scroll-Restoration).
+`RouterProvider` also accepts an optional `scrollRestoration` prop. The Svelte adapter watches the primitive fields through `$derived`, so an inline object with unchanged ones does not re-create the utility; `scrollContainer` is read whenever the utility needs the container. See [Scroll Restoration](./Scroll-Restoration).
 
 ```svelte
 <RouterProvider {router} scrollRestoration={{ mode: "restore" }}>
