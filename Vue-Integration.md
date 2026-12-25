@@ -304,7 +304,7 @@ dist/
 | ------------------------------------ | ---------------------------------- |
 | [`RouterProvider`](./RouterProvider) | Root provider — pass `router` prop |
 
-`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime. See [Accessibility](./Accessibility) for full details.
+`RouterProvider` accepts an optional `announceNavigation` prop: `true`, or a `RouteAnnouncerOptions` object that customizes the text. When set, a visually hidden `aria-live="assertive"` region announces each route change and focus moves to the first `<h1>` on the new page. The prop is **reactive** — toggling it (e.g. via a `ref<boolean>` bound to a user setting) creates or destroys the announcer at runtime. A new options object keeps it, so the options can stand inline in the template. See [Accessibility](./Accessibility) for full details.
 
 ```vue
 <RouterProvider :router="router" announceNavigation>
@@ -312,7 +312,7 @@ dist/
 </RouterProvider>
 ```
 
-`RouterProvider` also accepts an optional `scrollRestoration` prop. Reactive — changing `mode` at runtime reconfigures the utility. The watch is keyed on primitive fields, so inline object literals with the same values do not thrash. See [Scroll Restoration](./Scroll-Restoration).
+`RouterProvider` also accepts an optional `scrollRestoration` prop. Reactive — changing `mode` at runtime reconfigures the utility. A new object with the same values keeps it, so the options can stand inline in the template. Another `scrollContainer` function takes effect once Vue has updated the page. See [Scroll Restoration](./Scroll-Restoration).
 
 ```vue
 <RouterProvider :router="router" :scroll-restoration="{ mode: 'restore' }">
@@ -320,7 +320,7 @@ dist/
 </RouterProvider>
 ```
 
-`RouterProvider` also accepts an optional `scrollSpy` prop. Reactive — toggling via `ref` creates/destroys the utility through the shared `watchToggleableUtility` helper (now wires four reactive utilities: announcer / scroll-restorer / scroll-spy / view-transitions). The watch is keyed on primitive fields (`selector`, `rootMargin`), so inline objects with the same values do not thrash. See [Scroll Spy](./Scroll-Spy).
+`RouterProvider` also accepts an optional `scrollSpy` prop. Reactive — toggling via `ref` creates/destroys the utility, and each new options object creates it again, with the same values too. See [Scroll Spy](./Scroll-Spy).
 
 ```vue
 <RouterProvider :router="router" :scroll-spy="{ selector: '[id]:is(h2,h3)' }">

@@ -42,7 +42,7 @@ Read once on mount — Solid `onMount` is non-reactive, consistent with `scrollR
 </RouterProvider>
 ```
 
-Reactive — toggling via `ref` creates/destroys the utility. Watched by primitive fields (`selector`, `rootMargin`), so inline objects with the same values do not thrash.
+Reactive — toggling via `ref` creates/destroys the utility, and each new options object creates it again, with the same values too.
 
 ### Svelte
 
