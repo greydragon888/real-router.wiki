@@ -146,9 +146,9 @@ Preact has no equivalent of React 19's `<Activity>` API. `RouteView.Match` does 
 </RouteView.Match>
 ```
 
-### 5. Experimental `fallback` / Suspense
+### 5. `fallback` and Suspense
 
-React's `Suspense` and `lazy` are stable. Preact's equivalents from `preact/compat` are experimental — test thoroughly before shipping to production. See [Lazy Loading with Suspense](#lazy-loading-with-suspense-experimental) below.
+`Suspense` and `lazy` come from `preact/compat`. On Preact 10 a lazy page that hydrates must render exactly one root node — see [Lazy Loading with Suspense](#lazy-loading-with-suspense) below.
 
 ### 6. Two Entry Points (main + `/ssr`)
 
@@ -486,9 +486,9 @@ function UsersLayout() {
 
 ---
 
-## Lazy Loading with Suspense (Experimental)
+## Lazy Loading with Suspense
 
-Preact's `lazy` and `Suspense` come from `preact/compat`. Support is experimental — test thoroughly before shipping to production:
+Preact's `lazy` and `Suspense` come from `preact/compat`:
 
 ```tsx
 import { lazy } from "preact/compat";
@@ -513,7 +513,9 @@ import { Suspense } from "preact/compat";
 </Suspense>;
 ```
 
-> **Warning:** Preact's lazy loading support is experimental. If you encounter issues, file a bug against `preact` or use dynamic imports with manual loading state instead.
+On the server, render such a page with `renderToStringAsync` or a streaming renderer of `preact-render-to-string`: the synchronous `renderToString` throws on a boundary that waits.
+
+> **Preact 10:** a lazy page that hydrates must render exactly one root node. With none, what follows the boundary appears twice; with two or more, only the first is on screen until the code of the page has loaded. Preact 11 has no such limit.
 
 ---
 
