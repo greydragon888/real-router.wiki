@@ -64,7 +64,7 @@ const routes = [
 ];
 ```
 
-> **A flat dotted `name` is REJECTED.** `{ name: "users.profile", path: "/:id" }` in the list throws `[router] Route name "users.profile" cannot contain dots` — with or without `@real-router/validation-plugin`. Nest with `children` (or add later with `{ parent }`); the full dotted name `users.profile` is what the tree derives, and it is what you pass everywhere a route is ADDRESSED — `navigate`, `isActiveRoute`, `get`, `update`, `remove`. If you needed the flat spelling's URL (`/:id` rather than `/users/:id`), keep it with the absolute marker: `children: [{ name: "profile", path: "~/:id" }]` gives the same `users.profile` at the same path.
+> **A flat dotted `name` is REJECTED.** `{ name: "users.profile", path: "/:id" }` in the list throws `[router] Route name "users.profile" cannot contain dots` — with or without `@real-router/validation-plugin`. Nest with `children` (or add later with `{ parent }`); the full dotted name `users.profile` is what the tree derives, and it is what you pass everywhere a route is ADDRESSED — `navigate`, `isActiveRoute`, `get`, `update`, `remove`. If you needed the flat spelling's URL (`/:id` rather than `/users/:id`), keep it with the absolute marker: `children: [{ name: "profile", path: "~/:id" }]` gives the same `users.profile` at the same path. Under a parent that binds a `:param` the path has to repeat it — see [Absolute Paths](./Route#absolute-paths).
 
 ---
 
@@ -243,6 +243,8 @@ The path grammar is **three tokens** — static text, `:param`, `*splat`.
 > **A `:`/`*` marker must _begin_ a segment.** Write `/users/:id`, not `/users/x:id` or `/a:b` — a marker fused to a static prefix within a segment is rejected at registration, because written that way it is almost always a missing `/`. (A bare, name-less marker is likewise rejected.)
 
 Child route paths are relative to their parent by default. A child with path `/list` under a parent with path `/users` matches `/users/list`. A missing leading `/` is normalized in: a slash-less child (`list`) or a slash-less absolute (`~dashboard`) is treated as `/list` / `~/dashboard`, so it never silently fuses onto its parent (`/userslist`) as a dead route.
+
+An absolute path leaves the whole path above it, so it has to repeat every `:param` bound there: under `/users/:id` write `~/edit/:id`, not `~/edit`. A path that leaves one out is rejected at registration — see [Absolute Paths](./Route#absolute-paths).
 
 For the full path syntax reference and examples, see [Route](./Route).
 

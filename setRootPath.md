@@ -6,7 +6,7 @@
 - **When to use**:
   - In plugins that need to modify the router's base URL at runtime
   - Adding global query parameter declarations (e.g. persistent-params-plugin)
-  - Adding a global **path** parameter — `setRootPath("/app/:tenant")` makes `tenant` a required path param of every route, so `buildPath("home", { tenant: "t1" })` yields `/app/t1/home` and omitting the value throws `[router.buildPath] Missing required param '{name}'`
+  - Adding a global **path** parameter — `setRootPath("/app/:tenant")` makes `tenant` a required path param of every route, so `buildPath("home", { tenant: "t1" })` yields `/app/t1/home` and omitting the value throws `[router.buildPath] Missing required param '{name}'`. An [absolute (`~`) path](./Route#absolute-paths) leaves the root path, so it has to repeat the param itself: `~/login/:tenant`
   - Dynamic base path per environment or microfrontend prefix
 
 ## 2. Signature
@@ -68,9 +68,10 @@ This is how `@real-router/persistent-params-plugin` declares its keys.
 | Router is disposed         | `RouterError` | `DISPOSED`                                            |
 | `rootPath` is not a string | `TypeError`   | `[router.setRootPath] rootPath must be a string, got <type>` |
 | Called from inside a [subscribeChanges](./Routes-Mutation-Event) handler | `RouterError` | `REENTRANT_TREE_MUTATION` |
+| An [absolute (`~`) path](./Route#absolute-paths) in the table leaves out a `:param` of the new root path | `Error` | `[router] Path "{path}" of route "{name}" drops ':{param}' (bound by "{pathAbove}"): the route's URL would read back without the value. Repeat ':{param}' in the path, or declare the route where nothing above it binds ':{param}'.` |
 | Called while a navigation is in progress, changing the root's **path** | *(no error)* | logged `router.setRootPath` error, call is a **no-op** |
 
-Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The other three checks — disposed, reentrancy, navigation-in-flight — always run.
+Validation requires [@real-router/validation-plugin](./validation-plugin). Without the plugin, the `TypeError` validation is skipped. The other checks always run, and a call that throws leaves the root path and the routes as they were.
 
 `setRootPath` rebuilds the route tree **and** the matcher, so it is a structural tree mutation and carries the same reentrancy ban as the five [route-CRUD](./Routes-Mutation-Event) operations: calling it while a `TREE_CHANGED` emit is on the stack would swap what the router resolves against while the listeners still queued in that dispatch reason about the payload's tree. Defer it instead:
 

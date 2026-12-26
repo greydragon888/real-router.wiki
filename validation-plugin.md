@@ -123,11 +123,11 @@ router.usePlugin(validationPlugin());
 // requires params [id] not available in source route "a"
 ```
 
-Route structure is **not** an example of this — core rejects a duplicate, nameless or dotted route name, a `forwardTo` cycle and a `forwardTo` that names no route at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
+Route structure is **not** an example of this — core rejects a duplicate, nameless or dotted route name, an [absolute path](./Route#absolute-paths) that leaves out a param bound above it, a `forwardTo` cycle and a `forwardTo` that names no route at construction, before any plugin exists (`[router.addRoute] Duplicate route "home" in batch`), so `createRouter` throws and `usePlugin` is never reached. The retrospective pass covers what core lets through.
 
 The retrospective pass validates:
 
-- `forwardTo` param compatibility: the source has every path param its target needs
+- `forwardTo` param compatibility: the source's URL has every path param its target's URL needs, a param of the [root path](./setRootPath) included
 - Decoders/encoders are synchronous — an async one registered before `usePlugin` is refused here, as `add`, `replace` and `update` refuse it once the plugin is installed
 - Resolved limits are integers
 - Limits consistency

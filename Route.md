@@ -207,6 +207,30 @@ The path grammar has **three tokens**: static text, a named parameter `:id`, and
 >
 > For a route sitting **after** a splat, the splat therefore captures nothing, and `buildPath` omits it: `buildPath("notes.all.edit")` is `/notes/edit` — no value needed, and none accepted into the path. The same holds when the segments come from a parent chain, from the route's own path (`/a/*rest/b` builds `/a/b`), or from `setRootPath("/app/*rest")`. Only where the splat really is the last segment does it bind: `buildPath("notes.all", { rest: "x/y" })` → `/notes/x/y`.
 
+### Absolute Paths
+
+A path that starts with `~` leaves the whole path above it — the parent's, every ancestor's and the [root path](./setRootPath) — while the route keeps its place in the tree and its name:
+
+```typescript
+{ name: "users", path: "/users", children: [
+    { name: "archive", path: "~/archive" },
+]}
+// Matches: /archive → users.archive
+```
+
+> **An absolute path repeats every `:param` bound above it.** The route's URL carries only what its own path declares, so a path that leaves a param out is rejected at registration, with or without `@real-router/validation-plugin`:
+>
+> ```typescript
+> { name: "users", path: "/users/:id", children: [
+>     { name: "edit", path: "~/edit/:id" }, // ✅ users.edit at /edit/42
+>     { name: "print", path: "~/print" },   // ❌ throws: drops ':id'
+> ]}
+> ```
+>
+> The same holds for a param of the root path: under `setRootPath("/:lang")` a `~/login` route is rejected and `~/login/:lang` is not. Only the path decides: a `forwardTo`, a `defaultParams` or a codec of the route does not replace the param. A `*splat` above needs no repeating, because it captures only at the end of a path, so a child never gets it from there. For the same reason repeat a param as `:id` rather than `*id` when the route has children: below `~/edit/*id` nothing captures the value, and a child that does not repeat `:id` is rejected.
+>
+> A route that only groups pages is a route too. To lift several pages out of `/users/:id`, put the `~` on each page (`~/edit/:id`, `~/print/:id`), not on the route that groups them.
+
 ### Query Parameters
 
 ```typescript
