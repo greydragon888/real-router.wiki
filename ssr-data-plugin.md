@@ -725,7 +725,7 @@ Adapter `/ssr` subpaths expose the consumer surface:
 | Adapter | API | Idiom |
 |---|---|---|
 | `@real-router/react/ssr` | `useDeferred(key)` + `<Await name>` + `<Streamed>` | `use(promise)` (React 19) |
-| `@real-router/preact/ssr` | same | thenable-throw + `.status`/`.value`/`.reason` tagging (Preact has no native `use(promise)`) |
+| `@real-router/preact/ssr` | same | thenable-throw + `.status`/`.value`/`.reason` tagging; on Preact 11 also `use(promise)` from `preact/compat` |
 | `@real-router/solid/ssr` | `useDeferred(key)` returns `Accessor<Promise<T>>` + `<Await>` + `<Streamed>` | `createResource` + native `<Suspense>` |
 | `@real-router/vue/ssr` | `useDeferred(key)` returns `Promise<T>` + `<Await>` + `<Streamed>` | `defineComponent` + `async setup()` + native `<Suspense>` |
 | `@real-router/svelte/ssr` | `useDeferred(key)` returns `Promise<T>` + `<Await>` + `<Streamed>` `.svelte` components | native `{#await}` |

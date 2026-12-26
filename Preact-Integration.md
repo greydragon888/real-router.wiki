@@ -168,7 +168,7 @@ import {
 } from "@real-router/preact/ssr";
 ```
 
-Preact's `<Await>` implements React 19's `use(promise)` semantics via thenable-throwing + `.status`/`.value`/`.reason` tagging on the deferred promise (Preact has no native `use(promise)` hook). The wire format (`__rrDefer__("key", json)` settle scripts) is identical to the other adapters — see [Streaming SSR](./Streaming-SSR) and [@real-router/ssr-data-plugin](./ssr-data-plugin).
+Preact's `<Await>` throws the deferred promise to `<Suspense>` and keeps `.status`/`.value`/`.reason` on it, so it works on Preact 10 and 11. On Preact 11 `use(useDeferred("key"))`, with `use` from `preact/compat`, reads the same promise. The wire format (`__rrDefer__("key", json)` settle scripts) is identical to the other adapters — see [Streaming SSR](./Streaming-SSR) and [@real-router/ssr-data-plugin](./ssr-data-plugin).
 
 ---
 
