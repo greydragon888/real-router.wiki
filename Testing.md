@@ -707,6 +707,9 @@ If your async guard uses `setTimeout` (common for simulating network delay), you
 **Vue's `@testing-library/vue` does not auto-cleanup.**
 Unlike React and Preact, Vue tests require explicit `cleanup()` in `afterEach`. Without it, DOM nodes accumulate and queries return stale elements.
 
+**On Preact 11, `unmount()` returns before the `useEffect` cleanups run.**
+Preact 11 leaves them until after the next paint, so an assertion right after `unmount()` still sees what the component subscribed to. Unmount inside `act`: `act(() => { unmount(); })`. For the automatic cleanup between tests, put `afterEach(() => { act(() => { cleanup(); }); })` in the setup file. On Preact 10 the cleanups run during the unmount.
+
 **Svelte 5 requires the `svelteTesting()` vite plugin.**
 Without it, Svelte components won't resolve browser conditions correctly in jsdom, and imports from `@real-router/svelte` will fail or resolve to SSR builds.
 
