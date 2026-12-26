@@ -59,7 +59,7 @@ Only one URL plugin may be installed per router instance. `browser-plugin` and `
 ### Encoding contract
 
 - **In `state.context.url.hash`**: stored **decoded**, no leading `#`. Symmetric to `state.params` (which strip `?` and decode percent-escapes).
-- **In the URL bar**: encoded via `encodeURI(s).replace(/#/g, "%23")`. This preserves RFC-3986 fragment sub-delims (`&`, `=`, `?`, `:`, `@`) — `encodeURIComponent` was rejected because it over-encodes them.
+- **In the URL bar**: encoded via `encodeURI(s).replace(/#/g, "%23")`. This preserves RFC-3986 fragment sub-delims (`&`, `=`, `?`, `:`, `@`), which `encodeURIComponent` would encode as well.
 - **On read** (popstate, Navigation API event): decoded via `decodeURIComponent` with try/catch fallback to raw input for malformed `%XX` sequences.
 
 You write decoded values everywhere — the URL plugin handles encoding at the boundary.
@@ -230,12 +230,14 @@ This is **separate** from navigation-plugin's `navigationType` priming via `getA
 
 ## Browser-Driven Hash-Only Navigation
 
-When the user clicks a regular `<a href="#section">` (or browser back/forward across a hash-only diff), the URL plugin detects this via:
+When the user clicks a regular `<a href="#section">` (or browser back/forward across a hash-only diff), the URL plugin compares two fragments:
 
-- **`browser-plugin`**: popstate fires → plugin compares `getDecodedHash(browser)` against the previous `state.context.url?.hash` → flags `hashChanged: true`.
-- **`navigation-plugin`**: Navigation API delivers `event.hashChange === true` directly.
+- **`browser-plugin`**: when `popstate` fires, the fragment of the address with the published one, `state.context.url.hash`.
+- **`navigation-plugin`**: when `navigate` fires, the fragment of the destination with the one in the address of the page the router shows.
 
-In both cases the plugin forwards `{ force: true, hashChange: true, hash }` to `api.navigateToState`. Core normally rejects same-state navigation (`SAME_STATES`), but `force: true` bypasses this. Subscribers fire normally; `state.context.url.hashChanged` is `true` so observers can disambiguate from regular path navigation.
+When they differ, the plugin starts a transition on the same route with `{ force: true, hashChange: true, hash }`. Core normally rejects same-state navigation (`SAME_STATES`), but `force: true` bypasses this. Subscribers fire normally; `state.context.url.hashChanged` is `true` so observers can disambiguate from regular path navigation.
+
+A regular `<a href="/settings">` followed on `/settings#account` clears the fragment: `browser-plugin` leaves the link to the browser, which loads the document anew, and `navigation-plugin` publishes `hash: ""` without a load.
 
 ## Hash-aware Active State
 
