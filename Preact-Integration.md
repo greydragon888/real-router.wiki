@@ -427,13 +427,13 @@ function UsersPage() {
 `subscribeLeave` fires only after a navigation is confirmed — after all `canDeactivate` guards approve. Use it for side effects that should run on departure, not on every navigation attempt.
 
 ```tsx
-import { useEffect } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
 import { useNavigator } from "@real-router/preact";
 
 function Settings() {
   const navigator = useNavigator();
 
-  useEffect(
+  useLayoutEffect(
     () =>
       navigator.subscribeLeave(({ route }) => {
         if (route.name === "settings") {
@@ -448,7 +448,9 @@ function Settings() {
 }
 ```
 
-The `useEffect` returns the unsubscribe function directly — Preact calls it on unmount. The deps array contains only `[navigator]` because the navigator reference is stable.
+The effect returns the unsubscribe function directly — Preact calls it on unmount. The deps array contains only `[navigator]` because the navigator reference is stable.
+
+Subscribe in `useLayoutEffect`, not in `useEffect`: Preact 11 runs the cleanup of a `useEffect` only after the next paint, and a navigation that starts before it can still reach the listener of the page that has left. [`useRouteExit`](./useRouteExit) does this for you.
 
 **Key difference from `subscribe`:** `subscribe` fires on every successful navigation (including navigations that don't involve this route). `subscribeLeave` fires only when the current route is the one being left, and only after guards confirm the departure.
 

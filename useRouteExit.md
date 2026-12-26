@@ -52,7 +52,7 @@ The hook is opinionated — these guards are baked in so consumers don't repeat 
 | **Reentrant abort pre-check** | If `signal.aborted` is already `true` when the handler would run (rapid clicks superseded a slower nav), the handler is skipped. `signal.addEventListener("abort", …)` does NOT fire retroactively, so without this guard your cleanup would silently fail. |
 | **Same-route skip** (default `true`) | When `route.name === nextRoute.name` (sort/filter/query-only navigations), the handler is skipped. Opt out with `{ skipSameRoute: false }`. |
 | **Latest-handler ref** (React/Preact only) | The handler can change identity on every render without resubscribing. The registered wrapper dispatches to whatever `handlerRef.current` points to. |
-| **Cleanup on unmount** | `useEffect` / `onCleanup` / `onScopeDispose` / `$effect` cleanup / `DestroyRef` unsubscribes the listener when the component unmounts. |
+| **Cleanup on unmount** | The listener is unsubscribed when the component unmounts. [Adapter Differences](#8-adapter-differences) names what does it in each adapter. |
 
 ## 4. Handler-Reactivity Caveat (Solid / Vue / Svelte / Angular)
 
@@ -209,7 +209,7 @@ Use `skipSameRoute: false` when the handler legitimately needs to fire on every 
 | Adapter | Cleanup mechanism | Notes |
 | --- | --- | --- |
 | React | `useEffect` cleanup | StrictMode-safe by construction: the effect returns the unsubscribe, so a double-invoked effect tears its first subscription down before the second registers |
-| Preact | `useEffect` cleanup | Identical to React — same ref-thunk and same cleanup |
+| Preact | `useLayoutEffect` cleanup | Same ref-thunk as React. The listener is removed during the unmount, on Preact 10 and 11. A page that suspends again and shows its `fallback` does not hear its exit; in React it does |
 | Solid | `onCleanup` | Components run once; handler captured |
 | Vue | `onScopeDispose` | Captured at `setup()` |
 | Svelte | `onDestroy` | `.svelte.ts` extension required |

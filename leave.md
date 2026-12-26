@@ -77,6 +77,8 @@ function SettingsPage() {
 }
 ```
 
+In Preact, take the hooks from `preact/hooks` and subscribe in `useLayoutEffect`: see [Subscribing to Confirmed Departures](./Preact-Integration#subscribing-to-confirmed-departures).
+
 ### Vue
 
 ```vue
