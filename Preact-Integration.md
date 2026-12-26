@@ -172,6 +172,22 @@ Preact's `<Await>` throws the deferred promise to `<Suspense>` and keeps `.statu
 
 ---
 
+## Preact 10 and Preact 11
+
+The adapter is one build for both majors. What an application notices:
+
+| What | Preact 10 | Preact 11 |
+| --- | --- | --- |
+| `ref` on `<Link>` | A component instance; its `base` is the `<a>` | The `<a>` |
+| A page that suspends again and shows its `fallback` | Loses its state; `useRouteEnter` can run its handler again | Keeps its state |
+| A [lazy page](#lazy-loading-with-suspense) that hydrates | Exactly one root node | Any number of root nodes |
+| `use(promise)` from `preact/compat` | Not available | Reads deferred data, as [`<Await>`](./Await) does |
+| Server rendering | No extra requirement | From 11.1, `preact-render-to-string` 6.8.2 or later: an older one returns an empty string, without an error |
+| `require("@real-router/preact")` | Works | Needs a Node.js that can `require()` an ES module — 20.19, 22.12 or later; an older one throws `ERR_REQUIRE_ESM` |
+| Cleanup of a `useEffect` | During the unmount | After the next paint; in tests, unmount [inside `act`](./Testing#common-pitfalls) |
+
+---
+
 ## `useSyncExternalStore` — Internal Polyfill
 
 The polyfill (`src/useSyncExternalStore.ts`) is the primitive used by all reactive hooks. It converts the standard `useSyncExternalStore` contract into `useState` + `useEffect` subscriptions, making the `@real-router/sources` subscription layer work with Preact.
