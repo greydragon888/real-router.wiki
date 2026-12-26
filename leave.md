@@ -58,21 +58,29 @@ Use `subscribeLeave()` for side-effects tied to an **approved** route departure 
 ### React / Preact
 
 ```tsx
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigator } from "@real-router/react";
 
 function SettingsPage() {
   const navigator = useNavigator();
-  const [draft, setDraft] = useState("");
+  const draft = useRef("");
 
   useEffect(
     () =>
       navigator.subscribeLeave(({ route }) => {
-        if (route.name === "settings" && draft) {
-          localStorage.setItem("settings:draft", draft);
+        if (route.name === "settings" && draft.current) {
+          localStorage.setItem("settings:draft", draft.current);
         }
       }),
-    [navigator], // subscribe once — draft read via closure ref pattern
+    [navigator], // subscribe once — the listener reads the ref
+  );
+
+  return (
+    <textarea
+      onChange={(event) => {
+        draft.current = event.target.value;
+      }}
+    />
   );
 }
 ```
